@@ -212,9 +212,12 @@ local stage_list = list {
     each = stage_row,
 }
 
--- Non-timeout reasons the session stays up, neither of them per-profile.
+-- Non-timeout reasons the session stays up, none of them per-profile.
 local capture_hold = settings:map(function(resolved)
     return resolved.privacy_auto_inhibit
+end)
+local sleep_hold = settings:map(function(resolved)
+    return resolved.sleep_holds_keep_awake
 end)
 local behaviour_rows = {
     panel_row {
@@ -231,6 +234,20 @@ local behaviour_rows = {
         end, function(on)
             idle.write({ privacy_auto_inhibit = on })
         end, "idle-capture-hold"),
+    },
+    panel_row {
+        icon = icons.sleep,
+        title = util.bold_when(sleep_hold, "Apps blocking sleep keep the screen on"),
+        subtitle = "Skip blanking and locking while a sleep hold is active",
+        title_size = theme.font.md,
+        subtitle_size = theme.font.sm,
+        height = theme.idle_row_height,
+        icon_color = util.choose(sleep_hold, theme.ACCENT, theme.DIM),
+        trailing = toggle(settings, function(resolved)
+            return resolved.sleep_holds_keep_awake
+        end, function(on)
+            idle.write({ sleep_holds_keep_awake = on })
+        end, "idle-sleep-hold"),
     },
     panel_row {
         icon = icons.awake,

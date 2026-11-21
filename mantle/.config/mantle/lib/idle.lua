@@ -7,7 +7,9 @@
 --
 -- A hold resumes announced idle thresholds and suppresses new idle callbacks, so stages need no
 -- guard. Input resumes still arrive to wake a dark display. This covers ours, a player's
--- `org.freedesktop.ScreenSaver` hold and `systemd-inhibit --what=idle`.
+-- `org.freedesktop.ScreenSaver` hold and `systemd-inhibit --what=idle`. A logind `sleep` block
+-- hold does not stop idle thresholds, so `modules/global/idle.lua` checks `idle.sleep_held` on
+-- each tick.
 --
 -- ponytail: the threshold reports idle one second after the last input, which `idle_since` subtracts
 -- back out; `ext-idle-notifier-v1` has no "how long idle" call to do better.
@@ -100,6 +102,7 @@ function idle.read(stored)
     local out = {
         enabled = stored.enabled == true,
         privacy_auto_inhibit = stored.privacy_auto_inhibit ~= false,
+        sleep_holds_keep_awake = stored.sleep_holds_keep_awake ~= false,
         order = resolve_order(stored.order),
     }
     for name, fallback in pairs(DEFAULTS) do
@@ -200,9 +203,9 @@ local PRIVACY_REASONS = { { "camera_users", "camera" }, { "microphone_users", "m
 --- Reasons *this config* would take a logind hold for. Pure and payload-based, so
 --- `modules/global/idle.lua` can pass `on_change`'s value rather than read a stale `computed`.
 ---
---- Foreign holders are absent on purpose: holding because someone else holds is a second block for
---- one reason that nothing releases. [`idle.reasons`] adds them back. Playback is not read here. A
---- player that wants the screen up says so itself, and the engine honours it.
+--- Foreign holders (idle or sleep) are absent on purpose: holding because someone else holds is a
+--- second block for one reason that nothing releases. [`idle.reasons`] adds them back. Playback is
+--- not read here. A player that wants the screen up says so itself, and the engine honours it.
 --- @param privacy table? `mantle.privacy`'s payload
 --- @param settings table the result of [`idle.read`]
 --- @param manual boolean
@@ -230,15 +233,41 @@ idle.stale = mantle.idle:map(function(foreign)
     return foreign ~= nil and foreign.compositor_hold_stale == true
 end, false)
 
+--- Whether a foreign logind `sleep` block hold is keeping the session awake under `settings`.
+--- @param settings table the result of [`idle.read`]
+--- @param foreign IdleState? `mantle.idle`'s payload
+--- @return boolean
+function idle.sleep_held(settings, foreign)
+    return settings.sleep_holds_keep_awake and foreign ~= nil and foreign.sleep_inhibited == true
+end
+
+--- Display label for one foreign inhibitor. `who` is empty through xdg-desktop-portal, so `why`
+--- ("Playing video") is the only label.
+--- @param inhibitor IdleInhibitor
+--- @return string
+local function inhibitor_label(inhibitor)
+    return inhibitor.who ~= "" and inhibitor.who
+        or inhibitor.why ~= "" and inhibitor.why
+        or "another application"
+end
+
 --- Everything currently named as holding the session awake, ours and foreign.
 idle.reasons = computed({ mantle.privacy, idle.settings, idle.manual, mantle.idle },
     function(privacy, settings, manual, foreign)
         local reasons = own_reasons(privacy, settings, manual)
-        for _, inhibitor in ipairs((foreign and foreign.inhibitors) or {}) do
-            -- `who` is empty through xdg-desktop-portal, so `why` ("Playing video") is the only label.
-            reasons[#reasons + 1] = inhibitor.who ~= "" and inhibitor.who
-                or inhibitor.why ~= "" and inhibitor.why
-                or "another application"
+        local seen = {}
+        local function add_foreign(list)
+            for _, inhibitor in ipairs(list or {}) do
+                local label = inhibitor_label(inhibitor)
+                if not seen[label] then
+                    seen[label] = true
+                    reasons[#reasons + 1] = label
+                end
+            end
+        end
+        add_foreign(foreign and foreign.inhibitors)
+        if settings.sleep_holds_keep_awake then
+            add_foreign(foreign and foreign.sleep_inhibitors)
         end
         return reasons
     end, {})
@@ -265,10 +294,12 @@ function idle.held_text(reasons, inhibited, stale)
     return inhibited and "Held awake by something that did not name itself" or "Nothing is holding this awake"
 end
 
---- Anything holding the session awake, unnamed holders included: `inhibited` is the authoritative
---- `BlockInhibited` gate, so an unreadable `who` still stops the countdown.
-idle.inhibited = computed({ idle.reasons, mantle.idle }, function(reasons, foreign)
-    return #reasons > 0 or (foreign ~= nil and foreign.inhibited == true)
+--- Anything holding the session awake, unnamed holders included: `inhibited` and `sleep_inhibited`
+--- are the authoritative `BlockInhibited` gates, so an unreadable `who` still stops the countdown.
+idle.inhibited = computed({ idle.reasons, idle.settings, mantle.idle }, function(reasons, settings, foreign)
+    return #reasons > 0
+        or (foreign ~= nil and foreign.inhibited == true)
+        or idle.sleep_held(settings, foreign)
 end, false)
 
 --- Make the logind hold match the reasons. One writer, called by everything that can change the

@@ -1,8 +1,10 @@
 -- Three idle stages driven by one threshold and the `mantle.clock` tick. Timeouts are editable
 -- numbers in `lib/idle.lua`.
 --
--- No inhibitor check here: the Supervisor resumes announced idle thresholds when a hold begins
--- and suppresses new idle callbacks until release, so `idle.since` stops the stage clock.
+-- Idle holds need no check here: the Supervisor resumes announced idle thresholds when one begins
+-- and suppresses new idle callbacks until release, so `idle.since` stops the stage clock. Logind
+-- `sleep` block holds do not stop idle thresholds, so the tick clears and skips stages while
+-- `idle.sleep_held` is true.
 local idle = require("lib.idle")
 local store = require("lib.store")
 local compositor = require("lib.compositor")
@@ -59,10 +61,10 @@ mantle.clock:on_change(function(system)
         return
     end
     local settings = idle.read(store.idle:get())
-    if not settings.enabled then
-        -- Clear on the way out: disabling automation mid-countdown must not leave a stamp that
-        -- makes re-enabling resume from where it stopped rather than from now.
-        if next(idle.armed_at:get()) ~= nil then
+    if not settings.enabled or idle.sleep_held(settings, mantle.idle:get()) then
+        -- Clear on the way out: disabling automation or a sleep hold mid-countdown must not leave
+        -- a stamp that makes resuming pick up from where it stopped rather than from now.
+        if next(idle.armed_at:get()) ~= nil or next(idle.fired_at:get()) ~= nil then
             idle.armed_at:set({})
             idle.fired_at:set({})
         end
