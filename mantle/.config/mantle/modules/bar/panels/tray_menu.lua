@@ -12,7 +12,7 @@ local ui_state = require("lib.ui_state")
 local KIND = "tray_menu"
 
 -- Every tray item shares one card and one `panel_host` section, so its id travels beside
--- `panel_kind`. `expanded` is a set of open submenu ids, so descendants stay open when an ancestor
+-- `panel_kind`. `expanded` is a set of open submenu paths, so descendants stay open when an ancestor
 -- collapses.
 local item_id = state("tray_menu_item", "")
 local expanded = state("tray_menu_expanded", {})
@@ -22,23 +22,30 @@ local function menu_of(tray, id)
     return item and item.menu
 end
 
--- Depth-first, so `list` gets one row shape that carries its indent.
-local function flatten(entries, depth, open, out)
+-- Depth-first, so `list` gets one row shape that carries its indent and a collision-free tree path.
+-- Duplicate sibling ids (such as `id = 0` separators) get an occurrence suffix; unique ids stay stable.
+local function flatten(entries, depth, parent_path, open, out)
     local has_icons = false
     for _, entry in ipairs(entries or {}) do
         has_icons = has_icons or (entry.icon_name ~= nil and entry.icon_name ~= "")
     end
+    local seen = {}
     for _, entry in ipairs(entries or {}) do
-        out[#out + 1] = { entry = entry, depth = depth, has_icons = has_icons }
-        if #(entry.children or {}) > 0 and open[tostring(entry.id)] then
-            flatten(entry.children, depth + 1, open, out)
+        local id = tostring(entry.id)
+        local count = (seen[id] or 0) + 1
+        seen[id] = count
+        local base = parent_path .. "/" .. id
+        local path = count == 1 and base or (base .. "#" .. tostring(count))
+        out[#out + 1] = { entry = entry, depth = depth, path = path, has_icons = has_icons }
+        if #(entry.children or {}) > 0 and open[path] then
+            flatten(entry.children, depth + 1, path, open, out)
         end
     end
 end
 
 local rows = computed({ mantle.tray, item_id, expanded }, function(tray, id, open)
     local out = {}
-    flatten(menu_of(tray, id), 0, open, out)
+    flatten(menu_of(tray, id), 0, "", open, out)
     return out
 end, {})
 
@@ -61,12 +68,11 @@ local function strip_mnemonics(label)
     return ((label or ""):gsub("__", "\0"):gsub("_", ""):gsub("%z", "_"))
 end
 
-local function activate(entry)
+local function activate(entry, path)
     if #(entry.children or {}) > 0 then
         local open = expanded:get()
-        local key = tostring(entry.id)
-        local opening = not open[key]
-        expanded:set(util.with(open, key, opening or nil))
+        local opening = not open[path]
+        expanded:set(util.with(open, path, opening or nil))
         if opening then
             mantle.tray:menu_will_show(item_id:get(), entry.id)
         end
@@ -95,7 +101,7 @@ local function row_for(row_entry)
             } },
         }
     end
-    local hovered = hover("tray-menu-" .. tostring(entry.id))
+    local hovered = hover("tray-menu-" .. row_entry.path)
     local children = {}
     if row_entry.has_icons then
         children[#children + 1] = rect {
@@ -127,7 +133,7 @@ local function row_for(row_entry)
         opacity = entry.enabled and 1 or theme.opacity.disabled,
         on_click = function(_, mouse_button)
             if mouse_button == "left" then
-                activate(entry)
+                activate(entry, row_entry.path)
             end
         end,
         spacing = theme.spacing.sm,
@@ -150,10 +156,10 @@ local body = item_id:map(function(id)
         animate = { scroll = theme.scroll_ease },
         items = rows,
         each = row_for,
-        -- Depth is part of the key: the same entry drawn at two levels is two rows, and reconciling
-        -- them by id alone would reuse one node for both.
+        -- Full tree path (with sibling occurrence only on duplicates) keeps row identity stable
+        -- without colliding across repeated ids or nesting levels.
         key = function(row_entry)
-            return tostring(row_entry.entry.id) .. ":" .. tostring(row_entry.depth)
+            return row_entry.path
         end,
     } }
 end)

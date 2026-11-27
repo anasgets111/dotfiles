@@ -1,7 +1,5 @@
 -- Desktop entries ranked for a query, field by field: joining fields would let a query borrow
 -- letters from a long comment and return unrelated apps.
-local util = require("lib.util")
-
 local M = {}
 
 local function field_score(text, needle, weight)
@@ -57,8 +55,7 @@ end
 -- Every match, best first; an empty query matches everything. Usage breaks score ties, but never
 -- outranks a better field match. `best` lets a bare currency code yield to a strong app match.
 ---@return { apps: AppSummary[], best: integer }
-function M.rank(index, text, usage)
-    local needle = util.trim(text):lower()
+function M.rank(index, needle, usage)
     usage = usage or {}
     -- ponytail: recency can lag while the launcher sits idle. Feed an hourly clock if it matters.
     local now = os.time()

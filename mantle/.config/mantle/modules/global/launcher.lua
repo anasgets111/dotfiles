@@ -106,10 +106,23 @@ local pill_motion = web:map(function(on)
     return { width = window, opacity = window, scale = window }
 end)
 
+local EMPTY_MATCHES = { apps = {}, best = 0 }
 local trimmed = query:map(util.trim)
+-- Gate ranking on mode and lowercased trimmed query: calc and web never show apps, and trailing
+-- spaces or case changes leave the ranked list intact.
+local app_needle = computed({ mode, trimmed }, function(current, text)
+    if current == "calc" or current == "web" then
+        return false
+    end
+    return text:lower()
+end, "")
 local app_index = mantle.applications:map(app_provider.index, {})
-local matches = computed({ app_index, query, store.app_usage }, app_provider.rank,
-    { apps = {}, best = 0 })
+local matches = computed({ app_index, app_needle, store.app_usage }, function(index, text, usage)
+    if text == false then
+        return EMPTY_MATCHES
+    end
+    return app_provider.rank(index, text, usage)
+end, EMPTY_MATCHES)
 local results = computed({ matches, mode, trimmed }, function(found, current, text)
     if current == "apps" or (current == "search" and text == "") then
         return found.apps

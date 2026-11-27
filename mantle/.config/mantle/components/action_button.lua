@@ -42,7 +42,14 @@ return function(label, on_activate, slot, opts)
     end
     -- A Nerd Font glyph in the same slot, a `text` node, so it takes the button's ink.
     if opts.glyph then
-        children[#children + 1] = glyph(opts.glyph, foreground, theme.icon.sm, { align_v = "center" })
+        local glyph_visible
+        if opts.spinning ~= nil then
+            glyph_visible = util.lift(opts.spinning, function(on) return not on end)
+        end
+        children[#children + 1] = glyph(opts.glyph, foreground, theme.icon.sm, {
+            align_v = "center",
+            visible = glyph_visible,
+        })
     end
     if opts.spinning then
         children[#children + 1] = spinner(opts.spinning, theme.icon.sm, foreground)
@@ -79,7 +86,9 @@ return function(label, on_activate, slot, opts)
         },
         animate = { background = theme.animation_ms },
         on_click = function(_, mouse_button)
-            if mouse_button == "left" and on_activate and not (opts.disabled and opts.disabled:get()) then
+            local spinning = opts.spinning and
+                (type(opts.spinning) == "userdata" and opts.spinning:get() or opts.spinning == true)
+            if mouse_button == "left" and on_activate and not spinning and not (opts.disabled and opts.disabled:get()) then
                 on_activate()
             end
         end,

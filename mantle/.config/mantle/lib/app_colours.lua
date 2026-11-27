@@ -366,8 +366,21 @@ function sync()
     end)
 end
 
-for _, signal in ipairs({ store.wallpapers, store.colour_source, store.colour_style, store.colour_contrast, store.colour_scheme,
-    store.colour_accents, store.colour_preset_accents, mantle.screens, mantle.folders, mantle.workspaces }) do
+local storage_ready = mantle.storage:map(function()
+    return true
+end, false)
+local compositor_name = mantle.workspaces:map(function(workspaces)
+    return workspaces and workspaces.compositor or nil
+end)
+local wallpaper_path = computed({ mantle.folders, mantle.screens, store.wallpapers },
+    function(files, screens, wallpapers)
+        local first = screens and screens[1]
+        return first and wallpaper.path_in(wallpapers, first.name, files) or ""
+    end, "")
+
+for _, signal in ipairs({ storage_ready, store.colour_source, store.colour_style, store.colour_contrast,
+    store.colour_scheme, store.colour_accents, store.colour_preset_accents, mantle.screens, wallpaper_path,
+    compositor_name }) do
     signal:on_change(sync)
 end
 sync()

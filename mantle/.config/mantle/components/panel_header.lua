@@ -14,7 +14,8 @@ local panel_action_icon = require("components.panel_action_icon")
 ---@field active? boolean|Bound Accent while true, dim while false. Default true. Ignored when `accent` is given.
 ---@field accent? Color|Bound The plate and glyph colour outright, for a subject whose state is not on/off. A live capture is red and a ready one accent, and neither is "off".
 ---@field trailing? Node[] Controls at the far edge, in order.
----@field on_close? fun() Adds a ghost close icon after `trailing`, the same weight as the other verbs there.
+---@field on_close? fun() Adds a ghost close icon after `trailing`, the same weight as the other verbs there. Requires `close_slot`.
+---@field close_slot? string Unique hover slot for the close button; required with `on_close`.
 ---@field title_size? integer The title's font size. Default `theme.font.lg`, a bar panel's masthead. A modal's is `theme.font.xl`.
 ---@field subtitle_size? integer The state line's font size. Default `theme.font.xs`, which suits a 16px title; a modal's `xl` title takes `sm`.
 
@@ -58,7 +59,8 @@ return function(opts)
         children[#children + 1] = control
     end
     if opts.on_close then
-        children[#children + 1] = panel_action_icon(icons.close, opts.on_close, { slot = "panel-header-close" })
+        local close_slot = assert(opts.close_slot, "panel_header on_close requires close_slot")
+        children[#children + 1] = panel_action_icon(icons.close, opts.on_close, { slot = close_slot })
     end
 
     return row {

@@ -49,13 +49,17 @@ local function is_busy(updates, current)
 end
 local busy = computed({ mantle.updates, run }, is_busy, true)
 
--- Pacman's output unless the run was tools only, then the tools'. yay colours even without a tty.
-local log_lines = computed({ mantle.updates, run, tool_log }, function(updates, current, lines)
+local pacman_log = mantle.updates:map(function(updates)
     local own = {}
-    for index, line in ipairs(current.kind ~= "tools" and updates.install_log or {}) do
+    for index, line in ipairs(updates.install_log or {}) do
         own[index] = model.strip_ansi(line)
     end
-    return util.concat(own, lines)
+    return own
+end, {})
+
+-- Pacman's output unless the run was tools only, then the tools'. yay colours even without a tty.
+local log_lines = computed({ pacman_log, run, tool_log }, function(own, current, lines)
+    return current.kind ~= "tools" and util.concat(own, lines) or lines
 end, {})
 
 -- Ticked (absent counts as ticked) and on `PATH`; with `only`, the tools it names, ticked or not.
@@ -98,20 +102,38 @@ local function toast(urgency, title, body, keys)
     process.detach("notify-send", util.concat(args, { title, body }))
 end
 
-local function append_log(line)
-    local lines = util.concat(tool_log:get(), { model.strip_ansi(line) })
-    if #lines > LOG_LINES then
-        table.remove(lines, 1)
+local tool_buf = util.concat(tool_log:get())
+local tool_flush_timer
+
+local function flush_tool_log()
+    if not tool_flush_timer then
+        return
     end
-    tool_log:set(lines)
+    tool_flush_timer:cancel()
+    tool_flush_timer = nil
+    tool_log:set(util.concat(tool_buf))
+end
+
+local function append_log(line)
+    tool_buf[#tool_buf + 1] = model.strip_ansi(line)
+    if #tool_buf > LOG_LINES then
+        table.remove(tool_buf, 1)
+    end
+    if not tool_flush_timer then
+        tool_flush_timer = timer(100, flush_tool_log)
+    end
 end
 
 local function collect(command, args, done)
-    local found = {}
-    process.run(command, args, function(line, stream)
-        if stream == "stdout" then found[#found + 1] = line end
-    end, function(code)
-        if code ~= nil then done(found) end
+    process.capture(command, args, function(body, code)
+        if code == nil then
+            return
+        end
+        local found = {}
+        for line in body:gmatch("[^\n]+") do
+            found[#found + 1] = line
+        end
+        done(found)
     end)
 end
 
@@ -169,9 +191,11 @@ local function start_tool(current)
     local name = current.plan[current.tool]
     local tool = util.find(dev_tools, function(entry) return entry.name == name end)
     append_log("▶ " .. name)
+    flush_tool_log()
     run_commands(tool and tool.run or {}, 1, function(code, command)
-        local reason = code and code ~= 0 and model.tool_reason(code, command, tool_log:get()) or nil
+        local reason = code and code ~= 0 and model.tool_reason(code, command, tool_buf) or nil
         append_log((code == 0 and "[ OK ] " or "[FAIL] ") .. name)
+        flush_tool_log()
         advance(model.tool_exit(run:get(), current.started_at, current.tool, code, reason, os.time()))
     end)
 end
@@ -202,6 +226,11 @@ local function begin(kind, names)
     if updates == nil or is_busy(updates, run:get()) or (kind == "tools" and #names == 0) then
         return
     end
+    if tool_flush_timer then
+        tool_flush_timer:cancel()
+        tool_flush_timer = nil
+    end
+    tool_buf = {}
     tool_log:set({})
     dismiss_toasts()
     advance(model.start(kind, names, os.time(), updates))
@@ -278,10 +307,17 @@ local function announce(updates)
         names[index] = package.name
     end
     table.sort(names)
-    local announced = "\n" .. store.updates_notified:get() .. "\n"
+    local seen = {}
+    for name in store.updates_notified:get():gmatch("[^\n]+") do
+        seen[name] = true
+    end
     store:set("updates_notified", table.concat(names, "\n"))
-    -- Anchored on newlines: a bare `find` counts a new `python` as announced beside `python-pip`.
-    local fresh = #util.filter(names, function(name) return not announced:find("\n" .. name .. "\n", 1, true) end)
+    local fresh = 0
+    for _, name in ipairs(names) do
+        if not seen[name] then
+            fresh = fresh + 1
+        end
+    end
     if #names == 0 then
         dismiss_toasts("Updates available")
     elseif fresh > 0 then

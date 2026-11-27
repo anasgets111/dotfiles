@@ -20,7 +20,11 @@ local function shown(audio)
     return util.filter((audio and audio.apps) or {}, function(app) return not (app.binary or ""):match("^sd_") end)
 end
 
-local mixer_rows = computed({ mantle.audio, rows.open_picker }, function(audio, open_key)
+local app_picker = rows.open_picker:map(function(key)
+    return key:match("^app%-") and key or ""
+end)
+
+local mixer_rows = computed({ mantle.audio, app_picker }, function(audio, open_key)
     if not audio or not audio.apps then
         return {}
     end
@@ -30,10 +34,14 @@ local mixer_rows = computed({ mantle.audio, rows.open_picker }, function(audio, 
         local default = audio_lib.active_device(devices)
         local target = util.find(devices, function(device) return device.id == app.target end)
         local open = open_key == "app-" .. app.id
+        -- Live volume and mute stay off the row item so dragging a slider never rebuilds the list.
         out[#out + 1] = {
-            kind = "stream",
-            app = app,
-            open = open,
+            id = app.id,
+            binary = app.binary,
+            process_name = app.process_name,
+            name = app.name,
+            icon = app.icon,
+            recording = app.recording,
             -- Where it plays: its linked device, else the default it will reach.
             device = audio_lib.device_name(target or default) or "No device",
             -- Default counts as a choice, so any device makes two.
@@ -77,28 +85,43 @@ local function mixer_row(item)
             rows.open_picker:set("")
         end)
     end
-    local app = item.app
-    local applications = mantle.applications:get()
-    local entry = util.app_entry(applications, app.binary)
-        or util.app_entry(applications, app.process_name)
-        or util.app_entry(applications, app.name)
-    local icon_name = entry and entry.icon or app.icon
+    local app_id = item.id
+    local fallback_name = item.name or item.process_name or "Unknown"
+    local app_meta = mantle.applications:map(function(applications)
+        local entry = util.app_entry(applications, item.binary)
+            or util.app_entry(applications, item.process_name)
+            or util.app_entry(applications, item.name)
+        return {
+            icon = (entry and entry.icon) or item.icon or "",
+            name = (entry and entry.name) or fallback_name,
+        }
+    end, { icon = item.icon or "", name = fallback_name })
+    local icon_name = app_meta:map(function(meta) return meta.icon end)
+    local fallback_glyph = rows.glyph(item.recording and icons.mic or icons.music_note)
     return rows.level_row {
-        key = "app_" .. tostring(app.id),
-        leading = icon_name and icon { name = icon_name, size = rows.GRID.icon, align_v = "center" }
-            or rows.glyph(app.recording and icons.mic or icons.music_note),
-        title = entry and entry.name or app.name or app.process_name or "Unknown",
-        picker = { key = "app-" .. app.id, label = item.device, choosable = item.choosable },
-        level = app,
-        read = function(audio)
-            local stream = util.find(audio.apps, function(stream) return stream.id == app.id end)
-            return stream and stream.volume
+        key = "app_" .. tostring(app_id),
+        leading = rect {
+            width = rows.GRID.icon,
+            height = rows.GRID.icon,
+            align_v = "center",
+            children = icon_name:map(function(name)
+                return {
+                    name ~= "" and icon { name = name, size = rows.GRID.icon, align_v = "center" } or fallback_glyph,
+                }
+            end),
+        },
+        title = app_meta:map(function(meta) return meta.name end),
+        picker = { key = "app-" .. app_id, label = item.device, choosable = item.choosable },
+        find = function(audio)
+            return util.find(audio and audio.apps, function(stream) return stream.id == app_id end)
         end,
-        set_volume = function(value) mantle.audio:set_app_volume(app.id, value) end,
-        set_muted = function(muted) mantle.audio:set_app_muted(app.id, muted) end,
-        is_input = app.recording,
-        badge = glyph(icons.mic, theme.DIM, theme.icon.sm,
-            { align_v = "center", visible = app.recording and icon_name ~= nil }),
+        set_volume = function(value) mantle.audio:set_app_volume(app_id, value) end,
+        set_muted = function(muted) mantle.audio:set_app_muted(app_id, muted) end,
+        is_input = item.recording,
+        badge = item.recording and glyph(icons.mic, theme.DIM, theme.icon.sm, {
+            align_v = "center",
+            visible = icon_name:map(function(name) return name ~= "" end),
+        }) or nil,
     }
 end
 

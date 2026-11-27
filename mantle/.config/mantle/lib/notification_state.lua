@@ -58,9 +58,10 @@ end
 
 -- Tables keep dynamic notification IDs from growing the signal registry.
 M.expanded_groups = disclosure.state("notification_expanded_groups", {})
--- Keep members alive through collapse, even when a list rebuilds or a toggle reverses mid-tween.
-M.groups_animating = pulse(M.expanded_groups, theme.animation_ms + 32)
+-- Per-group collapse hold, keyed by group key so toggling one group never wakes closed siblings.
+M.group_animating = disclosure.state("notification_group_animating", {})
 M.expanded_messages = disclosure.state("notification_expanded_messages", {})
+local group_timers = {}
 
 -- One native field buffer; the ID keeps Send on A from sending B's draft.
 local reply_draft_id = state("notification_reply_draft_id", 0)
@@ -101,6 +102,7 @@ mantle.notifications:on_change(function(inbox)
     prune(M.expanded_messages, ids)
     prune(M.popup_seen, keys)
     prune(M.expanded_groups, groups)
+    prune(M.group_animating, groups)
 end)
 
 function M.set_reply_draft(id, text)
@@ -131,6 +133,16 @@ function M.send_reply(id)
 end
 
 function M.toggle_group(key)
+    if group_timers[key] then
+        group_timers[key]:cancel()
+    end
+    M.group_animating:set(util.with(M.group_animating:get(), key, true))
+    group_timers[key] = timer(theme.animation_ms + 32, function()
+        group_timers[key] = nil
+        if M.group_animating:get()[key] then
+            M.group_animating:set(util.with(M.group_animating:get(), key, nil))
+        end
+    end)
     toggle_key(M.expanded_groups, key)
 end
 

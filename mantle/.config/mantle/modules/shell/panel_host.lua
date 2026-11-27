@@ -69,15 +69,15 @@ local CORNER = math.min(theme.radius.md * 3, theme.bar_height)
 -- translation. The hand-written clamp matters near the clock and tray, where a centred card would
 -- otherwise run off the edge. `screens[1]` guesses the head, and follows
 -- the signal so a resolution change moves the clamp; an empty list clamps only at zero.
-local card_x = computed({ ui_state.popup_anchor, mantle.screens, card_width }, function(anchor, screens, width)
+local card_x_margin = computed({ ui_state.popup_anchor, mantle.screens, card_width }, function(anchor, screens, width)
     local x = ((anchor and anchor.x) or 0) + ((anchor and anchor.width) or 0) / 2 - width / 2
     local screen = screens and screens[1]
     if screen and screen.width then
         x = math.min(x, screen.width - width - theme.spacing.sm - CORNER)
         x = math.max(x, theme.spacing.sm + CORNER)
     end
-    return math.floor(math.max(0, x))
-end, 0)
+    return { left = math.floor(math.max(0, x)) - CORNER }
+end, { left = -CORNER })
 
 -- The card drops from behind the bar and retracts the same way, `linger` keeping it for the exit.
 -- Travel is the shown section's measured height plus chrome, so a switch while closed retracts to
@@ -132,6 +132,45 @@ local shown = util.linger(ui_state.panel_open, theme.animation_ms)
 local card_animate = computed({ hidden_top, shown }, function(hidden, visible)
     return visible and { margin = { duration = theme.animation_ms, easing = "out_quad", from = { top = hidden } } } or {}
 end)
+
+-- `close_panel`, not a local handler: an outside click and a second indicator click are the same edge.
+local panel_catcher = rect {
+    width = "fill",
+    height = "fill",
+    cursor = "default",
+    -- Not lingering: clicks reach windows while the card retracts.
+    visible = ui_state.panel_open,
+    on_click = ui_state.close_panel,
+}
+
+local panel_body = row {
+    margin = card_margin,
+    animate = card_animate,
+    children = {
+        row {
+            visible = shown,
+            children = {
+                inverted_corner(CORNER, true, { top = theme.radius.md }),
+                panel_card(shown_section, {
+                    width = card_width,
+                    -- Content-sized, never `card_height`: a set height squeezes the
+                    -- scrolling feed, whose geometry then feeds back the cut height.
+                    animate = {
+                        width = { duration = theme.animation_ms, easing = "out_cubic" },
+                        height = { duration = theme.animation_ms, easing = "out_cubic" },
+                    },
+                    -- Cuts the content while `height` eases, else the bottom rows paint past the glass.
+                    clip = "box",
+                    background = theme.GLASS_SURFACE,
+                    compositor_blur = true,
+                    padding = { top = CARD_PADDING + theme.radius.md, right = CARD_PADDING,
+                        bottom = CARD_PADDING, left = CARD_PADDING },
+                }),
+                inverted_corner(CORNER, false, { top = theme.radius.md }),
+            },
+        },
+    },
+}
 
 local host = panel {
     id = "bar",
@@ -189,55 +228,15 @@ local host = panel {
                 clip = "box",
                 children = ui_state.panel_instance:map(function(instance)
                     return {
-                        -- `close_panel`, not a local handler: an outside click and a second
-                        -- indicator click are the same edge, and it also answers pending passwords.
-                        rect {
-                            width = "fill",
-                            height = "fill",
-                            cursor = "default",
-                            -- Not lingering: clicks reach windows while the card retracts.
-                            visible = ui_state.panel_open,
-                            on_click = ui_state.close_panel,
-                        },
+                        panel_catcher,
                         -- The column's margin is the horizontal placement, the row's the vertical: a
                         -- tween carries a whole edge table, so one node holding both would slide the
                         -- card sideways from the last indicator.
                         column {
                             id = "panel-" .. tostring(instance),
-                            margin = card_x:map(function(x)
-                                return { left = x - CORNER }
-                            end),
+                            margin = card_x_margin,
                             animate = { margin = { duration = theme.animation_ms, easing = "out_cubic" } },
-                            children = {
-                                row {
-                                    margin = card_margin,
-                                    animate = card_animate,
-                                    children = {
-                                        row {
-                                            visible = shown,
-                                            children = {
-                                                inverted_corner(CORNER, true, { top = theme.radius.md }),
-                                                panel_card(shown_section, {
-                                                    width = card_width,
-                                                    -- Content-sized, never `card_height`: a set height squeezes the
-                                                    -- scrolling feed, whose geometry then feeds back the cut height.
-                                                    animate = {
-                                                        width = { duration = theme.animation_ms, easing = "out_cubic" },
-                                                        height = { duration = theme.animation_ms, easing = "out_cubic" },
-                                                    },
-                                                    -- Cuts the content while `height` eases, else the bottom rows paint past the glass.
-                                                    clip = "box",
-                                                    background = theme.GLASS_SURFACE,
-                                                    compositor_blur = true,
-                                                    padding = { top = CARD_PADDING + theme.radius.md, right = CARD_PADDING,
-                                                        bottom = CARD_PADDING, left = CARD_PADDING },
-                                                }),
-                                                inverted_corner(CORNER, false, { top = theme.radius.md }),
-                                            },
-                                        },
-                                    },
-                                },
-                            },
+                            children = { panel_body },
                         },
                     }
                 end),

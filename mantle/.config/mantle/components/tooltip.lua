@@ -21,7 +21,7 @@ local function children_for(opts)
         if opts[name] ~= nil then
             children[#children + 1] = text_line(opts[name], theme.DIM, theme.font.xs,
                 util.lift(opts[name], function(line)
-                    return line ~= ""
+                    return line ~= nil and line ~= ""
                 end))
         end
     end

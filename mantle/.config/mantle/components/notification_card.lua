@@ -52,19 +52,20 @@ local function slide_in(delay)
 end
 
 local function expander(is_open, on_activate, slot, visible)
-    return panel_action_icon(is_open and icons.chevron_up or icons.chevron_down, on_activate,
+    return panel_action_icon(util.choose(is_open, icons.chevron_up, icons.chevron_down), on_activate,
         { slot = slot, visible = visible })
 end
 
 -- An attached picture on a rounded tile. `image_path` is always a file, never a theme name.
 local function picture(path)
-    return rect {
+    return image {
+        source = path,
+        fit = "cover",
+        async = true,
+        radius = theme.radius.sm,
         width = theme.notification_image,
         height = theme.notification_image,
-        radius = theme.radius.sm,
-        clip = "rounded",
         align_v = "center",
-        children = { image { source = path, fit = "cover", width = theme.notification_image, height = theme.notification_image } },
     }
 end
 
@@ -73,10 +74,15 @@ end
 -- the per-message dismiss slot so expanding it does not move the title or timestamp.
 local function message(notification, ui, opts)
     local id = notification.id
-    local expanded = ui.expanded_messages:get()[tostring(id)] or false
+    local id_key = tostring(id)
+    local expanded = ui.expanded_messages:map(function(messages) return messages[id_key] == true end)
+    local max_lines = util.choose(expanded, 0, 2)
     local body, images = notifications.notification_body(notification.body, theme.ACCENT)
     local summary = notification.summary or ""
-    local clipped = elided("notification-text-" .. opts.scope .. "-" .. tostring(id))
+    local clipped = elided("notification-text-" .. opts.scope .. "-" .. id_key)
+    local expander_visible = computed({ expanded, clipped }, function(is_open, is_clipped)
+        return is_open or is_clipped
+    end)
 
     local heading = {}
     -- The summary is the card's line; the application name above it is only an eyebrow.
@@ -85,7 +91,7 @@ local function message(notification, ui, opts)
         align_v = "center",
         wrap = "word",
         -- `0` means "no limit", so expansion needs no second tree.
-        max_lines = expanded and 0 or 2,
+        max_lines = max_lines,
         elided = clipped,
     })
     -- History says when it arrived. A popup says nothing until a held card is a minute old.
@@ -98,14 +104,18 @@ local function message(notification, ui, opts)
         align_v = "center",
         children = { expander(expanded, function()
             ui.toggle_message(id)
-        end, "notification-expand-" .. tostring(id), expanded or clipped) },
+        end, "notification-expand-" .. id_key, expander_visible) },
     }
-    if not opts.standalone then
-        heading[#heading + 1] = panel_action_icon(icons.close, function()
-            mantle.notifications:dismiss(id)
-        end, { slot = "notification-close-" .. tostring(id) })
-    elseif opts.grouped then
-        heading[#heading + 1] = rect { width = theme.control.sm, height = theme.control.sm, align_v = "center" }
+    if opts.dismiss_visible ~= nil then
+        -- Reserve the dismiss slot while collapsed so expanding does not shift the title or timestamp.
+        heading[#heading + 1] = rect {
+            width = theme.control.sm,
+            height = theme.control.sm,
+            align_v = "center",
+            children = { panel_action_icon(icons.close, function()
+                mantle.notifications:dismiss(id)
+            end, { slot = "notification-close-" .. id_key, visible = opts.dismiss_visible }) },
+        }
     end
 
     local lines = { row {
@@ -119,7 +129,7 @@ local function message(notification, ui, opts)
         lines[#lines + 1] = cell(body, theme.DIM, theme.font.sm, {
             width = "fill",
             wrap = "word",
-            max_lines = expanded and 0 or 2,
+            max_lines = max_lines,
             elided = clipped,
             -- Link clicks do not fire the message action. Expand to reach clipped links.
             on_link = function(href)
@@ -215,12 +225,17 @@ local function message(notification, ui, opts)
 
     -- Inner slides would double popup travel. Messages fade; history's lone message needs no entry.
     local hovered, ground
-    local animate = (opts.scope ~= "history" or not opts.standalone) and
+    local animate = (opts.scope ~= "history" or opts.grouped) and
         { opacity = { duration = theme.animation_ms, from = 0 } }
         or nil
-    if not opts.standalone then
-        hovered = hover("notification-message-" .. tostring(id))
-        ground = util.choose(hovered, theme.GLASS_HOVER, theme.CLEAR)
+    if opts.dismiss_visible ~= nil then
+        hovered = hover("notification-message-" .. id_key)
+        local row_hovered = type(opts.dismiss_visible) == "boolean" and hovered
+            or computed({ hovered, opts.dismiss_visible }, function(is_hovered, active)
+                return is_hovered and active
+            end)
+        ground = util.choose(row_hovered, theme.GLASS_HOVER, theme.CLEAR)
+        animate = animate or {}
         animate.background = theme.animation_ms
         animate.exit = FADE_EXIT
     end
@@ -257,8 +272,8 @@ return function(group, ui, opts)
     local scope = opts and opts.scope or "popup"
     local in_history = scope == "history"
     local items = group.items
-    local expanded = ui.expanded_groups:get()[group.key] or false
     local is_group = #items > 1
+    local open = is_group and ui.expanded_groups:map(function(groups) return groups[group.key] == true end) or nil
 
     local header = {
         -- Keep the artwork centred in its header slot.
@@ -282,7 +297,7 @@ return function(group, ui, opts)
     if is_group then
         local count = tostring(#items)
         header[#header + 1] = info_badge(count, nil, { diameter = math.max(theme.control.xs, #count * theme.font.xs) })
-        header[#header + 1] = expander(expanded, function()
+        header[#header + 1] = expander(open, function()
             ui.toggle_group(group.key)
         end, "notification-group-" .. group.key)
     end
@@ -303,36 +318,48 @@ return function(group, ui, opts)
     -- Collapsed groups show the newest and count the rest in the header. Unfolded, a popup shows the
     -- newest few and leaves the whole group to the panel, so a busy chat cannot fill the screen.
     local limit = math.min(#items, in_history and #items or POPUP_MEMBERS)
-    local members = {}
-    for index = 1, limit do
+    local function build_member(index, dismiss_visible)
         local notification = items[index]
         local age = in_history and notifications.absolute_time(notification.timestamp)
             or mantle.clock:map(function(system)
                 return system and system.time and notifications.age(system.time, notification.timestamp) or ""
             end, "")
-        members[#members + 1] = message(notification, ui, {
+        return message(notification, ui, {
             scope = scope,
-            standalone = not is_group or (index == 1 and not expanded),
-            grouped = is_group,
+            grouped = index > 1,
+            dismiss_visible = dismiss_visible,
             age = age,
             age_shown = not in_history and age:map(function(label) return label ~= "" end) or nil,
         })
     end
+    local first_member = build_member(1, is_group and open or nil)
     local stack
     if is_group then
-        local open = ui.expanded_groups:map(function(groups) return groups[group.key] == true end)
-        stack = reveal(members[1], column {
+        local moving = ui.group_animating:map(function(groups) return groups[group.key] == true end)
+        local tail_nodes
+        local function tail()
+            if not tail_nodes then
+                tail_nodes = {}
+                for index = 2, limit do
+                    tail_nodes[#tail_nodes + 1] = build_member(index, true)
+                end
+            end
+            return tail_nodes
+        end
+        stack = reveal(first_member, column {
             width = "fill",
             spacing = theme.spacing.sm * 2,
             padding = { top = theme.spacing.sm },
-            children = { table.unpack(members, 2) },
+            children = computed({ open, moving }, function(is_open, is_moving)
+                return (is_open or is_moving) and tail() or {}
+            end, {}),
         }, open, {
             slot = "notification-members-" .. scope .. "-" .. group.key,
             spacing = theme.spacing.sm,
-            moving = ui.groups_animating,
+            moving = moving,
         })
     else
-        stack = members[1]
+        stack = first_member
     end
     children[#children + 1] = stack
 

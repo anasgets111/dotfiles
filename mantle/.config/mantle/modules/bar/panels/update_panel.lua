@@ -33,6 +33,15 @@ local checking = mantle.updates:map(function(updates) return updates.checking en
 local reboot = mantle.updates:map(function(updates) return updates.reboot_required end, false)
 local has_pacnew = service.pacnew:map(function(files) return #files > 0 end)
 local has_log = log_lines:map(function(lines) return #lines > 0 end)
+local log_entries = log_lines:map(function(lines)
+    local out, seen = {}, {}
+    for index, line in ipairs(lines) do
+        local count = (seen[line] or 0) + 1
+        seen[line] = count
+        out[index] = { id = count == 1 and line or (line .. "#" .. tostring(count)), text = line }
+    end
+    return out
+end)
 local warning = look:map(function(current) return current.warning end)
 local tools_runnable = computed({ store.updates_dev_tools, service.tools_present }, service.runnable_names, {})
 
@@ -47,12 +56,15 @@ local function needs_reboot(name)
     return REBOOT[name] == true or name:find("^linux") ~= nil or name:find("^nvidia") ~= nil
 end
 
--- Every install log line re-pushes `mantle.updates`, and past 256 entries the engine cannot see the
--- list is unchanged, so the check's stamp and count key the sort: a scalar the engine compares.
+-- Every install log line re-pushes `mantle.updates`; key by the check's stamp and count so the
+-- scalar output suppresses downstream layout invalidation, and read the cached list from an upvalue
+-- so the second `:map` does not subscribe directly to `mantle.updates`.
+local latest_packages = {}
 local sorted_packages = mantle.updates:map(function(updates)
-    return string.format("%s:%d", updates.last_successful_check, #updates.packages)
+    latest_packages = updates.packages or {}
+    return string.format("%s:%d", updates.last_successful_check, #latest_packages)
 end, ""):map(function()
-    local list = util.concat((mantle.updates:get() or {}).packages)
+    local list = util.concat(latest_packages)
     table.sort(list, function(left, right) return (left.name or "") < (right.name or "") end)
     return list
 end)
@@ -140,10 +152,11 @@ local function output(height)
                     max_height = height == nil and theme.update_log_height or nil,
                     visible = has_log,
                     scroll = LOG_SCROLL,
-                    items = log_lines,
+                    items = log_entries,
+                    key = function(entry) return entry.id end,
                     spacing = theme.spacing.xs,
-                    each = function(line)
-                        return cell(line, log_colour(line), theme.font.xs, {
+                    each = function(entry)
+                        return cell(entry.text, log_colour(entry.text), theme.font.xs, {
                             width = "fill", wrap = "word", max_lines = 3, font = theme.mono_font,
                         })
                     end,
@@ -212,16 +225,14 @@ local function pacnew_row()
         subtitle = "Pacman left new or saved copies beside your configs",
         visible = has_pacnew,
         expanded = pacnew_open,
-        details = column {
+        details = list {
             width = "fill",
             padding = INDENT,
-            children = service.pacnew:map(function(files)
-                local rows = {}
-                for index, path in ipairs(files) do
-                    rows[index] = panel_row { title = path:match("[^/]+$"), subtitle = path:match("^(.*)/") or "/" }
-                end
-                return rows
-            end),
+            items = service.pacnew,
+            key = function(path) return path end,
+            each = function(path)
+                return panel_row { title = path:match("[^/]+$"), subtitle = path:match("^(.*)/") or "/" }
+            end,
         },
     }
 end

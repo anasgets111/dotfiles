@@ -48,6 +48,7 @@ local header = panel_header {
     title_size = theme.font.xl,
     subtitle_size = theme.font.sm,
     active = running,
+    close_slot = "idle-settings-close",
     on_close = function()
         ui_state.close_modal(KIND)
     end,

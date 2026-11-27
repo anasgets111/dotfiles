@@ -77,22 +77,41 @@ local function codecs(card)
     return util.filter(card.profiles, function(profile) return profile.codec and profile.available end)
 end
 
--- The `mantle.audio` card for `mac`, or `nil` when PipeWire has no codec to offer for it.
-local function codec_card(audio, mac)
-    return util.find(audio.cards, function(card) return card.mac == mac and #codecs(card) > 0 end)
-end
-
-local function active_codec(card)
-    local option = util.find(card and card.profiles, function(option) return option.index == card.active end)
-    return option and option.codec
-end
+-- Project only Bluetooth cards with available codecs so unrelated PipeWire volume/stream pushes
+-- stay under the 256-entry equality ceiling and never rebuild Bluetooth rows.
+local bt_cards = mantle.audio:map(function(audio)
+    local out = {}
+    for _, card in ipairs((audio and audio.cards) or {}) do
+        if card.mac ~= nil then
+            local available = codecs(card)
+            if #available > 0 then
+                local options = {}
+                for index, option in ipairs(available) do
+                    options[index] = {
+                        index = option.index,
+                        codec = option.codec,
+                        description = option.description,
+                    }
+                end
+                local active = util.find(card.profiles, function(profile) return profile.index == card.active end)
+                out[card.mac] = {
+                    device = card.device,
+                    active = card.active,
+                    active_codec = active and active.codec,
+                    options = options,
+                }
+            end
+        end
+    end
+    return out
+end, {})
 
 -- The MAC whose codec list is open, or `""`.
 local codec_for = disclosure.state("bluetooth_codec_for", "")
 
 -- Device groups share one list, empty while the radio is off. A row keeps its key
 -- across connect and disconnect, so it changes in place rather than leaving and arriving.
-local rows = computed({ mantle.bluetooth, mantle.audio, codec_for }, function(bluetooth, audio, open_for)
+local rows = computed({ mantle.bluetooth, bt_cards, codec_for }, function(bluetooth, cards, open_for)
     local out = {}
     if not enabled(bluetooth) then
         return out
@@ -104,7 +123,7 @@ local rows = computed({ mantle.bluetooth, mantle.audio, codec_for }, function(bl
         end
         out[#out + 1] = { kind = "header", label = status, key = "header-" .. status }
         for _, device in ipairs(devices) do
-            local card = status == "connected" and codec_card(audio, device.mac) or nil
+            local card = status == "connected" and cards[device.mac] or nil
             out[#out + 1] = {
                 kind = "device",
                 device = device,
@@ -114,7 +133,7 @@ local rows = computed({ mantle.bluetooth, mantle.audio, codec_for }, function(bl
                 key = "device-" .. tostring(device.mac)
             }
             if card and open_for == device.mac then
-                for _, option in ipairs(codecs(card)) do
+                for _, option in ipairs(card.options) do
                     out[#out + 1] = {
                         kind = "codec",
                         device = device,
@@ -190,7 +209,7 @@ local function device_row(item)
         trailing[#trailing + 1] = pair_button(device)
     end
     -- A blocked row offers nothing BlueZ would refuse.
-    local codec = active_codec(item.card)
+    local codec = item.card and item.card.active_codec
     local on_activate = nil
     if item.status == "paired" and not device.blocked then
         on_activate = function()

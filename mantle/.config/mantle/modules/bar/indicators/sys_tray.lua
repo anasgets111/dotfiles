@@ -72,23 +72,31 @@ local items = list {
     visible = has_items,
     items = visible_items,
     each = function(item)
-        local entry = util.app_entry(mantle.applications:get(), item.name or item.id)
-        local art = artwork(item) or (entry and entry.icon)
-        local face
-        if art then
-            -- Without `align_h`, artwork sits at the square's left edge and the first icon lands
-            -- under the pill's corner radius.
-            face = icon {
-                name = art,
+        local direct = artwork(item)
+        local lookup_key = not direct and (item.name or item.id) or nil
+        -- Bind fallback icon lookup reactively instead of calling `mantle.applications:get()`
+        -- in `each`, so LauncherEntry badge updates do not rebuild every tray icon.
+        local icon_name = direct or util.app_icon({ app_id = lookup_key })
+        local has_icon = not direct and icon_name:map(function(name) return name ~= "" end) or nil
+        -- Without `align_h`, artwork sits at the square's left edge and the first icon lands
+        -- under the pill's corner radius.
+        local faces = {
+            icon {
+                name = icon_name,
                 size = theme.icon.md,
                 align_h = "center",
                 align_v = "center",
                 foreground = theme.FG,
-            }
-        else
+                visible = has_icon,
+            },
+        }
+        if has_icon then
             -- Two 9px `DIM` letters beside 22px glyphs read as a rendering fault, so match the icon weight.
-            face = cell((item.name or item.id or "?"):sub(1, 2), theme.FG, theme.font.sm,
-                { align = "center", align_v = "center" })
+            faces[2] = cell((lookup_key or "?"):sub(1, 2), theme.FG, theme.font.sm, {
+                align = "center",
+                align_v = "center",
+                visible = has_icon:map(function(found) return not found end),
+            })
         end
         -- Right opens a menu, left activates, middle is secondary activation. `item_is_menu` makes
         -- a left click open the menu instead of becoming a no-op.
@@ -120,7 +128,7 @@ local items = list {
             on_wheel = function(_, notches)
                 mantle.tray:scroll(item.id, math.floor(notches), "vertical")
             end,
-            children = { face },
+            children = faces,
         }
     end,
     key = function(item)

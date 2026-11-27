@@ -305,8 +305,10 @@ local empty_states = {
 -- Enter calls `on_submit`, then `on_change("")` as the field clears. `current_path` still holds the
 -- old file until the store pushes, so that `on_change` rings the path just submitted.
 local submitted
+local search_focus = focus_target("wallpaper_search")
 local search = search_bar(textfield {
     placeholder = "Search wallpapers…",
+    focus_target = search_focus,
     on_change = function(text)
         query:set(text)
         reset_selection(submitted)
@@ -317,7 +319,9 @@ local search = search_bar(textfield {
         apply(submitted)
     end,
     on_cancel = function(cleared)
-        if not cleared then
+        if cleared then
+            search_focus:request()
+        else
             close()
         end
     end,

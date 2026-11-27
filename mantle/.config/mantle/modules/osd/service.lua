@@ -24,9 +24,10 @@ local PRIORITY = {
 }
 
 osd.entry = state("osd_entry", { kind = "", glyph = "", text = "" })
--- Every `show` writes a fresh table, which `pulse` counts as a change, so each card restarts the two
--- seconds. It starts false, so a card up at reload hides rather than lingering with no timer.
-osd.visible = pulse(osd.entry, 2000)
+-- A monotonic counter drives `pulse`, since `state:set` compares plain tables by value and would
+-- otherwise swallow repeated identical cards (such as "Charging paused").
+local osd_seq = state("osd_seq", 0)
+osd.visible = pulse(osd_seq, 2000)
 
 -- `entry` is `{ glyph, text, level?, color? }`; `level` in 0..100 selects the track layout.
 function osd.show(kind, entry)
@@ -36,6 +37,7 @@ function osd.show(kind, entry)
     end
     entry.kind = kind
     osd.entry:set(entry)
+    osd_seq:set(osd_seq:get() + 1)
 end
 
 -- An off state greys the tile, so "Caps lock off" and "Caps lock on" differ before the words.

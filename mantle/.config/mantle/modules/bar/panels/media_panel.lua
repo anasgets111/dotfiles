@@ -123,9 +123,13 @@ local function player_name(player)
     return first_nonempty(player.identity, player.desktop_entry, player.id:match("^[^.]+"))
 end
 
-local player_count = mantle.mpris:map(function(mpris)
-    return #mpris.players
-end, 0)
+local player_ids = mantle.mpris:map(function(mpris)
+    local ids = {}
+    for index, player in ipairs((mpris and mpris.players) or {}) do
+        ids[index] = player.id
+    end
+    return ids
+end, {})
 
 -- Steps to the next player in `players` order, wrapping.
 local function next_player()
@@ -154,14 +158,25 @@ end)
 local queue_open = disclosure.state("media_queue_open", false)
 local QUEUE_ROW_HEIGHT = theme.control.lg
 
+local current_track_id = selected:map(function(player)
+    return player and player.track_list.current_track or ""
+end)
+
 local tracks = selected:map(function(player)
     if not player then
         return {}
     end
-    local current = player.track_list.current_track
-    local out = {}
+    local out, seen = {}, {}
     for index, track in ipairs(player.track_list.tracks) do
-        out[index] = { id = track.id, title = track.title, artist = track.artist, current = track.id == current }
+        local id = track.id
+        local count = (seen[id] or 0) + 1
+        seen[id] = count
+        out[index] = {
+            id = id,
+            n = count > 1 and count or nil,
+            title = track.title,
+            artist = track.artist,
+        }
     end
     return out
 end)
@@ -195,18 +210,17 @@ local body = {
         end),
         icon = icons.media,
         active = has_player,
-        subtitle = computed({ selected, player_count }, function(player, count)
+        subtitle = computed({ selected, player_ids }, function(player, ids)
             if not player then
                 return "No player open"
             end
             local state = player.play_state:sub(1, 1):upper() .. player.play_state:sub(2)
+            local count = #ids
             if count < 2 then
                 return state
             end
-            local mpris = mantle.mpris:get()
-            local players = (mpris and mpris.players) or {}
-            for index, other in ipairs(players) do
-                if other.id == player.id then
+            for index, id in ipairs(ids) do
+                if id == player.id then
                     return string.format("%s · %d of %d players", state, index, count)
                 end
             end
@@ -215,8 +229,8 @@ local body = {
         trailing = {
             panel_action_icon(icons.player_switch, next_player, {
                 slot = "media-switch",
-                visible = player_count:map(function(count)
-                    return count > 1
+                visible = player_ids:map(function(ids)
+                    return #ids > 1
                 end),
             }),
             -- Swaps the bar's visualizer; the glyph names the one a click switches to.
@@ -464,18 +478,19 @@ local body = {
             spacing = theme.spacing.xs,
             items = tracks,
             each = function(track)
+                local track_id = track.id
                 return panel_row {
                     title = first_nonempty(track.title, "Unknown track"),
                     subtitle = track.artist ~= "" and track.artist or nil,
                     height = QUEUE_ROW_HEIGHT,
-                    selected = track.current,
+                    selected = current_track_id:map(function(id) return id == track_id end),
                     on_activate = with_player(function(player)
-                        mantle.mpris:track_list_go_to(player.id, track.id)
+                        mantle.mpris:track_list_go_to(player.id, track_id)
                     end),
                 }
             end,
             key = function(track)
-                return track.id
+                return track.n and (track.id .. "#" .. tostring(track.n)) or track.id
             end,
         },
     },

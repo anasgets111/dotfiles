@@ -170,10 +170,9 @@ end
 ---@class LevelRowOpts
 ---@field key string Unique per row; names the held value and the hover slots.
 ---@field leading Node The icon; `rows.glyph` makes one.
----@field title string
----@field picker? { key: string, label: string, choosable: boolean } A subtitle button for list `key`, which opens under the slider.
----@field level { muted: boolean, volume?: number } The stream or device as last pushed.
----@field read fun(audio: AudioState): number? The level off a fresh payload, for the slider.
+---@field title string|TextRun[]|Bound
+---@field picker? { key: string, label: string|Bound, choosable: boolean|Signal<boolean> } A subtitle button for list `key`, which opens under the slider.
+---@field find fun(audio: AudioState?): { muted?: boolean, volume?: number }? Looks up the stream or device off a fresh payload.
 ---@field set_volume fun(value: number)
 ---@field set_muted fun(muted: boolean)
 ---@field is_input? boolean Microphone mute glyphs.
@@ -183,11 +182,19 @@ end
 -- A stream or device: its row, then its track. Muted dims both.
 ---@param opts LevelRowOpts
 function rows.level_row(opts)
-    local level = opts.level
-    local tint = level.muted and theme.DIM or theme.FG
+    local find = opts.find
+    local level = mantle.audio:map(function(audio)
+        local entry = find(audio)
+        return { muted = entry ~= nil and entry.muted == true, volume = entry and entry.volume }
+    end, { muted = false })
+    local muted = level:map(function(current) return current.muted end)
+    local volume = level:map(function(current) return current.volume end)
+    local tint = util.choose(muted, theme.DIM, theme.FG)
     local held = state("audio_pending_" .. opts.key, -1)
     local max = opts.headroom and audio_lib.MAX_VOLUME or 100
-    local dimmed = (level.muted or level.volume == nil) and theme.opacity.muted or nil
+    local dimmed = level:map(function(current)
+        return (current.muted or current.volume == nil) and theme.opacity.muted or 1
+    end)
     local picker = opts.picker
     return column {
         width = "fill",
@@ -203,10 +210,18 @@ function rows.level_row(opts)
                     choosable = picker.choosable,
                 } } or nil,
                 opacity = dimmed,
-                trailing = rows.trailing({ opts.badge }, rows.percent_cell(held:map(function(value)
-                    return rows.percent(value >= 0 and value or level.volume)
-                end), tint), rows.mute_button(rows.mute_glyph(level.muted, opts.is_input), opts.is_input,
-                    level.volume and function() opts.set_muted(not level.muted) end,
+                trailing = rows.trailing({ opts.badge }, rows.percent_cell(computed({ held, volume }, function(value,
+                                                                                                               current)
+                    return rows.percent(value >= 0 and value or current)
+                end, "--"), tint), rows.mute_button(
+                    muted:map(function(is_muted) return rows.mute_glyph(is_muted, opts.is_input) end),
+                    opts.is_input,
+                    function()
+                        local entry = find(mantle.audio:get())
+                        if entry and entry.volume ~= nil then
+                            opts.set_muted(not entry.muted)
+                        end
+                    end,
                     { slot = "audio-level-mute-" .. opts.key, tint = tint })),
             },
             column {
@@ -215,17 +230,20 @@ function rows.level_row(opts)
                 margin = rows.TRACK_MARGIN,
                 children = { slider {
                     name = "audio_pending_" .. opts.key,
-                    accessible_name = opts.title .. " volume",
+                    accessible_name = util.lift(opts.title, function(title) return tostring(title) .. " volume" end),
                     pending = held,
                     signal = mantle.audio,
-                    read = opts.read,
+                    read = function(audio)
+                        local entry = find(audio)
+                        return entry and entry.volume
+                    end,
                     on_commit = opts.set_volume,
                     max = max,
                     steps = max / 5,
                     split_at = opts.headroom and 100 or nil,
                     marker = opts.headroom,
-                    headroom_color = level.muted and theme.INACTIVE or theme.RED,
-                    color = level.muted and theme.INACTIVE or theme.ACCENT,
+                    headroom_color = util.choose(muted, theme.INACTIVE, theme.RED),
+                    color = util.choose(muted, theme.INACTIVE, theme.ACCENT),
                 } },
             },
         },

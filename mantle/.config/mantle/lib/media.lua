@@ -38,6 +38,8 @@ mantle.mpris:on_change(function(mpris)
     was_playing = now
 end)
 
+local STREAM_FIELDS = { "binary", "process_name", "name", "icon" }
+
 -- A player's own process owns its streams. Name matching is the fallback: Chromium plays from a
 -- utility process, and a sandboxed app's streams report a pid from inside its sandbox.
 media.streams = computed({ media.selected, mantle.audio }, function(player, audio)
@@ -52,12 +54,18 @@ media.streams = computed({ media.selected, mantle.audio }, function(player, audi
     end
     local by_pid, by_name = {}, {}
     for _, app in ipairs(audio.apps) do
-        if not app.recording and app.pid == player.pid then
-            by_pid[#by_pid + 1] = app
-        elseif not app.recording and util.find({ "binary", "process_name", "name", "icon" }, function(field)
-                return app[field] and names[app[field]:lower()]
-            end) then
-            by_name[#by_name + 1] = app
+        if not app.recording then
+            if app.pid == player.pid then
+                by_pid[#by_pid + 1] = app
+            else
+                for _, field in ipairs(STREAM_FIELDS) do
+                    local value = app[field]
+                    if value and names[value:lower()] then
+                        by_name[#by_name + 1] = app
+                        break
+                    end
+                end
+            end
         end
     end
     local matched = #by_pid > 0 and by_pid or by_name

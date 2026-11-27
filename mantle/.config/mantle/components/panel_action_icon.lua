@@ -5,7 +5,7 @@ local icon_button = require("components.icon_button")
 
 ---@param glyph string|Bound A `text` glyph, or a signal of one for a control whose icon follows state.
 ---@param on_activate fun()?
----@param opts { slot: string, tint?: Color, visible?: boolean|Bound, size?: "sm"|"md", icon_size?: integer, disabled?: Signal, spinning?: Signal, active?: Signal }
+---@param opts { slot: string, tint?: Color|Bound, visible?: boolean|Bound, size?: "sm"|"md", icon_size?: integer, disabled?: Signal, spinning?: Signal, active?: Signal }
 return function(glyph, on_activate, opts)
     local tint = opts.tint or theme.FG
     -- `"md"` is the media panel's one transport control that is the row's subject.
@@ -16,9 +16,12 @@ return function(glyph, on_activate, opts)
     local disabled = opts.disabled
 
     local active = opts.active
-    local foreground = computed({ hovered, active or false }, function(is_hovered, is_active)
+    local foreground = computed({ hovered, active or false, tint }, function(is_hovered, is_active, color)
         return is_active and theme.ACCENT
-            or is_hovered and tint or theme.with_opacity(theme.FG, theme.opacity.muted)
+            or is_hovered and color or theme.with_opacity(theme.FG, theme.opacity.muted)
+    end)
+    local background_hover = computed({ active or false, tint }, function(is_active, color)
+        return is_active and theme.ACCENT_LIGHT or theme.with_opacity(color, theme.opacity.subtle)
     end)
 
     local opacity = disabled and util.choose(disabled, theme.opacity.disabled, 1) or nil
@@ -35,7 +38,7 @@ return function(glyph, on_activate, opts)
         radius = theme.radius.sm,
         border = false,
         background = util.choose(active, theme.ACCENT_SUBTLE, theme.CLEAR),
-        background_hover = util.choose(active, theme.ACCENT_LIGHT, theme.with_opacity(tint, theme.opacity.subtle)),
+        background_hover = background_hover,
         foreground = foreground,
         visible = opts.visible,
         spinning = opts.spinning,

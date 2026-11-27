@@ -32,6 +32,7 @@ local header = panel_header {
             process.detach("wl-copy", { error_log:get() })
         end, { slot = "rescue-copy" }),
     },
+    close_slot = "rescue-close",
     on_close = function()
         ui_state.close_modal(KIND)
     end,
@@ -47,13 +48,18 @@ local log = list {
     animate = { scroll = theme.scroll_ease },
     items = error_log:map(function(text)
         local lines = {}
+        local index = 0
         for line in text:gmatch("[^\n]+") do
-            lines[#lines + 1] = (line:gsub("\t", "    "))
+            index = index + 1
+            lines[index] = { id = tostring(index), text = (line:gsub("\t", "    ")) }
         end
         return lines
     end),
-    each = function(line)
-        return cell(line, theme.FG, theme.font.xs, { width = "fill", wrap = "word", max_lines = 4 })
+    key = function(entry)
+        return entry.id
+    end,
+    each = function(entry)
+        return cell(entry.text, theme.FG, theme.font.xs, { width = "fill", wrap = "word", max_lines = 4 })
     end,
 }
 

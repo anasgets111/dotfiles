@@ -15,7 +15,10 @@ end
 
 function disclosure.reset()
     for _, entry in ipairs(entries) do
-        entry[1]:set(entry[2])
+        local signal, initial = entry[1], entry[2]
+        if type(initial) ~= "table" or next(signal:get()) ~= nil then
+            signal:set(initial)
+        end
     end
 end
 

@@ -77,9 +77,13 @@ local card_rows = computed({ mantle.audio, card_for }, function(audio, open_for)
             out[#out + 1] = { kind = "header", label = direction.others, key = "header-" .. direction.devices }
         end
         for _, device in ipairs(others) do
+            -- Live volume, mute and balance stay off the row item so level changes never rebuild the list.
             out[#out + 1] = {
                 kind = "device",
-                device = device,
+                id = device.id,
+                title = audio_lib.device_name(device) or "?",
+                icon = audio_lib.audio_device_glyph(device, direction.is_input)
+                    or (direction.is_input and icons.mic or icons.speaker),
                 is_input = direction.is_input,
                 key = direction.devices .. "-" .. device.id,
                 height = rows.LEVEL_HEIGHT,
@@ -89,27 +93,27 @@ local card_rows = computed({ mantle.audio, card_for }, function(audio, open_for)
     return out
 end, {})
 
-local function device_row(device, is_input)
+local function device_row(item)
+    local is_input = item.is_input
     local devices = is_input and "sources" or "sinks"
-    local key = devices .. "_" .. tostring(device.id)
+    local id = item.id
+    local key = devices .. "_" .. tostring(id)
     return rows.level_row {
         key = key,
-        leading = rows.glyph(audio_lib.audio_device_glyph(device, is_input) or (is_input and icons.mic or icons.speaker)),
-        title = audio_lib.device_name(device) or "?",
-        level = device,
+        leading = rows.glyph(item.icon),
+        title = item.title,
         is_input = is_input,
         headroom = not is_input,
-        read = function(audio)
-            local found = util.find(audio[devices], function(candidate) return candidate.id == device.id end)
-            return found and found.volume
+        find = function(audio)
+            return util.find(audio and audio[devices], function(candidate) return candidate.id == id end)
         end,
-        set_volume = function(value) mantle.audio:set_volume(device.id, value) end,
-        set_muted = function(muted) mantle.audio:set_muted(device.id, muted) end,
+        set_volume = function(value) mantle.audio:set_volume(id, value) end,
+        set_muted = function(muted) mantle.audio:set_muted(id, muted) end,
         badge = panel_action_icon(icons.make_default, function()
             if is_input then
-                mantle.audio:set_default_source(device.id)
+                mantle.audio:set_default_source(id)
             else
-                mantle.audio:set_default_sink(device.id)
+                mantle.audio:set_default_sink(id)
             end
         end, { slot = "audio-make-default-" .. key }),
     }
@@ -119,7 +123,7 @@ local function card_row(item)
     if item.kind == "header" then
         return section_header(item.label)
     elseif item.kind == "device" then
-        return device_row(item.device, item.is_input)
+        return device_row(item)
     elseif item.kind == "choice" then
         return rows.option_row(item, function()
             if item.what == "profile" then

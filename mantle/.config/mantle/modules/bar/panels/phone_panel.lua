@@ -146,7 +146,7 @@ local function state_line(state)
     return #devices > 1 and string.format("%s +%d", first.name, #devices - 1) or first.name .. battery
 end
 
-local rows = computed({ android, flash, settings_for, adding }, function(state, flashed, open_for, form_open)
+local rows = computed({ android, settings_for, adding }, function(state, open_for, form_open)
     local grouped = {}
     for _, device in ipairs(state.devices) do
         local key = group_of(device)
@@ -165,7 +165,7 @@ local rows = computed({ android, flash, settings_for, adding }, function(state, 
                 local id, open = device.id, open_for == device.id
                 out[#out + 1] = { kind = group.key, device = device, open = open, key = "device-" .. id }
                 if group.key == "linked" and not device.reconnecting then
-                    out[#out + 1] = { kind = "actions", device = device, flashed = flashed, key = "actions-" .. id }
+                    out[#out + 1] = { kind = "actions", device = device, key = "actions-" .. id }
                 end
                 if group.key == "linked" and open then
                     out[#out + 1] = { kind = "header", label = "Sync · a change reconnects", key = "sync-" .. id }
@@ -226,40 +226,42 @@ end
 local function actions_row(item)
     local device, id = item.device, item.device.id
     local function is(verb)
-        return item.flashed == id .. ":" .. verb
+        local target = id .. ":" .. verb
+        return flash:map(function(active) return active == target end)
     end
     local function button(verb, label, glyph_name, on_activate, spinning)
         return action_button(label, on_activate, "phone-" .. verb .. "-" .. id,
             { glyph = glyph_name, spinning = spinning, width = "fill", height = theme.control.md })
     end
-    local files
-    if device.mounted then
-        files = button("unmount", "Unmount", icons.eject, function() android:unmount(id) end)
-    elseif is("browse") then
-        files = button("browse", "Opening", nil, nil, true)
-    else
-        files = button("browse", "Files", icons.folder_open, function()
-            flash_for(id .. ":browse", 15000)
-            android:browse(id)
-        end)
-    end
     -- A switched-off plugin takes its button with it, since the daemon refuses the action.
     local children = {}
     if enabled(device, "findmyphone") then
-        children[#children + 1] = button("ring", is("ring") and "Ringing" or "Ring", icons.ring, function()
-            flash_for(id .. ":ring", 3000)
-            android:ring(id)
-        end)
+        local ringing = is("ring")
+        children[#children + 1] = button("ring", util.bold(util.choose(ringing, "Ringing", "Ring")), icons.ring,
+            function()
+                flash_for(id .. ":ring", 3000)
+                android:ring(id)
+            end)
     end
     if enabled(device, "clipboard") then
-        children[#children + 1] = button("clipboard", is("clipboard") and "Sent" or "Clipboard",
-            is("clipboard") and icons.check or icons.clipboard_send, function()
+        local sent = is("clipboard")
+        children[#children + 1] = button("clipboard", util.bold(util.choose(sent, "Sent", "Clipboard")),
+            util.choose(sent, icons.check, icons.clipboard_send), function()
                 flash_for(id .. ":clipboard", 2000)
                 android:share_clipboard(id)
             end)
     end
     if enabled(device, "sftp") then
-        children[#children + 1] = files
+        if device.mounted then
+            children[#children + 1] = button("unmount", "Unmount", icons.eject, function() android:unmount(id) end)
+        else
+            local browsing = is("browse")
+            children[#children + 1] = button("browse", util.bold(util.choose(browsing, "Opening", "Files")),
+                icons.folder_open, function()
+                    flash_for(id .. ":browse", 15000)
+                    android:browse(id)
+                end, browsing)
+        end
     end
     return row {
         width = "fill",
