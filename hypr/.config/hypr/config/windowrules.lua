@@ -9,6 +9,7 @@ local sizes = {
 hl.window_rule({ match = { class = ".*" }, suppress_event = "maximize" })
 hl.window_rule({ match = { fullscreen = true }, no_blur = true, no_anim = true })
 hl.window_rule({ match = { class = "steam_app_.*" }, fullscreen = true, immediate = true })
+hl.window_rule({ match = { class = [[ai\.storyteller\.photocraft]] }, opaque = true, no_blur = true })
 
 -- Lazy Workspaces
 local lazy_apps = {
