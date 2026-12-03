@@ -22,3 +22,4 @@ zed/.config/zed/themes/mantle.json
 btop/.config/btop/themes/mantle.theme
 # Claude Code binary symlink, managed by its installer
 bin/.local/bin/claude
+bin/.local/bin/tante-morning
