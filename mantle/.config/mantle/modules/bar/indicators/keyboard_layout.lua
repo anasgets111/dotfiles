@@ -1,4 +1,5 @@
 local theme = require("config.theme")
+local icons = require("config.icons")
 local icon_button = require("components.icon_button")
 local tooltip = require("components.tooltip")
 
@@ -28,6 +29,9 @@ local indicator = icon_button(mantle.keyboard:map(layout_short, layout_short()),
     foreground = mantle.keyboard:map(function(keyboard)
         return keyboard.caps_lock and theme.PEACH or theme.FG
     end, theme.FG),
+    badge = mantle.keyboard:map(function(keyboard)
+        return keyboard.caps_lock and icons.caps_lock or ""
+    end, ""),
     -- One configured layout has nothing to switch to.
     visible = mantle.keyboard:map(function(keyboard)
         return keyboard.layout_count >= 2
@@ -37,7 +41,8 @@ local indicator = icon_button(mantle.keyboard:map(layout_short, layout_short()),
 local layout_tooltip = tooltip({
     slot = SLOT,
     text = mantle.keyboard:map(function(keyboard)
-        return keyboard.active_layout ~= "" and keyboard.active_layout or "Keyboard layout unavailable"
+        local layout = keyboard.active_layout ~= "" and keyboard.active_layout or "Keyboard layout unavailable"
+        return keyboard.caps_lock and layout .. " · Caps Lock on" or layout
     end, "Keyboard layout unavailable")
 })
 
