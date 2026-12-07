@@ -242,23 +242,27 @@ function idle.sleep_held(settings, foreign)
 end
 
 --- Display label for one foreign inhibitor. `who` is empty through xdg-desktop-portal, so `why`
---- ("Playing video") is the only label.
+--- ("Playing video") is the only label; Electron apps send their executable path.
 --- @param inhibitor IdleInhibitor
+--- @param applications ApplicationsState?
 --- @return string
-local function inhibitor_label(inhibitor)
-    return inhibitor.who ~= "" and inhibitor.who
+local function inhibitor_label(inhibitor, applications)
+    local who = inhibitor.who:match("[^/]*$")
+    local app = util.app_entry(applications, who)
+    who = app and app.name or who
+    return who ~= "" and who
         or inhibitor.why ~= "" and inhibitor.why
         or "another application"
 end
 
 --- Everything currently named as holding the session awake, ours and foreign.
-idle.reasons = computed({ mantle.privacy, idle.settings, idle.manual, mantle.idle },
-    function(privacy, settings, manual, foreign)
+idle.reasons = computed({ mantle.privacy, idle.settings, idle.manual, mantle.idle, mantle.applications },
+    function(privacy, settings, manual, foreign, applications)
         local reasons = own_reasons(privacy, settings, manual)
         local seen = {}
         local function add_foreign(list)
             for _, inhibitor in ipairs(list or {}) do
-                local label = inhibitor_label(inhibitor)
+                local label = inhibitor_label(inhibitor, applications)
                 if not seen[label] then
                     seen[label] = true
                     reasons[#reasons + 1] = label
