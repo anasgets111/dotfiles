@@ -106,6 +106,7 @@ local items = list {
             align_v = "center",
             hover = hover(SLOT .. "-" .. tostring(item.id)),
             on_hover = util.track_hover(hovered_id, item.id),
+            accessible_name = item_label(item, mantle.applications:get()),
             on_click = function(rect_, mouse_button)
                 local is_right = mouse_button == "right"
                 if item.menu ~= nil and (is_right or item.item_is_menu) then
@@ -148,6 +149,7 @@ local indicator = row {
     height = theme.item_height,
     align_v = "center",
     hover = hover(SLOT),
+    padding = { left = theme.spacing.xs, right = theme.spacing.xs },
     radius = theme.item_radius,
     background = theme.GLASS_CONTROL,
     border_width = theme.border_width,

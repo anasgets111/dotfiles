@@ -1,6 +1,6 @@
 -- One circle per workspace, collapsing to the active one and re-narrowing `theme.animation_ms + 200`
--- after the pointer leaves (`components/expanding_pill.lua`). Ground: accent when active, glass when
--- populated, an empty ring when empty. A circle draws the standing window's icon when
+-- after the pointer leaves (`components/expanding_pill.lua`). An accent disc glides under the active
+-- one; a populated circle has a glass ground, an empty one none. A circle draws the standing window's icon when
 -- `applications` knows its `app_id`, else its `number`, the keybind's target. A named workspace has
 -- none, so it shows its name's first two letters; a whole name elides to three dots.
 --
@@ -117,14 +117,20 @@ local function workspace_button(workspace)
     local slot_hovered = hover("workspace-" .. tostring(id))
     local ground = computed({ is_active, slot_hovered, is_drop_target }, function(active, is_hovered, drop)
         if active then
-            return drop and theme.ACCENT_HOVER or theme.ACCENT
+            return drop and theme.ACCENT_HOVER or theme.CLEAR
         elseif drop or is_hovered then
             return theme.GLASS_CONTROL_HOVER
         end
         return workspace.populated and theme.GLASS_CONTROL or theme.CLEAR
     end)
-    local border_color = computed({ is_drop_target, slot_hovered }, function(drop, is_hovered)
-        return drop and theme.ACCENT or (is_hovered and theme.GLASS_BORDER_HOVER or theme.GLASS_BORDER)
+    local border_color = computed({ is_drop_target, slot_hovered, is_active }, function(drop, is_hovered, active)
+        if drop then return theme.ACCENT end
+        if is_hovered then return theme.GLASS_BORDER_HOVER end
+        return (active or workspace.populated) and theme.GLASS_BORDER or theme.CLEAR
+    end)
+    local foreground = computed({ is_active, ground }, function(active, plain)
+        return theme.text_contrast((active or plain == theme.ACCENT_HOVER) and theme.ACCENT
+            or plain == theme.CLEAR and theme.GLASS_CONTROL or plain)
     end)
     local opacity = dragging_from:map(function(from)
         if from == id then return theme.opacity.medium end
@@ -201,29 +207,49 @@ local function workspace_button(workspace)
         cursor = cursor,
         on_drag = on_drag,
         slot = "workspace-" .. tostring(id),
+        accessible_name = workspace.number and ("Workspace " .. workspace.number) or (workspace.name or "Workspace"),
         art = util.app_icon(workspace),
         icon_size = theme.font.sm,
         radius = theme.item_radius,
         background = ground,
         background_hover = ground,
         border_color = border_color,
+        foreground = foreground,
         opacity = opacity,
     }), is_active)
 end
 
+local active_index = computed({ listed, mantle.workspaces }, function(entries, workspaces)
+    local out = output_of(workspaces)
+    for index, workspace in ipairs(entries) do
+        if out and out.active_workspace == workspace.id then return index end
+    end
+end)
+
+local disc = rect {
+    width = theme.item_width,
+    height = theme.item_height,
+    radius = theme.item_radius,
+    background = theme.ACCENT,
+    opacity = active_index:map(function(index) return index and 1 or 0 end),
+    translate = computed({ active_index, pill.expanded }, function(index, open)
+        return { x = open and index and (index - 1) * (theme.item_width + theme.spacing.sm) or 0, y = 0 }
+    end),
+    animate = { translate = theme.animation_ms, opacity = theme.animation_ms },
+}
+
 -- No ground of its own; the circles sit directly on the bar.
-local strip = pill.row({
-    list {
-        direction = "horizontal",
-        align_v = "center",
-        spacing = pill.spacing,
-        animate = pill.animate,
-        items = listed,
-        each = workspace_button,
-        key = function(workspace)
-            return tostring(workspace.id)
-        end,
-    },
+local strip = pill.row({ rect { children = { disc, list {
+    direction = "horizontal",
+    align_v = "center",
+    spacing = pill.spacing,
+    animate = pill.animate,
+    items = listed,
+    each = workspace_button,
+    key = function(workspace)
+        return tostring(workspace.id)
+    end,
+} } },
 })
 
 local drag_ghost = rect {

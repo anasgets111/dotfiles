@@ -252,7 +252,7 @@ end
 
 -- The header, bar and toast copy. `ctx` is `{ now, pacnew, polkit, bytes }`; `glyph` keys `config/icons.lua`.
 function M.look(phase, u, run, ctx)
-    local look = { glyph = "up_to_date", tone = "dim", title = "Up to date", detail = "", warning = "" }
+    local look = { glyph = "check_circle", tone = "dim", title = "Up to date", detail = "", warning = "" }
     local checked = u and u.last_successful_check
     if phase == "loading" then
         look.title = "Waiting for the updater"
@@ -272,7 +272,7 @@ function M.look(phase, u, run, ctx)
         look.detail = string.format("%d of %d developer tools updated", #run.plan - #run.failures, #run.plan)
     elseif phase == "done" then
         local summary = M.summary(run)
-        look.glyph, look.tone = "check", "green"
+        look.glyph, look.tone = "check_circle", "green"
         look.title = summary and "Update complete" or "Already up to date"
         look.detail = summary and (summary .. " in " .. M.took(run)) or ""
     elseif phase == "pending" then
@@ -280,9 +280,10 @@ function M.look(phase, u, run, ctx)
         for _, package in ipairs(u.packages) do
             size = size + (package.download_size or 0)
         end
-        look.glyph, look.tone = u.checking and "checking" or "updates", "accent"
+        -- A check in flight is the refresh control's spin, not news about the list.
+        look.glyph, look.tone = "updates", "accent"
         look.title = M.plural(#u.packages, "update") .. " available"
-        look.detail = u.checking and "Checking for updates…" or size > 0 and (ctx.bytes(size) .. " to download") or ""
+        look.detail = size > 0 and (ctx.bytes(size) .. " to download") or ""
         if u.check_error then
             look.warning = string.format("Couldn't refresh: %s. This list is from %s.", M.plain(u.check_error),
                 checked and M.ago(checked, ctx.now) or "an earlier check")
@@ -312,7 +313,7 @@ function M.look(phase, u, run, ctx)
         look.extras[1] = M.plural(#u.packages, "update") .. " available"
     end
     if reboot and quiet then
-        look.glyph, look.tone, look.title = "power", "peach", "Restart to finish updating"
+        look.glyph, look.tone, look.title = "restart", "peach", "Restart to finish updating"
     elseif reboot then
         look.extras[#look.extras + 1] = "Restart required"
     end

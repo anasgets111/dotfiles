@@ -31,7 +31,7 @@ local ACTIONS = {
     {
         key = "reboot",
         label = "Restart",
-        icon = icons.power,
+        icon = icons.restart,
         run = function()
             process.detach("systemctl", { "reboot" })
         end,
@@ -39,7 +39,7 @@ local ACTIONS = {
     {
         key = "poweroff",
         label = "Power off",
-        icon = icons.shutdown,
+        icon = icons.power,
         run = function()
             process.detach("systemctl", { "poweroff" })
         end,
@@ -153,17 +153,19 @@ local function slot(index)
                 end),
                 foreground = theme.FG,
                 font_size = role:map(function(what)
-                    return what == "countdown" and theme.font.sm or theme.icon.lg
+                    return what == "countdown" and theme.font.sm or theme.icon.md
                 end),
                 -- The countdown uses the declared font for digits; resting and cancel states use
-                -- the icon font. `nil` selects the declared chain.
+                -- the symbol font. `nil` selects the declared chain.
                 font = role:map(function(what)
-                    return what ~= "countdown" and theme.icon_font or nil
+                    return what ~= "countdown" and theme.symbol_font or nil
                 end),
+                font_variations = theme.symbol_axes.filled,
                 align_h = "center",
                 align_v = "center",
             },
         },
+        accessible_name = action.label,
         on_click = function(_, mouse_button)
             local key = pending:get()
             if mouse_button == "right" then
@@ -189,9 +191,9 @@ end
 
 -- What each role's circle does under the pointer while a countdown runs.
 local HINTS = {
-    action = "Left click runs it now · Right click cancels",
-    countdown = "Right click cancels",
-    cancel = "Click to cancel",
+    action = { "click to run it now", "right-click to cancel" },
+    countdown = { "right-click to cancel" },
+    cancel = { "click to cancel" },
 }
 
 -- One card per circle, each hanging from its own slot, so none chases the pointer across the pill's
@@ -208,8 +210,8 @@ for index, action in ipairs(ACTIONS) do
             return chosen ~= "" and string.format("%s in %ds", ACTIONS[chosen].label, math.ceil(left or 0)) or
                 action.label
         end),
-        detail = pending:map(function(chosen)
-            return chosen == "" and "" or HINTS[role_of(index, chosen)]
+        actions = pending:map(function(chosen)
+            return chosen == "" and {} or HINTS[role_of(index, chosen)]
         end),
     })
 end

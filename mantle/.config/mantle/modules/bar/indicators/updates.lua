@@ -22,23 +22,30 @@ local indicator = icon_button(service.look:map(function(look) return look.icon e
         end,
     },
     slot = service.KIND,
+    accessible_name = "Updates",
     selected = ui_state.panel_showing(service.KIND),
     -- No supported package manager leaves `package_manager` nil; an indicator that can only report
     -- its own failure is worse than none.
     visible = mantle.updates:map(function(updates) return updates.package_manager ~= nil end, false),
+    flat = true,
+    reveal = 0,
+    state = quiet:map(function(is_quiet) return is_quiet and "off" or "on" end),
     foreground = service.look:map(function(look) return look.color end),
 })
 
 local update_tooltip = tooltip({
     slot = service.KIND,
     text = service.look:map(function(look) return look.title end),
-    detail = computed({ service.look, quiet }, function(look, is_quiet)
+    detail = service.look:map(function(look)
         local lines = util.filter({ look.detail, look.warning, table.unpack(look.extras) }, function(line)
             return line ~= ""
         end)
-        lines[#lines + 1] = is_quiet and "Click to check · right-click for details" or "Click for details"
         return table.concat(lines, "\n")
-    end, ""),
+    end),
+    actions = quiet:map(function(is_quiet)
+        return is_quiet and { "click to check", "right-click for details" }
+            or { "click for details" }
+    end),
 })
 
 return { indicator = indicator, tooltips = { update_tooltip } }

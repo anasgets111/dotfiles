@@ -73,7 +73,7 @@ mantle.audio:on_change(function(audio, previous)
     end
     if sink and sink.name ~= (previous_sink and previous_sink.name) then
         osd.show("audio_device", {
-            glyph = audio_lib.audio_device_glyph(sink, false) or icons.speaker,
+            glyph = audio_lib.audio_device_glyph(sink, false),
             text = audio_lib.device_name(sink),
         })
     end

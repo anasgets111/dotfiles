@@ -22,9 +22,17 @@ local screen_recorder_module = icon_button(state_of:map(function(current)
     return current == "paused" and icons.record_paused or icons.record_start
 end), nil, {
     slot = SLOT,
+    accessible_name = "Screen recorder",
+    flat = true,
+    -- The idle dot stays filled but dim: a solid dot is the record mark, a ring would read as a radio.
+    state = state_of:map(function(current) return current == "idle" and "on" or "override" end),
+    foreground = state_of:map(function(current)
+        return current == "idle" and theme.DIM
+            or theme.text_contrast(current == "recording" and theme.RED or theme.PEACH)
+    end),
     selected = ui_state.panel_showing(screen_recorder_panel.kind),
     background = state_of:map(function(current)
-        return current == "recording" and theme.RED or current == "paused" and theme.PEACH or theme.GLASS_CONTROL
+        return current == "recording" and theme.RED or current == "paused" and theme.PEACH or theme.CLEAR
     end),
     on_buttons = {
         right = function(rect) ui_state.toggle_panel(screen_recorder_panel.kind, rect) end,
@@ -42,11 +50,11 @@ local screen_recorder_tooltip = tooltip({
         end
         return string.format("%s %s", current == "paused" and "Paused at" or "Recording", elapsed)
     end),
-    detail = recorder.recording:map(function(up)
+    actions = recorder.recording:map(function(up)
         if up then
-            return "Left-click to stop, right-click for options"
+            return { "click to stop", "right-click for options", "Shift+Print" }
         end
-        return "Left-click for region, middle-click for current output, right-click for options"
+        return { "click to record a region", "middle-click for this screen", "right-click for options", "Shift+Print" }
     end),
 })
 

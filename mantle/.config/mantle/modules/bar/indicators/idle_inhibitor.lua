@@ -1,7 +1,7 @@
 -- One circle shows session holds and adds a manual hold on click; right-click opens
 -- `modules/global/idle_settings.lua`. The glyph swaps on the manual hold, since the cup means "I asked
--- for this". The accent ground means a confirmed hold; a tint marks an old compositor answer.
-local util = require("lib.util")
+-- for this". Only that manual hold takes the accent ground; an app's hold fills the glyph, and a tint
+-- marks an old compositor answer.
 local theme = require("config.theme")
 local icons = require("config.icons")
 local icon_button = require("components.icon_button")
@@ -10,12 +10,20 @@ local ui_state = require("lib.ui_state")
 local idle = require("lib.idle")
 
 local SLOT = "idle"
+local mode = computed({ idle.manual, idle.inhibited }, function(manual, held)
+    return manual and "override" or held and "on" or "off"
+end)
 
-local indicator = icon_button(util.choose(idle.manual, icons.awake, icons.idle), nil, {
+-- The cup is a hold you made, the struck moon one an app made, the moon the screen sleeping as usual.
+local GLYPH = { override = icons.awake, on = icons.idle_held, off = icons.idle }
+local indicator = icon_button(mode:map(function(current) return GLYPH[current] end), nil, {
     slot = SLOT,
+    accessible_name = "Keep awake",
     selected = ui_state.modal_showing("idle_settings"),
-    background = computed({ idle.inhibited, idle.unconfirmed }, function(held, uncertain)
-        return uncertain and theme.ACCENT_SUBTLE or held and theme.ACCENT or theme.GLASS_CONTROL
+    flat = true,
+    state = mode,
+    background = computed({ mode, idle.unconfirmed }, function(current, uncertain)
+        return uncertain and theme.ACCENT_SUBTLE or current == "override" and theme.ACCENT or theme.CLEAR
     end),
     on_buttons = {
         right = function() ui_state.toggle_modal("idle_settings") end,
@@ -29,10 +37,10 @@ local idle_tooltip = tooltip({
     text = computed({ idle.reasons, idle.inhibited, idle.stale }, idle.held_text),
     detail = computed({ idle.schedule, idle.arming, idle.manual, idle.enabled }, function(plan, arming, manual, on)
         if not on or plan.total == 0 then
-            return "Click to hold · right-click for settings"
+            return ""
         end
         if manual then
-            return "Click to drop the manual hold"
+            return "Held by you"
         end
         for _, entry in ipairs(plan.list) do
             if entry.key == arming.key then
@@ -40,6 +48,9 @@ local idle_tooltip = tooltip({
             end
         end
         return "Nothing is counting down"
+    end),
+    actions = idle.manual:map(function(manual)
+        return { manual and "click to drop the hold" or "click to keep awake", "right-click for settings", "Super+Ctrl+P" }
     end),
 })
 

@@ -27,6 +27,7 @@ local function special_button(special)
         mantle.workspaces:toggle_special(name)
     end, {
         slot = "special-" .. name,
+        accessible_name = short_name(name),
         art = util.app_icon(special),
         icon_size = theme.font.sm,
         radius = theme.item_radius,

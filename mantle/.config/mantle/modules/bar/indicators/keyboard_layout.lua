@@ -25,7 +25,9 @@ action("keyboard.next_layout", next_layout)
 
 local indicator = icon_button(mantle.keyboard:map(layout_short, layout_short()), next_layout, {
     slot = SLOT,
-    icon_size = theme.font.md,
+    flat = true,
+    reveal = 0,
+    icon_size = theme.font.sm,
     foreground = mantle.keyboard:map(function(keyboard)
         return keyboard.caps_lock and theme.PEACH or theme.FG
     end, theme.FG),
@@ -43,7 +45,8 @@ local layout_tooltip = tooltip({
     text = mantle.keyboard:map(function(keyboard)
         local layout = keyboard.active_layout ~= "" and keyboard.active_layout or "Keyboard layout unavailable"
         return keyboard.caps_lock and layout .. " · Caps Lock on" or layout
-    end, "Keyboard layout unavailable")
+    end, "Keyboard layout unavailable"),
+    actions = { "click for the next layout" },
 })
 
 return { indicator = indicator, tooltips = { layout_tooltip } }

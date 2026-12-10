@@ -1,6 +1,5 @@
 -- Shared helpers without UI nodes.
 local icons = require("config.icons")
-local theme = require("config.theme")
 local util = {}
 
 local function try(read, value)
@@ -28,9 +27,11 @@ function util.lift(value, fn)
     return fn(value)
 end
 
--- `yes` must be truthy, matching Lua's `on and yes or no` idiom.
 function util.choose(value, yes, no)
-    return util.lift(value, function(on) return on and yes or no end)
+    return util.lift(value, function(on)
+        if on then return yes end
+        return no
+    end)
 end
 
 function util.find(items, predicate)
@@ -108,16 +109,21 @@ function util.battery_at_most(battery, percent)
         and battery.percent <= percent
 end
 
+-- The percent each `icons.battery_charging` glyph draws.
+local CHARGING_STEPS = { 20, 30, 50, 60, 80, 90, 100 }
 function util.battery_glyph(battery)
     if battery == nil or not battery.present then
         return icons.battery_ac
     end
-    -- Charge-limited machines normally show the plug; a stopped charge gets the bolt.
+    -- A charge the limit holds gets the checked battery, a charging one its level with the bolt.
     if battery.state == "pending_charge" then
         return icons.battery_pending
     end
     if battery.state == "charging" or battery.state == "fully_charged" then
-        return icons.battery_ac
+        for index, step in ipairs(CHARGING_STEPS) do
+            if (battery.percent or 0) <= step then return icons.battery_charging[index] end
+        end
+        return icons.battery_charging[#CHARGING_STEPS]
     end
     local bucket = math.floor((battery.percent or 0) / 20) + 1
     return icons.battery_levels[math.max(1, math.min(5, bucket))]
@@ -146,6 +152,7 @@ local function noon(time)
     return os.time({ year = now.year, month = now.month, day = now.day, hour = 12 })
 end
 util.today = mantle.clock:map(function(system) return noon(system.time) end, noon())
+util.minute = mantle.clock:map(function(system) return system.time // 60 end, os.time() // 60)
 
 function util.network_glyph(network)
     if network == nil then
@@ -185,21 +192,6 @@ function util.sorted_devices(devices)
         return keys[left] < keys[right]
     end)
     return out
-end
-
----@param ap AccessPointInfo?
----@return string? # Short band label, or `nil` when there is no band to name.
----@return Color # The band's colour, or `FG`.
-function util.band_of(ap)
-    local number = ap and ap.band and ap.band:match("^[%d%.]+")
-    if number == "6" then
-        return "6G", theme.GREEN
-    elseif number == "5" then
-        return "5G", theme.ACCENT
-    elseif number == "2.4" then
-        return "2.4", theme.FG
-    end
-    return nil, theme.FG
 end
 
 -- Band metadata lives in the AP list; wired links have no entry.
@@ -249,15 +241,17 @@ function util.shown_when(signal, predicate)
     end)
 end
 
--- Fit whole rows so the scrolling edge never cuts through one.
-function util.fit_height(items, budget, spacing, height_of)
-    local total = 0
+-- Fit whole rows so the scrolling edge never cuts through one. A list that scrolls never ends its view
+-- on an item `trails` rejects, such as a section header with its rows out of sight.
+---@param trails? fun(item: any): boolean
+function util.fit_height(items, budget, spacing, height_of, trails)
+    local total, before = 0, 0
     for index, item in ipairs(items) do
         local grown = total + (index > 1 and spacing or 0) + height_of(item)
         if grown > budget then
-            break
+            return index > 2 and trails and not trails(items[index - 1]) and before or total
         end
-        total = grown
+        before, total = total, grown
     end
     return total
 end
@@ -298,6 +292,19 @@ function util.bytes(count)
         size, unit = size / 1024, unit + 1
     end
     return string.format(unit == 1 and "%d %s" or "%.1f %s", size, BYTE_UNITS[unit])
+end
+
+-- "2 d 3 h", "3 h 48 m", or "18 m" inside the hour.
+function util.duration(seconds)
+    local minutes = math.floor(math.max(0, seconds) / 60)
+    local days, hours = minutes // 1440, minutes // 60 % 24
+    return days > 0 and string.format("%d d %d h", days, hours) or
+        hours > 0 and string.format("%d h %d m", hours, minutes % 60) or string.format("%d m", minutes)
+end
+
+-- A 0..1 share as a clamped percentage `width` or `height`.
+function util.percent(fraction)
+    return string.format("%.2f%%", math.max(0, math.min(1, fraction)) * 100)
 end
 
 -- The time when `at` is on `now`'s day, otherwise the date and time. Fixed twelve-hour clock.

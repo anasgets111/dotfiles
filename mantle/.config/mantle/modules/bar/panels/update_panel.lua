@@ -28,8 +28,10 @@ local INDENT = { left = theme.icon.md + theme.spacing.sm }
 
 local settings_open = disclosure.state("updates_settings_expanded", false)
 local pacnew_open = disclosure.state("updates_pacnew_open", false)
+local output_open = disclosure.state("updates_output_open", false)
 
 local checking = mantle.updates:map(function(updates) return updates.checking end, false)
+local installing = service.phase:map(function(phase) return phase == "running" end)
 local reboot = mantle.updates:map(function(updates) return updates.reboot_required end, false)
 local has_pacnew = service.pacnew:map(function(files) return #files > 0 end)
 local has_log = log_lines:map(function(lines) return #lines > 0 end)
@@ -49,7 +51,7 @@ local function check()
     mantle.updates:check()
 end
 
--- Packages whose new version only runs after a reboot; tinted in the list.
+-- Packages whose new version only runs after a reboot; tagged in the list.
 local REBOOT = { systemd = true, glibc = true, ["amd-ucode"] = true, ["intel-ucode"] = true }
 
 local function needs_reboot(name)
@@ -70,27 +72,47 @@ end, ""):map(function()
 end)
 local has_packages = sorted_packages:map(function(list) return #list > 0 end)
 
--- Versions wrap after their separators to a second line rather than hide their tail.
-local function package_line(name, current, new, name_color, new_color, name_size)
-    local function version(text, color)
+-- A word beside a package name: what the list's tint alone could not say.
+local function tag(label, color)
+    return rect {
+        align_v = "center",
+        radius = theme.radius.sm,
+        border_width = theme.border_width,
+        border_color = theme.with_opacity(color, 0.4),
+        padding = { left = theme.spacing.xs, right = theme.spacing.xs },
+        children = { cell(label, color, theme.font.xs) },
+    }
+end
+
+-- Versions keep fixed columns, so a hundred rows scan; they wrap after their separators to a
+-- second line rather than hide their tail.
+local function package_line(package)
+    local function version(text, color, align)
         return cell((text:gsub("[.+:-]", "%0\u{200B}")), color, theme.font.xs,
-            { width = theme.update_version_width, align = "end", align_v = "center", wrap = "word", max_lines = 2 })
+            { width = theme.update_version_width, align = align, align_v = "center", wrap = "word", max_lines = 2 })
     end
+    local name = package.name or "?"
+    local children = { cell(name, theme.FG, theme.font.sm, { width = "fill", align_v = "center", elide = "end" }) }
+    if needs_reboot(name) then
+        children[#children + 1] = tag("restart", theme.PEACH)
+    end
+    -- AUR packages build without a PKGBUILD review.
+    if package.repository == "aur" then
+        children[#children + 1] = tag("aur", theme.DIM)
+    end
+    children[#children + 1] = version(package.old_version or "", theme.DIM, "end")
+    children[#children + 1] = cell("→", theme.DIM, theme.font.xs, { align_v = "center" })
+    children[#children + 1] = version(package.new_version or "", theme.ACCENT, "start")
     return row {
         width = "fill",
         min_height = theme.control.sm,
         align_v = "center",
-        spacing = theme.spacing.md,
-        children = {
-            cell(name, name_color, name_size or theme.font.sm, { width = "fill", align_v = "center" }),
-            version(current, theme.DIM),
-            version(new, new_color),
-        },
+        spacing = theme.spacing.sm,
+        children = children,
     }
 end
 
 local package_card = panel_card({
-    package_line("Package", "Installed", "Available", theme.TEXT_MUTED, theme.TEXT_MUTED, theme.font.xs),
     list {
         width = "fill",
         -- The capability keeps packages through a refresh, so this height holds until results arrive.
@@ -102,10 +124,7 @@ local package_card = panel_card({
         animate = { scroll = theme.scroll_ease },
         spacing = theme.spacing.xs,
         items = sorted_packages,
-        each = function(package)
-            return package_line(package.name or "?", package.old_version or "", package.new_version or "",
-                needs_reboot(package.name or "") and theme.PEACH or theme.FG, theme.ACCENT)
-        end,
+        each = package_line,
         key = function(package) return package.name or "?" end,
     },
 }, { width = "fill", visible = has_packages })
@@ -113,8 +132,9 @@ local package_card = panel_card({
 -- Failures stand out in two hundred lines of pacman output.
 local function log_colour(line)
     local lowered = line:lower()
-    return (lowered:find("error", 1, true) or lowered:find("fail", 1, true)) and theme.RED
-        or lowered:find("warning", 1, true) and theme.PEACH
+    -- Prefixes, not words: package names such as libgpg-error fill the transaction summary.
+    return (lowered:find("error:", 1, true) or lowered:find("failed", 1, true) or lowered:find("[fail", 1, true))
+        and theme.RED or lowered:find("warning:", 1, true) and theme.PEACH
         or (line:find("^▶") or line:find("^%[ OK %]") or line:find("^::")) and theme.FG or theme.DIM
 end
 
@@ -126,7 +146,34 @@ log_lines:on_change(function(lines)
     end
 end)
 
+local function copy_log(slot)
+    return panel_action_icon(icons.copy, function()
+        process.detach("wl-copy", { table.concat(log_lines:get(), "\n") })
+    end, { slot = slot, visible = has_log })
+end
+
 -- `height` fixes the running view's box; a result's grows with its lines up to the same height.
+local function log_card(height)
+    return panel_card({
+        list {
+            width = "fill",
+            height = height and "fill",
+            max_height = height == nil and theme.update_log_height or nil,
+            visible = has_log,
+            scroll = LOG_SCROLL,
+            items = log_entries,
+            key = function(entry) return entry.id end,
+            spacing = theme.spacing.xs,
+            each = function(entry)
+                return cell(entry.text, log_colour(entry.text), theme.font.xs, {
+                    width = "fill", wrap = "word", max_lines = 3, font = theme.mono_font,
+                })
+            end,
+        },
+        panel_empty_state("No output yet", log_lines:map(function(lines) return #lines == 0 end)),
+    }, { width = "fill", height = height })
+end
+
 local function output(height)
     local label = section_header("Output")
     label.width = "fill"
@@ -135,45 +182,19 @@ local function output(height)
         spacing = theme.spacing.xs,
         visible = height ~= nil or has_log,
         children = {
-            row {
-                width = "fill",
-                align_v = "center",
-                children = {
-                    label,
-                    panel_action_icon(icons.copy, function()
-                        process.detach("wl-copy", { table.concat(log_lines:get(), "\n") })
-                    end, { slot = "updates-copy-log", visible = has_log }),
-                },
-            },
-            panel_card({
-                list {
-                    width = "fill",
-                    height = height and "fill",
-                    max_height = height == nil and theme.update_log_height or nil,
-                    visible = has_log,
-                    scroll = LOG_SCROLL,
-                    items = log_entries,
-                    key = function(entry) return entry.id end,
-                    spacing = theme.spacing.xs,
-                    each = function(entry)
-                        return cell(entry.text, log_colour(entry.text), theme.font.xs, {
-                            width = "fill", wrap = "word", max_lines = 3, font = theme.mono_font,
-                        })
-                    end,
-                },
-                panel_empty_state("No output yet", log_lines:map(function(lines) return #lines == 0 end)),
-            }, { width = "fill", height = height }),
+            row { width = "fill", align_v = "center", children = { label, copy_log("updates-copy-log") } },
+            log_card(height),
         },
     }
 end
 
--- The whole row toggles inclusion; the checkbox is its readback. Locked while a run reads them.
-local function include_row(on, opts)
+-- The whole row toggles inclusion; the checkbox is its readback. Locked while `locked` holds.
+local function include_row(on, locked, opts)
     local toggle = opts.on_activate
     opts.height = theme.control.md
-    opts.opacity = util.choose(service.busy, theme.opacity.disabled, 1)
+    opts.opacity = util.choose(locked, theme.opacity.disabled, 1)
     opts.on_activate = function()
-        if toggle and not service.busy:get() then
+        if toggle and not locked:get() then
             toggle()
         end
     end
@@ -183,7 +204,8 @@ end
 
 local function settings_row()
     local rows = {
-        include_row(store.updates_aur, {
+        -- Its re-check is dropped while one runs, so it waits for the check too.
+        include_row(store.updates_aur, service.busy, {
             title = "AUR packages",
             subtitle = mantle.updates:map(function(updates)
                 return updates.aur_helper and ("Through " .. updates.aur_helper) or "No AUR helper found"
@@ -198,7 +220,8 @@ local function settings_row()
     }
     for _, tool in ipairs(dev_tools) do
         local included = store.updates_dev_tools:map(function(ticked) return ticked[tool.name] ~= false end)
-        rows[#rows + 1] = include_row(included, {
+        -- A tool's inclusion is read when a run starts, so only a run locks it.
+        rows[#rows + 1] = include_row(included, installing, {
             title = tool.name,
             visible = service.tools_present:map(function(present) return present[tool.requires] == true end),
             on_activate = function()
@@ -237,21 +260,25 @@ local function pacnew_row()
     }
 end
 
--- A result's body states its detail, so its header keeps to the title.
-local function header(trailing, title_only)
+-- A failure's line is its reason; a finished run's body states its detail, so its line is the title.
+local function header(trailing, result)
     return panel_header {
         title = "Updates",
         icon = look:map(function(current) return current.icon end),
         accent = look:map(function(current) return current.color end),
-        subtitle = look:map(function(current)
-            return (current.detail == "" or title_only) and current.title or (current.title .. " · " .. current.detail)
+        subtitle = computed({ look, service.phase }, function(current, phase)
+            if result and phase == "failed" then
+                return current.detail
+            end
+            return (current.detail == "" or result and phase == "done") and current.title
+                or (current.title .. " · " .. current.detail)
         end),
         trailing = trailing,
     }
 end
 
 local function primary(label, on_activate, slot, opts)
-    opts.tone, opts.width = opts.tone or "accent", "fill"
+    opts.width = "fill"
     return action_button(label, on_activate, slot, opts)
 end
 
@@ -267,14 +294,15 @@ local function followups(extra, extra_shown)
         process.detach("xdg-terminal-exec", { "pacdiff", "--sudo" })
         ui.close_panel()
     end, "updates-merge", icons.command)
-    local restart = quiet("Restart…", function() service.restart_asked:set(true) end, "updates-restart", icons.power)
+    local restart = primary("Restart…", function() service.restart_asked:set(true) end, "updates-restart",
+        { glyph = icons.restart })
     local confirm = {
         quiet("Cancel", function() service.restart_asked:set(false) end, "updates-restart-cancel"),
         primary("Restart now", function() process.detach("systemctl", { "reboot" }) end, "updates-restart-confirm",
-            { tone = "danger", glyph = icons.power }),
+            { tone = "danger", glyph = icons.restart }),
     }
     local nodes = computed(
-        { has_pacnew, reboot, service.restart_asked, extra_shown or reboot:map(function() return false end) },
+        { has_pacnew, reboot, service.restart_asked, extra_shown or false },
         function(files, restart_on, asked, more)
             if restart_on and asked then
                 return confirm
@@ -285,12 +313,8 @@ local function followups(extra, extra_shown)
             if more then list[#list + 1] = extra end
             return list
         end, {})
-    return row {
-        width = "fill",
-        spacing = theme.spacing.sm,
-        visible = nodes:map(function(list) return #list > 0 end),
-        children = nodes,
-    }
+    local shown = nodes:map(function(list) return #list > 0 end)
+    return row { width = "fill", spacing = theme.spacing.sm, visible = shown, children = nodes }, shown
 end
 
 local function view(name, children)
@@ -302,23 +326,25 @@ local idle = view("idle", {
     header({ panel_action_icon(icons.refresh, check, {
         slot = "updates-refresh", spinning = checking, disabled = service.busy, visible = has_packages,
     }) }),
-    primary(checking:map(function(on) return on and "Checking…" or "Check now" end), check, "updates-check", {
-        glyph = checking:map(function(on) return on and "" or icons.refresh end),
+    -- A check drops Update all's re-check, so the button waits for it.
+    primary(computed({ checking, has_packages }, function(on, pending)
+        return on and "Checking…" or pending and "Update all" or "Check now"
+    end), function()
+        if has_packages:get() then service.install() else check() end
+    end, "updates-install", {
+        glyph = has_packages:map(function(pending) return pending and icons.download or icons.refresh end),
         spinning = checking,
         disabled = service.busy,
-        visible = has_packages:map(function(on) return not on end),
     }),
-    primary("Update all", service.install, "updates-install",
-        { glyph = icons.updates, disabled = service.busy, visible = has_packages }),
     callout(icons.warning, warning, { tone = "neutral", visible = warning:map(function(text) return text ~= "" end) }),
     package_card,
     pacnew_row(),
     settings_row(),
-    followups(quiet(tools_runnable:map(function(names) return "Update " .. model.plural(#names, "developer tool") end),
-        function() service.update_tools(tools_runnable:get()) end, "updates-tools-only", icons.updates,
+    (followups(quiet(tools_runnable:map(function(names) return "Update " .. model.plural(#names, "developer tool") end),
+        function() service.update_tools(tools_runnable:get()) end, "updates-tools-only", icons.download,
         { disabled = service.busy }), computed({ tools_runnable, has_packages }, function(names, pending)
         return #names > 0 and not pending
-    end, false)),
+    end, false))),
 })
 
 local running = view("running", {
@@ -334,24 +360,42 @@ local running = view("running", {
 })
 
 local outcome = run:map(model.outcome)
+local done_actions, done_shown = followups()
 local ACTIONS = {
-    failed = { primary("Retry update", service.install, "updates-retry", { glyph = icons.refresh, disabled = service.busy }) },
-    issues = {
+    failed = row { width = "fill", children = {
+        primary("Retry update", service.install, "updates-retry", { glyph = icons.refresh, disabled = service.busy }),
+    } },
+    issues = row { width = "fill", spacing = theme.spacing.sm, children = {
         primary(run:map(function(current) return "Retry " .. model.plural(#(current.failures or {}), "tool") end),
             service.retry_tools, "updates-retry-tools", { glyph = icons.refresh, disabled = service.busy }),
         primary("Update all", service.install, "updates-install-pending",
-            { glyph = icons.updates, disabled = service.busy, visible = has_packages }),
-    },
-    done = { primary("Done", ui.close_panel, "updates-done", { glyph = icons.check }) },
+            { glyph = icons.download, disabled = service.busy, visible = has_packages }),
+    } },
+    done = done_actions,
 }
+-- A clean run's output is history; a failed one's holds the reason.
+local OUTPUTS = {
+    failed = output(),
+    done = panel_row {
+        icon = icons.command,
+        title = "Output",
+        visible = has_log,
+        trailing = copy_log("updates-copy-folded"),
+        expanded = output_open,
+        details = log_card(),
+    },
+}
+OUTPUTS.issues = OUTPUTS.failed
 local summary = run:map(function(current) return model.summary(current) or "" end)
 
 local result = view("result", {
     header(nil, true),
-    callout(icons.update_err, run:map(function(current) return current.reason or "" end), {
-        visible = outcome:map(function(name) return name == "failed" end),
-    }),
-    row { width = "fill", spacing = theme.spacing.sm, children = outcome:map(function(name) return ACTIONS[name] end) },
+    column {
+        width = "fill",
+        -- Merge configs and Restart… are a clean run's only actions, and either may not apply.
+        visible = computed({ outcome, done_shown }, function(name, any) return name ~= "done" or any end),
+        children = outcome:map(function(name) return { ACTIONS[name] } end),
+    },
     list {
         width = "fill",
         visible = run:map(function(current) return #(current.failures or {}) > 0 end),
@@ -375,8 +419,20 @@ local result = view("result", {
         visible = has_packages,
     },
     pacnew_row(),
-    output(),
-    followups(quiet("Dismiss", service.dismiss, "updates-dismiss"), outcome:map(function(name) return name ~= "done" end)),
+    column { width = "fill", children = outcome:map(function(name) return { OUTPUTS[name] } end) },
+    row {
+        width = "fill",
+        align_h = "end",
+        -- The restart confirmation is its own conclusion.
+        visible = computed({ outcome, reboot, service.restart_asked }, function(name, restart_on, asked)
+            return not (name == "done" and restart_on and asked)
+        end),
+        children = {
+            action_button(outcome:map(function(name) return name == "done" and "Done" or "Dismiss" end), function()
+                if outcome:get() == "done" then ui.close_panel() else service.dismiss() end
+            end, "updates-conclude", { tone = "quiet" }),
+        },
+    },
 })
 
 local VIEWS = { idle = idle, running = running, result = result }

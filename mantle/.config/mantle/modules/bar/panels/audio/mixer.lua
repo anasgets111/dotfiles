@@ -1,33 +1,27 @@
--- App streams. One or two show inline; three or more sit behind a disclosure. An app's device
--- name opens the devices it can move to under it.
-local theme = require("config.theme")
+-- App streams, a flat list under its section label. An app's device name opens the devices it can
+-- move to under it.
 local icons = require("config.icons")
 local util = require("lib.util")
 local audio_lib = require("lib.audio")
-local glyph = require("components.glyph")
-local panel_row = require("components.panel_row")
-local panel_card = require("components.panel_card")
-local reveal = require("components.reveal")
-local disclosure = require("lib.disclosure")
+local section_header = require("components.section_header")
+local section_list = require("components.section_list")
 local rows = require("modules.bar.panels.audio.rows")
-
-local INLINE_MAX = 2
-
-local mixer_open = disclosure.state("audio_mixer_open", false)
 
 -- speech-dispatcher's `sd_*` output modules hold idle streams open forever, so they stay out.
 local function shown(audio)
-    return util.filter((audio and audio.apps) or {}, function(app) return not (app.binary or ""):match("^sd_") end)
+    return util.filter(audio.apps, function(app) return not (app.binary or ""):match("^sd_") end)
 end
 
 local app_picker = rows.open_picker:map(function(key)
     return key:match("^app%-") and key or ""
 end)
 
+local function entry_of(applications, app)
+    return util.app_entry(applications, app.binary) or util.app_entry(applications, app.process_name)
+        or util.app_entry(applications, app.name)
+end
+
 local mixer_rows = computed({ mantle.audio, app_picker }, function(audio, open_key)
-    if not audio or not audio.apps then
-        return {}
-    end
     local out = {}
     for _, app in ipairs(shown(audio)) do
         local devices = app.recording and audio.sources or audio.sinks
@@ -43,7 +37,8 @@ local mixer_rows = computed({ mantle.audio, app_picker }, function(audio, open_k
             icon = app.icon,
             recording = app.recording,
             -- Where it plays: its linked device, else the default it will reach.
-            device = audio_lib.device_name(target or default) or "No device",
+            device = (app.recording and "records " or "plays on ")
+                .. (audio_lib.device_name(target or default) or "no device"),
             -- Default counts as a choice, so any device makes two.
             choosable = #devices > 0,
             key = "app-" .. app.id,
@@ -66,8 +61,7 @@ local mixer_rows = computed({ mantle.audio, app_picker }, function(audio, open_k
                     app = app.id,
                     device = device.id,
                     title = audio_lib.device_name(device) or "?",
-                    icon = audio_lib.audio_device_glyph(device, app.recording)
-                        or (app.recording and icons.mic or icons.speaker),
+                    icon = audio_lib.audio_device_glyph(device, app.recording),
                     active = device.id == app.pinned_to,
                     key = "target-" .. app.id .. "-" .. device.id,
                     height = rows.OPTION_HEIGHT,
@@ -88,9 +82,7 @@ local function mixer_row(item)
     local app_id = item.id
     local fallback_name = item.name or item.process_name or "Unknown"
     local app_meta = mantle.applications:map(function(applications)
-        local entry = util.app_entry(applications, item.binary)
-            or util.app_entry(applications, item.process_name)
-            or util.app_entry(applications, item.name)
+        local entry = entry_of(applications, item)
         return {
             icon = (entry and entry.icon) or item.icon or "",
             name = (entry and entry.name) or fallback_name,
@@ -118,55 +110,35 @@ local function mixer_row(item)
         set_volume = function(value) mantle.audio:set_app_volume(app_id, value) end,
         set_muted = function(muted) mantle.audio:set_app_muted(app_id, muted) end,
         is_input = item.recording,
-        badge = item.recording and glyph(icons.mic, theme.DIM, theme.icon.sm, {
-            align_v = "center",
-            visible = icon_name:map(function(name) return name ~= "" end),
-        }) or nil,
     }
 end
 
 local count = mantle.audio:map(function(audio) return #shown(audio) end, 0)
 
-local list_node = list {
-    width = "fill",
-    max_height = mixer_rows:map(function(items)
-        return util.fit_height(items, theme.panel_list_height, theme.spacing.sm, function(item)
-            return item.height
-        end)
-    end),
-    scroll = scroll("audio_mixer"),
-    animate = { scroll = theme.scroll_ease },
-    spacing = theme.spacing.sm,
-    items = mixer_rows,
-    each = mixer_row,
-    key = function(item)
-        return item.key
-    end,
-}
+local list_node = section_list(mixer_rows, "audio_mixer", mixer_row)
 
-local heading = panel_row {
-    slot = "audio-mixer",
-    height = rows.GRID.row_height,
-    leading = rows.icon_column(rows.glyph(icons.mixer)),
-    title = "Application mixer",
-    subtitle = util.label(count, function(n) return string.format("%d active", n) end),
-    expanded = mixer_open,
-    visible = count:map(function(n) return n > INLINE_MAX end),
-}
+-- The header's live line: the one app playing by name, else how many.
+local playing = computed({ mantle.audio, mantle.applications }, function(audio, applications)
+    local apps = util.filter(shown(audio), function(app) return not app.recording end)
+    if #apps == 0 then
+        return "Nothing playing"
+    elseif #apps > 1 then
+        return string.format("%d apps playing", #apps)
+    end
+    local app = apps[1]
+    local entry = entry_of(applications, app)
+    return string.format("%s playing", entry and entry.name or app.name or app.process_name or "1 app")
+end, "")
 
 return {
-    -- Apps playing, not recording, for the panel header.
-    playing = mantle.audio:map(function(audio)
-        return #util.filter(shown(audio), function(app) return not app.recording end)
-    end, 0),
-    -- Carded like Output and Microphone, heading included, so every section shares one grid.
-    body = panel_card({
-        reveal(heading, list_node, computed({ count, mixer_open }, function(n, open)
-            return n <= INLINE_MAX or open
-        end), { slot = "audio-mixer" }),
-    }, {
+    playing = playing,
+    -- Rows inset by a card's padding, so their titles share the cards' edge.
+    body = column {
         width = "fill",
-        padding = rows.GRID.pad,
         visible = count:map(function(n) return n > 0 end),
-    }),
+        children = {
+            section_header("Apps"),
+            column { width = "fill", padding = { left = rows.GRID.pad, right = rows.GRID.pad }, children = { list_node } },
+        },
+    },
 }

@@ -15,6 +15,9 @@ local indicator = icon_button(icons.warning, function()
     ui_state.toggle_modal("rescue")
 end, {
     slot = SLOT,
+    accessible_name = "Shell error",
+    state = "override",
+    reveal = theme.spacing.sm,
     background = theme.RED,
     selected = ui_state.modal_showing("rescue"),
     visible = error_log:map(function(text)
@@ -28,7 +31,7 @@ local rescue_tooltip = tooltip({
         return text:match("^[^\n]*")
     end),
     max_width = theme.title_width,
-    detail = "Click for the full error",
+    actions = { "click for the full error" },
 })
 
 return { indicator = indicator, tooltips = { rescue_tooltip } }

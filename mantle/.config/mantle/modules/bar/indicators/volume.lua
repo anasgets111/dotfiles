@@ -8,6 +8,7 @@ local audio_panel = require("modules.bar.panels.audio_panel")
 local ui_state = require("lib.ui_state")
 local cell = require("components.cell")
 local glyph = require("components.glyph")
+local swap = require("components.swap")
 local slider = require("components.slider")
 
 local SLOT = "volume"
@@ -28,23 +29,15 @@ local function volume(audio)
     return sink(audio).volume
 end
 
--- Muted uses the content ground to say "this is off" without changing glyph colour.
-local ground = computed({ mantle.audio, hovered }, function(audio, is_hovered)
-    if is_hovered then
-        return theme.GLASS_CONTROL_HOVER
-    end
-    return sink(audio).muted and theme.GLASS_CONTENT or theme.GLASS_CONTROL
-end, theme.GLASS_CONTROL)
+-- An item in the status capsule: no ground of its own until hovered.
+local ground = util.choose(hovered, theme.GLASS_CONTROL_HOVER, theme.CLEAR)
 
 -- Muted makes the fill inactive, so 60% reads as a grey bar, not purple "loud".
-local fill = mantle.audio:map(function(audio)
-    return sink(audio).muted and theme.INACTIVE or theme.ACCENT
-end, theme.ACCENT)
-local headroom = mantle.audio:map(function(audio)
-    return sink(audio).muted and theme.INACTIVE or theme.RED
-end, theme.RED)
+local muted = mantle.audio:map(function(audio) return sink(audio).muted == true end, false)
+local fill = util.choose(muted, theme.INACTIVE, theme.ACCENT)
+local headroom = util.choose(muted, theme.INACTIVE, theme.RED)
 
-local width = util.choose(expanded, theme.volume_expanded_width, theme.item_width)
+local width = util.choose(expanded, theme.volume_expanded_width, theme.control.sm)
 local volume_glyph = mantle.audio:map(audio_lib.volume_glyph, audio_lib.volume_glyph())
 local readout = computed({ mantle.audio, held }, function(audio, pending)
     local output = sink(audio)
@@ -81,7 +74,7 @@ return {
         pending = held,
         headroom_color = headroom,
         width = width,
-        height = theme.item_height,
+        height = theme.control.sm,
         align_v = "center",
         hover = hovered,
         dragging = dragging,
@@ -91,12 +84,7 @@ return {
         fill_visible = expanded,
         animate = { width = theme.animation_ms, background = theme.animation_ms, border_color = theme.animation_ms },
         border_width = theme.border_width,
-        border_color = computed({ hovered, ui_state.panel_showing(audio_panel.kind) }, function(is_hovered, open)
-            if open then
-                return theme.ACCENT
-            end
-            return is_hovered and theme.GLASS_BORDER_HOVER or theme.GLASS_BORDER
-        end),
+        border_color = util.choose(ui_state.panel_showing(audio_panel.kind), theme.ACCENT, theme.CLEAR),
         on_click = function(rect, mouse_button)
             local output = audio_lib.default_sink(mantle.audio:get())
             if mouse_button == "middle" and output then
@@ -107,7 +95,10 @@ return {
         end,
         label = function(under)
             ---@cast under Signal<Color>
-            local ink = under:map(theme.text_contrast)
+            local ink = computed({ under, muted }, function(ground_colour, is_muted)
+                return is_muted and theme.DIM
+                    or theme.text_contrast(ground_colour == theme.CLEAR and theme.GLASS_CONTROL or ground_colour)
+            end)
             return row {
                 width = "fill",
                 height = "fill",
@@ -115,7 +106,12 @@ return {
                 align_v = "center",
                 spacing = theme.spacing.xs,
                 children = {
-                    glyph(volume_glyph, ink, theme.icon.lg, { align_v = "center" }),
+                    swap(volume_glyph, function(shown)
+                        return glyph(shown, ink, theme.icon.md, {
+                            align_v = "center",
+                            font_variations = util.choose(muted, theme.symbol_axes.outline, theme.symbol_axes.filled),
+                        })
+                    end, { align_v = "center" }),
                     -- A hidden percentage costs no width or spacing gap.
                     cell(readout, ink, theme.font.sm, { align_v = "center", visible = expanded }),
                 },

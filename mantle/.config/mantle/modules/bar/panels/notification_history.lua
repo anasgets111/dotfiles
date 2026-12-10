@@ -1,18 +1,18 @@
--- Identity and date, weather, system details, notification controls and the sectioned history feed.
+-- The clock's panel: you and the date under the sky outside with the weather at its foot, do not
+-- disturb, system, then the sectioned history feed and its Clear all.
 local theme = require("config.theme")
-local icons = require("config.icons")
 local util = require("lib.util")
 local notifications = require("lib.notifications")
 local ui = require("lib.notification_state")
 local store = require("lib.store")
-local toggle = require("components.toggle")
 local section_header = require("components.section_header")
 local panel_header = require("components.panel_header")
-local panel_row = require("components.panel_row")
 local panel_empty_state = require("components.panel_empty_state")
-local panel_action_icon = require("components.panel_action_icon")
+local segmented = require("components.segmented")
+local action_button = require("components.action_button")
 local notification_card = require("components.notification_card")
-local info_badge = require("components.info_badge")
+local disclosure = require("lib.disclosure")
+local weather = require("lib.weather")
 local identity = require("lib.identity")
 local system_info = require("modules.bar.indicators.system_info")
 local weather_widget = require("modules.bar.indicators.weather")
@@ -32,9 +32,11 @@ local function feed(payload)
     return (payload and payload.feed) or {}
 end
 
-local bell_glyph = mantle.notifications:map(function(payload)
-    return payload.dnd and icons.bell_off or icons.bell
-end, icons.bell)
+-- One radio over two settings: DND itself, and the rule that mutes popups while the screen is shared.
+local DND_LABELS = { off = "Off", sharing = "While sharing", on = "On" }
+local dnd_mode = computed({ mantle.notifications, store.notifications_dnd_while_sharing }, function(payload, sharing)
+    return payload and payload.dnd and "on" or sharing ~= false and "sharing" or "off"
+end, "sharing")
 
 -- `mantle.applications` supplies desktop-file names and icons. `util.today` moves "today" at midnight.
 local sections = computed({ mantle.notifications, mantle.applications, util.today },
@@ -43,35 +45,13 @@ local sections = computed({ mantle.notifications, mantle.applications, util.toda
         return notifications.notification_sections(groups, today)
     end, {})
 
--- One feed scan for the masthead's counts, summary, empty state and clear action.
-local history_counts = mantle.notifications:map(function(payload)
-    local count, urgent, apps, seen = 0, 0, 0, {}
-    for _, notification in ipairs(feed(payload)) do
-        if notifications.kept_in_history(notification) then
-            count = count + 1
-            urgent = urgent + (notification.urgency == "critical" and 1 or 0)
-            local app = notification.app_name or ""
-            if not seen[app] then
-                seen[app] = true
-                apps = apps + 1
-            end
-        end
-    end
-    return { count = count, urgent = urgent, apps = apps, dnd = payload.dnd }
-end)
-
-local empty = util.shown_when(history_counts, function(counts)
-    return counts.count == 0
-end)
-
-local function summary(counts)
-    local count, apps, dnd = counts.count, counts.apps, counts.dnd
-    if count == 0 then
-        return dnd and "Do not disturb" or "All caught up"
-    end
-    return string.format("%d in history", count) .. (apps > 1 and string.format(" · %d apps", apps) or "")
-        .. (dnd and " · Do not disturb" or "")
+-- What the feed lists, so Clear all names and removes exactly that.
+local function history(payload)
+    return util.filter(feed(payload), notifications.kept_in_history)
 end
+local history_count = mantle.notifications:map(function(payload) return #history(payload) end, 0)
+local empty = history_count:map(function(count) return count == 0 end)
+local clear_asked = disclosure.state("notifications_clear_asked", false)
 
 -- "1st", "2nd", "3rd", "4th", with the teens all "th". `day` is a day of the month.
 local function ordinal(day)
@@ -82,72 +62,130 @@ local function ordinal(day)
     return ones == 1 and "st" or ones == 2 and "nd" or ones == 3 and "rd" or "th"
 end
 
--- The panel has room to spell out the day and month; the bar's clock is abbreviated to fit a pill.
+-- The panel has room to spell out the day and month; the time is the bar's clock right above.
 local function long_date(seconds)
     local day = os.date("*t", seconds).day
-    return string.format("%s %d%s of %s", os.date("%A", seconds), day, ordinal(day),
-        os.date("%B %Y %I:%M %p", seconds))
+    return string.format("%s %d%s of %s", os.date("%A", seconds), day, ordinal(day), os.date("%B %Y", seconds))
 end
 
+local daylight = weather.sky:map(function(sky)
+    local sun = sky.sun
+    return sun and string.format("%s %s · in %s", sun.day and "Sunset" or "Sunrise", os.date("%I:%M %p", sun.turn),
+        util.duration(sun.turn - sky.now)) or ""
+end)
+
+local SKY_COLOURS = {
+    ground = theme.rgba(theme.BG),
+    blue = theme.rgba(theme.BLUE),
+    teal = theme.rgba(theme.TEAL),
+    dusk = theme.rgba(theme.ACCENT),
+    glow = theme.rgba(theme.PEACH),
+    sun_color = theme.rgba(theme.YELLOW),
+    night = theme.rgba(theme.CRUST),
+    cloud = theme.rgba(theme.INACTIVE),
+    moon = theme.rgba(theme.dark and theme.FG or theme.ACCENT),
+    star = theme.rgba(theme.dark and theme.FG or theme.BG),
+    line_color = theme.rgba(theme.FG),
+    dark = theme.dark and 1 or 0,
+}
+
+-- Hidden with the panel, so the loop draws nothing while it is closed.
+local sky = shader {
+    width = "fill",
+    height = "fill",
+    source = mantle.config_dir .. "/shaders/sky.frag",
+    animate = { progress = { duration = 40000, easing = "linear", keyframes = { 0, 1 }, loops = "infinite" } },
+    params = weather.sky:map(function(now)
+        ---@type table<string, number|number[]>
+        local params = {
+            condition = now.condition,
+            has_sun = now.sun and 1 or 0,
+            day = now.sun and now.sun.day and 1 or 0,
+            travelled = now.sun and now.sun.travelled or 0
+        }
+        for name, value in pairs(SKY_COLOURS) do params[name] = value end
+        return params
+    end),
+}
+
+local function clear_all()
+    clear_asked:set(false)
+    for _, notification in ipairs(history(mantle.notifications:get())) do
+        mantle.notifications:dismiss(notification.id)
+    end
+end
+
+local ask_button = { action_button("Clear all", function() clear_asked:set(true) end, "notification-clear-all",
+    { tone = "quiet" }) }
+local confirm_buttons = {
+    action_button("Cancel", function() clear_asked:set(false) end, "notification-clear-cancel", { tone = "quiet" }),
+    action_button(history_count:map(function(count) return string.format("Clear %d", count) end), clear_all,
+        "notification-clear-confirm"),
+}
+
+local clear_row = row {
+    width = "fill",
+    align_h = "end",
+    spacing = theme.spacing.sm,
+    visible = empty:map(function(none) return not none end),
+    -- Dismissing is final, so the count is confirmed first.
+    children = clear_asked:map(function(asked) return asked and confirm_buttons or ask_button end),
+}
+
 local body = {
-    -- The masthead is the person, not the feed: initials on the plate, the date as the state line.
-    panel_header {
-        title = identity.full_name,
-        icon = identity.initials,
-        subtitle = util.label(mantle.clock, function(system)
-            return long_date(system.time)
-        end),
+    -- You, the date and the light left beside the sky outside, then the reading it shows.
+    column {
+        width = "fill",
+        radius = theme.radius.md,
+        clip = "rounded",
+        background = theme.GLASS_CONTENT,
+        children = {
+            rect { width = "fill", children = { sky, column {
+                width = "fill",
+                padding = theme.spacing.md,
+                children = { panel_header {
+                    title = identity.full_name,
+                    icon = identity.initials,
+                    initials = true,
+                    subtitle = util.label(util.today, long_date),
+                    detail = daylight,
+                } },
+            } } },
+            rect { width = "fill", height = theme.border_width, background = theme.BORDER_SUBTLE },
+            column { width = "fill", padding = theme.spacing.xs, children = { weather_widget } },
+        },
     },
-    weather_widget,
-    system_info,
-    -- The feed's section row, shaped like the two above it but with nothing to unfold: its controls
-    -- sit beside its name. The switch is named, since "Notifications · On" would read as the panel.
-    panel_row {
-        icon = bell_glyph,
-        title = "Notifications",
-        subtitle = util.label(history_counts, summary),
-        trailing = row {
-            spacing = theme.spacing.sm,
-            align_v = "center",
-            children = {
-                -- Critical notifications bypass DND and never expire, so they get their own count.
-                info_badge(history_counts:map(function(counts)
-                    return string.format("%d urgent", counts and counts.urgent or 0)
-                end), theme.RED, {
-                    visible = util.shown_when(history_counts, function(counts)
-                        return counts.urgent > 0
-                    end),
-                }),
-                panel_action_icon(icons.clear_all, function()
-                    for _, notification in ipairs(feed(mantle.notifications:get())) do
-                        mantle.notifications:dismiss(notification.id)
+    column {
+        width = "fill",
+        spacing = theme.spacing.xs,
+        children = {
+            section_header("Do not disturb"),
+            segmented {
+                slot = "notifications-dnd",
+                tone = "subtle",
+                options = { "off", "sharing", "on" },
+                value = dnd_mode,
+                format = function(mode) return DND_LABELS[mode] end,
+                on_select = function(mode)
+                    mantle.notifications:set_dnd(mode == "on")
+                    -- "On" keeps the sharing rule for when it is turned off again.
+                    if mode ~= "on" then
+                        store:set("notifications_dnd_while_sharing", mode == "sharing")
                     end
-                end, {
-                    slot = "notification-clear-all",
-                    tint = theme.RED,
-                    visible = util.shown_when(history_counts, function(counts)
-                        return counts.count > 0
-                    end),
-                }),
-                toggle(mantle.notifications, function(payload)
-                    return payload.dnd
-                end, function(on)
-                    mantle.notifications:set_dnd(on)
-                end, "notifications-dnd", "Do not disturb"),
+                end,
             },
         },
     },
-    panel_row {
-        icon = icons.screenshare,
-        title = "Do not disturb while sharing",
-        subtitle = "Popups and sounds pause while an app captures the screen",
-        trailing = toggle(store.notifications_dnd_while_sharing, function(on)
-            return on ~= false
-        end, function(on) store:set("notifications_dnd_while_sharing", on) end, "notifications-dnd-sharing"),
-    },
+    system_info,
     list {
         width = "fill",
-        max_height = theme.notification_list_height,
+        -- What the open forecast and system detail measure, so the panel stays on screen with both open.
+        max_height = computed({ state("weather_expanded_notifications", false),
+            geometry("weather-toggle-notifications-details"), state("sysinfo_expanded_notifications", false),
+            geometry("sysinfo-notifications-details") }, function(forecast, forecast_box, detail, detail_box)
+            return theme.notification_list_height - (forecast and forecast_box and forecast_box.height or 0)
+                - (detail and detail_box and detail_box.height or 0)
+        end),
         scroll = scroll("notification_feed"),
         animate = { scroll = theme.scroll_ease },
         spacing = theme.spacing.sm,
@@ -171,16 +209,15 @@ local body = {
         end,
     },
     panel_empty_state(
-        "No notifications",
+        "All caught up",
         -- Only once the last card's fade has played: a leaving card keeps its room, so the state
         -- arriving beside it grew the card down before it shrank. `delay` reads non-boolean before its
         -- first change, which counts as settled.
         computed({ empty, delay(empty, theme.animation_ms) }, function(now, was)
             return now == true and was ~= false
-        end),
-        -- The section row already says whether do not disturb is on.
-        { icon = bell_glyph }
+        end)
     ),
+    clear_row,
 }
 
 return {

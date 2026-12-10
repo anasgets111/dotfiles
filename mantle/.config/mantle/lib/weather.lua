@@ -24,45 +24,44 @@ local GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search?count=5&na
 
 -- WMO codes are sparse, so a lookup, and an unlisted one is "Unknown" rather than a `nil` to test.
 local CODES = {
-    [0] = { icon = "☀️", glyph = icons.weather_sunny, desc = "Clear sky" },
-    [1] = { icon = "🌤️", glyph = icons.weather_sunny, desc = "Mainly clear" },
-    [2] = { icon = "⛅", glyph = icons.weather_cloud, desc = "Partly cloudy" },
-    [3] = { icon = "☁️", glyph = icons.weather_cloud, desc = "Overcast" },
-    [45] = { icon = "🌫️", glyph = icons.weather_fog, desc = "Fog" },
-    [48] = { icon = "🌫️", glyph = icons.weather_fog, desc = "Depositing rime fog" },
-    [51] = { icon = "🌦️", glyph = icons.weather_rain, desc = "Drizzle: Light" },
-    [53] = { icon = "🌦️", glyph = icons.weather_rain, desc = "Drizzle: Moderate" },
-    [55] = { icon = "🌧️", glyph = icons.weather_rain, desc = "Drizzle: Dense" },
-    [56] = { icon = "🌧️❄️", glyph = icons.weather_snow, desc = "Freezing Drizzle: Light" },
-    [57] = { icon = "🌧️❄️", glyph = icons.weather_snow, desc = "Freezing Drizzle: Dense" },
-    [61] = { icon = "🌦️", glyph = icons.weather_rain, desc = "Rain: Slight" },
-    [63] = { icon = "🌧️", glyph = icons.weather_rain, desc = "Rain: Moderate" },
-    [65] = { icon = "🌧️", glyph = icons.weather_rain, desc = "Rain: Heavy" },
-    [66] = { icon = "🌧️❄️", glyph = icons.weather_snow, desc = "Freezing Rain: Light" },
-    [67] = { icon = "🌧️❄️", glyph = icons.weather_snow, desc = "Freezing Rain: Heavy" },
-    [71] = { icon = "🌨️", glyph = icons.weather_snow, desc = "Snow fall: Slight" },
-    [73] = { icon = "🌨️", glyph = icons.weather_snow, desc = "Snow fall: Moderate" },
-    [75] = { icon = "❄️", glyph = icons.weather_snow, desc = "Snow fall: Heavy" },
-    [77] = { icon = "❄️", glyph = icons.weather_snow, desc = "Snow grains" },
-    [80] = { icon = "🌦️", glyph = icons.weather_rain, desc = "Rain showers: Slight" },
-    [81] = { icon = "🌧️", glyph = icons.weather_rain, desc = "Rain showers: Moderate" },
-    [82] = { icon = "⛈️", glyph = icons.weather_rain, desc = "Rain showers: Violent" },
-    [85] = { icon = "🌨️", glyph = icons.weather_snow, desc = "Snow showers: Slight" },
-    [86] = { icon = "❄️", glyph = icons.weather_snow, desc = "Snow showers: Heavy" },
-    [95] = { icon = "⛈️", glyph = icons.weather_storm, desc = "Thunderstorm: Slight or moderate" },
-    [96] = { icon = "⛈️🧊", glyph = icons.weather_storm, desc = "Thunderstorm with slight hail" },
-    [99] = { icon = "⛈️🧊", glyph = icons.weather_storm, desc = "Thunderstorm with heavy hail" },
+    [0] = { glyph = "weather_sunny", desc = "Clear sky" },
+    [1] = { glyph = "weather_sunny", desc = "Mainly clear" },
+    [2] = { glyph = "weather_cloud", desc = "Partly cloudy" },
+    [3] = { glyph = "weather_cloud", desc = "Overcast" },
+    [45] = { glyph = "weather_fog", desc = "Fog" },
+    [48] = { glyph = "weather_fog", desc = "Depositing rime fog" },
+    [51] = { glyph = "weather_rain", desc = "Drizzle: Light" },
+    [53] = { glyph = "weather_rain", desc = "Drizzle: Moderate" },
+    [55] = { glyph = "weather_rain", desc = "Drizzle: Dense" },
+    [56] = { glyph = "weather_snow", desc = "Freezing Drizzle: Light" },
+    [57] = { glyph = "weather_snow", desc = "Freezing Drizzle: Dense" },
+    [61] = { glyph = "weather_rain", desc = "Rain: Slight" },
+    [63] = { glyph = "weather_rain", desc = "Rain: Moderate" },
+    [65] = { glyph = "weather_rain", desc = "Rain: Heavy" },
+    [66] = { glyph = "weather_snow", desc = "Freezing Rain: Light" },
+    [67] = { glyph = "weather_snow", desc = "Freezing Rain: Heavy" },
+    [71] = { glyph = "weather_snow", desc = "Snow fall: Slight" },
+    [73] = { glyph = "weather_snow", desc = "Snow fall: Moderate" },
+    [75] = { glyph = "weather_snow", desc = "Snow fall: Heavy" },
+    [77] = { glyph = "weather_snow", desc = "Snow grains" },
+    [80] = { glyph = "weather_rain", desc = "Rain showers: Slight" },
+    [81] = { glyph = "weather_rain", desc = "Rain showers: Moderate" },
+    [82] = { glyph = "weather_rain", desc = "Rain showers: Violent" },
+    [85] = { glyph = "weather_snow", desc = "Snow showers: Slight" },
+    [86] = { glyph = "weather_snow", desc = "Snow showers: Heavy" },
+    [95] = { glyph = "weather_storm", desc = "Thunderstorm: Slight or moderate" },
+    [96] = { glyph = "weather_storm", desc = "Thunderstorm with slight hail" },
+    [99] = { glyph = "weather_storm", desc = "Thunderstorm with heavy hail" },
 }
 
 ---@param code integer|nil
 ---@return { icon: string, glyph: string, desc: string }
 function weather.info(code)
-    return CODES[code or -1] or { icon = "❓", glyph = icons.weather_cloud, desc = "Unknown" }
+    return CODES[code or -1] or { glyph = "weather_cloud", desc = "Unknown" }
 end
 
--- The lock screen has one line, so it draws the glyph.
 function weather.glyph(code)
-    return weather.info(code).glyph
+    return icons[weather.info(code).glyph]
 end
 
 -- Off `lib/store.lua`, so a restart inside the hour draws before any request. Store keys read `nil`
@@ -75,6 +74,52 @@ weather.temperature = cached(store.weather_temperature, 0)
 weather.daily = cached(store.weather_daily, {})
 weather.updated_at = cached(store.weather_updated_at, 0)
 weather.location = cached(store.weather_location, {})
+
+local function epoch(iso)
+    local year, month, day, hour, min = tostring(iso or ""):match("^(%d+)-(%d+)-(%d+)T(%d+):(%d+)")
+    return year and os.time({
+        year = tonumber(year),
+        month = tonumber(month),
+        day = tonumber(day),
+        hour = tonumber(hour),
+        min = tonumber(min)
+    })
+end
+
+---Where `now` falls in today's light: whether the sun is up, the share `travelled` of this day or night
+---already gone, and the sunrise or sunset that ends it. `nil` without times, as in a polar winter.
+---@return { day: boolean, travelled: number, turn: integer }|nil
+local function sun(daily, now)
+    local today, rises, sets = os.date("%Y-%m-%d", now), daily.sunrise or {}, daily.sunset or {}
+    for index, date in ipairs(daily.time or {}) do
+        if date == today then
+            local rise, set = epoch(rises[index]), epoch(sets[index])
+            if not (rise and set) then return nil end
+            local from, to = rise, set
+            if now < rise then
+                from, to = epoch(sets[index - 1]) or set - 86400, rise
+            elseif now >= set then
+                from, to = set, epoch(rises[index + 1]) or rise + 86400
+            end
+            return { day = from == rise, travelled = (now - from) / (to - from), turn = to }
+        end
+    end
+end
+
+-- The clock panel's sky: `shaders/sky.frag`'s condition index and the sun, once a minute.
+local CONDITIONS = {
+    [icons.weather_sunny] = 0,
+    [icons.weather_rain] = 2,
+    [icons.weather_storm] = 2,
+    [icons.weather_snow] = 3,
+}
+weather.sky = computed({ weather.code, weather.daily, util.minute }, function(code, daily, at)
+    return {
+        now = at * 60,
+        condition = code < 0 and 4 or code == 2 and 5 or CONDITIONS[weather.glyph(code)] or 1,
+        sun = at > 0 and sun(daily, at * 60) or nil,
+    }
+end)
 
 -- Not cached: a stale failure would read back as "Weather Unavailable" over a forecast on screen.
 weather.failed = state("weather_failed", false)
@@ -124,7 +169,7 @@ local function fetch_weather(latitude, longitude)
     http_get(string.format(
         "https://api.open-meteo.com/v1/forecast?latitude=%s&longitude=%s&current_weather=true"
         .. "&timezone=auto&forecast_days=10&past_days=1"
-        .. "&daily=temperature_2m_max,temperature_2m_min,weathercode",
+        .. "&daily=temperature_2m_max,temperature_2m_min,weathercode,sunrise,sunset",
         latitude, longitude), function(data)
         local current = data.current_weather
         assert(type(current) == "table", "no current_weather")

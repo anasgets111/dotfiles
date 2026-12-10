@@ -1,178 +1,163 @@
--- Glyphs the bar draws by name, as private-use codepoints for `text`, which takes `foreground`. A
--- themed `icon` raster keeps its own colours and cannot be tinted. `shell.lua`'s font chain picks
--- Nerd Font per glyph, and without it these are tofu. `\u{...}` keeps the source ASCII.
-local icons           = {}
+-- Glyphs the shell draws by name: Material Symbols Rounded codepoints for `text`, which takes
+-- `foreground`. A themed `icon` raster keeps its own colours and cannot be tinted. `components/glyph`
+-- and `icon_button` draw them in `theme.symbol_font`; the text chain's Nerd Font maps the same
+-- private-use range to other pictures. `\u{...}` keeps the source ASCII; the comment is the ligature.
+local icons            = {}
 
--- Left zone.
-icons.power           = "\u{EAD2}"  -- nf-cod-debug_restart_frame
-icons.logout          = "\u{F0343}"
-icons.shutdown        = "\u{23FB}"  -- IEC 5009 power symbol, not a Nerd Font glyph
-icons.lock            = "\u{F033E}"
-icons.sleep           = "\u{F04B2}" -- nf-md-power_sleep
-icons.settings        = "\u{F0493}"
-icons.launcher        = "\u{F035C}"
-icons.web             = "\u{F059F}" -- nf-md-web, the launcher's open-link row
-icons.search          = "\u{F0349}" -- nf-md-magnify, its web-search row
-icons.calc            = "\u{F00EC}" -- nf-md-calculator, its calculator row
-icons.wallpaper       = "\u{F02E9}"
+icons.power            = "\u{E8AC}" -- power_settings_new
+icons.restart          = "\u{F053}" -- restart_alt
+icons.logout           = "\u{E9BA}" -- logout
+icons.lock             = "\u{E88D}" -- lock
+icons.sleep            = "\u{F037}" -- mode_standby
+icons.settings         = "\u{E8B8}" -- settings
+icons.launcher         = "\u{E5C3}" -- apps
+icons.web              = "\u{E894}" -- language, the launcher's open-link row
+icons.search           = "\u{E8B6}" -- search
+icons.calc             = "\u{EA5F}" -- calculate
+icons.wallpaper        = "\u{E251}" -- image
+icons.refresh          = "\u{E5D5}" -- refresh
 
--- Updates, in test order.
-icons.updating        = "\u{F0996}"
-icons.update_err      = "\u{F0159}"
-icons.checking        = "\u{F085}"
-icons.updates         = "\u{F019}"
-icons.up_to_date      = "\u{F00AA}"
+-- Updates.
+icons.updating         = "\u{E627}" -- sync
+icons.checking         = icons.updating
+icons.update_err       = "\u{E629}" -- sync_problem
+icons.updates          = "\u{E171}" -- download
+icons.download         = icons.updates
 
 -- `battery_levels` runs 1..5, empty to full.
-icons.battery_ac      = "\u{F1E6}"
-icons.battery_pending = "\u{F0084}"
-icons.battery_levels  = { "\u{F244}", "\u{F243}", "\u{F242}", "\u{F241}", "\u{F240}" }
+icons.battery_ac       = "\u{E63C}"
+icons.battery_pending  = "\u{F67D}" -- battery_status_good
+icons.battery_levels   = { "\u{EBD9}", "\u{EBE0}", "\u{EBE2}", "\u{EBD2}", "\u{E1A4}" }
+-- battery_charging_20, _30, _50, _60, _80, _90, _full.
+icons.battery_charging = { "\u{F0A2}", "\u{F0A3}", "\u{F0A4}", "\u{F0A5}", "\u{F0A6}", "\u{F0A7}", "\u{E1A3}" }
 
-icons.brightness      = "\u{F00DE}"
-icons.keyboard        = "\u{F030C}"
-icons.enter           = "\u{F0311}"
-icons.caps_lock       = "\u{F0A9B}"
-icons.num_lock        = "\u{F03A0}"
-icons.lan             = "\u{F0317}"
-icons.lan_off         = "\u{F0318}"
-icons.speaker         = "\u{F04C3}"
-icons.check           = "\u{F012C}"
-icons.auto            = "\u{F006A}" -- nf-md-autorenew, an app that follows the default device
-icons.make_default    = "\u{F043D}" -- nf-md-radiobox_blank, a device row's "make default"
-icons.mixer           = "\u{F04E1}"
-icons.music_note      = "\u{F075A}"
+icons.brightness       = "\u{E1AE}" -- brightness_medium
+icons.keyboard         = "\u{E312}" -- keyboard
+icons.enter            = "\u{E31B}" -- keyboard_return
+icons.caps_lock        = "\u{E318}" -- keyboard_capslock
+icons.num_lock         = "\u{E0BC}" -- dialpad
+icons.speaker          = "\u{E32D}" -- speaker
+icons.check            = "\u{E5CA}" -- check
+icons.check_circle     = "\u{E86C}" -- check_circle
+icons.auto             = "\u{E028}" -- autorenew, an app that follows the default device
+icons.music_note       = "\u{E3A1}" -- music_note
+icons.media            = icons.music_note
 -- The bar's media visualizers, for the panel button that switches to one.
-icons.waveform        = "\u{F147D}"
-icons.chart_bar       = "\u{F0128}"
-icons.headphones      = "\u{F02CB}"
-icons.headset         = "\u{F02CE}"
-icons.phone           = "\u{F03F2}"
-icons.television      = "\u{F0502}"
-icons.usb             = "\u{F0553}"
-icons.webcam          = "\u{F05A0}"
+icons.waveform         = "\u{E1B8}" -- graphic_eq
+icons.chart_bar        = "\u{E26B}" -- bar_chart
+icons.headphones       = "\u{E310}" -- headphones
+icons.headset          = "\u{E311}" -- headset_mic
+icons.phone            = "\u{E0B0}" -- call
+icons.television       = "\u{E333}" -- tv
+icons.usb              = "\u{E1E0}" -- usb
+icons.webcam           = "\u{E04B}" -- videocam
+icons.display          = "\u{EF5B}" -- monitor
 
--- Audio levels, plus the muted toggle glyph.
-icons.vol_muted       = "\u{F075F}"
-icons.vol_zero        = "\u{F0581}"
-icons.vol_low         = "\u{F057F}"
-icons.vol_mid         = "\u{F0580}"
-icons.vol_high        = "\u{F057E}"
--- The audio panel's microphone, Material like the volume glyphs beside it.
-icons.mic             = "\u{F036C}"
-icons.mic_muted       = "\u{F036D}"
+-- Volume by level. `vol_none` is no output device at all.
+icons.vol_none         = "\u{E710}" -- no_sound
+icons.vol_muted        = "\u{E04F}" -- volume_off
+icons.vol_zero         = "\u{E04E}" -- volume_mute
+icons.vol_low          = "\u{E04D}" -- volume_down
+icons.vol_high         = "\u{E050}" -- volume_up
+icons.mic              = "\u{E029}" -- mic
+icons.mic_muted        = "\u{E02B}" -- mic_off
+icons.camera           = icons.webcam
+icons.screenshare      = "\u{E0E2}" -- screen_share
 
--- `wifi` runs 1..4, weakest to strongest.
-icons.wifi            = { "\u{F091F}", "\u{F0922}", "\u{F0925}", "\u{F0928}" }
-icons.wifi_off        = "\u{F092E}"
-icons.wifi_none       = "\u{F092D}"
--- The row that starts a hidden join. A network that broadcasts no SSID has no scanned row to
--- click, so this stands for the one that is not listed.
-icons.wifi_hidden     = "\u{F05AA}"
-icons.ethernet        = "\u{F0200}"
+-- `wifi` runs 1..4, weakest to strongest. `lan_off` is networking switched off as a whole.
+icons.wifi             = { "\u{EBE4}", "\u{EBD6}", "\u{EBE1}", "\u{E1D8}" }
+icons.wifi_off         = "\u{E1DA}"
+icons.wifi_none        = "\u{F0B0}"
+icons.ethernet         = "\u{EB2F}" -- lan
+icons.lan              = icons.ethernet
+icons.lan_off          = "\u{F239}" -- signal_disconnected
 
-icons.bt_off          = "\u{F00B2}"
-icons.bt_on           = "\u{F00AF}"
-icons.bt_conn         = "\u{F00B1}"
--- The Bluetooth panel's two tiles, the "Visible" and "Scan" glyphs.
-icons.bt_visible      = "\u{F043E}"
-icons.bt_scan         = "\u{F0018}"
+icons.bt_off           = "\u{E1A9}" -- bluetooth_disabled
+icons.bt_on            = "\u{E1A7}" -- bluetooth
+icons.bt_conn          = "\u{E1A8}" -- bluetooth_connected
+-- Discoverable on and off.
+icons.bt_visible       = "\u{E417}" -- visibility
+icons.bt_hidden        = "\u{E8F5}" -- visibility_off
 
 -- KDE Connect: the bar glyph with or without a linked phone, signal bars 0..4, and the row actions.
-icons.phone_link      = "\u{F0121}"
-icons.phone_link_off  = "\u{F0122}"
-icons.cellular        = { [0] = "\u{F08BF}", "\u{F08BC}", "\u{F08BD}", "\u{F08BE}", "\u{F08BE}" }
-icons.ring            = "\u{F11AB}"
-icons.clipboard_send  = "\u{F0CF9}"
-icons.folder_open     = "\u{F0770}"
-icons.eject           = "\u{F01EA}"
+icons.phone_link       = "\u{E0D4}" -- smartphone
+icons.phone_link_off   = "\u{E201}" -- mobile_off
+icons.phone_charging   = "\u{F19D}" -- mobile_charge
+icons.cellular         = { [0] = "\u{F0A8}", "\u{F0A9}", "\u{F0AA}", "\u{F0AB}", "\u{E1C8}" }
+icons.ring             = "\u{E0D1}" -- ring_volume
+icons.clipboard_send   = "\u{EA8E}" -- content_paste_go
+icons.folder_open      = "\u{E2C8}" -- folder_open
+icons.eject            = "\u{E8FB}" -- eject
 -- A command a phone can run here, and the row that adds one.
-icons.command         = "\u{F018D}"
-icons.plus            = "\u{F0415}"
+icons.command          = "\u{EB8E}" -- terminal
+icons.plus             = "\u{E145}" -- add
 
--- Notifications, plus `bell_off` for the clock glyph when there are none.
-icons.bell            = "\u{F0A2}"
-icons.bell_active     = "\u{F116B}"
-icons.bell_off        = "\u{F009B}"
+icons.bell             = "\u{E7F4}" -- notifications
+icons.bell_active      = "\u{E7F7}" -- notifications_active
+icons.bell_off         = "\u{E7F6}" -- notifications_off
 
--- Privacy uses Font Awesome.
-icons.mic_on          = "\u{F130}"
-icons.mic_off         = "\u{F131}"
-icons.camera          = "\u{F030}"
-icons.screenshare     = "\u{F108}"
-
-icons.play            = "\u{F040A}"
-icons.pause           = "\u{F03E4}"
--- The transport row's note is F0386, not the F075A `music_note` of an audio stream row. The panel
--- means "the media player", and the stream row means "a sound".
-icons.media           = "\u{F0386}"
-icons.previous        = "\u{F04AE}"
-icons.next            = "\u{F04AD}"
-icons.stop            = "\u{F04DB}"
-icons.shuffle         = "\u{F049D}"
-icons.repeat_all      = "\u{F0456}"
-icons.repeat_one      = "\u{F0458}"
-icons.repeat_off      = "\u{F0457}"
-icons.raise           = "\u{F0312}"
-icons.player_switch   = "\u{F0CB0}"
-icons.queue           = "\u{F0411}"
--- F035B is CPU, the square processor with pins, and F061A is RAM, the DIMM stick.
-icons.cpu             = "\u{F035B}"
-icons.ram             = "\u{F061A}"
-icons.gpu             = "\u{F08AE}"
-icons.disk            = "\u{F02CA}"
+icons.play             = "\u{E037}" -- play_arrow
+icons.pause            = "\u{E034}" -- pause
+icons.previous         = "\u{E045}" -- skip_previous
+icons.next             = "\u{E044}" -- skip_next
+icons.stop             = "\u{E047}" -- stop
+icons.shuffle          = "\u{E043}" -- shuffle
+icons.repeat_all       = "\u{E9D6}" -- repeat_on
+icons.repeat_one       = "\u{E9D7}" -- repeat_one_on
+icons.repeat_off       = "\u{E040}" -- repeat
+icons.raise            = "\u{E895}" -- open_in_new
+icons.player_switch    = "\u{E8D4}" -- swap_horiz
+icons.queue            = "\u{E03D}" -- queue_music
+icons.cpu              = "\u{E322}" -- memory
+icons.ram              = "\u{F7A3}" -- memory_alt
+icons.gpu              = "\u{E30D}" -- developer_board
+icons.disk             = "\u{F80E}" -- hard_drive
 
 -- One per Bluetooth `category`, so a mouse or headset does not get the generic glyph.
-icons.device          = {
+icons.device           = {
     keyboard   = icons.keyboard,
-    mouse      = "\u{F037D}",
+    mouse      = "\u{E323}", -- mouse
     headphones = icons.headphones,
     headset    = icons.headset,
-    phone      = "\u{F011C}",
-    computer   = "\u{F0322}",
-    tablet     = "\u{F04F6}",
+    phone      = icons.phone_link,
+    computer   = "\u{E30A}", -- computer
+    tablet     = "\u{E32F}", -- tablet
     generic    = icons.bt_on,
 }
 
--- `idle` means nothing holds the system awake, and `awake` is the coffee cup of a manual hold.
--- `display` is the monitor DPMS state. Suspend reuses `sleep` rather than a near-duplicate glyph.
-icons.idle            = "\u{F0FAA}"
-icons.awake           = "\u{F0176}"
-icons.display         = "\u{F0379}"
+-- `idle` means nothing holds the system awake, `idle_held` an app's hold, and `awake` the coffee cup
+-- of a manual hold.
+icons.idle             = "\u{E1F9}" -- bedtime
+icons.idle_held        = "\u{E291}" -- bedtime_off
+icons.awake            = "\u{EFEF}" -- coffee
 
-icons.refresh         = "\u{F0450}"
-icons.copy            = "\u{F018F}"
+icons.copy             = "\u{E14D}" -- content_copy
+icons.trash            = "\u{E872}" -- delete
 
--- The lock screen buckets the WMO code into six Nerd Font glyphs for its status line. The sidebar
--- widget draws the emoji instead, as the picture on a forecast card.
-icons.weather_sunny   = "\u{F0599}"
-icons.weather_fog     = "\u{F0591}"
-icons.weather_rain    = "\u{F0597}"
-icons.weather_snow    = "\u{F0598}"
-icons.weather_storm   = "\u{F0593}"
-icons.weather_cloud   = "\u{F0590}"
-icons.clear_all       = "\u{F0234}"
+-- The WMO code bucketed into six glyphs.
+icons.weather_sunny    = "\u{E81A}" -- sunny
+icons.weather_cloud    = "\u{E2BD}" -- cloud
+icons.weather_fog      = "\u{E818}" -- foggy
+icons.weather_rain     = "\u{F176}" -- rainy
+icons.weather_snow     = "\u{E2CD}" -- weather_snowy
+icons.weather_storm    = "\u{EBDB}" -- thunderstorm
 
--- `components/panel_action_icon.lua` row actions that delete a saved network or paired device, or cut
--- a live connection.
-icons.trash           = "\u{F0A7A}"
-icons.disconnect      = "\u{F1616}"
+-- Screen recorder: the bar's idle circle, paused, and the two captures the panel can start.
+icons.record_start     = "\u{E061}" -- fiber_manual_record
+icons.record_paused    = "\u{E035}" -- pause_circle
+icons.region           = "\u{F7D2}" -- screenshot_region
+icons.screen           = "\u{EC08}" -- screenshot_monitor
+icons.tune             = "\u{E429}" -- tune
+icons.folder_play      = "\u{E04A}" -- video_library
 
--- Screen recorder. The bar has three states, idle, recording and paused, and the panel names the two
--- captures it can start. `record_start` is the bar's idle circle, the
--- one that says "this button records".
-icons.record_start    = "\u{F07A1}"
-icons.record_paused   = "\u{F03E7}"
-icons.region          = "\u{F019E}"
+icons.warning          = "\u{E002}" -- warning
+icons.close            = "\u{E14C}" -- close
 
-icons.warning         = "\u{F0026}"
-icons.close           = "\u{F0156}"
-
--- Chevrons expand and collapse a notification group or message. `send` submits the inline reply.
-icons.chevron_up      = "\u{F0143}"
-icons.chevron_down    = "\u{F0140}"
 -- Collapsed rows point right rather than up, because the row opens downwards and nothing above it
--- moves.
-icons.chevron_right   = "\u{F0142}"
-icons.send            = "\u{F048A}"
+-- moves. `send` submits a notification's inline reply.
+icons.chevron_up       = "\u{E5CE}" -- expand_less
+icons.chevron_down     = "\u{E5CF}" -- expand_more
+icons.chevron_right    = "\u{E409}" -- chevron_right
+icons.send             = "\u{E163}" -- send
 
 return icons

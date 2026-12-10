@@ -1,15 +1,15 @@
--- Two capture buttons, four encoder bars in one expandable row, and a folder action: the only way
--- to reach the encoder settings without a keybind.
+-- Idle: two capture buttons, the audio choice (the setting a recording cannot fix afterwards), the
+-- video settings folded into one row, and the folder. While a capture runs, its controls and the folder.
 local util = require("lib.util")
 local theme = require("config.theme")
 local icons = require("config.icons")
-local cell = require("components.cell")
 local panel_row = require("components.panel_row")
 local panel_header = require("components.panel_header")
+local panel_action_icon = require("components.panel_action_icon")
 local segmented = require("components.segmented")
 local section_header = require("components.section_header")
 local action_button = require("components.action_button")
-local info_badge = require("components.info_badge")
+local callout = require("components.callout")
 local store = require("lib.store")
 local ui_state = require("lib.ui_state")
 local disclosure = require("lib.disclosure")
@@ -18,18 +18,18 @@ local recorder = require("lib.screen_recording")
 local KIND = "screen_recorder"
 
 -- `fallback` repeats `lib/store.lua`'s default, because an older `state.json` can lack a key and
--- leave a group with no selected tile.
-local GROUPS = {
-    {
-        key = "audio",
-        title = "audio",
-        fallback = "desktop",
-        options = {
-            { value = "off",     label = "No audio" },
-            { value = "desktop", label = "Desktop" },
-            { value = "mic",     label = "Desktop + mic" },
-        },
+-- leave a bar with no selected segment.
+local AUDIO = {
+    key = "audio",
+    title = "audio",
+    fallback = "desktop",
+    options = {
+        { value = "off",     label = "No audio" },
+        { value = "desktop", label = "Desktop" },
+        { value = "mic",     label = "Desktop + mic" },
     },
+}
+local VIDEO = {
     {
         key = "quality",
         title = "quality",
@@ -68,10 +68,10 @@ local function selected_option(group, settings)
     return util.find(group.options, function(option) return option.value == chosen end)
 end
 
--- Keeps the four choices visible in the row without opening it.
+-- Keeps the three choices visible in the row without opening it.
 local settings_summary = store.screen_recorder:map(function(settings)
     local words = {}
-    for _, group in ipairs(GROUPS) do
+    for _, group in ipairs(VIDEO) do
         local option = selected_option(group, settings)
         if option then
             words[#words + 1] = option.label
@@ -80,22 +80,53 @@ local settings_summary = store.screen_recorder:map(function(settings)
     return table.concat(words, " · ")
 end)
 
+local mode = computed({ recorder.recording, recorder.paused, recorder.starting }, function(up, held, starting)
+    return up and (held and "paused" or "recording") or starting and "starting" or "idle"
+end, "idle")
+local function during(...)
+    local modes = { ... }
+    return mode:map(function(current) return util.find(modes, function(m) return m == current end) ~= nil end)
+end
+local idle = during("idle")
+local failed = computed({ mode, recorder.failure }, function(current, failure)
+    return current == "idle" and failure ~= ""
+end, false)
+
+-- A monitor by model where it has one; the connector otherwise.
+local function screen_name(screens, output)
+    local found = util.find(screens, function(screen) return screen.name == output end)
+    return found and found.model ~= "" and found.model or output
+end
+
+-- The time is the line's point while a capture runs. The capture is named only where it says
+-- something: a region, or which screen when there is more than one.
 local status_text = computed(
-    { recorder.recording, recorder.paused, recorder.capture_label, recorder.monitor, recorder.start_error },
-    function(up, held, label, output, failure)
-        if not up then
-            if failure ~= nil and failure ~= "" then
-                return failure
+    { mode, recorder.elapsed_text, recorder.capture_label, recorder.failure, recorder.monitor, mantle.screens },
+    function(current, elapsed, label, failure, output, screens)
+        if current == "starting" then
+            return "Starting…"
+        elseif current ~= "idle" then
+            local runs = {
+                { text = current == "paused" and "Paused · " or "Recording · " },
+                { text = elapsed,                                              bold = true, color = theme.FG },
+            }
+            local region = label:match("^Region")
+            if region or #screens > 1 and label ~= "" then
+                runs[#runs + 1] = { text = " · " .. (region and label or screen_name(screens, label)) }
             end
-            return string.format("Ready · %s", output ~= "" and output or "No output")
+            return runs
+        elseif failure ~= "" then
+            return "Couldn't record"
+        elseif output == "" then
+            return "No focused screen"
         end
-        local words = held and "Paused" or "Recording"
-        return label ~= "" and string.format("%s · %s", words, label) or words
-    end
+        return #screens > 1 and "Ready · Screen records " .. screen_name(screens, output) or "Ready"
+    end,
+    "Ready"
 )
 
 -- Each setting has one label and one segmented control.
-local function option_group(group)
+local function option_group(group, visible)
     local labels, values = {}, {}
     for _, option in ipairs(group.options) do
         labels[option.value] = option.label
@@ -120,6 +151,7 @@ local function option_group(group)
     return column {
         width = "fill",
         spacing = theme.spacing.xs,
+        visible = visible,
         children = {
             section_header(group.title),
             bar,
@@ -127,19 +159,10 @@ local function option_group(group)
     }
 end
 
-local settings_children = {}
-for _, group in ipairs(GROUPS) do
-    settings_children[#settings_children + 1] = option_group(group)
+local video_children = {}
+for _, group in ipairs(VIDEO) do
+    video_children[#video_children + 1] = option_group(group)
 end
-settings_children[#settings_children + 1] = cell("Changes apply to the next recording", theme.DIM, theme.font.xs, {
-    width = "fill",
-    wrap = "word",
-    visible = recorder.recording,
-})
-
-local idle = recorder.recording:map(function(up)
-    return not up
-end)
 
 local function capture(target)
     return function()
@@ -148,61 +171,75 @@ local function capture(target)
     end
 end
 
-local function wide_button(label, on_activate, slot, tone, icon, visible)
-    return action_button(label, on_activate, slot, {
-        tone = tone,
-        width = "fill",
-        height = theme.control.lg,
-        glyph = icon,
-        visible = visible,
-    })
+local function wide_button(label, on_activate, slot, icon, opts)
+    opts = opts or {}
+    opts.width, opts.height, opts.glyph = "fill", theme.control.lg, icon
+    return action_button(label, on_activate, slot, opts)
 end
 
 local body = {
     panel_header {
         title = "Screen recorder",
         subtitle = status_text,
-        icon = util.choose(recorder.paused, icons.record_paused, icons.record_start),
-        -- Red marks an active capture, not "off".
-        accent = computed({ recorder.recording, recorder.paused }, function(up, held)
-            return up and (held and theme.PEACH or theme.RED) or theme.ACCENT
+        icon = computed({ mode, failed }, function(current, broke)
+            return current == "paused" and icons.record_paused or broke and icons.warning
+                or icons.record_start
         end),
-        trailing = {
-            info_badge(recorder.elapsed_text, util.choose(recorder.paused, theme.PEACH, theme.RED),
-                { visible = recorder.recording }),
-        },
+        -- Red marks an active capture or a failed one, not "off".
+        accent = computed({ mode, failed }, function(current, broke)
+            return current == "paused" and theme.PEACH
+                or (current == "recording" or broke) and theme.RED or theme.ACCENT
+        end),
     },
 
-    -- Static button tones; only the idle or recording pair takes space.
+    -- One row per mode; the others take no space.
     row {
         width = "fill",
         spacing = theme.spacing.sm,
+        visible = idle,
         children = {
-            wide_button("Region", capture("selection"), "recorder-region", "accent", icons.region, idle),
-            wide_button("Screen", capture(), "recorder-screen", "accent", icons.display, idle),
-            wide_button("Stop", recorder.stop, "recorder-stop", "danger", icons.stop, recorder.recording),
-            wide_button(util.choose(recorder.paused, "Resume", "Pause"), recorder.toggle_pause,
-                "recorder-pause", "accent", util.choose(recorder.paused, icons.play, icons.pause), recorder.recording),
+            wide_button("Region", capture("selection"), "recorder-region", icons.region),
+            wide_button("Screen", capture(), "recorder-screen", icons.screen,
+                { disabled = recorder.monitor:map(function(output) return output == "" end) }),
+        },
+    },
+    wide_button("Cancel", recorder.stop, "recorder-cancel", icons.close,
+        { tone = "quiet", visible = during("starting") }),
+    row {
+        width = "fill",
+        spacing = theme.spacing.sm,
+        visible = during("recording", "paused"),
+        children = {
+            wide_button(util.choose(recorder.paused, "Resume", "Pause"), recorder.toggle_pause, "recorder-pause",
+                util.choose(recorder.paused, icons.play, icons.pause)),
+            wide_button("Stop", recorder.stop, "recorder-stop", icons.stop, { tone = "danger" }),
         },
     },
 
+    callout(icons.warning, recorder.failure, {
+        visible = failed,
+        trailing = panel_action_icon(icons.close, recorder.dismiss_failure,
+            { slot = "recorder-failure-dismiss", tint = theme.RED }),
+    }),
 
+    option_group(AUDIO, idle),
     panel_row {
-        title = "Capture settings",
+        title = "Video",
+        icon = icons.tune,
         subtitle = settings_summary,
         slot = "recorder-settings",
+        visible = idle,
         expanded = settings_expanded,
         details = column {
             width = "fill",
             spacing = theme.spacing.md,
-            padding = { left = theme.spacing.sm, right = theme.spacing.sm },
-            children = settings_children,
+            children = video_children,
         },
     },
 
     panel_row {
         title = "Open recordings",
-        icon = icons.raise,
+        icon = icons.folder_play,
         subtitle = recorder.directory:map(function(dir)
             local home = os.getenv("HOME") or ""
             if home ~= "" and dir:sub(1, #home) == home then

@@ -1,6 +1,7 @@
 local theme = require("config.theme")
 local util = require("lib.util")
 local cell = require("components.cell")
+local glyph = require("components.glyph")
 local tooltip = require("components.tooltip")
 
 local SLOT = "battery"
@@ -29,24 +30,19 @@ local function battery_eta(battery)
         or string.format("%dm %s", minutes, suffix)
 end
 
--- Colour marks low charge while draining; the glyph shows cable state.
+-- Colour marks low charge while draining; the glyph shows cable state. Plain ink otherwise, since a
+-- normal charge is nothing to look at.
 local function battery_color(battery)
     if battery == nil then
-        return theme.DIM
+        return theme.FG
     elseif util.battery_at_most(battery, util.battery_thresholds.critical) then
         return theme.RED
     elseif util.battery_at_most(battery, util.battery_thresholds.low) then
         return theme.PEACH
     end
-    return theme.DIM
+    return theme.FG
 end
-
--- Two copies of the readout, one per ground: the fill's box clips its copy, so the contrast colour
--- flips at the fill edge, mid-glyph.
-local ON_PILL = theme.text_contrast(theme.GLASS_CONTROL)
-local ON_FILL = mantle.battery:map(function(battery)
-    return theme.text_contrast(battery_color(battery))
-end, theme.text_contrast(battery_color()))
+local ink = mantle.battery:map(battery_color, battery_color())
 
 -- `pulse` marks a change and `computed` keeps only the rising edge, so unplugging does not flash.
 -- The two-cycle flash lasts four `animation_fast_ms` in all.
@@ -57,70 +53,37 @@ local plug_flash = computed({ pulse(plugged, theme.animation_fast_ms * 4), plugg
     return fired and on
 end)
 
--- `cell`, not `glyph`: `components/glyph.lua` forces the icon font and would mismatch the circles
--- beside it. Bold keeps dark ink readable over the opaque fill.
-local GLYPH = util.bold(mantle.battery:map(util.battery_glyph, util.battery_glyph()))
-local PERCENT = util.bold(util.label(mantle.battery, function(battery)
-    return string.format("%d%%", battery.percent)
-end))
-
-local function readout(color)
-    return row {
-        width = "fill",
-        height = "fill",
-        align_h = "center",
-        align_v = "center",
-        spacing = theme.spacing.xs,
-        children = {
-            cell(GLYPH, color, theme.icon.md, { align_v = "center" }),
-            cell(PERCENT, color, theme.font.sm, { align_v = "center" }),
-        },
-    }
-end
-
-local fill = rect {
-    -- Cuts its readout copy at the fill's edge, so the contrast colour flips there.
-    clip = "box",
-    width = mantle.battery:map(function(battery)
-        return string.format("%d%%", math.floor(math.max(0, math.min(100, battery.percent)) + 0.5))
-    end, "0%"),
-    height = "fill",
-    background = mantle.battery:map(battery_color, battery_color()),
-    -- The level slides and the threshold colour fades; the entry's presence blinks the fill twice
-    -- when the cable goes in.
-    animate = plug_flash:map(function(flashing)
-        return {
-            width = { duration = theme.animation_ms, easing = "out_cubic" },
-            background = { duration = theme.animation_ms, easing = "out_cubic" },
-            opacity = flashing and {
-                duration = theme.animation_fast_ms,
-                loops = 2,
-                keyframes = { 0, 0, { value = 1, duration = 0 }, 1 },
-            } or nil,
-        }
-    end),
-    -- A pill-wide box, so the copy inside the fill lines up with the one under it; the row alone
-    -- would centre on the fill, since its `align_h` also places it.
-    children = { rect { width = theme.battery_pill_width, height = "fill", children = { readout(ON_FILL) } } },
-}
-
-local battery_module = rect {
-    width = theme.battery_pill_width,
-    height = theme.item_height,
+local battery_module = row {
+    height = theme.control.sm,
     align_v = "center",
+    spacing = theme.spacing.xs,
+    padding = { left = theme.spacing.xs, right = theme.spacing.sm },
     radius = theme.item_radius,
-    clip = "rounded",
-    background = theme.GLASS_CONTROL,
-    border_width = theme.border_width,
-    border_color = theme.GLASS_BORDER,
     hover = hover(SLOT),
     -- A desktop's UPower `DisplayDevice` answers `present = false`, and a percentage pill reporting
     -- no percentage is worse than none. The map holds false until the first snapshot.
     visible = mantle.battery:map(function(battery)
         return battery.present
     end, false),
-    -- Pill copy first: the fill paints over it, and shows it again while the plug flash fades.
-    children = { readout(ON_PILL), fill },
+    children = {
+        glyph(mantle.battery:map(util.battery_glyph, util.battery_glyph()), ink, theme.icon.md, {
+            align_v = "center",
+            font_variations = theme.symbol_axes.filled,
+            animate = plug_flash:map(function(flashing)
+                return {
+                    foreground = theme.animation_ms,
+                    opacity = flashing and {
+                        duration = theme.animation_fast_ms,
+                        loops = 2,
+                        keyframes = { 1, 0, { value = 1, duration = 0 }, 1 },
+                    } or nil,
+                }
+            end),
+        }),
+        cell(util.bold(util.label(mantle.battery, function(battery)
+            return string.format("%d%%", battery.percent)
+        end)), ink, theme.font.sm, { align_v = "center" }),
+    },
 }
 
 local battery_tooltip = tooltip({

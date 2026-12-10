@@ -1,20 +1,19 @@
--- Three preview cards expand to show yesterday plus the ten-day forecast. Like `indicators/system_info.lua` this lives under
--- `indicators/` but never reaches the bar: `panels/notification_history.lua` is the only caller.
---
--- One map builds the forecast cards; expansion changes their labels and clipped height.
+-- The clock panel's weather row, opening on ten days of temperature ranges. Like
+-- `indicators/system_info.lua` it lives under `indicators/` but only `panels/notification_history.lua` uses it.
 local theme = require("config.theme")
 local icons = require("config.icons")
 local util = require("lib.util")
 local weather = require("lib.weather")
 local disclosure = require("lib.disclosure")
 local cell = require("components.cell")
+local glyph = require("components.glyph")
 local panel_row = require("components.panel_row")
 local panel_action_icon = require("components.panel_action_icon")
-local panel_card = require("components.panel_card")
 
-local COLUMNS = 4
--- `past_days=1` puts yesterday first, so today is the second entry rather than the first.
-local YESTERDAY, TODAY, TOMORROW = 1, 2, 3
+-- `past_days=1` puts yesterday first.
+local TODAY = 2
+local BAR = theme.spacing.xs + 1
+local DOT = BAR * 2
 
 -- Half-up rounding, not `%.0f`'s half-to-even.
 local function degrees(value)
@@ -25,112 +24,118 @@ local function has_data(daily)
     return type(daily) == "table" and type(daily.time) == "table" and #daily.time > 0
 end
 
-local CENTRED = { width = "fill", align = "center" }
-
----@param daily table
----@param index integer
----@param opts { label?: string, expanded?: Signal<boolean>, today?: boolean, height?: integer }
-local function day_card(daily, index, opts)
-    local code = math.floor((daily.weathercode or {})[index] or -1)
-    local weekday = weather.weekday((daily.time or {})[index])
-    local heading = opts.expanded and util.choose(opts.expanded, weekday, opts.label) or opts.label or weekday
-    return panel_card({
-        cell(util.bold(heading), opts.today and theme.FG or theme.DIM, theme.font.sm, CENTRED),
-        cell(weather.info(code).icon, theme.FG, theme.font.xl, CENTRED),
-        cell(util.bold(degrees((daily.temperature_2m_max or {})[index])), theme.FG, theme.font.lg, CENTRED),
-        cell(degrees((daily.temperature_2m_min or {})[index]), theme.DIM, theme.font.sm, CENTRED),
-    }, {
-        width = "fill",
-        height = opts.height,
-        tone = opts.today and "active" or "standard",
-        padding = theme.spacing.sm,
-    })
+-- Cold to warm across the shown days' own extremes, so a colour means the same degree on every bar.
+local function heat(t)
+    return t < 0.5 and theme.mix(theme.BLUE, theme.ACCENT, t * 2) or theme.mix(theme.ACCENT, theme.PEACH, t * 2 - 1)
 end
 
-local id = "notifications"
-local expanded = disclosure.state("weather_expanded_" .. id, false)
-
--- Two getters, not one: building all eleven cards in one evaluation brushed the 2.5ms CPU budget.
-local preview = weather.daily:map(function(daily)
-    if not has_data(daily) then
-        return {}
-    end
-    return { row {
+local function range_row(daily, index, low, span, now)
+    local today = index == TODAY
+    local min, max = daily.temperature_2m_min[index] or 0, daily.temperature_2m_max[index] or 0
+    local from, to = (min - low) / span, (max - low) / span
+    local track = row {
         width = "fill",
+        height = BAR,
+        align_v = "center",
+        radius = BAR / 2,
+        background = theme.SURFACE,
+        children = {
+            rect { width = util.percent(from) },
+            rect {
+                width = util.percent(to - from),
+                height = "fill",
+                radius = BAR / 2,
+                background = { gradient = "linear", angle = 90,
+                    stops = { { 0, heat(from) }, { 0.5, heat((from + to) / 2) }, { 1, heat(to) } } },
+            },
+        },
+    }
+    local bar = track
+    if today then
+        -- Now, on the same scale, as a dot ringed in the panel's ground.
+        bar = rect {
+            width = "fill",
+            height = DOT,
+            align_v = "center",
+            children = { track, row {
+                width = "fill",
+                height = DOT,
+                children = {
+                    rect { width = util.percent((now - low) / span) },
+                    rect {
+                        width = DOT,
+                        height = DOT,
+                        radius = DOT / 2,
+                        translate = { x = -DOT / 2 },
+                        background = theme.FG,
+                        border_width = theme.border_width_medium,
+                        border_color = theme.BG,
+                    },
+                },
+            } },
+        }
+    end
+    local code = math.floor((daily.weathercode or {})[index] or -1)
+    return row {
+        width = "fill",
+        height = theme.control.xs,
+        align_v = "center",
         spacing = theme.spacing.sm,
         children = {
-            day_card(daily, YESTERDAY, { label = "Yesterday", expanded = expanded }),
-            day_card(daily, TODAY, { label = "Today", expanded = expanded, today = true }),
-            day_card(daily, TOMORROW, { label = "Tomorrow", expanded = expanded }),
+            cell(today and util.bold("Today") or weather.weekday(daily.time[index]), today and theme.ACCENT or theme.DIM,
+                theme.font.sm, { width = theme.weather_day_width, align_v = "center" }),
+            glyph(weather.glyph(code), today and theme.ACCENT or theme.FG, theme.icon.sm, { align_v = "center" }),
+            cell(degrees(min), theme.DIM, theme.font.sm, { width = theme.weather_degree_width, align = "end", align_v = "center" }),
+            bar,
+            cell(util.bold(degrees(max)), theme.FG, theme.font.sm,
+                { width = theme.weather_degree_width, align = "end", align_v = "center" }),
         },
-    } }
-end)
+    }
+end
 
--- The remaining eight days form two rows below the preview.
-local extended = weather.daily:map(function(daily)
+local expanded = disclosure.state("weather_expanded_notifications", false)
+
+local days = computed({ weather.daily, weather.temperature }, function(daily, now)
     if not has_data(daily) then
         return {}
     end
+    local last, low, high = math.min(#daily.time, TODAY + 9), math.huge, -math.huge
+    for index = TODAY, last do
+        low = math.min(low, daily.temperature_2m_min[index] or low)
+        high = math.max(high, daily.temperature_2m_max[index] or high)
+    end
     local rows = {}
-    local days = #daily.time
-    for first = TOMORROW + 1, days, COLUMNS do
-        local children = {}
-        for index = first, math.min(first + COLUMNS - 1, days) do
-            children[#children + 1] = day_card(daily, index,
-                { height = theme.item_height * 3 })
-        end
-        for _ = #children + 1, COLUMNS do
-            children[#children + 1] = rect { width = "fill", height = theme.item_height * 3 }
-        end
-        rows[#rows + 1] = row { width = "fill", spacing = theme.spacing.sm, children = children }
+    for index = TODAY, last do
+        rows[#rows + 1] = range_row(daily, index, low, math.max(1, high - low), now)
     end
-    if #rows == 0 then
-        return {}
-    end
-    -- Keep the rows mounted while the clipped height shrinks, including a quick reversal.
-    return { rect {
+    return rows
+end, {})
+
+return panel_row {
+    slot = "weather-toggle-notifications",
+    icon = weather.code:map(weather.glyph),
+    title = "Weather",
+    -- The reading, today's range and its age; without a forecast, why, with the refresh as the retry.
+    subtitle = computed({ weather.failed, weather.code, weather.temperature, weather.daily, weather.updated_at,
+        mantle.clock }, function(bad, code, now, daily, at, system)
+        local ago = weather.time_ago(at, system.time)
+        if not has_data(daily) then
+            return bad and "Weather unavailable" or "Loading forecast…"
+        elseif bad then
+            return "Couldn't update · last reading " .. ago
+        end
+        return string.format("%s %s · H %s L %s · updated %s", degrees(now), weather.info(code).desc,
+            degrees(daily.temperature_2m_max[TODAY]), degrees(daily.temperature_2m_min[TODAY]), ago)
+    end, "Loading forecast…"),
+    expanded = expanded,
+    animate_details = true,
+    trailing = panel_action_icon(icons.refresh, weather.refresh, {
+        slot = "weather-refresh-notifications",
+        spinning = weather.fetching,
+    }),
+    details = column {
         width = "fill",
-        height = util.choose(expanded, #rows * (theme.item_height * 3 + theme.spacing.sm), 0),
-        clip = "box",
-        animate = { height = { duration = theme.animation_ms, easing = "out_cubic" } },
-        children = { column {
-            width = "fill",
-            padding = { top = theme.spacing.sm },
-            spacing = theme.spacing.sm,
-            children = rows,
-        } },
-    } }
-end)
-
-local ready = weather.daily:map(has_data)
-
-return column {
-    width = "fill",
-    spacing = theme.spacing.sm,
-    children = {
-        -- The section's disclosure row: the reading now and its age, opening the full forecast.
-        -- With no forecast the line says why, and the refresh icon is the retry.
-        panel_row {
-            slot = "weather-toggle-" .. id,
-            icon = weather.code:map(weather.glyph),
-            title = "Weather",
-            subtitle = computed({ ready, weather.failed, weather.temperature, weather.updated_at, mantle.clock },
-                function(has, bad, now, at, system)
-                    if not has then
-                        return bad and "Weather unavailable" or "Loading forecast…"
-                    end
-                    return string.format("%s · Updated %s", degrees(now),
-                        weather.time_ago(at, system.time))
-                end, "Loading forecast…"),
-            expanded = expanded,
-            trailing = panel_action_icon(icons.refresh, weather.refresh, {
-                slot = "weather-refresh-" .. id,
-                spinning = weather.fetching,
-            }),
-        },
-        column {
-            width = "fill",
-            children = { column { width = "fill", children = preview }, column { width = "fill", children = extended } },
-        },
+        padding = { left = theme.icon.md + theme.spacing.sm },
+        children = days,
     },
 }

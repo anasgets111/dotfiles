@@ -9,8 +9,10 @@ local panel_action_icon = require("components.panel_action_icon")
 
 ---@class PanelHeaderOpts
 ---@field title string|Bound
----@field subtitle? string|Bound One line of state under the title, such as the joined network, "2 connected · P30i · 90%" or "off".
----@field icon? string|Bound A glyph on a plate; the plate and glyph take `active`'s colour. Initials work too.
+---@field subtitle? string|Bound One line of state under the title, such as "Connected to Home" or "Off".
+---@field detail? string|Bound A second state line under `subtitle`, such as the clock panel's daylight left.
+---@field icon? string|Bound A `config/icons.lua` glyph on a plate; the plate and glyph take `active`'s colour.
+---@field initials? boolean `icon` is text such as initials, drawn in the text font.
 ---@field active? boolean|Bound Accent while true, dim while false. Default true. Ignored when `accent` is given.
 ---@field accent? Color|Bound The plate and glyph colour outright, for a subject whose state is not on/off. A live capture is red and a ready one accent, and neither is "off".
 ---@field trailing? Node[] Controls at the far edge, in order.
@@ -43,6 +45,9 @@ return function(opts)
             children = { cell(opts.icon, accent, math.floor(theme.control.lg * 0.55), {
                 align = "center",
                 align_v = "center",
+                font = not opts.initials and theme.symbol_font or nil,
+                font_variations = not opts.initials and (opts.accent and theme.symbol_axes.filled
+                    or util.choose(active, theme.symbol_axes.filled, theme.symbol_axes.outline)) or nil,
                 animate = { foreground = theme.animation_ms },
             }) },
         }
@@ -51,6 +56,10 @@ return function(opts)
     local lines = { cell(util.bold(opts.title), theme.FG, opts.title_size or theme.font.lg, { width = "fill" }) }
     if opts.subtitle then
         lines[#lines + 1] = cell(opts.subtitle, theme.DIM, opts.subtitle_size or theme.font.xs, { width = "fill" })
+    end
+    if opts.detail then
+        lines[#lines + 1] = cell(opts.detail, theme.DIM, opts.subtitle_size or theme.font.xs,
+            { width = "fill", visible = util.lift(opts.detail, function(text) return text ~= "" end) })
     end
     children[#children + 1] = column { width = "fill", align_v = "center", children = lines }
 

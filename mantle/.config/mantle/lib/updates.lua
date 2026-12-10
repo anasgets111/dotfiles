@@ -30,7 +30,6 @@ local pacnew = state("updates_pacnew", {})
 local tools_present = state("updates_tools_present", {})
 local restart_asked = disclosure.state("updates_restart_asked", false)
 
-local minute = mantle.clock:map(function(clock) return clock.time // 60 end, os.time() // 60)
 local polkit = mantle.polkit:map(function(agent) return agent.active end, false)
 
 local function look_of(phase, updates, current, at, files, agent)
@@ -41,7 +40,7 @@ local function look_of(phase, updates, current, at, files, agent)
 end
 
 local phase = computed({ mantle.updates, run }, model.phase, "loading")
-local look = computed({ phase, mantle.updates, run, minute, pacnew, polkit }, look_of,
+local look = computed({ phase, mantle.updates, run, util.minute, pacnew, polkit }, look_of,
     look_of("loading", nil, {}, 0, {}, false))
 
 local function is_busy(updates, current)

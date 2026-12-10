@@ -12,7 +12,7 @@ local util = require("lib.util")
 ---@param content string|TextRun[]|Bound
 ---@param color? Color|Bound
 ---@param size? integer
----@param opts? { bold?: boolean|Bound, width?: integer|"fill", max_width?: integer, align?: "start"|"center"|"end", align_v?: "start"|"center"|"end", visible?: boolean|Bound, wrap?: "none"|"word"|Bound, max_lines?: integer|Bound, elided?: Bound, on_link?: fun(href: string), font?: string|Bound, letter_spacing?: number|Bound, animate?: TextAnimations|Bound }
+---@param opts? { bold?: boolean|Bound, width?: integer|"fill", max_width?: integer, align?: "start"|"center"|"end", align_v?: "start"|"center"|"end", visible?: boolean|Bound, wrap?: "none"|"word"|Bound, max_lines?: integer|Bound, elided?: Bound, on_link?: fun(href: string), font?: string|Bound, font_variations?: table<string, number>|Bound, letter_spacing?: number|Bound, animate?: TextAnimations|Bound }
 return function(content, color, size, opts)
     opts = opts or {}
     return text {
@@ -20,6 +20,7 @@ return function(content, color, size, opts)
         foreground = color or theme.FG,
         font_size = size or theme.font.md,
         font = opts.font,
+        font_variations = opts.font_variations,
         font_weight = opts.bold ~= nil and util.choose(opts.bold, 700, 400) or nil,
         letter_spacing = opts.letter_spacing,
         width = opts.width,

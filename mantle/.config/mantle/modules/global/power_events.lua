@@ -36,10 +36,10 @@ mantle.battery:on_change(function(battery, previous)
     -- pause), so the card says what, not why. `pending_charge` also follows `discharging` briefly at
     -- every plug-in; gating on leaving `charging` drops that, and a plug-in already at the limit.
     if battery.state == "pending_charge" and previous.state == "charging" then
-        osd.show("battery", { glyph = icons.battery_ac, text = "Charging paused" })
+        osd.show("battery", { glyph = icons.battery_pending, text = "Charging paused" })
     elseif previous.state == "charging" and battery.state ~= "charging"
         and (battery.state == "fully_charged" or battery.percent >= 100) then
-        osd.show("battery", { glyph = icons.battery_ac, text = "Fully charged" })
+        osd.show("battery", { glyph = icons.battery_charging[#icons.battery_charging], text = "Fully charged" })
     end
     -- Downward crossings; unplugging again at 15% reports `low` again.
     local function crossed(percent)

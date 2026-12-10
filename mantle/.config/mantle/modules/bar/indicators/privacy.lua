@@ -14,6 +14,8 @@ end
 local function alert(glyph, field, slot)
     return icon_button(glyph, nil, {
         slot = slot,
+        state = "override",
+        reveal = theme.spacing.sm,
         background = theme.RED,
         visible = mantle.privacy:map(users_of(field), false),
     })
@@ -28,6 +30,12 @@ end, false)
 local mic_shown = computed({ mantle.privacy, mic_muted }, function(privacy, muted)
     return users_of("microphone_users")(privacy) or muted
 end, false)
+
+-- Held past the last alert, so its exit can play.
+local any_now = computed({ mantle.privacy, mic_shown }, function(privacy, mic)
+    return mic or users_of("camera_users")(privacy) or users_of("screencast_users")(privacy)
+end, false)
+local any_shown = util.linger(any_now, theme.animation_ms)
 
 local mic_tooltip = tooltip({
     slot = "privacy_microphone",
@@ -49,18 +57,18 @@ local indicator = row {
     spacing = theme.spacing.sm,
     -- Invisible children leave layout, but the row still takes the bar's gap, so the group
     -- hides itself. Keyed on `mic_shown`: a muted microphone appears without a user.
-    visible = computed({ mantle.privacy, mic_shown }, function(privacy, mic)
-        return mic or users_of("camera_users")(privacy) or users_of("screencast_users")(privacy)
-    end, false),
+    visible = any_shown,
     children = {
         alert(icons.camera, "camera_users", "privacy_camera"),
-        icon_button(util.choose(mic_muted, icons.mic_off, icons.mic_on), function()
+        icon_button(util.choose(mic_muted, icons.mic_muted, icons.mic), function()
             local source = audio_lib.active_device((mantle.audio:get() or {}).sources)
             if source then
                 mantle.audio:toggle_mute(source.id)
             end
         end, {
             slot = "privacy_microphone",
+            state = "override",
+            reveal = theme.spacing.sm,
             background = util.choose(mic_muted, theme.PEACH, theme.RED),
             visible = mic_shown,
         }),

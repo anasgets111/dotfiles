@@ -47,14 +47,20 @@ function theme.with_opacity(hex, alpha)
     return string.format("#%02x%02x%02x%02x", r, g, b, math.floor(math.max(0, math.min(1, alpha)) * 255 + 0.5))
 end
 
--- Linear blend toward white, like `Qt.lighter`. HSV is unnecessary for these small steps. Alpha is
+-- Linear blend of `from` toward `to`. HSV is unnecessary for these small steps. `from`'s alpha is
 -- kept, so a translucent ground lifts without turning opaque.
-local function lighten(hex, amount)
-    local r, g, b, alpha = channels(hex)
-    local mix = function(channel)
-        return math.floor(channel + (255 - channel) * amount + 0.5)
+function theme.mix(from, to, amount)
+    local r, g, b, alpha = channels(from)
+    local tr, tg, tb = channels(to)
+    local function mix(channel, target)
+        return math.floor(channel + (target - channel) * amount + 0.5)
     end
-    return string.format("#%02x%02x%02x%02x", mix(r), mix(g), mix(b), math.floor(alpha * 255 + 0.5))
+    return string.format("#%02x%02x%02x%02x", mix(r, tr), mix(g, tg), mix(b, tb), math.floor(alpha * 255 + 0.5))
+end
+
+-- Toward white, like `Qt.lighter`.
+local function lighten(hex, amount)
+    return theme.mix(hex, "#ffffff", amount)
 end
 
 -- The ink with the higher WCAG contrast on `hex`, compositing a translucent `hex` over `BG` first.
@@ -178,6 +184,7 @@ end
 local found, generated         = pcall(require, "config.wallpaper_colours")
 generated                      = found and type(generated) == "table" and generated or {}
 local dark                     = generated.dark ~= false
+theme.dark                     = dark
 -- A malformed seed or variant raises in `palette`; Catppuccin keeps the shell up until the next write.
 local valid, roles             = pcall(function()
     return generated.seed and theme.roles(generated.seed, dark, generated.variant, generated.contrast)
@@ -208,9 +215,6 @@ theme.CLEAR                    = "#00000000"
 -- Lightening a light ground changes nothing, so light mode steps down Material's containers instead.
 theme.ELEVATED                 = dark and lighten(theme.BG, 0.12) or roles.surface_container_high
 local elevated_hover           = dark and lighten(theme.BG, 0.18) or roles.surface_container_highest
--- Dimmer than DIM, for a bar indicator with nothing connected. Half, not a third: on glass over a
--- bright wallpaper a third vanished.
-theme.TEXT_OFF                 = theme.with_opacity(theme.DIM, theme.opacity.disabled)
 -- Tertiary text: section labels and empty-state hints, a step below `DIM`.
 theme.TEXT_MUTED               = theme.with_opacity(theme.DIM, theme.opacity.muted)
 theme.BORDER_SUBTLE            = theme.with_opacity(theme.SURFACE, 0.35)
@@ -229,8 +233,6 @@ theme.ACCENT_MEDIUM            = theme.with_opacity(theme.ACCENT, theme.opacity.
 theme.ACCENT_HOVER             = lighten(theme.ACCENT, 0.16)
 -- The same lift for an opaque `RED` ground.
 theme.RED_HOVER                = lighten(theme.RED, 0.16)
--- Lifted detail text for active or hovered toggle cards; light mode's FG is already the strongest.
-theme.TEXT_ACTIVE              = dark and lighten(theme.FG, 0.16) or theme.FG
 
 -- The chrome is translucent throughout. Opaque controls turn floating pills into filled rectangles,
 -- and radius cannot fix it. Alpha reaches the compositor, so the layer composites against wallpaper.
@@ -259,11 +261,15 @@ theme.spacing                  = {
     xl = s(24, 16),
 }
 
--- Named on every icon node. `Mono` keeps an indicator to one cell, unlike the `Propo` body face.
-theme.icon_font                = "JetBrainsMono Nerd Font Mono"
 -- Command output, so columns in a log line up.
-theme.mono_font                = theme.icon_font
--- Band badges ("2.4", "5G") sit beside a glyph, so they take a condensed face.
+theme.mono_font                = "JetBrainsMono Nerd Font Mono"
+-- Every `config/icons.lua` glyph: one family whose fill axis says on (filled) or off (outline).
+theme.symbol_font              = "Material Symbols Rounded"
+theme.symbol_axes              = {
+    outline = { FILL = 0, wght = 500, opsz = 20 },
+    filled = { FILL = 1, wght = 500, opsz = 20 },
+}
+-- Badges beside a glyph (the keyboard layout's index) take a condensed face.
 theme.condensed_font           = "Roboto Condensed"
 -- Roboto Condensed ships no Bold face here; Medium is the heaviest real one.
 theme.band_font_weight         = 500
@@ -277,8 +283,6 @@ theme.font                     = {
     xxl = s(28, 20),
 }
 theme.band_font_size           = s(9, 7)
--- A phone's battery digits under its bar glyph, two characters where a band has one or three.
-theme.battery_badge_font_size  = s(7, 6)
 
 theme.radius                   = {
     sm = s(6, 4),
@@ -331,8 +335,6 @@ theme.workspace_drag_shadow    = "#000000aa"
 theme.workspace_drag_icon_blur = 8
 theme.workspace_drag_text_blur = 6
 theme.workspace_drag_shadow_y  = 2
--- Enough for a glyph and "100%"; the bar's non-circular item.
-theme.battery_pill_width       = s(80, 60)
 -- The hovered volume control holds "150%" plus a drag track.
 theme.volume_expanded_width    = s(220, 140)
 -- Backdrop blur sigmas: a glass card, a dimmed full-screen wallpaper, the niri overview.
@@ -358,8 +360,6 @@ theme.scroll_ease              = { duration = theme.animation_fast_ms, easing = 
 -- cut between rows by `util.fit_height`, so it needs each row's height: a header or an item's `height`, else `control.lg`.
 theme.panel_width              = s(340, 280)
 theme.panel_list_height        = s(280, 210)
--- The phone panel, whose open device carries its action row and a grid of plugin tiles.
-theme.phone_list_height        = s(440, 330)
 -- A drag track, so a list of them can be cut between rows.
 theme.slider_height            = s(16, 12)
 -- The audio panel's device sliders, taller so the label inside stays readable.
@@ -371,6 +371,15 @@ theme.panel_slide              = s(760, 570)
 -- History holds the popup's cards plus the weather and sysinfo widgets.
 theme.notification_panel_width = s(460, 380)
 theme.notification_list_height = s(640, 480)
+-- The clock panel's forecast columns: a weekday, then a degree either side of its range bar.
+theme.weather_day_width        = s(44, 36)
+theme.weather_degree_width     = s(28, 24)
+-- The clock panel's System detail: the chip and memory tanks share a height, the drive row its own.
+theme.system_chip_height       = s(118, 96)
+theme.system_memory_width      = s(150, 120)
+theme.system_vram_width        = s(80, 64)
+theme.system_gpu_width         = s(34, 28)
+theme.system_drive_height      = s(40, 32)
 
 -- Two named sliders and a mixer.
 theme.audio_panel_width        = s(380, 300)
@@ -398,16 +407,12 @@ theme.update_log_height        = s(200, 150)
 -- A traceback's paths wrap; its log scrolls rather than filling the screen.
 theme.rescue_modal_width       = s(720, 560)
 theme.rescue_log_height        = s(320, 240)
--- A toggle card tall enough for a glyph over a word.
-theme.panel_toggle_height      = s(56, 44)
 -- `components/panel_empty_state.lua`'s height with a glyph, so an empty list reads as a state
 -- rather than a gap.
 theme.panel_empty_height       = s(120, 90)
 theme.notification_width       = s(380, 300)
 -- An `item_height` icon centred in a slightly larger header slot.
 theme.notification_app_icon    = s(40, 32)
--- An attached picture (album art, an avatar), larger than the app icon.
-theme.notification_image       = s(48, 36)
 -- Fixed, because a glyph, a bar and a percentage never change length, and a card resizing under a
 -- held volume key would be the only thing moving on screen.
 theme.osd_width                = s(300, 240)

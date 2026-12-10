@@ -1,6 +1,5 @@
 -- The bar has room for signal strength, not a network name, so the SSID lives in the tooltip and
 -- panel.
-local theme = require("config.theme")
 local util = require("lib.util")
 local icon_button = require("components.icon_button")
 local tooltip = require("components.tooltip")
@@ -8,15 +7,6 @@ local ui_state = require("lib.ui_state")
 local network_panel = require("modules.bar.panels.network_panel")
 
 local SLOT = "network"
-local network_colour = mantle.network:map(function(network)
-    if not network or not network.connected then
-        return theme.TEXT_OFF
-    end
-    return select(2, util.band_of(util.active_access_point(network)))
-end, theme.TEXT_OFF)
-local band = mantle.network:map(function(network)
-    return (network and util.band_of(util.active_access_point(network))) or ""
-end, "")
 
 local function open(rect)
     ui_state.toggle_panel(network_panel.kind, rect)
@@ -24,15 +14,15 @@ end
 
 local network_module = icon_button(mantle.network:map(util.network_glyph, util.network_glyph()), nil, {
     slot = SLOT,
+    accessible_name = "Network",
     on_buttons = { left = open, right = open },
     selected = ui_state.panel_showing(network_panel.kind),
-    -- Lit for a link carrying the default route, which `connected` means, not a bare association.
-    -- A wifi link takes its band's colour, the one fact about it worth a glance. Ethernet has none.
-    foreground = network_colour,
-    badge = band,
-    badge_translate = band:map(function(label)
-        return { x = label == "2.4" and -2 * theme.spacing.xs or -theme.spacing.xs, y = -theme.spacing.xs }
-    end),
+    flat = true,
+    -- On for a link carrying the default route, which `connected` means, not a bare association.
+    -- The band is in the tooltip.
+    state = mantle.network:map(function(network)
+        return network.connected and "on" or "off"
+    end, "off"),
     visible = mantle.network:map(function(network)
         return network ~= nil
     end, false),
@@ -74,6 +64,7 @@ local network_text = mantle.network:map(network_text_of, network_text_of())
 local network_tooltip = tooltip({
     slot = SLOT,
     lines = network_text,
+    actions = { "click for networks" },
 })
 
 return { indicator = network_module, tooltips = { network_tooltip } }

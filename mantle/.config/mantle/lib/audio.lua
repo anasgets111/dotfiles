@@ -12,6 +12,10 @@ function audio.active_device(devices)
     return util.find(devices, function(device) return device.active end)
 end
 
+local function is_hdmi(device, node)
+    return device.port == "hdmi" or device.port == "displayport" or node:find("%.hdmi%-") ~= nil
+end
+
 function audio.default_sink(audio_state)
     return audio.active_device(audio_state and audio_state.sinks)
 end
@@ -37,7 +41,7 @@ function audio.device_name(device)
         return label
     elseif device.bus == "bluetooth" then
         return device.name
-    elseif device.port == "hdmi" or device.port == "displayport" or node:find("%.hdmi%-") then
+    elseif is_hdmi(device, node) then
         local extra = node:match("%-extra(%d+)$")
         return "TV / Monitor" .. (extra and " " .. (tonumber(extra) + 1) or "")
     end
@@ -82,7 +86,7 @@ local AUDIO_DEVICE_HINTS = {
     { "bus",         "usb",         "usb" },
 }
 
--- Glyph for an `AudioDevice`, or `nil` when nothing names one; callers supply the fallback.
+-- Glyph for an `AudioDevice`: its hint, else the mic or speaker.
 function audio.audio_device_glyph(device, is_input)
     for _, hint in ipairs(AUDIO_DEVICE_HINTS) do
         local value = device and device[hint[1]]
@@ -90,6 +94,7 @@ function audio.audio_device_glyph(device, is_input)
             return icons[is_input and hint[4] or hint[3]]
         end
     end
+    return is_input and icons.mic or icons.speaker
 end
 
 -- The default output's glyph. Takes the raw audio payload, not a signal; callers choose when to
@@ -97,32 +102,30 @@ end
 function audio.volume_glyph(audio_state)
     local sink = audio.default_sink(audio_state)
     if sink == nil or sink.volume == nil then
-        return "--"
+        return icons.vol_none
     elseif sink.muted then
         return icons.vol_muted
     end
     local percent = sink.volume
     if percent < 1 then
         return icons.vol_zero
-    elseif percent < 33 then
-        return icons.vol_low
     elseif percent < 66 then
-        return icons.vol_mid
+        return icons.vol_low
     end
     return icons.vol_high
 end
 
 audio.DIRECTIONS = {
-    { port = "output", devices = "sinks",   part = "output", others = "Other outputs", is_input = false },
-    { port = "input",  devices = "sources", part = "input",  others = "Other inputs",  is_input = true },
+    { port = "output", devices = "sinks",   others = "Other outputs", is_input = false },
+    { port = "input",  devices = "sources", others = "Other inputs",  is_input = true },
 }
 
 -- The `output:` or `input:` part of a profile name, e.g. `hdmi-stereo-extra1`.
-function audio.part(name, which)
+local function part(name, which)
     return name:match(which .. ":([^+]+)")
 end
 
--- Advanced labels for ALSA outputs, keyed by the output part without its `-extraN` suffix.
+-- Labels for ALSA outputs, keyed by the output part without its `-extraN` suffix.
 local OUTPUT_LABELS = {
     ["analog-stereo"] = "Speakers",
     ["hdmi-stereo"] = "HDMI",
@@ -142,11 +145,11 @@ end
 
 -- A profile's short label: its codec, a known output, else its description without the
 -- "Output + … Input" tail.
-function audio.profile_label(profile)
+local function profile_label(profile)
     if profile.codec then
         return profile.codec
     end
-    local output = audio.part(profile.name, "output")
+    local output = part(profile.name, "output")
     if output then
         local base, number = split_extra(output)
         local label = OUTPUT_LABELS[base] or (base:match("^iec958") and "Optical")
@@ -158,26 +161,31 @@ function audio.profile_label(profile)
     return audio.device_name({ name = cleaned }) or cleaned
 end
 
+-- How a device connects, for its card's subtitle and its picker row: "Bluetooth", "USB", "HDMI",
+-- "Built-in", or `nil` for a virtual one.
+function audio.device_kind(device)
+    local node = device.node_name or ""
+    if device.bus == "bluetooth" then
+        return "Bluetooth"
+    elseif device.bus == "usb" then
+        return "USB"
+    elseif is_hdmi(device, node) then
+        return "HDMI"
+    elseif node:find("^alsa_") then
+        return "Built-in"
+    end
+end
+
 -- What the output picker calls a profile, matching `audio.device_name` on the sink it makes.
 local function output_name(profile)
-    local output = audio.part(profile.name, "output")
+    local output = part(profile.name, "output")
     local base, number = split_extra(output or "")
     if base:match("^hdmi") then
         return numbered("TV / Monitor", number)
     elseif base == "analog-stereo" then
         return "Speakers"
     end
-    return audio.profile_label(profile)
-end
-
-function audio.profile_icon(profile)
-    local output = audio.part(profile.name, "output") or ""
-    if profile.codec then
-        return icons.bt_on
-    elseif output:match("^hdmi") then
-        return icons.television
-    end
-    return icons.speaker
+    return profile_label(profile)
 end
 
 -- One choice per output, in card order: no `off`, `pro-audio`, input-only or unplugged profile
@@ -185,13 +193,13 @@ end
 -- variant wins, then a plugged one, then the one that keeps the microphone, so switching output
 -- keeps the input.
 -- Each: `{ index, label, active, available, output, surround }`.
-function audio.profile_choices(card)
+local function profile_choices(card)
     local by_label, choices = {}, {}
     for _, profile in ipairs(card.profiles) do
-        local output = audio.part(profile.name, "output")
+        local output = part(profile.name, "output")
         local shown = profile.available or profile.index == card.active
         if shown and (card.mac and profile.codec or not card.mac and output) then
-            local label = audio.profile_label(profile)
+            local label = profile_label(profile)
             local held = by_label[label]
             if held == nil then
                 held = { label = label, profile = profile }
@@ -199,7 +207,7 @@ function audio.profile_choices(card)
                 choices[#choices + 1] = held
             end
             local active, plugged = profile.index == card.active, profile.available
-            local with_input = audio.part(profile.name, "input") ~= nil
+            local with_input = part(profile.name, "input") ~= nil
             local better = held.index == nil or not held.active and (active
                 or plugged and not held.available
                 or plugged == held.available and with_input and not held.with_input)
@@ -213,21 +221,73 @@ function audio.profile_choices(card)
     return choices
 end
 
--- Plugged ports of one direction that work under the active profile, which `set_port` requires.
-function audio.port_choices(card, direction)
+-- "Stereo", "5.1" or "7.1" for an ALSA output part's layout, else `nil`.
+local function layout(output)
+    local base = split_extra(output)
+    local front, rear = base:match("surround%-?(%d)(%d)$")
+    if base:match("stereo$") then
+        return "Stereo"
+    elseif front then
+        return front .. "." .. rear
+    elseif base:match("surround$") then
+        return "5.1"
+    end
+end
+
+-- The active profile and its siblings, as one segmented bar: a Bluetooth card's codecs, or an ALSA
+-- output's channel layouts. `{ label, index, active, output }`, empty with fewer than two; then the
+-- labels and the active one's.
+function audio.variant_choices(card)
+    local choices = profile_choices(card)
+    local current = util.find(choices, function(choice) return choice.active end)
+    if current == nil then
+        return {}, {}, ""
+    end
+    local function family(choice)
+        local base, number = split_extra(choice.output or "")
+        return (base:match("^(%a+)") or base) .. (number or "")
+    end
+    local out, labels, active = {}, {}, ""
+    for _, choice in ipairs(choices) do
+        local label = card.mac and choice.label or family(choice) == family(current) and layout(choice.output)
+        if label then
+            out[#out + 1] = { label = label, index = choice.index, active = choice.active, output = choice.output }
+            labels[#labels + 1] = label
+            active = choice.active and label or active
+        end
+    end
+    if #out < 2 then
+        return {}, {}, ""
+    end
+    return out, labels, active
+end
+
+-- A device's ports to switch between: plugged, of its direction, working under the active profile
+-- (which `set_port` requires). `nil` with fewer than two.
+-- ponytail: a `CardPort` names no device, so a card with two devices of one direction offers no
+-- ports. A port-to-node mapping in `mantle.audio` is the upgrade.
+function audio.device_ports(state, device, direction)
+    local card = util.find(state.cards, function(card) return card.device == device.card end)
+    local siblings = util.filter(state[direction.devices], function(other) return other.card == device.card end)
+    if card == nil or #siblings > 1 then
+        return nil
+    end
     local ports = util.filter(card.ports, function(port)
         return port.direction == direction.port and port.available
             and util.find(port.profiles, function(index) return index == card.active end) ~= nil
     end)
+    if #ports < 2 then
+        return nil
+    end
     local choices = {}
     for _, port in ipairs(ports) do
+        -- The card's own name for the jack, as `audio.device_name` says it, unless two share a type.
+        local twins = util.filter(ports, function(other) return other.type == port.type end)
         choices[#choices + 1] = {
             index = port.index,
-            label = port.description,
+            label = #twins == 1 and ANALOG_PORTS[direction.port][port.type] or port.description,
             active = port.active,
-            available = true,
-            icon = audio.audio_device_glyph({ port = port.type }, direction.is_input)
-                or (direction.is_input and icons.mic or icons.speaker),
+            icon = audio.audio_device_glyph({ port = port.type }, direction.is_input),
         }
     end
     return choices
@@ -247,7 +307,7 @@ end
 -- Picker entries that switch a card's profile to make a new device of `direction`, for cards that
 -- have none: `{ card, index, title, icon, available, suffix }`. `suffix` is the end of the
 -- `node_name` the new device gets, `nil` on Bluetooth, where the card alone identifies it.
--- Surround layouts stay in Advanced.
+-- Surround layouts stay in the Channels bar.
 function audio.creators(state, direction)
     local out = {}
     for _, card in ipairs(state.cards) do
@@ -264,17 +324,16 @@ function audio.creators(state, direction)
                     index = profile.index,
                     title = direction.is_input and card.name .. " (headset)" or card.name,
                     icon = icons.bt_on,
-                    available = true,
                 }
             end
         elseif not direction.is_input then
-            for _, choice in ipairs(audio.profile_choices(card)) do
+            for _, choice in ipairs(profile_choices(card)) do
                 if not choice.active and not choice.surround then
                     out[#out + 1] = {
                         card = card.device,
                         index = choice.index,
                         title = output_name(choice.profile),
-                        icon = audio.profile_icon(choice.profile),
+                        icon = (choice.output or ""):match("^hdmi") and icons.television or icons.speaker,
                         available = choice.available,
                         suffix = choice.output,
                     }
@@ -282,10 +341,10 @@ function audio.creators(state, direction)
             end
         elseif not has_device then
             -- The same output with an input added, else an input-only profile when nothing plays.
-            local keep = active and audio.part(active.name, "output")
+            local keep = active and part(active.name, "output")
             local profile = util.find(card.profiles, function(profile)
-                return profile.available and audio.part(profile.name, "input") ~= nil
-                    and audio.part(profile.name, "output") == keep
+                return profile.available and part(profile.name, "input") ~= nil
+                    and part(profile.name, "output") == keep
             end)
             if profile then
                 out[#out + 1] = {
@@ -293,8 +352,7 @@ function audio.creators(state, direction)
                     index = profile.index,
                     title = "Built-in mic",
                     icon = icons.mic,
-                    available = true,
-                    suffix = audio.part(profile.name, "input"),
+                    suffix = part(profile.name, "input"),
                 }
             end
         end

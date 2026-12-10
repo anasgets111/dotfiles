@@ -18,7 +18,7 @@ return function(source, name, each, visible, budget)
         max_height = source:map(function(items)
             return util.fit_height(items, budget or theme.panel_list_height, theme.spacing.xs, function(item)
                 return item.height or item.kind == "header" and theme.section_header_height or theme.control.lg
-            end)
+            end, function(item) return item.kind ~= "header" end)
         end),
         items = source,
         each = each,

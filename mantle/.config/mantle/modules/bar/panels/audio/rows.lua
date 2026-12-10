@@ -13,12 +13,12 @@ local disclosure = require("lib.disclosure")
 local rows = {}
 
 -- One grid for every audio row, so icons, titles, sliders and the trailing columns line up
--- across cards. Left to right: card padding, row inset, icon column, gap, text, then %, mute
--- and the row inset again. Sliders run between the two insets.
+-- across cards. Left to right: card padding, row inset, icon column, gap, text, then %, mute.
+-- Sliders run the full width, flush with the cards' own.
 local SPACE = theme.spacing.sm
 rows.GRID = {
     pad = SPACE,   -- card padding, as `panel_card` takes it
-    inset = SPACE, -- a row's own left and right padding, `panel_row`'s
+    inset = SPACE, -- a row's own left padding, `panel_row`'s
     gap = SPACE,   -- between columns, `panel_row`'s spacing
     -- Puts the title on the panel header's title edge: tile `control.lg`, then `gap`.
     icon_column = theme.control.lg - 2 * SPACE,
@@ -29,8 +29,8 @@ rows.GRID = {
     percent = theme.control.lg,
     mute = theme.control.md,       -- `panel_action_icon` at size `"md"`
     mute_icon = theme.icon.md,
-    -- Optical sizes. The Mono face draws every glyph 0.6 em wide, but Material's microphone inks
-    -- 0.82 em tall against the speaker's 0.59 em, with 1.3x the area (measured at 240 px).
+    -- Optical sizes. Material's microphone inks 0.82 em tall against the speaker's 0.59 em, with 1.3x
+    -- the area (measured at 240 px).
     glyph_scale = {
         [icons.mic] = 0.8,
         [icons.mic_muted] = 0.85,
@@ -46,17 +46,16 @@ local G = rows.GRID
 -- A level row is its row plus its track, so a list is cut between them, not through a slider.
 rows.LEVEL_HEIGHT = G.row_height + G.track_gap + theme.slider_height
 rows.OPTION_HEIGHT = G.row_height
--- A slider runs from the icon's left edge to the row's right inset, as the trailing column does.
-rows.TRACK_MARGIN = { left = G.inset, right = G.inset }
 
-local function scaled(size, content, scale)
+-- `size` evened out for glyphs that draw optically larger, `content` a glyph or a signal of one.
+function rows.scaled(size, content, scale)
     return util.lift(content, function(shown)
         return math.floor(size * ((scale or G.glyph_scale)[shown] or 1) + 0.5)
     end)
 end
 
 -- The icon column, centred on the title and subtitle block.
-function rows.icon_column(node)
+local function icon_column(node)
     return rect {
         width = G.icon_column,
         height = G.icon,
@@ -65,9 +64,10 @@ function rows.icon_column(node)
     }
 end
 
--- A glyph on the column's left edge, which every slider shares.
+-- A glyph on the icon column's left edge.
 function rows.glyph(content, color, size)
-    return glyph(content, color or theme.FG, scaled(size or G.icon, content), { align = "start", align_v = "center" })
+    return glyph(content, color or theme.FG, rows.scaled(size or G.icon, content),
+        { align = "start", align_v = "center" })
 end
 
 function rows.mute_glyph(muted, is_input)
@@ -75,13 +75,6 @@ function rows.mute_glyph(muted, is_input)
         return muted and icons.mic_muted or icons.mic
     end
     return muted and icons.vol_muted or icons.vol_high
-end
-
--- A mute button on the grid. `glyph` may be a signal; both of a direction's glyphs share a scale.
-function rows.mute_button(glyph_content, is_input, on_activate, opts)
-    opts.size = "md"
-    opts.icon_size = scaled(G.mute_icon, rows.mute_glyph(false, is_input), G.mute_scale)
-    return panel_action_icon(glyph_content, on_activate, opts)
 end
 
 function rows.percent_cell(content, color, bold)
@@ -101,85 +94,43 @@ function rows.toggle_picker(key)
     rows.open_picker:set(rows.open_picker:get() == key and "" or key)
 end
 
--- The subtitle that opens list `key` below its slider: "<name> ›", accent on hover. With one
--- choice (`choosable` false) it is plain text that takes no click.
----@param opts { slot: string, key: string, label: string|Bound, choosable: boolean|Signal<boolean> }
-function rows.picker_button(opts)
-    local hovered = hover(opts.slot)
-    local choosable = opts.choosable
-    local open = rows.open_picker:map(function(key) return key == opts.key end)
-    local ink = type(choosable) == "userdata" and computed({ hovered, choosable }, function(lit, on)
-        return lit and on and theme.ACCENT or theme.DIM
-    end, theme.DIM) or choosable and util.choose(hovered, theme.ACCENT, theme.DIM) or theme.DIM
+-- The subtitle that opens list `picker.key` below its slider: "<name> ›", accent on hover. With one
+-- choice it is plain text that takes no click.
+local function picker_button(slot, picker)
+    local hovered = hover(slot)
+    local choosable = picker.choosable
+    local open = rows.open_picker:map(function(key) return key == picker.key end)
+    local ink = choosable and util.choose(hovered, theme.ACCENT, theme.DIM) or theme.DIM
     return row {
         hover = hovered,
         spacing = theme.spacing.xs,
         align_v = "center",
-        cursor = util.choose(choosable, "pointer", "default"),
+        cursor = choosable and "pointer" or "default",
         on_click = function(_, mouse_button)
-            local on = choosable
-            if type(on) == "userdata" then
-                ---@cast on Signal<boolean>
-                on = on:get()
-            end
-            if mouse_button == "left" and on then
-                rows.toggle_picker(opts.key)
+            if mouse_button == "left" and choosable then
+                rows.toggle_picker(picker.key)
             end
         end,
         children = {
-            cell(opts.label, ink, theme.font.xs, { animate = { foreground = theme.animation_ms } }),
+            cell(picker.label, ink, theme.font.xs, { animate = { foreground = theme.animation_ms } }),
             glyph(util.choose(open, icons.chevron_down, icons.chevron_right), ink, theme.font.xs,
                 { align_v = "center", visible = choosable, animate = { foreground = theme.animation_ms } }),
         },
     }
 end
 
--- A row on the grid: icon, a title over optional lines, then `trailing` (e.g. %, mute).
----@param opts { leading: Node, title: string|TextRun[]|Bound, lines?: Node[], trailing?: Node[], opacity?: number|Bound }
-function rows.header(opts)
-    local lines = { cell(opts.title, theme.FG, theme.font.sm, { width = "fill" }) }
-    for _, line in ipairs(opts.lines or {}) do
-        lines[#lines + 1] = line
-    end
-    return row {
-        width = "fill",
-        min_height = G.row_height,
-        spacing = G.gap,
-        align_v = "center",
-        opacity = opts.opacity,
-        padding = { left = G.inset, right = G.inset },
-        children = {
-            rows.icon_column(opts.leading),
-            column { width = "fill", align_v = "center", children = lines },
-            row { spacing = G.gap, align_v = "center", children = opts.trailing or {} },
-        },
-    }
-end
-
--- The `%` then mute columns, after anything in `before`.
-function rows.trailing(before, percent, mute)
-    local children = {}
-    for _, node in ipairs(before or {}) do
-        children[#children + 1] = node
-    end
-    children[#children + 1] = percent
-    children[#children + 1] = rect { width = G.mute, align_v = "center", children = { mute } }
-    return children
-end
-
 ---@class LevelRowOpts
 ---@field key string Unique per row; names the held value and the hover slots.
 ---@field leading Node The icon; `rows.glyph` makes one.
 ---@field title string|TextRun[]|Bound
----@field picker? { key: string, label: string|Bound, choosable: boolean|Signal<boolean> } A subtitle button for list `key`, which opens under the slider.
+---@field picker? { key: string, label: string|Bound, choosable: boolean } A subtitle button for list `key`, which opens under the slider.
 ---@field find fun(audio: AudioState?): { muted?: boolean, volume?: number }? Looks up the stream or device off a fresh payload.
 ---@field set_volume fun(value: number)
 ---@field set_muted fun(muted: boolean)
 ---@field is_input? boolean Microphone mute glyphs.
 ---@field headroom? boolean Up to `audio_lib.MAX_VOLUME`, the boost colour past a tick at 100%.
----@field badge? Node Before the readout.
 
--- A stream or device: its row, then its track. Muted dims both.
+-- A stream or device: icon, title over its picker, %, mute, then its track. Muted dims both.
 ---@param opts LevelRowOpts
 function rows.level_row(opts)
     local find = opts.find
@@ -195,43 +146,53 @@ function rows.level_row(opts)
     local dimmed = level:map(function(current)
         return (current.muted or current.volume == nil) and theme.opacity.muted or 1
     end)
-    local picker = opts.picker
     return column {
         width = "fill",
         spacing = G.track_gap,
         children = {
-            rows.header {
-                leading = opts.leading,
-                title = opts.title,
-                lines = picker and { rows.picker_button {
-                    slot = "audio-level-picker-" .. opts.key,
-                    key = picker.key,
-                    label = picker.label,
-                    choosable = picker.choosable,
-                } } or nil,
+            row {
+                width = "fill",
+                min_height = G.row_height,
+                spacing = G.gap,
+                align_v = "center",
                 opacity = dimmed,
-                trailing = rows.trailing({ opts.badge }, rows.percent_cell(computed({ held, volume }, function(value,
-                                                                                                               current)
-                    return rows.percent(value >= 0 and value or current)
-                end, "--"), tint), rows.mute_button(
-                    muted:map(function(is_muted) return rows.mute_glyph(is_muted, opts.is_input) end),
-                    opts.is_input,
-                    function()
-                        local entry = find(mantle.audio:get())
-                        if entry and entry.volume ~= nil then
-                            opts.set_muted(not entry.muted)
-                        end
-                    end,
-                    { slot = "audio-level-mute-" .. opts.key, tint = tint })),
+                padding = { left = G.inset },
+                children = {
+                    icon_column(opts.leading),
+                    column {
+                        width = "fill",
+                        align_v = "center",
+                        children = {
+                            cell(opts.title, theme.FG, theme.font.sm, { width = "fill" }),
+                            opts.picker and picker_button("audio-level-picker-" .. opts.key, opts.picker) or nil,
+                        },
+                    },
+                    rows.percent_cell(computed({ held, volume }, function(value, current)
+                        return rows.percent(value >= 0 and value or current)
+                    end, "--"), tint),
+                    -- Both of a direction's mute glyphs share the unmuted one's scale.
+                    rect { width = G.mute, align_v = "center", children = { panel_action_icon(
+                        muted:map(function(is_muted) return rows.mute_glyph(is_muted, opts.is_input) end),
+                        function()
+                            local entry = find(mantle.audio:get())
+                            if entry and entry.volume ~= nil then
+                                opts.set_muted(not entry.muted)
+                            end
+                        end,
+                        {
+                            slot = "audio-level-mute-" .. opts.key,
+                            tint = tint,
+                            size = "md",
+                            icon_size = rows.scaled(G.mute_icon, rows.mute_glyph(false, opts.is_input), G.mute_scale),
+                        }) } },
+                },
             },
             column {
                 width = "fill",
                 opacity = dimmed,
-                margin = rows.TRACK_MARGIN,
                 children = { slider {
                     name = "audio_pending_" .. opts.key,
                     accessible_name = util.lift(opts.title, function(title) return tostring(title) .. " volume" end),
-                    pending = held,
                     signal = mantle.audio,
                     read = function(audio)
                         local entry = find(audio)
@@ -250,18 +211,19 @@ function rows.level_row(opts)
     }
 end
 
--- One picker option: a device, a profile or a port, with its kind's icon. An unplugged one is
--- greyed with "not connected" and takes no click; the current one carries the check.
----@param item { key: string, title: string, icon?: string, active?: boolean, available?: boolean }
+-- One picker option: a device, a profile or a port, with its kind's icon and how it connects. An
+-- unplugged one is greyed with "not connected" and takes no click; the current one carries the check.
+---@param item { key: string, title: string, icon?: string, detail?: string, active?: boolean, available?: boolean }
 ---@param on_activate fun()
 function rows.option_row(item, on_activate)
     local plugged = item.available ~= false
+    local note = not plugged and "not connected" or item.detail
     local trailing = item.active and glyph(icons.check, theme.ACCENT, theme.icon.sm)
-        or not plugged and cell("not connected", theme.DIM, theme.font.xs) or nil
+        or note and cell(note, theme.DIM, theme.font.xs) or nil
     return panel_row {
         slot = "audio-option-" .. item.key,
         height = rows.OPTION_HEIGHT,
-        leading = rows.icon_column(rows.glyph(item.icon or icons.speaker, item.active and theme.ACCENT or nil,
+        leading = icon_column(rows.glyph(item.icon or icons.speaker, item.active and theme.ACCENT or nil,
             G.option_icon)),
         title = item.title,
         color = item.active and theme.ACCENT or nil,

@@ -1,4 +1,4 @@
--- Hidden while the KDE Connect daemon is absent. The badge is the first linked device's battery below 100%.
+-- Hidden while the KDE Connect daemon is absent. The ring is the first linked device's battery below 100%.
 local theme = require("config.theme")
 local icons = require("config.icons")
 local util = require("lib.util")
@@ -23,26 +23,59 @@ local function open(rect)
     ui_state.toggle_panel(phone_panel.kind, rect)
 end
 
-local phone_module = icon_button(android:map(function(state)
-    return #phone_panel.linked(state) > 0 and icons.phone_link or icons.phone_link_off
+local first = android:map(function(state) return phone_panel.linked(state)[1] or false end, false)
+local linked = first:map(function(device) return device ~= false end)
+-- The first linked phone's charge, as a ring around the glyph; a full battery leaves it bare.
+local charge = first:map(function(device)
+    return device and device.battery and device.battery < 100 and device.battery or 0
+end)
+local charging = first:map(function(device) return device and device.charging == true end)
+local RING = theme.control.sm
+local LAP = math.pi * RING
+
+-- The bolt says charging in shape, not only in the ring's colour.
+local button = icon_button(computed({ charging, linked, android }, function(is_charging, is_linked, state)
+    if is_charging then return icons.phone_charging end
+    return (is_linked or requested(state)) and icons.phone_link or icons.phone_link_off
 end, icons.phone_link_off), nil, {
     slot = SLOT,
+    accessible_name = "Phone",
     on_buttons = { left = open, right = open, middle = open },
     selected = ui_state.panel_showing(phone_panel.kind),
+    flat = true,
+    state = util.choose(linked, "on", "off"),
     -- A waiting pairing request outranks everything, since it times out on the phone.
-    foreground = android:map(function(state)
-        return requested(state) and theme.YELLOW or #phone_panel.linked(state) > 0 and theme.ACCENT or theme.TEXT_OFF
-    end, theme.TEXT_OFF),
-    -- A full battery is the unremarkable case, so it leaves the glyph bare.
-    badge = android:map(function(state)
-        local first = phone_panel.linked(state)[1]
-        return first and first.battery and first.battery < 100 and tostring(first.battery) or ""
-    end, ""),
-    badge_size = theme.battery_badge_font_size,
+    foreground = computed({ android, linked }, function(state, is_linked)
+        return requested(state) and theme.YELLOW or is_linked and theme.FG or theme.DIM
+    end, theme.DIM),
+})
+
+local phone_module = rect {
+    width = RING,
+    height = RING,
+    align_v = "center",
     visible = android:map(function(state)
         return state ~= nil and state.available
     end, false),
-})
+    children = {
+        button,
+        rect {
+            width = RING,
+            height = RING,
+            radius = RING / 2,
+            hittable = false,
+            visible = charge:map(function(level) return level > 0 end),
+            border_width = theme.border_width * 2,
+            border_color = computed({ charge, charging }, function(level, plugged)
+                return phone_panel.battery_colour(level, plugged, theme.FG)
+            end),
+            border_dash = charge:map(function(level)
+                return { LAP * level / 100, LAP }
+            end),
+            animate = { border_dash = theme.animation_ms, border_color = theme.animation_ms },
+        },
+    },
+}
 
 local function phone_text_of(state)
     if state == nil then
@@ -74,6 +107,7 @@ end
 local phone_tooltip = tooltip({
     slot = SLOT,
     lines = android:map(phone_text_of, phone_text_of()),
+    actions = { "click for devices" },
 })
 
 return { indicator = phone_module, tooltips = { phone_tooltip } }

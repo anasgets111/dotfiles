@@ -1,23 +1,45 @@
 local theme = require("config.theme")
 local util = require("lib.util")
 local spinner = require("components.spinner")
+local swap = require("components.swap")
+
+local function PRESS(run)
+    return { duration = theme.animation_fast_ms, easing = "out_quad", run = run, keyframes = { 1, 0.88, 1 } }
+end
 
 return function(glyph, on_activate, opts)
-    local side = opts.size or theme.item_height
+    -- `flat` is an item inside a bar capsule: no ground of its own until hovered, and no ring unless
+    -- selected, since the capsule draws both.
+    local flat = opts.flat
+    local side = opts.size or flat and theme.control.sm or theme.item_height
+    local rest = flat and theme.CLEAR or theme.GLASS_CONTROL
     local icon_size = opts.icon_size or theme.icon.md
     local idle_visible = opts.spinning and opts.spinning:map(function(on)
         return not on
     end)
-    local base = opts.background or theme.GLASS_CONTROL
+    -- `state` is the bar's one language for a glyph: "off" dims its outline, "on" fills it, "override"
+    -- fills it too, on the `background` its caller colours for a control that changed what the system
+    -- does. Without it a glyph stays outlined.
+    local mode = opts.state
+    local base = opts.background or rest
     -- A custom ground lifts on hover by default, so a coloured state survives the pointer.
-    local base_hover = opts.background_hover or util.lift(base, theme.hover)
+    local base_hover = opts.background_hover or util.lift(base, function(colour)
+        return colour == theme.CLEAR and theme.GLASS_CONTROL_HOVER or theme.hover(colour)
+    end)
     local hovered = hover(opts.slot)
+    local presses = state(opts.slot .. "-presses", 0)
 
     local ground = computed({ hovered, base, base_hover }, function(is_hovered, plain, lit)
         return is_hovered and lit or plain
     end)
 
-    local foreground = opts.foreground or util.lift(ground, theme.text_contrast)
+    -- "off" is solid `DIM`: the bar sits on the wallpaper, so a see-through ink loses contrast on a
+    -- bright one. The pointer lifts it to full ink.
+    local foreground = opts.foreground or
+        computed({ mode or "on", ground, hovered }, function(current, plain, is_hovered)
+            return current == "off" and not is_hovered and theme.DIM or
+                theme.text_contrast(plain == theme.CLEAR and theme.GLASS_CONTROL or plain)
+        end)
 
     -- Selection wins the ring; otherwise it follows the pointer.
     local border_color = opts.border_color
@@ -26,6 +48,9 @@ return function(glyph, on_activate, opts)
             if opts.selected and is_selected then
                 return theme.ACCENT
             end
+            if flat then
+                return theme.CLEAR
+            end
             return is_hovered and theme.GLASS_BORDER_HOVER or theme.GLASS_BORDER
         end)
     end
@@ -33,17 +58,31 @@ return function(glyph, on_activate, opts)
     -- `opts.art` is a themed name or path drawn in place of the glyph. `PaintStyle::Icon` takes no
     -- tint, so artwork and a tintable glyph are two nodes, not one property. An empty name falls back to the glyph, so a workspace draws its
     -- window's icon or its number from one button.
+    local axes = mode and util.lift(mode, function(current)
+        return current == "off" and theme.symbol_axes.outline or theme.symbol_axes.filled
+    end) or theme.symbol_axes.outline
     local function face(art)
         if art == nil or art == "" then
-            local idle_glyph = text {
-                content = glyph,
-                foreground = foreground,
-                font_size = icon_size,
-                visible = idle_visible,
-                animate = { foreground = theme.animation_ms },
-                align_h = "center",
-                align_v = "center",
-            }
+            -- A `config/icons.lua` glyph is one private-use codepoint; anything else is text, such as
+            -- a workspace number or a layout code, in the text font.
+            local function glyph_text(content)
+                local symbol = type(content) == "string" and utf8.len(content) == 1 and utf8.codepoint(content) >= 0xE000
+                    and utf8.codepoint(content) <= 0xF8FF
+                return text {
+                    content = content,
+                    font = symbol and theme.symbol_font or nil,
+                    font_variations = symbol and axes or nil,
+                    foreground = foreground,
+                    font_size = icon_size,
+                    animate = { foreground = theme.animation_ms },
+                    align_h = "center",
+                    align_v = "center",
+                }
+            end
+            -- A glyph that follows state crossfades between pictures.
+            local idle_glyph = type(glyph) == "string" and glyph_text(glyph)
+                or swap(glyph, glyph_text, { width = side, height = side })
+            idle_glyph.visible = idle_visible
             if opts.spinning == nil then
                 return idle_glyph
             end
@@ -66,10 +105,10 @@ return function(glyph, on_activate, opts)
         font_weight = theme.band_font_weight,
         foreground = foreground,
         font = theme.condensed_font,
-        font_size = opts.badge_size or theme.band_font_size,
+        font_size = theme.band_font_size,
         align_h = "end",
         align_v = "end",
-        translate = opts.badge_translate or { x = -theme.spacing.xs, y = -theme.spacing.xs },
+        translate = { x = -theme.spacing.xs, y = -theme.spacing.xs },
         animate = { foreground = theme.animation_ms },
     }
 
@@ -80,6 +119,8 @@ return function(glyph, on_activate, opts)
         align_h = "center",
         align_v = "center",
         geometry = opts.geometry,
+        -- Also makes the button keyboard focusable, with Enter and Space as a left click.
+        accessible_name = opts.accessible_name,
         cursor = opts.cursor,
         hover = hovered,
         on_hover = opts.on_hover,
@@ -87,16 +128,20 @@ return function(glyph, on_activate, opts)
         radius = opts.radius or side / 2,
         background = ground,
         opacity = opts.opacity,
-        visible = opts.visible,
+        scale = 1,
+        visible = not opts.reveal and opts.visible or nil,
         border_width = opts.border ~= false and theme.border_width or nil,
         border_color = opts.border ~= false and border_color or nil,
         -- The ground and ring ease under the pointer and on selection. A constant `opacity` never
         -- moves, so easing it costs a button that never dims nothing.
-        animate = {
-            background = theme.animation_ms,
-            border_color = theme.animation_ms,
-            opacity = theme.animation_ms,
-        },
+        animate = presses:map(function(count)
+            return {
+                background = theme.animation_ms,
+                border_color = theme.animation_ms,
+                opacity = theme.animation_ms,
+                scale = count > 0 and PRESS(count) or nil,
+            }
+        end),
         -- Through `children`, not two `visible` siblings: a hidden subtree stays resolved
         -- (`lua-meta/nodes.lua`).
         children = opts.content and { opts.content } or util.lift(opts.art, function(art)
@@ -105,6 +150,12 @@ return function(glyph, on_activate, opts)
         end),
     }
 
+    if on_activate or opts.on_buttons or opts.on_drag then
+        -- Any button dips under the press, so a click is felt before whatever it opens.
+        node.on_press = function()
+            presses:set(presses:get() + 1)
+        end
+    end
     if on_activate or opts.on_buttons then
         node.on_click = function(rect, mouse_button)
             if opts.on_buttons then
@@ -118,5 +169,21 @@ return function(glyph, on_activate, opts)
         end
     end
 
-    return row(node)
+    if not opts.reveal then
+        return row(node)
+    end
+    -- `reveal` is the parent's spacing: the button grows in and out instead of popping, and a
+    -- negative margin cancels its gap while it is closed.
+    local shown = opts.visible
+    return rect {
+        width = util.choose(shown, side, 0),
+        height = side,
+        align_v = "center",
+        clip = "box",
+        margin = util.choose(shown, { right = 0 }, { right = -opts.reveal }),
+        opacity = util.choose(shown, 1, 0),
+        visible = util.linger(shown, theme.animation_ms),
+        animate = { width = theme.animation_ms, margin = theme.animation_ms, opacity = theme.animation_ms },
+        children = { row(node) },
+    }
 end

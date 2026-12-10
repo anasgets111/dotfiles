@@ -32,6 +32,10 @@ local output_path = state("recorder_path", "")
 -- user interaction.
 local starting = state("recorder_starting", false)
 
+-- Why the last attempt produced no recording: a refused launch or a recorder that died. Kept until
+-- the next attempt or a dismissal, so the panel can say it after the notification is gone.
+local failure = state("recorder_failure", "")
+
 -- The `slurp` in flight, so `stop` has something to cancel. Not `state`: a handle is this
 -- generation's, and an in-place reload re-requires this module and loses it.
 local selecting = nil
@@ -176,6 +180,7 @@ local function start(mode)
     if recording:get() or starting:get() then
         return
     end
+    failure:set("")
     if mode ~= "selection" then
         local output = monitor:get()
         if output == "" then
@@ -269,6 +274,7 @@ local function announce_saved(exit_code)
     local name = path:match("[^/]+$")
 
     if exit_code ~= nil and exit_code ~= 0 then
+        failure:set(string.format("The recorder exited with code %d; mantle log has its error", exit_code))
         process.detach("notify-send", {
             "-a", "Screen Recorder",
             "-i", "media-record",
@@ -321,6 +327,7 @@ mantle.processes:on_change(function(current, previous)
     -- read an old failure as this attempt's.
     if now.start_error ~= "" and now.start_error ~= ((was or {}).start_error or "") then
         starting:set(false)
+        failure:set(now.start_error)
         -- It never came up, so there is nothing left for a pending cancel to stop.
         cancelled:set(false)
     end
@@ -336,7 +343,9 @@ return {
     paused = paused,
     elapsed_text = elapsed_text,
     capture_label = capture_label,
-    start_error = recorder.start_error,
+    starting = starting,
+    failure = failure,
+    dismiss_failure = function() failure:set("") end,
     monitor = monitor,
     directory = directory,
     set_setting = set_setting,

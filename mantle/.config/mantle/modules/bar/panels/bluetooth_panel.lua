@@ -4,16 +4,16 @@ local section_list = require("components.section_list")
 local theme = require("config.theme")
 local icons = require("config.icons")
 local util = require("lib.util")
-local glyph = require("components.glyph")
+local audio_lib = require("lib.audio")
 local action_button = require("components.action_button")
 local toggle = require("components.toggle")
-local panel_toggle_card = require("components.panel_toggle_card")
 local section_header = require("components.section_header")
 local panel_header = require("components.panel_header")
 local panel_row = require("components.panel_row")
 local panel_action_icon = require("components.panel_action_icon")
-local info_badge = require("components.info_badge")
 local panel_empty_state = require("components.panel_empty_state")
+local connection_card = require("components.connection_card")
+local segmented = require("components.segmented")
 local spinner = require("components.spinner")
 local disclosure = require("lib.disclosure")
 local ui_state = require("lib.ui_state")
@@ -28,18 +28,28 @@ ui_state.panel_showing(KIND):on_change(function(showing)
     end
 end)
 
+local function enabled(bluetooth)
+    return bluetooth.enabled
+end
+
 local function device_icon(device)
     return icons.device[device.category or "generic"] or icons.device.generic
 end
 
--- An empty string is truthy in Lua, so `name or mac` would keep it instead of falling back.
+-- BlueZ names a device it has no name for by its address, and beacons advertise bare hex.
+local function unnamed(device)
+    local name = device.name or ""
+    local digits = name:gsub("[%-:]", "")
+    return #digits >= 12 and digits:match("^%x+$") ~= nil or name == ""
+end
+
 local function display_name(device)
     return (device.name or "") ~= "" and device.name or device.mac or "?"
 end
 
-local function enabled(bluetooth)
-    return bluetooth.enabled
-end
+local leading = connection_card.leading
+
+local discoverable = mantle.bluetooth:map(function(bluetooth) return bluetooth.discoverable end, false)
 
 local function state_line(bluetooth)
     if not bluetooth.available then
@@ -48,190 +58,196 @@ local function state_line(bluetooth)
     if not bluetooth.enabled then
         return "Off"
     end
-    local count = #(bluetooth.connected_devices or {})
-    if count > 0 then
-        return string.format("%d connected", count) .. (bluetooth.discovering and " · Scanning…" or "")
+    local connected = bluetooth.connected_devices or {}
+    if #connected == 1 then
+        return "Connected to " .. display_name(connected[1])
     end
-    return bluetooth.discovering and "Scanning…" or "No devices connected"
+    return #connected > 1 and string.format("%d connected", #connected) or "Not connected"
 end
 
-local function battery_badge(device)
-    local level = device.battery
-    if not level then
-        return nil
-    end
-    return info_badge(string.format("%d%%", level),
-        level <= util.battery_thresholds.critical and theme.RED
-        or level <= util.battery_thresholds.low and theme.YELLOW or theme.ACCENT,
-        { opacity = theme.opacity.strong })
-end
-
-local function pair_button(device)
-    return action_button("Pair", function()
-        mantle.bluetooth:pair(device.mac)
-    end, "bluetooth-pair-" .. tostring(device.mac), { tone = "subtle", height = theme.control.sm })
-end
-
--- A card's profiles that name a codec and can be picked now.
-local function codecs(card)
-    return util.filter(card.profiles, function(profile) return profile.codec and profile.available end)
-end
-
--- Project only Bluetooth cards with available codecs so unrelated PipeWire volume/stream pushes
--- stay under the 256-entry equality ceiling and never rebuild Bluetooth rows.
-local bt_cards = mantle.audio:map(function(audio)
+-- Bluetooth cards with a codec to pick, by MAC. Only these few fields, so PipeWire's volume and
+-- stream pushes compare equal and leave the cards alone.
+local codecs = mantle.audio:map(function(audio)
     local out = {}
     for _, card in ipairs((audio and audio.cards) or {}) do
         if card.mac ~= nil then
-            local available = codecs(card)
-            if #available > 0 then
-                local options = {}
-                for index, option in ipairs(available) do
-                    options[index] = {
-                        index = option.index,
-                        codec = option.codec,
-                        description = option.description,
-                    }
-                end
-                local active = util.find(card.profiles, function(profile) return profile.index == card.active end)
-                out[card.mac] = {
-                    device = card.device,
-                    active = card.active,
-                    active_codec = active and active.codec,
-                    options = options,
-                }
+            local choices, labels, active = audio_lib.variant_choices(card)
+            if #choices > 0 then
+                out[card.mac] = { card = card.device, choices = choices, labels = labels, active = active }
             end
         end
     end
     return out
 end, {})
 
--- The MAC whose codec list is open, or `""`.
-local codec_for = disclosure.state("bluetooth_codec_for", "")
+-- ## Connected devices
+-- A card each, keyed and built by MAC; everything that changes reads the live payload.
+local open_mac = disclosure.state("bluetooth_open", "")
 
--- Device groups share one list, empty while the radio is off. A row keeps its key
--- across connect and disconnect, so it changes in place rather than leaving and arriving.
-local rows = computed({ mantle.bluetooth, bt_cards, codec_for }, function(bluetooth, cards, open_for)
+local connected = mantle.bluetooth:map(function(bluetooth)
+    local out = {}
+    if enabled(bluetooth) then
+        for _, device in ipairs(util.sorted_devices(bluetooth.connected_devices)) do
+            out[#out + 1] = { mac = device.mac, name = display_name(device), category = device.category }
+        end
+    end
+    return out
+end, {})
+
+local function battery_color(level)
+    return level <= util.battery_thresholds.critical and theme.RED
+        or level <= util.battery_thresholds.low and theme.YELLOW or nil
+end
+
+local function device_card(item)
+    local mac = item.mac
+    local slot = "bluetooth-card-" .. mac
+    local live = mantle.bluetooth:map(function(bluetooth)
+        return util.find(bluetooth.connected_devices, function(device) return device.mac == mac end)
+    end)
+    local codec = codecs:map(function(all) return all[mac] end)
+    local category = (item.category or "generic"):gsub("^%l", string.upper)
+    return connection_card.card {
+        slot = slot,
+        leading = leading(device_icon(item), theme.ACCENT),
+        title = item.name,
+        subtitle = computed({ live, codec }, function(device, found)
+            if device and device.busy then
+                return device.busy .. "…"
+            end
+            local runs = { { text = "Connected" } }
+            if device and device.battery then
+                runs[#runs + 1] = { text = " · " }
+                runs[#runs + 1] = { text = device.battery .. "% battery", color = battery_color(device.battery) }
+            end
+            if found then
+                runs[#runs + 1] = { text = " · " .. found.active }
+            end
+            return runs
+        end, "Connected"),
+        connected = live:map(function(device) return device ~= nil and device.busy == nil end),
+        expanded = open_mac:map(function(open) return open == mac end),
+        toggle = function() open_mac:set(open_mac:get() == mac and "" or mac) end,
+        -- Battery is in the subtitle already.
+        details = {
+            connection_card.facts({
+                { "Type",    category == "Generic" and "Other" or category },
+                { "Address", mac },
+            }),
+            column {
+                width = "fill",
+                spacing = theme.spacing.xs,
+                visible = codec:map(function(found) return found ~= nil end),
+                children = {
+                    section_header("Codec"),
+                    segmented {
+                        slot = slot .. "-codec",
+                        tone = "subtle",
+                        options = codec:map(function(found) return found and found.labels or {} end),
+                        value = codec:map(function(found) return found and found.active or "" end),
+                        on_select = function(label)
+                            local found = codec:get()
+                            local choice = found and util.find(found.choices, function(candidate)
+                                return candidate.label == label
+                            end)
+                            if choice and not choice.active then
+                                mantle.audio:set_card_profile(found.card, choice.index)
+                            end
+                        end,
+                    },
+                },
+            },
+        },
+        actions = {
+            forget = function() mantle.bluetooth:forget(mac) end,
+            disconnect = function() mantle.bluetooth:disconnect(mac) end,
+        },
+    }
+end
+
+-- ## Paired and available
+-- A row keeps its key across connect and disconnect, so it changes in place rather than leaving
+-- and arriving. Unnamed devices, mostly beacons and phones' random addresses, fold into one row.
+local unnamed_open = disclosure.state("bluetooth_unnamed_open", false)
+
+local rows = computed({ mantle.bluetooth, unnamed_open }, function(bluetooth, show_unnamed)
     local out = {}
     if not enabled(bluetooth) then
         return out
     end
-    -- An open codec list follows its device as rows of its own, keeping one flat source.
-    local function add(devices, status)
-        if #devices == 0 then
-            return
-        end
-        out[#out + 1] = { kind = "header", label = status, key = "header-" .. status }
+    local function add(devices, paired)
         for _, device in ipairs(devices) do
-            local card = status == "connected" and cards[device.mac] or nil
-            out[#out + 1] = {
-                kind = "device",
-                device = device,
-                status = status,
-                card = card,
-                codec_open = open_for == device.mac,
-                key = "device-" .. tostring(device.mac)
-            }
-            if card and open_for == device.mac then
-                for _, option in ipairs(card.options) do
-                    out[#out + 1] = {
-                        kind = "codec",
-                        device = device,
-                        card = card,
-                        option = option,
-                        key = "codec-" .. tostring(device.mac) .. "-" .. option.index
-                    }
-                end
-            end
+            out[#out + 1] = { kind = "device", device = device, paired = paired, key = "device-" .. tostring(device.mac) }
         end
     end
-    add(util.sorted_devices(bluetooth.connected_devices), "connected")
-    add(util.sorted_devices(bluetooth.paired_devices), "paired")
-    add(util.sorted_devices(bluetooth.discovered_devices), "available")
+    local paired = util.sorted_devices(bluetooth.paired_devices)
+    if #paired > 0 then
+        out[#out + 1] = { kind = "header", label = "paired", key = "header-paired" }
+        add(paired, true)
+    end
+    local discovered = util.sorted_devices(bluetooth.discovered_devices)
+    local named = util.filter(discovered, function(device) return not unnamed(device) end)
+    local nameless = util.filter(discovered, unnamed)
+    if #discovered > 0 or bluetooth.discovering then
+        out[#out + 1] = { kind = "header", label = "available", key = "header-available" }
+    end
+    add(named)
+    if #nameless > 0 then
+        out[#out + 1] = { kind = "fold", count = #nameless, key = "fold" }
+        if show_unnamed then
+            add(nameless)
+        end
+    end
     return out
 end, {})
 
--- One codec under its device; picking another switches to it and closes the list.
-local function codec_row(item)
-    local option = item.option
-    local active = option.index == item.card.active
-    return panel_row {
-        slot = "bluetooth-codec-" .. tostring(item.device.mac) .. "-" .. option.index,
-        title = option.codec,
-        subtitle = option.description,
-        leading = rect { width = theme.icon.md, height = theme.icon.md },
-        color = active and theme.ACCENT or nil,
-        trailing = active and glyph(icons.check, theme.ACCENT, theme.icon.sm) or nil,
-        on_activate = not active and function()
-            mantle.audio:set_card_profile(item.card.device, option.index)
-            codec_for:set("")
-        end or nil,
-    }
-end
-
 local function device_row(item)
     if item.kind == "header" then
-        return section_header(item.label)
+        return section_header(item.label, item.label == "available"
+            and util.shown_when(mantle.bluetooth, function(bluetooth) return bluetooth.discovering end) or nil)
     end
-    if item.kind == "codec" then
-        return codec_row(item)
+    if item.kind == "fold" then
+        return panel_row {
+            slot = "bluetooth-unnamed",
+            leading = leading(icons.device.generic, theme.DIM),
+            title = string.format("%d unnamed device%s", item.count, item.count == 1 and "" or "s"),
+            color = theme.DIM,
+            expanded = unnamed_open,
+        }
     end
     local device = item.device
     local slot = "bluetooth-device-" .. tostring(device.mac)
-    local leading = rect {
-        width = theme.icon.md,
-        height = theme.icon.md,
-        children = { glyph(device_icon(device), item.status == "connected" and theme.ACCENT or theme.FG,
-            theme.icon.md, { align = "center", align_v = "center" }) },
-    }
     if device.busy ~= nil then
         -- No click, so a second pair or connect cannot start over the first.
         return panel_row {
             slot = slot,
-            leading = leading,
+            leading = leading(device_icon(device), theme.FG),
             title = display_name(device),
             subtitle = device.busy .. "…",
             trailing = spinner(true, theme.icon.md),
         }
     end
-    local connected = item.status == "connected"
-    local trailing = { connected and battery_badge(device) or nil }
-    if connected then
-        trailing[#trailing + 1] = panel_action_icon(icons.disconnect, function()
-            mantle.bluetooth:disconnect(device.mac)
-        end, { slot = "bluetooth-disconnect-" .. tostring(device.mac), tint = theme.RED })
-    end
-    if item.status ~= "available" then
-        trailing[#trailing + 1] = panel_action_icon(icons.trash, function()
+    -- A blocked row offers nothing BlueZ would refuse, and it binds no hover, so Forget stays shown.
+    local trailing, on_activate, hint
+    if item.paired then
+        hint = "Click to connect"
+        trailing = panel_action_icon(icons.trash, function()
             mantle.bluetooth:forget(device.mac)
-        end, { slot = "bluetooth-forget-" .. tostring(device.mac), tint = theme.RED })
-    elseif not device.blocked then
-        trailing[#trailing + 1] = pair_button(device)
-    end
-    -- A blocked row offers nothing BlueZ would refuse.
-    local codec = item.card and item.card.active_codec
-    local on_activate = nil
-    if item.status == "paired" and not device.blocked then
-        on_activate = function()
-            mantle.bluetooth:connect(device.mac)
-        end
-    elseif item.card ~= nil then
-        trailing[#trailing + 1] = glyph(item.codec_open and icons.chevron_down or icons.chevron_right,
-            theme.DIM, theme.icon.sm, { align_v = "center" })
-        on_activate = function()
-            local open_for = codec_for:get()
-            codec_for:set(open_for == device.mac and "" or device.mac)
-        end
+        end, { slot = slot .. "-forget", tint = theme.RED, visible = device.blocked or hover(slot) })
+        on_activate = function() mantle.bluetooth:connect(device.mac) end
+    else
+        hint = not unnamed(device) and "Click to pair" or nil
+        on_activate = function() mantle.bluetooth:pair(device.mac) end
+        trailing = not device.blocked and action_button("Pair", on_activate, slot .. "-pair",
+            { tone = "subtle", height = theme.control.sm, visible = hover(slot) }) or nil
     end
     return panel_row {
         slot = slot,
-        leading = leading,
+        leading = leading(device_icon(device), theme.FG),
         title = display_name(device),
-        subtitle = connected and codec
-            or device.blocked and "Blocked" or nil,
-        selected = connected,
-        trailing = row { spacing = theme.spacing.xs, align_v = "center", children = trailing },
-        on_activate = on_activate,
+        subtitle = device.blocked and "Blocked" or hint,
+        trailing = trailing,
+        on_activate = not device.blocked and on_activate or nil,
     }
 end
 
@@ -251,53 +267,38 @@ local body = {
                     return bluetooth.available
                 end, false),
                 children = {
-                    toggle(mantle.bluetooth, function(bluetooth)
-                        return bluetooth.enabled
-                    end, function(new_value)
+                    toggle(mantle.bluetooth, enabled, function(new_value)
                         mantle.bluetooth:set_enabled(new_value)
                     end, "bluetooth-power"),
                 },
             },
         },
     },
-    -- "visible" lets devices find this one, and the agent asks before any pairs. "scan" is discovery.
-    row {
-        width = "fill",
-        spacing = theme.spacing.xs,
+    -- Lets devices find this one; the agent asks before any pairs.
+    connection_card.frame(discoverable, {
         visible = mantle.bluetooth:map(enabled, false),
         children = {
-            panel_toggle_card {
-                slot = "bluetooth-visible-tile",
-                icon = icons.bt_visible,
-                label = "Visible",
-                signal = mantle.bluetooth,
-                read = function(bluetooth)
+            panel_row {
+                leading = leading(util.choose(discoverable, icons.bt_visible, icons.bt_hidden),
+                    util.choose(discoverable, theme.ACCENT, theme.DIM)),
+                title = util.bold("Visible"),
+                color = util.choose(discoverable, theme.ACCENT, theme.FG),
+                subtitle = util.choose(discoverable, "Others can find this PC", "Hidden from other devices"),
+                trailing = toggle(mantle.bluetooth, function(bluetooth)
                     return bluetooth.discoverable
-                end,
-                on_change = function(on)
+                end, function(on)
                     mantle.bluetooth:set_discoverable(on)
-                end,
-            },
-            panel_toggle_card {
-                slot = "bluetooth-scan-tile",
-                icon = icons.bt_scan,
-                label = "Scan",
-                spinning = mantle.bluetooth:map(function(bluetooth)
-                    return bluetooth.discovering
-                end, false),
-                signal = mantle.bluetooth,
-                read = function(bluetooth)
-                    return bluetooth.discovering
-                end,
-                on_change = function(on)
-                    if on then
-                        mantle.bluetooth:start_discovery()
-                    else
-                        mantle.bluetooth:stop_discovery()
-                    end
-                end,
+                end, "bluetooth-visible"),
             },
         },
+    }),
+    list {
+        width = "fill",
+        spacing = theme.spacing.xs,
+        visible = connected:map(function(items) return #items > 0 end),
+        items = connected,
+        each = device_card,
+        key = function(item) return item.mac end,
     },
     section_list(rows, "bluetooth_devices", device_row),
     panel_empty_state(
@@ -307,11 +308,10 @@ local body = {
             elseif not bluetooth.enabled then
                 return "Turn on Bluetooth to see devices"
             end
-            return bluetooth.discovering and "Looking for devices…" or "No devices found"
+            return "No devices found"
         end),
-        -- `rows` is empty exactly when the radio is off or every device list is.
-        computed({ mantle.bluetooth, rows }, function(_, out)
-            return #out == 0
+        computed({ mantle.bluetooth, rows, connected }, function(_, out, cards)
+            return #out == 0 and #cards == 0
         end, false)
     ),
 }

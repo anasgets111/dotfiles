@@ -9,6 +9,10 @@ local SLOT = "wallpaper"
 
 local wallpaper_button = icon_button(icons.wallpaper, nil, {
     slot = SLOT,
+    accessible_name = "Wallpaper",
+    flat = true,
+    -- An action, not a state: it stays dim until the pointer reaches it.
+    state = "off",
     selected = ui_state.modal_showing("wallpaper_picker"),
     on_buttons = {
         left = function() ui_state.toggle_modal("wallpaper_picker") end,
@@ -17,7 +21,9 @@ local wallpaper_button = icon_button(icons.wallpaper, nil, {
 })
 
 local wallpaper_tooltip = tooltip({
-    slot = SLOT, text = "Open wallpaper picker / right-click randomize",
+    slot = SLOT,
+    text = "Wallpaper",
+    actions = { "click to pick", "right-click for a random one", "Super+Shift+W" },
 })
 
 return { indicator = wallpaper_button, tooltips = { wallpaper_tooltip } }

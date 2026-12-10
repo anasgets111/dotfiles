@@ -1,4 +1,3 @@
-local theme = require("config.theme")
 local icons = require("config.icons")
 local util = require("lib.util")
 local icon_button = require("components.icon_button")
@@ -23,9 +22,12 @@ end
 
 local bluetooth_module = icon_button(by_state(icons.bt_off, icons.bt_conn, icons.bt_on), nil, {
     slot = SLOT,
+    accessible_name = "Bluetooth",
     on_buttons = { left = open, right = open, middle = open },
     selected = ui_state.panel_showing(bluetooth_panel.kind),
-    foreground = by_state(theme.TEXT_OFF, theme.ACCENT, theme.FG),
+    flat = true,
+    -- Powered with nothing connected is not news: it dims like off, and its glyph still differs.
+    state = by_state("off", "on", "off"),
 })
 
 local function bluetooth_text_of(bluetooth)
@@ -65,6 +67,7 @@ local bluetooth_text = mantle.bluetooth:map(bluetooth_text_of, bluetooth_text_of
 local bluetooth_tooltip = tooltip({
     slot = SLOT,
     lines = bluetooth_text,
+    actions = { "click for devices" },
 })
 
 return { indicator = bluetooth_module, tooltips = { bluetooth_tooltip } }
