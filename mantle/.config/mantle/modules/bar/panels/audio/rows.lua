@@ -192,6 +192,7 @@ function rows.level_row(opts)
                 opacity = dimmed,
                 children = { slider {
                     name = "audio_pending_" .. opts.key,
+                    pending = held,
                     accessible_name = util.lift(opts.title, function(title) return tostring(title) .. " volume" end),
                     signal = mantle.audio,
                     read = function(audio)

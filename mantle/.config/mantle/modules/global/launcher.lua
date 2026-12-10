@@ -126,7 +126,7 @@ local matches = computed({ app_index, app_needle, store.app_usage }, function(in
     return app_provider.rank(index, text, usage)
 end, EMPTY_MATCHES)
 local function by_name(left, right)
-    return left.name < right.name
+    return left.name:lower() < right.name:lower()
 end
 -- Tile groups, titled only while an empty search splits one row of recent apps from the rest.
 local sections = computed({ matches, mode, trimmed }, function(found, current, text)
@@ -332,11 +332,9 @@ local function app_tile(app)
 end
 
 local grid_height = rows:map(function(items)
-    local height = 0
-    for _, item in ipairs(items) do
-        height = height + (item.title and theme.section_header_height or theme.launcher_tile_height)
-    end
-    return math.min(height, VISIBLE_ROWS * theme.launcher_tile_height)
+    return util.fit_height(items, VISIBLE_ROWS * theme.launcher_tile_height, 0, function(item)
+        return item.title and theme.section_header_height or theme.launcher_tile_height
+    end, function(item) return not item.title end)
 end)
 
 local grid = list {

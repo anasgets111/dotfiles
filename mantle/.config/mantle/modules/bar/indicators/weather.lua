@@ -4,7 +4,7 @@ local theme = require("config.theme")
 local icons = require("config.icons")
 local util = require("lib.util")
 local weather = require("lib.weather")
-local disclosure = require("lib.disclosure")
+local notification_state = require("lib.notification_state")
 local cell = require("components.cell")
 local glyph = require("components.glyph")
 local panel_row = require("components.panel_row")
@@ -93,7 +93,6 @@ local function range_row(daily, index, low, span, now)
     }
 end
 
-local expanded = disclosure.state("weather_expanded_notifications", false)
 
 local days = computed({ weather.daily, weather.temperature }, function(daily, now)
     if not has_data(daily) then
@@ -112,7 +111,7 @@ local days = computed({ weather.daily, weather.temperature }, function(daily, no
 end, {})
 
 return panel_row {
-    slot = "weather-toggle-notifications",
+    slot = notification_state.forecast.slot,
     icon = weather.code:map(weather.glyph),
     title = "Weather",
     -- The reading, today's range and its age; without a forecast, why, with the refresh as the retry.
@@ -127,7 +126,7 @@ return panel_row {
         return string.format("%s %s · H %s L %s · updated %s", degrees(now), weather.info(code).desc,
             degrees(daily.temperature_2m_max[TODAY]), degrees(daily.temperature_2m_min[TODAY]), ago)
     end, "Loading forecast…"),
-    expanded = expanded,
+    expanded = notification_state.forecast.expanded,
     animate_details = true,
     trailing = panel_action_icon(icons.refresh, weather.refresh, {
         slot = "weather-refresh-notifications",

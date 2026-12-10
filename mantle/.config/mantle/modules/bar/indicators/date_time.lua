@@ -88,24 +88,13 @@ local clock_tooltip = tooltip({
     },
 })
 
--- What the panel would list, so the count never names entries the panel does not show.
-local function waiting(payload)
-    local count = 0
-    for _, notification in ipairs((payload and payload.feed) or {}) do
-        if notifications.kept_in_history(notification) then
-            count = count + 1
-        end
-    end
-    return count
-end
-
 -- Do-not-disturb wins over the waiting count.
 local QUIET = { glyph = icons.bell, colour = INK, axes = theme.symbol_axes.outline, count = 0 }
 local inbox = mantle.notifications:map(function(payload)
     if payload and payload.dnd then
         return { glyph = icons.bell_off, colour = theme.DIM, axes = theme.symbol_axes.outline, count = 0 }
     end
-    local count = waiting(payload)
+    local count = #notifications.history(payload)
     return count > 0
         and { glyph = icons.bell_active, colour = theme.ACCENT, axes = theme.symbol_axes.filled, count = count }
         or QUIET

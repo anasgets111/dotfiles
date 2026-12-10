@@ -25,6 +25,7 @@ action("keyboard.next_layout", next_layout)
 
 local indicator = icon_button(mantle.keyboard:map(layout_short, layout_short()), next_layout, {
     slot = SLOT,
+    accessible_name = "Keyboard layout",
     flat = true,
     reveal = 0,
     icon_size = theme.font.sm,

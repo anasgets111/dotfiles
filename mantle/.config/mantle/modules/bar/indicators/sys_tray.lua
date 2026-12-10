@@ -106,7 +106,9 @@ local items = list {
             align_v = "center",
             hover = hover(SLOT .. "-" .. tostring(item.id)),
             on_hover = util.track_hover(hovered_id, item.id),
-            accessible_name = item_label(item, mantle.applications:get()),
+            accessible_name = mantle.applications:map(function(applications)
+                return item_label(item, applications)
+            end, item_label(item, nil)),
             on_click = function(rect_, mouse_button)
                 local is_right = mouse_button == "right"
                 if item.menu ~= nil and (is_right or item.item_is_menu) then

@@ -56,6 +56,14 @@ function M.open_history()
     M.mark_popups_seen()
 end
 
+-- The panel's forecast and system detail; the feed gives up the room their open details measure.
+M.forecast = {
+    expanded = disclosure.state("weather_expanded_notifications", false),
+    slot =
+    "weather-toggle-notifications"
+}
+M.system = { expanded = disclosure.state("sysinfo_expanded_notifications", false), slot = "sysinfo-notifications" }
+
 -- Tables keep dynamic notification IDs from growing the signal registry.
 M.expanded_groups = disclosure.state("notification_expanded_groups", {})
 -- Per-group collapse hold, keyed by group key so toggling one group never wakes closed siblings.

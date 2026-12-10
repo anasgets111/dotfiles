@@ -1,5 +1,6 @@
 -- Shared helpers without UI nodes.
 local icons = require("config.icons")
+local theme = require("config.theme")
 local util = {}
 
 local function try(read, value)
@@ -102,6 +103,12 @@ end
 
 -- Shared percentages for the indicator, notifications and automatic suspend.
 util.battery_thresholds = { low = 20, critical = 10, suspend = 8 }
+
+-- Red at critical, yellow at low, else `normal`.
+function util.battery_tint(level, normal)
+    return level <= util.battery_thresholds.critical and theme.RED
+        or level <= util.battery_thresholds.low and theme.YELLOW or normal
+end
 
 -- Only draining batteries cross these thresholds, so 14% on the charger cannot turn red.
 function util.battery_at_most(battery, percent)

@@ -94,11 +94,6 @@ local connected = mantle.bluetooth:map(function(bluetooth)
     return out
 end, {})
 
-local function battery_color(level)
-    return level <= util.battery_thresholds.critical and theme.RED
-        or level <= util.battery_thresholds.low and theme.YELLOW or nil
-end
-
 local function device_card(item)
     local mac = item.mac
     local slot = "bluetooth-card-" .. mac
@@ -118,7 +113,7 @@ local function device_card(item)
             local runs = { { text = "Connected" } }
             if device and device.battery then
                 runs[#runs + 1] = { text = " · " }
-                runs[#runs + 1] = { text = device.battery .. "% battery", color = battery_color(device.battery) }
+                runs[#runs + 1] = { text = device.battery .. "% battery", color = util.battery_tint(device.battery) }
             end
             if found then
                 runs[#runs + 1] = { text = " · " .. found.active }

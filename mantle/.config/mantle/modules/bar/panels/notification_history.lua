@@ -27,10 +27,6 @@ ui_state.panel_showing(KIND):on_change(function(showing)
     end
 end)
 
-local function feed(payload)
-    return (payload and payload.feed) or {}
-end
-
 -- One radio over two settings: DND itself, and the rule that mutes popups while the screen is shared.
 local DND_LABELS = { off = "Off", sharing = "While sharing", on = "On" }
 local dnd_mode = computed({ mantle.notifications, store.notifications_dnd_while_sharing }, function(payload, sharing)
@@ -40,15 +36,11 @@ end, "sharing")
 -- `mantle.applications` supplies desktop-file names and icons. `util.today` moves "today" at midnight.
 local sections = computed({ mantle.notifications, mantle.applications, util.today },
     function(payload, applications, today)
-        local groups = notifications.group_notifications(feed(payload), applications, { history = true })
+        local groups = notifications.group_notifications(notifications.history(payload), applications)
         return notifications.notification_sections(groups, today)
     end, {})
 
--- What the feed lists, so Clear all removes exactly that.
-local function history(payload)
-    return util.filter(feed(payload), notifications.kept_in_history)
-end
-local empty = mantle.notifications:map(function(payload) return #history(payload) == 0 end, true)
+local empty = mantle.notifications:map(function(payload) return #notifications.history(payload) == 0 end, true)
 
 -- "1st", "2nd", "3rd", "4th", with the teens all "th". `day` is a day of the month.
 local function ordinal(day)
@@ -106,7 +98,7 @@ local sky = shader {
 }
 
 local function clear_all()
-    for _, notification in ipairs(history(mantle.notifications:get())) do
+    for _, notification in ipairs(notifications.history(mantle.notifications:get())) do
         mantle.notifications:dismiss(notification.id)
     end
 end
@@ -166,9 +158,8 @@ local body = {
     list {
         width = "fill",
         -- What the open forecast and system detail measure, so the panel stays on screen with both open.
-        max_height = computed({ state("weather_expanded_notifications", false),
-            geometry("weather-toggle-notifications-details"), state("sysinfo_expanded_notifications", false),
-            geometry("sysinfo-notifications-details") }, function(forecast, forecast_box, detail, detail_box)
+        max_height = computed({ ui.forecast.expanded, geometry(ui.forecast.slot .. "-details"), ui.system.expanded,
+            geometry(ui.system.slot .. "-details") }, function(forecast, forecast_box, detail, detail_box)
             return theme.notification_list_height - (forecast and forecast_box and forecast_box.height or 0)
                 - (detail and detail_box and detail_box.height or 0)
         end),

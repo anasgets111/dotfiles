@@ -72,6 +72,11 @@ function notifications.kept_in_history(notification)
     return not notification.transient and notification.urgency ~= "low"
 end
 
+-- What the history panel lists, which the bell counts and Clear all removes.
+function notifications.history(payload)
+    return util.filter((payload and payload.feed) or {}, notifications.kept_in_history)
+end
+
 -- Whether history should still hold it at `now`: critical until acted on, the rest for a day.
 local HISTORY_SECONDS = 86400
 function notifications.stale(notification, now)
@@ -99,29 +104,26 @@ function notifications.group_key(notification)
 end
 
 -- One card per sending app. Critical first, then newest; the key breaks equal-second ties.
--- `opts.history` keeps only what `kept_in_history` allows; popups take everything.
-function notifications.group_notifications(feed, applications, opts)
+function notifications.group_notifications(feed, applications)
     local groups, by_key = {}, {}
     for _, notification in ipairs(feed or {}) do
-        if not (opts and opts.history) or notifications.kept_in_history(notification) then
-            local entry_id = notification.desktop_entry
-            local key = notifications.group_key(notification)
-            local group = by_key[key]
-            if group == nil then
-                local entry = util.app_entry(applications, entry_id)
-                group = {
-                    key = key,
-                    app_name = (entry and entry.name) or notification.app_name or "?",
-                    app_icon = (entry and entry.icon) or notification.app_icon,
-                    urgency = notification.urgency or "normal",
-                    latest = notification.timestamp or 0,
-                    items = {},
-                }
-                by_key[key] = group
-                groups[#groups + 1] = group
-            end
-            group.items[#group.items + 1] = notification
+        local entry_id = notification.desktop_entry
+        local key = notifications.group_key(notification)
+        local group = by_key[key]
+        if group == nil then
+            local entry = util.app_entry(applications, entry_id)
+            group = {
+                key = key,
+                app_name = (entry and entry.name) or notification.app_name or "?",
+                app_icon = (entry and entry.icon) or notification.app_icon,
+                urgency = notification.urgency or "normal",
+                latest = notification.timestamp or 0,
+                items = {},
+            }
+            by_key[key] = group
+            groups[#groups + 1] = group
         end
+        group.items[#group.items + 1] = notification
     end
     table.sort(groups, function(left, right)
         local left_critical, right_critical = left.urgency == "critical", right.urgency == "critical"

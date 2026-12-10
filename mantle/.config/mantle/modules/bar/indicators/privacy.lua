@@ -67,6 +67,7 @@ local indicator = row {
             end
         end, {
             slot = "privacy_microphone",
+            accessible_name = "Microphone",
             state = "override",
             reveal = theme.spacing.sm,
             background = util.choose(mic_muted, theme.PEACH, theme.RED),

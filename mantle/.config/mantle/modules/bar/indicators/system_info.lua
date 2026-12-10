@@ -4,7 +4,7 @@ local theme = require("config.theme")
 local icons = require("config.icons")
 local util = require("lib.util")
 local ui_state = require("lib.ui_state")
-local disclosure = require("lib.disclosure")
+local notification_state = require("lib.notification_state")
 local cell = require("components.cell")
 local glyph = require("components.glyph")
 local meter = require("components.meter")
@@ -81,11 +81,20 @@ local function volumes(disk)
     return out
 end
 
--- The meters' disk: the fullest volume, named by a mount other than `/` when it has one.
-local function fullest(sysinfo)
-    local best
+-- Plain data, derived once: a network tick leaves it equal, so the disk readers wait for a disk push.
+local disk_volumes = mantle.sysinfo:map(function(sysinfo)
+    local out = {}
     for _, disk in ipairs(sysinfo and sysinfo.disks or {}) do
-        for _, volume in ipairs(volumes(disk)) do
+        out[#out + 1] = { name = disk.name, volumes = volumes(disk) }
+    end
+    return out
+end, {})
+
+-- The meters' disk: the fullest volume, named by a mount other than `/` when it has one.
+local function fullest(all)
+    local best
+    for _, disk in ipairs(all) do
+        for _, volume in ipairs(disk.volumes) do
             if not best or volume.percent > best.percent then best = volume end
         end
     end
@@ -99,8 +108,9 @@ end
 
 ---@param icon string
 ---@param read fun(sysinfo: table): string, integer, string, Color?
-local function gauge(icon, read)
-    local reading = mantle.sysinfo:map(function(sysinfo)
+---@param source? Signal What `read` reads. Default `mantle.sysinfo`.
+local function gauge(icon, read, source)
+    local reading = (source or mantle.sysinfo):map(function(sysinfo)
         local label, percent, detail, detail_tint = read(sysinfo)
         return {
             label = label,
@@ -161,15 +171,15 @@ local gauges = row {
                 temp and string.format("%d°C", temp) or used and util.bytes(used) .. " VRAM" or "",
                 temp and heat_tint(temp)
         end) } },
-        gauge(icons.disk, function(sysinfo)
-            local volume = fullest(sysinfo)
+        gauge(icons.disk, function(all)
+            local volume = fullest(all)
             if not volume then return "Disk", 0, "" end
             return mount_name(volume), volume.percent, util.bytes(volume.total - volume.used) .. " free"
-        end),
+        end, disk_volumes),
     },
 }
 
-local expanded = disclosure.state("sysinfo_expanded_notifications", false)
+local expanded = notification_state.system.expanded
 
 -- The detail's vessels share one rule: the width is the capacity, the level how full, a tint attention.
 local TANK = mantle.config_dir .. "/shaders/tank.frag"
@@ -425,15 +435,6 @@ local memory_tanks = row {
 
 local NO_VOLUME = { percent = 0, used = 0, total = 0 }
 
--- Plain data, derived once: a network tick leaves it equal, so the disk readers wait for a disk push.
-local disk_volumes = mantle.sysinfo:map(function(sysinfo)
-    local out = {}
-    for _, disk in ipairs(sysinfo and sysinfo.disks or {}) do
-        out[#out + 1] = { name = disk.name, volumes = volumes(disk) }
-    end
-    return out
-end, {})
-
 local function drive_volumes(all, name)
     local disk = util.find(all, function(d) return d.name == name end)
     return disk and disk.volumes or {}
@@ -579,7 +580,7 @@ return column {
     spacing = theme.spacing.sm,
     children = {
         panel_row {
-            slot = "sysinfo-notifications",
+            slot = notification_state.system.slot,
             icon = icons.cpu,
             title = "System",
             subtitle = computed({ mantle.clock, boot, mantle.sysinfo }, function(system, info, sysinfo)
@@ -592,6 +593,6 @@ return column {
             end, ""),
             expanded = expanded,
         },
-        reveal(gauges, detail, expanded, { slot = "sysinfo-notifications", spacing = theme.spacing.sm }),
+        reveal(gauges, detail, expanded, { slot = notification_state.system.slot, spacing = theme.spacing.sm }),
     },
 }

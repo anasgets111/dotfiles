@@ -55,7 +55,7 @@ local CODES = {
 }
 
 ---@param code integer|nil
----@return { icon: string, glyph: string, desc: string }
+---@return { glyph: string, desc: string }
 function weather.info(code)
     return CODES[code or -1] or { glyph = "weather_cloud", desc = "Unknown" }
 end
@@ -107,16 +107,11 @@ local function sun(daily, now)
 end
 
 -- The clock panel's sky: `shaders/sky.frag`'s condition index and the sun, once a minute.
-local CONDITIONS = {
-    [icons.weather_sunny] = 0,
-    [icons.weather_rain] = 2,
-    [icons.weather_storm] = 2,
-    [icons.weather_snow] = 3,
-}
+local CONDITIONS = { weather_sunny = 0, weather_rain = 2, weather_storm = 2, weather_snow = 3 }
 weather.sky = computed({ weather.code, weather.daily, util.minute }, function(code, daily, at)
     return {
         now = at * 60,
-        condition = code < 0 and 4 or code == 2 and 5 or CONDITIONS[weather.glyph(code)] or 1,
+        condition = code < 0 and 4 or code == 2 and 5 or CONDITIONS[weather.info(code).glyph] or 1,
         sun = at > 0 and sun(daily, at * 60) or nil,
     }
 end)

@@ -58,6 +58,7 @@ return {
     indicator = slider {
         geometry = track,
         name = "volume_pending",
+        accessible_name = "Volume",
         signal = mantle.audio,
         read = volume,
         on_commit = function(value)

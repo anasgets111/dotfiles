@@ -195,9 +195,7 @@ end, {})
 -- `normal` is the colour above the thresholds: the accent here, plain ink in the bar, whose accent
 -- ring means a panel is open.
 local function battery_colour(level, charging, normal)
-    return charging and theme.GREEN
-        or level <= util.battery_thresholds.critical and theme.RED
-        or level <= util.battery_thresholds.low and theme.YELLOW or normal or theme.ACCENT
+    return charging and theme.GREEN or util.battery_tint(level, normal or theme.ACCENT)
 end
 
 -- Neither ring nor clipboard reports back, so a press shows for a moment. A mount takes seconds and
