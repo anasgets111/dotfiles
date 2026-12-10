@@ -11,7 +11,6 @@ local panel_empty_state = require("components.panel_empty_state")
 local segmented = require("components.segmented")
 local action_button = require("components.action_button")
 local notification_card = require("components.notification_card")
-local disclosure = require("lib.disclosure")
 local weather = require("lib.weather")
 local identity = require("lib.identity")
 local system_info = require("modules.bar.indicators.system_info")
@@ -45,13 +44,11 @@ local sections = computed({ mantle.notifications, mantle.applications, util.toda
         return notifications.notification_sections(groups, today)
     end, {})
 
--- What the feed lists, so Clear all names and removes exactly that.
+-- What the feed lists, so Clear all removes exactly that.
 local function history(payload)
     return util.filter(feed(payload), notifications.kept_in_history)
 end
-local history_count = mantle.notifications:map(function(payload) return #history(payload) end, 0)
-local empty = history_count:map(function(count) return count == 0 end)
-local clear_asked = disclosure.state("notifications_clear_asked", false)
+local empty = mantle.notifications:map(function(payload) return #history(payload) == 0 end, true)
 
 -- "1st", "2nd", "3rd", "4th", with the teens all "th". `day` is a day of the month.
 local function ordinal(day)
@@ -109,27 +106,16 @@ local sky = shader {
 }
 
 local function clear_all()
-    clear_asked:set(false)
     for _, notification in ipairs(history(mantle.notifications:get())) do
         mantle.notifications:dismiss(notification.id)
     end
 end
 
-local ask_button = { action_button("Clear all", function() clear_asked:set(true) end, "notification-clear-all",
-    { tone = "quiet" }) }
-local confirm_buttons = {
-    action_button("Cancel", function() clear_asked:set(false) end, "notification-clear-cancel", { tone = "quiet" }),
-    action_button(history_count:map(function(count) return string.format("Clear %d", count) end), clear_all,
-        "notification-clear-confirm"),
-}
-
 local clear_row = row {
     width = "fill",
     align_h = "end",
-    spacing = theme.spacing.sm,
     visible = empty:map(function(none) return not none end),
-    -- Dismissing is final, so the count is confirmed first.
-    children = clear_asked:map(function(asked) return asked and confirm_buttons or ask_button end),
+    children = { action_button("Clear all", clear_all, "notification-clear-all", { tone = "quiet" }) },
 }
 
 local body = {
