@@ -4,12 +4,14 @@
 -- `selected_id` holds the last key or hover choice; `effective_selected` keeps it while visible
 -- and falls back to the first. Mouse and arrows move the same selection.
 --
--- Search mode shows every app while the query is empty, then one row of app tiles above the first
--- provider to claim the query: currency, calculator, then web. Apps mode is the whole grid.
+-- Search mode shows a row of recent apps over every other app while the query is empty, then one
+-- row of app tiles above the first provider to claim the query: currency, calculator, then web.
+-- Apps mode is the whole grid, A-Z until a query ranks it.
 -- Ranking, the web provider and the mode rail live in `launcher/`.
 local theme = require("config.theme")
 local icons = require("config.icons")
 local cell = require("components.cell")
+local section_header = require("components.section_header")
 local glyph = require("components.glyph")
 local util = require("lib.util")
 local store = require("lib.store")
@@ -53,7 +55,7 @@ local RESULTS_PADDING = theme.spacing.sm
 local SELECTION_RADIUS = theme.launcher_radius - RESULTS_PADDING
 local COLUMNS = math.floor((theme.launcher_width - 2 * RESULTS_PADDING) / theme.launcher_tile_width)
 local VISIBLE_ROWS = 5
-local STEPS = { Left = -1, Right = 1, Up = -COLUMNS, Down = COLUMNS }
+local STEPS = { Left = -1, Right = 1, Up = -1, Down = 1 }
 local SCROLL = scroll("launcher_grid")
 
 local query = state("launcher_query", "")
@@ -106,7 +108,7 @@ local pill_motion = web:map(function(on)
     return { width = window, opacity = window, scale = window }
 end)
 
-local EMPTY_MATCHES = { apps = {}, best = 0 }
+local EMPTY_MATCHES = { apps = {}, best = 0, used = 0 }
 local trimmed = query:map(util.trim)
 -- Gate ranking on mode and lowercased trimmed query: calc and web never show apps, and trailing
 -- spaces or case changes leave the ranked list intact.
@@ -123,17 +125,36 @@ local matches = computed({ app_index, app_needle, store.app_usage }, function(in
     end
     return app_provider.rank(index, text, usage)
 end, EMPTY_MATCHES)
-local results = computed({ matches, mode, trimmed }, function(found, current, text)
-    if current == "apps" or (current == "search" and text == "") then
-        return found.apps
+local function by_name(left, right)
+    return left.name < right.name
+end
+-- Tile groups, titled only while an empty search splits one row of recent apps from the rest.
+local sections = computed({ matches, mode, trimmed }, function(found, current, text)
+    local apps = found.apps
+    if text ~= "" then
+        return { { apps = current == "search" and { table.unpack(apps, 1, math.min(#apps, COLUMNS)) } or apps } }
     end
-    if current ~= "search" then
-        return {}
+    local recent = current == "search" and math.min(found.used, COLUMNS) or 0
+    local rest = { table.unpack(apps, recent + 1) }
+    table.sort(rest, by_name)
+    if recent == 0 then
+        return { { apps = rest } }
     end
-    return { table.unpack(found.apps, 1, math.min(#found.apps, COLUMNS)) }
+    return { { title = "Recent", apps = { table.unpack(apps, 1, recent) } }, { title = "All apps", apps = rest } }
 end)
-local rows = results:map(function(apps)
-    return util.chunk(apps, COLUMNS)
+local results = sections:map(function(groups)
+    return util.concat(groups[1] and groups[1].apps, groups[2] and groups[2].apps)
+end)
+-- The grid's items: a title, or one row of tiles.
+local rows = sections:map(function(groups)
+    local items = {}
+    for _, group in ipairs(groups) do
+        items[#items + 1] = group.title and { title = group.title } or nil
+        for _, chunk in ipairs(util.chunk(group.apps, COLUMNS)) do
+            items[#items + 1] = { apps = chunk }
+        end
+    end
+    return items
 end)
 
 -- The first provider that claims wins; web takes every other query.
@@ -174,37 +195,51 @@ local effective_selected = computed({ selected_id, results, special }, function(
     return apps[1] and apps[1].id or ""
 end)
 
--- Left and right stay on their row; down from the last row reaches the special row.
+-- Left and right stay on their row, up and down keep the column the next row allows, and down from
+-- the last row reaches the special row.
 local function move(key)
-    local apps = results:get()
+    local items = rows:get()
+    local lines = {}
+    for index, item in ipairs(items) do
+        lines[#lines + 1] = item.apps and { index = index, apps = item.apps } or nil
+    end
     local id = effective_selected:get()
-    local current = #apps + 1
-    for i, app in ipairs(apps) do
-        if app.id == id then
-            current = i
+    local line, column = #lines + 1, 1
+    for at, entry in ipairs(lines) do
+        for position, app in ipairs(entry.apps) do
+            if app.id == id then
+                line, column = at, position
+            end
         end
     end
-    local target = current + STEPS[key]
-    if id == SPECIAL then
-        target = key == "Up" and #apps - (#apps - 1) % COLUMNS or 0
-    elseif (key == "Left" or key == "Right") and math.ceil(target / COLUMNS) ~= math.ceil(current / COLUMNS) then
+    if key == "Left" or key == "Right" then
+        column = column + STEPS[key]
+    else
+        line = line + STEPS[key]
+    end
+    local entry = lines[line]
+    if not entry then
+        if key == "Down" and line > #lines and special_shown:get() then
+            selected_id:set(SPECIAL)
+        end
         return
-    elseif key == "Down" and target > #apps then
-        if special_shown:get() then
-            return selected_id:set(SPECIAL)
-        end
-        target = math.ceil(current / COLUMNS) < math.ceil(#apps / COLUMNS) and #apps or current
     end
-    if apps[target] then
-        selected_id:set(apps[target].id)
-        SCROLL:reveal(math.ceil(target / COLUMNS))
+    local app = entry.apps[(key == "Up" or key == "Down") and math.min(column, #entry.apps) or column]
+    if app then
+        selected_id:set(app.id)
+        -- Up shows a row's title with it.
+        local titled = key == "Up" and items[entry.index - 1] and items[entry.index - 1].title
+        SCROLL:reveal(titled and entry.index - 1 or entry.index)
     end
 end
 
--- The query and selection reset themselves: `autofocus` re-arms the field empty on the next open.
+-- Every close, by Escape, click or keybind, reopens a blank search.
 ui_state.on_modal_close(KIND, function()
     mode:set("search")
     rail:set(false)
+    query:set("")
+    selected_id:set("")
+    search_focus:set_text("")
 end)
 
 local function close()
@@ -296,8 +331,12 @@ local function app_tile(app)
     }))
 end
 
-local grid_height = rows:map(function(chunks)
-    return math.min(#chunks, VISIBLE_ROWS) * theme.launcher_tile_height
+local grid_height = rows:map(function(items)
+    local height = 0
+    for _, item in ipairs(items) do
+        height = height + (item.title and theme.section_header_height or theme.launcher_tile_height)
+    end
+    return math.min(height, VISIBLE_ROWS * theme.launcher_tile_height)
 end)
 
 local grid = list {
@@ -308,21 +347,32 @@ local grid = list {
     end),
     scroll = SCROLL,
     items = rows,
-    each = function(apps)
-        local tiles = {}
-        for i, app in ipairs(apps) do
-            tiles[i] = app_tile(app)
+    each = function(item)
+        local child
+        if item.title then
+            child = section_header(item.title)
+        else
+            local tiles = {}
+            for i, app in ipairs(item.apps) do
+                tiles[i] = app_tile(app)
+            end
+            child = row { children = tiles }
         end
         -- Centred as a block, so a short last row stays in its columns.
         return rect {
             width = COLUMNS * theme.launcher_tile_width,
             align_h = "center",
-            children = { row { children = tiles } },
+            padding = item.title and { left = theme.spacing.sm } or nil,
+            children = { child },
         }
     end,
-    key = function(apps)
+    -- A desktop-file id never starts with a space, so a title never keys like a row.
+    key = function(item)
+        if item.title then
+            return " " .. item.title
+        end
         local ids = {}
-        for i, app in ipairs(apps) do
+        for i, app in ipairs(item.apps) do
             ids[i] = app.id
         end
         return table.concat(ids, "\n")
@@ -480,6 +530,7 @@ local search = on_rail(row {
             width = "fill",
             height = "fill",
             autofocus = true,
+            focus_ring = false,
             font_size = theme.font.xl,
             foreground = theme.FG,
             placeholder = computed({ mode, rail, hover("launcher-mode-1"), hover("launcher-mode-2"),

@@ -170,6 +170,28 @@ local function apply(path)
     wallpaper.set(targets_now(), path)
 end
 
+-- A pointer resting where the picker opens enters a tile without moving; that tile takes the
+-- selection on the next motion, so the ring opens on the applied wallpaper.
+local moving, resting = false, nil
+ui_state.modal_pointer:map(function(at)
+    return at
+end):on_change(function(at, before)
+    if at == nil then
+        moving, resting = false, nil
+    elseif before == nil then
+        moving = false
+    elseif at.x ~= before.x or at.y ~= before.y then
+        moving = true
+        if resting then
+            selected_path:set(resting)
+        end
+        resting = nil
+    end
+end)
+ui_state.on_modal_close(KIND, function()
+    selected_path:set("")
+end)
+
 ---@param entry FileEntry
 local function tile(entry)
     local hovered = hover("wallpaper-tile-" .. entry.path)
@@ -194,9 +216,10 @@ local function tile(entry)
             return hot and theme.GLASS_BORDER_HOVER or theme.GLASS_BORDER
         end),
         on_hover = function(inside)
-            if inside then
+            if inside and moving then
                 selected_path:set(entry.path)
             end
+            resting = inside and not moving and entry.path or nil
         end,
         on_click = function(_, mouse_button)
             if mouse_button ~= "left" then

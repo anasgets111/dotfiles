@@ -12,6 +12,8 @@ M.panel_instance = state("panel_instance", 0)
 
 -- One string permits only one modal and makes `mantle toggle modal launcher` a single keybind.
 M.active_modal = state("modal", "")
+-- The pointer over the whole modal surface, which no card's open animation moves.
+M.modal_pointer = pointer("modal_host")
 
 function M.panel_is(kind)
     return M.panel_open:get() and M.panel_kind:get() == kind

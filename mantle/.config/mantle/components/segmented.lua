@@ -35,9 +35,16 @@ return function(opts)
             rest = theme.CLEAR,
         })
         if opts.swatch then
-            -- The chosen segment's tint frames its chip.
-            node.padding = theme.spacing.xs
-            node.children = { rect { width = "fill", height = "fill", radius = theme.radius.sm, background = value } }
+            -- The chosen chip fills its segment; the rest sit inset.
+            node.padding = util.choose(chosen, 0, theme.spacing.xs)
+            node.animate.padding = theme.animation_fast_ms
+            node.children = { rect {
+                width = "fill",
+                height = "fill",
+                radius = util.choose(chosen, 0, theme.radius.sm),
+                animate = { radius = theme.animation_fast_ms },
+                background = value,
+            } }
         else
             node.children = { cell(format(value), tint(theme.ACCENT, theme.ACCENT, theme.FG, theme.DIM),
                 opts.font_size or theme.font.xs, {

@@ -73,6 +73,7 @@ return panel {
             rect {
                 width = "fill",
                 height = "fill",
+                pointer = ui_state.modal_pointer,
                 cursor = "default",
                 on_click = close,
                 children = cards,

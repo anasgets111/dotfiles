@@ -53,14 +53,15 @@ function M.index(applications)
 end
 
 -- Every match, best first; an empty query matches everything. Usage breaks score ties, but never
--- outranks a better field match. `best` lets a bare currency code yield to a strong app match.
----@return { apps: AppSummary[], best: integer }
+-- outranks a better field match. `best` lets a bare currency code yield to a strong app match;
+-- `used` counts matches ever launched, which lead an empty query.
+---@return { apps: AppSummary[], best: integer, used: integer }
 function M.rank(index, needle, usage)
     usage = usage or {}
     -- ponytail: recency can lag while the launcher sits idle. Feed an hourly clock if it matters.
     local now = os.time()
     local scored = {}
-    local best = 0
+    local best, used = 0, 0
     for _, entry in ipairs(index) do
         local app = entry.app
         local value = needle == "" and 0 or math.max(
@@ -72,6 +73,7 @@ function M.rank(index, needle, usage)
         if value >= 0 then
             scored[#scored + 1] = { app = app, score = value, usage = usage_of(usage, now, app.id) }
             best = math.max(best, value)
+            used = used + (usage[app.id] and 1 or 0)
         end
     end
     table.sort(scored, function(left, right)
@@ -87,7 +89,7 @@ function M.rank(index, needle, usage)
     for i, entry in ipairs(scored) do
         apps[i] = entry.app
     end
-    return { apps = apps, best = best }
+    return { apps = apps, best = best, used = used }
 end
 
 return M
