@@ -29,7 +29,7 @@ end
 set -gx PHPRC "/home/anas/.local/share/yerd/php-cli.ini"
 # <<< yerd PATH <<<
 
-set -gx SCCACHE_CACHE_SIZE 30G
+set -gx SCCACHE_CACHE_SIZE 10G
 
 if status is-interactive
     if set -q XDG_RUNTIME_DIR; and test -S "$XDG_RUNTIME_DIR/podman/podman.sock"
