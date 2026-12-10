@@ -112,24 +112,20 @@ return function(glyph, on_activate, opts)
         animate = { foreground = theme.animation_ms },
     }
 
-    local node = {
-        -- `content` is a caller's node in place of the glyph, sized by what it holds.
-        width = opts.content == nil and side or nil,
-        height = side,
+    -- `content` is a caller's node in place of the glyph, sized by what it holds.
+    local width = opts.content == nil and side or nil
+    -- The press dips this face, not the hit target: hit-testing follows the painted box, so a
+    -- shrinking target loses a quick release near a wide pill's edge.
+    -- Filling, so a caller that stretches or narrows the button (`expanding_pill.cell`) moves the face too.
+    local face_node = row {
+        width = width and "fill",
+        height = "fill",
         align_h = "center",
         align_v = "center",
-        geometry = opts.geometry,
-        -- Also makes the button keyboard focusable, with Enter and Space as a left click.
-        accessible_name = opts.accessible_name,
-        cursor = opts.cursor,
-        hover = hovered,
-        on_hover = opts.on_hover,
-        on_drag = opts.on_drag,
         radius = opts.radius or side / 2,
         background = ground,
         opacity = opts.opacity,
         scale = 1,
-        visible = not opts.reveal and opts.visible or nil,
         border_width = opts.border ~= false and theme.border_width or nil,
         border_color = opts.border ~= false and border_color or nil,
         -- The ground and ring ease under the pointer and on selection. A constant `opacity` never
@@ -148,6 +144,22 @@ return function(glyph, on_activate, opts)
             return { badge_node and rect { width = side, height = side, children = { face(art), badge_node } } or
             face(art) }
         end),
+    }
+
+    local node = {
+        width = width,
+        height = side,
+        align_h = "center",
+        align_v = "center",
+        geometry = opts.geometry,
+        -- Also makes the button keyboard focusable, with Enter and Space as a left click.
+        accessible_name = opts.accessible_name,
+        cursor = opts.cursor,
+        hover = hovered,
+        on_hover = opts.on_hover,
+        on_drag = opts.on_drag,
+        visible = not opts.reveal and opts.visible or nil,
+        children = { face_node },
     }
 
     if on_activate or opts.on_buttons or opts.on_drag then
