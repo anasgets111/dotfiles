@@ -78,7 +78,7 @@ function M.sudo_write(opts, bang)
     end
 
     -- Fire save hooks, then stage the buffer ourselves (root reads the temp via cat).
-    pcall(vim.api.nvim_exec_autocmds, "BufWritePre", { buffer = bufnr, modeline = false })
+    pcall(vim.api.nvim_exec_autocmds, "BufWritePre", { buf = bufnr, modeline = false })
     local staged_path = vim.fn.tempname()
     local staged = pcall(vim.api.nvim_cmd,
         { cmd = "write", bang = true, args = { staged_path }, mods = { noautocmd = true, keepalt = true } }, {})
@@ -94,7 +94,7 @@ function M.sudo_write(opts, bang)
 
     vim.bo[bufnr].modified = false
     vim.cmd("silent! checktime " .. bufnr) -- refresh mtime so :checktime won't nag (W11)
-    pcall(vim.api.nvim_exec_autocmds, "BufWritePost", { buffer = bufnr, modeline = false })
+    pcall(vim.api.nvim_exec_autocmds, "BufWritePost", { buf = bufnr, modeline = false })
     vim.notify("✓ Saved (sudo): " .. target, vim.log.levels.INFO)
     return true
 end

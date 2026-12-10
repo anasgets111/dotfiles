@@ -24,7 +24,7 @@ for option, value in pairs({
     clipboard = "unnamedplus",
     background = "dark",
 }) do
-    vim.opt[option] = value
+    vim.o[option] = value
 end
 vim.diagnostic.config({
     virtual_text = true,
@@ -68,7 +68,7 @@ vim.api.nvim_create_autocmd("TextYankPost", {
     desc = "Highlight when yanking (copying) text",
     group = vim.api.nvim_create_augroup("highlight-yank", { clear = true }),
     callback = function()
-        vim.hl.on_yank()
+        vim.hl.hl_op()
     end,
 })
 -- Edit read-only files without W10 (save with :W); fires on the first edit attempt.
@@ -197,7 +197,7 @@ for server, config in pairs(lsp_servers) do
     vim.lsp.config(server, {
         settings = config,
         on_attach = function(_, bufnr)
-            vim.keymap.set("n", "grd", vim.lsp.buf.definition, { buffer = bufnr })
+            vim.keymap.set("n", "grd", vim.lsp.buf.definition, { buf = bufnr })
         end,
     })
 end
