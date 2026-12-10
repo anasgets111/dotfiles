@@ -1,13 +1,15 @@
 -- The lock and polkit cards' body: a round badge beside a title and its dim line, then a secure
 -- field in a pill with a spinning submit, a border that turns accent while checking and red on failure, a shake per
 -- failure, then the layout, Caps Lock and one feedback line reserved so nothing moves the input,
--- or with a `footer`, one line of Caps Lock, feedback and that footer.
+-- or with a `footer`, one line of Caps Lock, feedback and that footer. A `submit_label` turns the
+-- chevron into a labelled solid button ending that line.
 local theme = require("config.theme")
 local icons = require("config.icons")
 local util = require("lib.util")
 local cell = require("components.cell")
 local glyph = require("components.glyph")
 local icon_button = require("components.icon_button")
+local action_button = require("components.action_button")
 local info_badge = require("components.info_badge")
 
 local FIELD_HEIGHT = theme.control.xl
@@ -38,6 +40,7 @@ local ERROR_TEXT = {
 ---@field title_size number
 ---@field subtitle string|Bound Dim, below the title.
 ---@field footer? table Ends one compact line of Caps Lock and feedback, in place of the layout and hint lines.
+---@field submit_label? string With `footer`: a solid submit after it, in place of the field's chevron.
 
 ---@param opts PasswordPromptOpts
 return function(opts)
@@ -77,7 +80,12 @@ return function(opts)
         width = "fill", align = "start", align_v = opts.footer and "center" or "start", wrap = "word", max_lines = 2,
     })
 
-    local unlock = icon_button(icons.chevron_right, nil, {
+    local submit = opts.submit_label and action_button(opts.submit_label, nil, opts.slot, {
+        tone = "solid",
+        spinning = busy,
+        submits_secure = util.choose(busy, false, true),
+    })
+    local unlock = not submit and icon_button(icons.chevron_right, nil, {
         slot = opts.slot,
         size = theme.control.lg,
         icon_size = theme.icon.md,
@@ -88,7 +96,9 @@ return function(opts)
         spinning = busy,
         cursor = util.choose(busy, "default", "pointer"),
     })
-    unlock.submits_secure = util.choose(busy, false, true)
+    if unlock then
+        unlock.submits_secure = util.choose(busy, false, true)
+    end
 
     return column {
         width = "fill",
@@ -119,7 +129,7 @@ return function(opts)
             row {
                 width = "fill",
                 height = FIELD_HEIGHT,
-                padding = { right = BUTTON_INSET, left = ICON_INSET },
+                padding = { right = submit and ICON_INSET or BUTTON_INSET, left = ICON_INSET },
                 spacing = theme.spacing.sm,
                 background = theme.GLASS_INPUT,
                 radius = FIELD_HEIGHT / 2,
@@ -149,7 +159,7 @@ return function(opts)
                         foreground = theme.FG,
                         align_v = "center",
                     },
-                    unlock,
+                    unlock or nil,
                 },
             },
             opts.footer and row {
@@ -157,7 +167,7 @@ return function(opts)
                 padding = { left = ICON_INSET },
                 spacing = theme.spacing.sm,
                 align_v = "center",
-                children = { caps, message, opts.footer },
+                children = { caps, message, opts.footer, submit or nil },
             } or column {
                 width = "fill",
                 padding = { left = ICON_INSET, right = BUTTON_INSET },

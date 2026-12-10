@@ -1,6 +1,6 @@
 -- Polkitd's authorization prompt; reading `mantle.polkit` registers this shell as the session
 -- agent. `secure_submit` keeps the password in a native buffer no callback can read, and
--- the pill's chevron submits like Enter. Its own Overlay surface, since it must take the
+-- Authenticate submits like Enter. Its own Overlay surface, since it must take the
 -- keyboard over anything, with `modal.lua`'s motion so it opens like every other dialog.
 local theme = require("config.theme")
 local util = require("lib.util")
@@ -40,7 +40,8 @@ return panel {
         width = "fill",
         height = "fill",
         children = {
-            scrim(active),
+            -- Blurred, so the window that asked cannot compete with the question.
+            scrim(active, { compositor_blur = active }),
             modal({ kind = "polkit", showing = active, card = panel_card({
                 password_prompt({
                     capability = "polkit",
@@ -55,15 +56,21 @@ return panel {
                         align_h = "center",
                         align_v = "center",
                     },
+                    -- polkit quotes `like this'; pair them.
                     title = util.label(mantle.polkit, function(polkit)
-                        return polkit.message
+                        return (polkit.message:gsub("`([^`']*)'", "“%1”"))
                     end),
                     title_size = theme.font.md,
-                    -- What is being granted, so a vague message can still be judged.
+                    -- Whose password, then what is being granted, so a vague message can still be judged.
                     subtitle = util.label(mantle.polkit, function(polkit)
-                        return polkit.action_id
+                        local who = util.find(polkit.identities, function(identity)
+                            return identity.uid == polkit.identity
+                        end)
+                        return string.format("As %s · %s", who and who.name ~= "" and who.name or polkit.identity,
+                            polkit.action_id)
                     end),
                     footer = action_button("Cancel", cancel, "polkit-cancel", { tone = "quiet" }),
+                    submit_label = "Authenticate",
                 }),
             }, {
                 width = theme.dialog_width,
