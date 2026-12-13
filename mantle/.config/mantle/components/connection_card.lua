@@ -10,11 +10,9 @@ local action_button = require("components.action_button")
 
 local M = {}
 
--- Details start under the title: the card's left padding, the leading slot, the head's gap.
-local INDENT = theme.spacing.sm + theme.control.md + theme.spacing.sm
 local CENTRED = { align = "center", align_v = "center" }
 
--- The leading slot `INDENT` counts on: a glyph centred in `control.md`.
+-- The leading slot: a glyph centred in `control.md`.
 ---@param name string|Bound
 ---@param color Color|Bound
 function M.leading(name, color)
@@ -50,7 +48,6 @@ function M.card(opts)
             min_height = theme.control.lg,
             spacing = theme.spacing.sm,
             align_v = "center",
-            padding = { left = theme.spacing.sm },
             hover = hovered,
             cursor = util.choose(opts.connected, "pointer", "default"),
             on_click = function(_, mouse_button)
@@ -108,20 +105,21 @@ function M.card(opts)
     end
     return M.frame(opts.connected, {
         visible = opts.visible,
-        padding = { right = theme.spacing.md, bottom = theme.spacing.xs, top = theme.spacing.xs },
+        -- One inset on both sides, so head, facts, controls and actions share the card's edges.
+        padding = { left = theme.spacing.md, right = theme.spacing.md, bottom = theme.spacing.xs, top = theme.spacing.xs },
         children = {
             reveal(row { width = "fill", spacing = theme.spacing.sm, align_v = "center", children = head },
                 column {
                     width = "fill",
                     spacing = theme.spacing.sm,
-                    padding = { left = INDENT, top = theme.spacing.xs, bottom = theme.spacing.sm },
+                    padding = { top = theme.spacing.xs, bottom = theme.spacing.sm },
                     children = details,
                 }, open, { slot = opts.slot }),
         },
     })
 end
 
--- Label/value lines, values flush right on the text actions' ink. Values may be live.
+-- Label/value lines, values flush right. Values may be live.
 ---@param pairs [string, string|Bound][]
 function M.facts(pairs)
     local lines = {}
@@ -138,7 +136,6 @@ function M.facts(pairs)
     return column {
         width = "fill",
         spacing = theme.spacing.xs,
-        padding = { right = theme.spacing.sm },
         children = lines,
     }
 end

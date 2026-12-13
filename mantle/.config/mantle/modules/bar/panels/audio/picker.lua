@@ -352,13 +352,18 @@ local function audio_control(opts)
         },
     }
 
-    local subtitle = computed({ mantle.audio, opts.note or "" }, function(audio, used)
+    -- The count says the switcher has a choice to offer.
+    local subtitle = computed({ mantle.audio, opts.note or "", count }, function(audio, used, n)
         local device = active(audio)
         local detail = used ~= "" and used or audio_lib.device_kind(device)
-        return {
-            device.muted and { text = "Muted", color = theme.RED } or { text = opts.label },
-            detail and { text = " · " .. detail, color = used ~= "" and theme.PEACH or nil } or nil,
-        }
+        local runs = { device.muted and { text = "Muted", color = theme.RED } or { text = opts.label } }
+        if detail then
+            runs[#runs + 1] = { text = " · " .. detail, color = used ~= "" and theme.PEACH or nil }
+        end
+        if n > 1 then
+            runs[#runs + 1] = { text = string.format(" · %d devices", n) }
+        end
+        return runs
     end, { { text = opts.label } })
 
     local switcher_hover = hover("audio-picker-" .. opts.name)
@@ -370,9 +375,9 @@ local function audio_control(opts)
         accessible_name = opts.label .. " devices",
         visible = expandable,
         height = theme.control.sm,
-        spacing = theme.spacing.xs,
         align_v = "center",
-        padding = { left = theme.spacing.sm, right = theme.spacing.xs },
+        width = theme.control.sm,
+        align_h = "center",
         radius = theme.radius.sm,
         border_width = theme.border_width,
         border_color = util.choose(lit, theme.ACCENT_MEDIUM, theme.GLASS_BORDER),
@@ -384,11 +389,6 @@ local function audio_control(opts)
             end
         end,
         children = {
-            cell(count:map(tostring), ink, theme.font.xs, {
-                visible = count:map(function(n) return n > 1 end),
-                align_v = "center",
-                animate = { foreground = theme.animation_ms },
-            }),
             glyph(util.choose(open, icons.chevron_up, icons.chevron_down), ink, theme.icon.sm,
                 { align_v = "center", animate = { foreground = theme.animation_ms } }),
         },

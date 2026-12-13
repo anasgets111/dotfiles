@@ -137,7 +137,6 @@ local function device_card(item)
                     section_header("Codec"),
                     segmented {
                         slot = slot .. "-codec",
-                        tone = "subtle",
                         options = codec:map(function(found) return found and found.labels or {} end),
                         value = codec:map(function(found) return found and found.active or "" end),
                         on_select = function(label)
