@@ -96,7 +96,16 @@ local boot = state("sysinfo_boot", { started = 0 })
 if boot:get().started == 0 then
     file.read("/proc/uptime", function(text)
         local seconds = text and tonumber(text:match("^([%d.]+)"))
-        if seconds then boot:set({ started = os.time() - math.floor(seconds) }) end
+        if seconds then boot:set(util.with(boot:get(), "started", os.time() - math.floor(seconds))) end
+    end)
+end
+if not boot:get().duration then
+    process.capture("systemd-analyze", { "time" }, function(text)
+        local total = text and text:match("=%s*(.-)%s*\n")
+        local seconds = total and tonumber(total:match("^([%d.]+)s$"))
+        if total then
+            boot:set(util.with(boot:get(), "duration", seconds and string.format("%.1f s", seconds) or total))
+        end
     end)
 end
 
@@ -201,7 +210,7 @@ local faults = computed({ mantle.sysinfo, disk_volumes }, function(sysinfo, all)
 end, {})
 
 -- The two worst faults by name, the rest as a count, then the uptime that every state keeps.
-local subtitle = computed({ faults, mantle.clock, boot }, function(list, clock, info)
+local subtitle = computed({ faults, mantle.clock, boot, expanded }, function(list, clock, info, open)
     local runs = {}
     for index = 1, math.min(2, #list) do
         runs[#runs + 1] = index > 1 and { text = " · " } or nil
@@ -212,6 +221,7 @@ local subtitle = computed({ faults, mantle.clock, boot }, function(list, clock, 
     if clock and clock.time and info.started > 0 then
         runs[#runs + 1] = { text = " · up " .. util.duration(clock.time - info.started) }
     end
+    if open and info.duration then runs[#runs + 1] = { text = " · booted in " .. info.duration } end
     return runs
 end, { { text = "System" } })
 

@@ -115,7 +115,7 @@ The default terminal resolves through `xdg-terminal-exec`.
 | `visible = false` keeps a frozen subtree | Switch views through `children` |
 | `clip` defaults to `"none"`: children, shadows and transforms paint past a box | Set `clip = "box"` where a box must cut: a fill hiding its label copy, a slide-in, an animated width |
 | A `row`'s `align_h` packs its children and also places the row in a stacking parent, so a fixed-width row centres itself | Wrap it in a `rect` (or `width = "fill"`) to centre only the children |
-| Named state resets when its scalar seed changes | Keep the seed stable |
+| Named state resets when its scalar seed changes; a table seed's new keys stay `nil` in the kept value | Keep the seed stable; read an added key as maybe `nil` |
 | `process.run` reports a command missing from `PATH` as `on_exit(nil)`, the same as a reload's kill | Run it through `env --`, which exits 127 and says why (`lib/updates.lua`) |
 | `timer`, `action` and `on_change` last one evaluation | Expect them to re-register on every reload |
 | `fonts` is read once at startup | Restart the shell after editing it |
