@@ -64,8 +64,9 @@ local function state_line(network)
     if not network.networking_enabled then
         return "Off"
     end
-    if network.connecting_ssid then
-        return "Connecting to " .. network.connecting_ssid
+    local joining = util.joining_text(network.wifi_devices)
+    if joining then
+        return joining
     end
     if network.ssid == "Ethernet" then
         return "Ethernet connected"
@@ -124,6 +125,7 @@ end
 
 local rows = computed({ mantle.network, device }, function(network, target)
     local connecting = network and network.connecting_ssid
+    local joining = target and util.wifi_joining(target)
     local sections = { saved = {}, available = {} }
     -- The joined network has the Wi-Fi card above the list.
     for _, ap in ipairs(util.filter(access_points(target), function(ap) return not ap.active end)) do
@@ -134,7 +136,7 @@ local rows = computed({ mantle.network, device }, function(network, target)
             key = "ap-" .. tostring(ap.ssid),
             tier = util.signal_tier(ap.strength),
             sort_name = tostring(ap.ssid):lower(),
-            connecting = connecting ~= nil and connecting == ap.ssid,
+            connecting = joining == ap.ssid,
             blocked = connecting ~= nil and connecting ~= ap.ssid,
         }
     end
@@ -310,12 +312,14 @@ local wifi_card = radio_card("wifi", {
     leading = fan(joined:map(function(ap) return util.signal_tier(ap and ap.strength or 0) end),
         joined:map(function(ap) return ap and theme.ACCENT or theme.DIM end)),
     title = joined_text(function(ap) return ap.ssid end, function() return "Wi-Fi" end),
-    subtitle = joined_text(function(ap, tier)
+    -- An association still getting an address is joined but not yet connected.
+    subtitle = computed({ joined_text(function(ap, tier)
         return detail_line(detail_line("Wi-Fi", ap.band ~= "" and ap.band or nil), STRENGTH[tier])
     end, function(network)
-        return not network.wifi_enabled and "Off"
-            or network.connecting_ssid and "Connecting to " .. network.connecting_ssid .. "…" or "Not connected"
-    end),
+        return network.wifi_enabled and "Not connected" or "Off"
+    end), device }, function(text, target)
+        return util.joining_text({ target }) or text
+    end, ""),
     connected = joined:map(function(ap) return ap ~= nil end),
     expanded = disclosure.state("network_details_open", false),
     -- Band and strength are in the subtitle already.

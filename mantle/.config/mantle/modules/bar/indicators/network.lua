@@ -54,7 +54,7 @@ local function network_text_of(network)
         }
     end
     return {
-        text = network.wifi_enabled and "Disconnected" or "Wi-Fi radio: off",
+        text = util.joining_text(network.wifi_devices) or network.wifi_enabled and "Disconnected" or "Wi-Fi radio: off",
         detail = "No network connection",
         secondary = "",
     }

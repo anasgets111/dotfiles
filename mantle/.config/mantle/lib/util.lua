@@ -178,6 +178,24 @@ function util.network_glyph(network)
     return icons.wifi[util.signal_tier(util.primary_wifi(network).strength)]
 end
 
+local JOINING = { prepare = true, config = true, need_auth = true, ip_config = true, ip_check = true, secondaries = true }
+
+-- The SSID a Wi-Fi device is joining, by the shell or by NetworkManager alone (autoconnect, roam,
+-- nmcli): "" until association names it, else nil.
+function util.wifi_joining(device)
+    return device.connecting_ssid or JOINING[device.state] and (device.ssid or "") or nil
+end
+
+-- "Connecting to <ssid>…" for the first of `devices` joining, else nil.
+function util.joining_text(devices)
+    for _, device in ipairs(devices or {}) do
+        local ssid = util.wifi_joining(device)
+        if ssid then
+            return ssid == "" and "Connecting…" or "Connecting to " .. ssid .. "…"
+        end
+    end
+end
+
 -- The primary Wi-Fi interface, or an empty table without Wi-Fi hardware.
 function util.primary_wifi(network)
     return network and network.wifi_devices[1] or {}
