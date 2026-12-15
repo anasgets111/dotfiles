@@ -376,7 +376,7 @@ theme.weather_day_width        = s(44, 36)
 theme.weather_degree_width     = s(28, 24)
 -- The clock panel's System section: a row's name and value columns, its graphs and the tiles' meters.
 theme.system_label_width       = s(64, 52)
-theme.system_value_width       = s(96, 80)
+theme.system_value_width       = s(58, 48)
 theme.system_graph_height      = s(28, 24)
 theme.system_spark_height      = s(16, 14)
 

@@ -328,33 +328,31 @@ local function swatch(colour, thin, block)
     }
 end
 
-local function legend(parts, extra)
+local function legend(parts)
     local children = {}
     for _, part in ipairs(parts) do
         children[#children + 1] = row { spacing = theme.spacing.xs, align_v = "center", children = {
             part.swatch, cell(part.text, theme.DIM, theme.font.xs, { align_v = "center" }),
         } }
     end
-    if extra then
-        children[#children + 1] = cell("·", theme.DIM, theme.font.xs, { align_v = "center" })
-        children[#children + 1] = caption(extra)
-    end
     return row { width = "fill", spacing = theme.spacing.sm, align_v = "center", children = children }
 end
 
--- A rate, then its direction in a trailing column so the rates line up; an idle one dims.
-local function reading(pair)
-    return row { width = "fill", spacing = theme.spacing.xs, children = {
-        cell(pair:map(function(p) return rate(p[2]) end),
-            pair:map(function(p) return p[2] > 0 and theme.FG or theme.DIM end), theme.font.xs,
-            { width = "fill", align = "end" }),
-        cell(pair:map(function(p) return p[1] end), theme.DIM, theme.font.xs),
-    } }
-end
-
--- One row of either section: name, a visual, then a bold primary over a dim secondary. `below`
--- lines up under the visual.
-local function line(name, visual, primary, secondary, tint, below, even)
+-- One row of either section: name, a visual, then an optional bold primary over a dim secondary.
+-- Wide readings go `below`, under the visual, so the value column stays narrow.
+local function line(name, visual, primary, secondary, tint, below)
+    local values = {}
+    if primary then
+        values[1] = cell(util.bold(primary), util.lift(tint, function(t) return t or theme.FG end), theme.font.sm,
+            { width = "fill", align = "end" })
+    end
+    if secondary then
+        values[#values + 1] = cell(secondary, theme.DIM, theme.font.xs, {
+            width = "fill",
+            align = "end",
+            visible = util.lift(secondary, function(text) return text ~= "" end)
+        })
+    end
     local main = row {
         width = "fill",
         spacing = GAP,
@@ -363,12 +361,7 @@ local function line(name, visual, primary, secondary, tint, below, even)
             cell(name, util.lift(tint, function(t) return t or theme.DIM end), theme.font.xs,
                 { width = LABEL, align_v = "center" }),
             visual,
-            column { width = VALUE, align_v = "center", children = {
-                even and reading(primary) or cell(util.bold(primary), util.lift(tint, function(t) return t or theme.FG end),
-                    theme.font.sm, { width = "fill", align = "end" }),
-                even and reading(secondary) or cell(secondary, theme.DIM, theme.font.xs, { width = "fill", align = "end",
-                    visible = util.lift(secondary, function(text) return text ~= "" end) }),
-            } },
+            column { width = VALUE, align_v = "center", children = values },
         },
     }
     if not below then return main end
@@ -403,6 +396,14 @@ local function latest(key)
 end
 
 local cores = mantle.sysinfo:map(function(sysinfo) return sysinfo and sysinfo.temp_cores or {} end, {})
+local temp_source = mantle.sysinfo:map(function(sysinfo) return sysinfo and sysinfo.temp_source end)
+local core_count = state("sysinfo_core_count", 0)
+if core_count:get() == 0 then
+    file.read("/proc/cpuinfo", function(text)
+        local count = text and tonumber(text:match("cpu cores%s*:%s*(%d+)"))
+        if count then core_count:set(count) end
+    end)
+end
 local cpu_load = mantle.sysinfo:map(function(sysinfo) return sysinfo and sysinfo.cpu_percent or 0 end, 0)
 local cpu_temp = cores:map(peak)
 -- A hot CPU speaks in degrees: its line and number switch from load to temperature together.
@@ -539,10 +540,13 @@ local cpu_line = line("CPU", graph("cpu", theme.system_graph_height, cpu_colour,
     row { width = "fill", spacing = GAP, align_v = "center", children = {
         row { height = theme.spacing.md + theme.spacing.xs, spacing = theme.border_width, align_v = "end",
             children = cores:map(function(list) return #list end):map(core_strip) },
-        caption(cores:map(function(list)
+        caption(computed({ cores, core_count, temp_source }, function(list, physical, source)
             if #list == 0 then return "Reading sensors…" end
-            local count = #list == 1 and "1 sensor" or #list .. " cores"
-            return string.format("%s · %d–%d°", count, math.min(table.unpack(list)), peak(list))
+            local parts = { physical > 0 and physical .. " cores" or nil }
+            if source == "ccd" then parts[#parts + 1] = #list == 1 and "1 CCD" or #list .. " CCDs" end
+            local low, high = math.min(table.unpack(list)), peak(list)
+            parts[#parts + 1] = low == high and high .. "°" or string.format("%d–%d°", low, high)
+            return table.concat(parts, " · ")
         end)),
     } })
 
@@ -561,11 +565,17 @@ local gpu_line = rect { width = "fill", visible = has_gpu, children = {
         end, ""))),
 } }
 
-local function io_legend(main, partner, extra)
+-- Each direction names its rate; an idle one dims.
+local function io_legend(main, main_key, partner, partner_key)
+    local function runs(label, key)
+        return latest(key):map(function(v)
+            return { { text = label .. " " }, { text = rate(v), color = v > 0 and theme.FG or theme.DIM } }
+        end)
+    end
     return legend({
-        { swatch = swatch(theme.ACCENT),  text = main },
-        { swatch = swatch(PARTNER, true), text = partner },
-    }, extra)
+        { swatch = swatch(theme.ACCENT),  text = runs(main, main_key) },
+        { swatch = swatch(PARTNER, true), text = runs(partner, partner_key) },
+    })
 end
 
 local disk_lines = list {
@@ -585,16 +595,14 @@ local disk_lines = list {
         end, 0)
         return line(computed({ disk_volumes }, function(all) return #all == 1 and "Disk" or name end),
             graph("read-" .. name, theme.system_graph_height, theme.ACCENT, read, write, scale:map(ceiling)),
-            latest("read:" .. name):map(function(v) return { "R", v } end),
-            latest("write:" .. name):map(function(v) return { "W", v } end), nil,
-            io_legend("read", "write", busy:map(function(b) return string.format("%d%% busy", b) end)), true)
+            busy:map(function(b) return b .. "%" end), "busy", nil,
+            io_legend("read", "read:" .. name, "write", "write:" .. name))
     end,
 }
 
 local rx, tx, net_scale = traffic("rx", "tx", NET_FLOOR)
 local net_line = line("Network", graph("net", theme.system_graph_height, theme.ACCENT, rx, tx, net_scale:map(ceiling)),
-    latest("rx"):map(function(v) return { "↓", v } end), latest("tx"):map(function(v) return { "↑", v } end),
-    nil, io_legend("down", "up"), true)
+    nil, nil, nil, io_legend("down", "rx", "up", "tx"))
 
 local axis = row {
     width = "fill",
@@ -616,30 +624,28 @@ local CACHE = theme.with_opacity(theme.ACCENT, theme.opacity.disabled)
 local apps_tint = apps:map(function(used) return load_tint(used * 100) end)
 local apps_colour = apps_tint:map(function(t) return t or theme.ACCENT end)
 
--- The legend rides with the bar, so the pair centres on the two value lines instead of the bar alone.
 local memory_line = line("Memory",
-    column { width = "fill", spacing = theme.spacing.xs, align_v = "center", children = {
-        bar(computed({ apps, cache, apps_colour }, function(used, cached, colour)
-            return { { used, colour }, { cached, CACHE } }
-        end)),
+    bar(computed({ apps, cache, apps_colour }, function(used, cached, colour)
+        return { { used, colour }, { cached, CACHE } }
+    end)),
+    apps:map(function(used) return math.floor(used * 100) .. "%" end), nil, apps_tint,
+    column { width = "fill", spacing = theme.border_width * 2, children = {
         legend({
             { swatch = swatch(apps_colour, false, true),
                 text = memory:map(function(m) return "apps " .. util.bytes(m.total - m.available) end) },
             { swatch = swatch(CACHE, false, true),
                 text = memory:map(function(m) return "cache " .. util.bytes(m.available - m.free) end) },
         }),
-    } },
-    apps:map(function(used) return math.floor(used * 100) .. "%" end),
-    memory:map(function(m) return util.bytes(m.available) .. " avail" end),
-    apps_tint)
+        caption(memory:map(function(m) return util.bytes(m.available) .. " avail" end)),
+    } })
 
 local function capacity_line(name, used, total, visible)
     local fraction = computed({ used, total }, share)
     local tint = fraction:map(function(f) return load_tint(f * 100) end)
     return rect { width = "fill", visible = visible, children = {
         line(name, bar(computed({ fraction, tint }, function(f, t) return { { f, t or theme.ACCENT } } end)),
-            fraction:map(function(f) return math.floor(f * 100) .. "%" end),
-            computed({ used, total }, function(u, t) return util.bytes(t - u) .. " free" end), tint),
+            fraction:map(function(f) return math.floor(f * 100) .. "%" end), nil, tint,
+            caption(computed({ used, total }, function(u, t) return util.bytes(t - u) .. " free" end))),
     } }
 end
 
