@@ -230,9 +230,9 @@ end
 local dns_editing = disclosure.state("network_dns_editing", "")
 local dns_error = disclosure.state("network_dns_error", "")
 
--- One group under the card's facts: the servers, the picker, the field behind Custom and
--- NetworkManager's refusal.
-local function dns(which, profile)
+-- One group under the card's facts: the servers in use, the picker, the field behind Custom and
+-- NetworkManager's refusal. `live` is the device's servers, the router's included.
+local function dns(which, profile, live)
     local editing = dns_editing:map(function(current) return current == which end)
     local function apply(choice, lists)
         local target = profile:get()
@@ -258,7 +258,7 @@ local function dns(which, profile)
         width = "fill",
         spacing = theme.spacing.xs,
         children = {
-            connection_card.facts({ { "DNS", profile:map(network_dns.summary, "--") } }),
+            connection_card.facts({ { "DNS", computed({ profile, live }, network_dns.summary, "--") } }),
             segmented {
                 slot = "network-dns-" .. which,
                 height = theme.control.sm,
@@ -304,7 +304,7 @@ end
 
 local wifi_dns = dns("wifi", computed({ mantle.network_profiles, joined }, function(state, ap)
     return ap and network_dns.active_profile(state, "wifi", ap.ssid)
-end))
+end), device:map(function(target) return target and target.dns or {} end))
 
 local wifi_card = radio_card("wifi", {
     leading = fan(joined:map(function(ap) return util.signal_tier(ap and ap.strength or 0) end),
@@ -348,7 +348,7 @@ local wired = mantle.network:map(function(network)
 end)
 local ethernet_dns = dns("ethernet", mantle.network_profiles:map(function(state)
     return network_dns.active_profile(state, "ethernet")
-end))
+end), mantle.network:map(function(network) return network.ethernet_dns end))
 local ethernet_card = radio_card("ethernet", {
     leading = connection_card.leading(icons.ethernet, util.choose(wired, theme.ACCENT, theme.DIM)),
     title = "Ethernet",

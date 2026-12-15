@@ -31,11 +31,15 @@ function M.servers(profile)
     return util.concat(servers(profile, "ipv4"), servers(profile, "ipv6"))
 end
 
--- One line for the card: IPv4 first, as it is the shorter, else IPv6. NetworkManager reports no
--- router-given servers yet (anasgets111/mantle#224).
-function M.summary(profile)
-    local shown = servers(profile, "ipv4")
-    shown = #shown > 0 and shown or servers(profile, "ipv6")
+-- One line for the card: the servers the device uses, else the saved ones until it reports. IPv4
+-- first, as it is the shorter, else IPv6.
+function M.summary(profile, live)
+    local by_family = { {}, {} }
+    for _, server in ipairs(live and #live > 0 and live or M.servers(profile)) do
+        local family = by_family[server:find(":", 1, true) and 2 or 1]
+        family[#family + 1] = server
+    end
+    local shown = #by_family[1] > 0 and by_family[1] or by_family[2]
     if #shown > 0 then
         return table.concat(shown, " · ")
     end
