@@ -42,7 +42,7 @@ mantle/.config/mantle/
   components/   Reusable widgets with no state of their own
   lib/          Node-free domain logic and state; ui_state owns navigation, disclosure owns panel resets
   modules/      bar/{indicators,panels}, global/, notification/, osd/, shell/panel_host.lua
-  shaders/      `.frag` sources compiled by the engine at runtime: wallpaper transitions, the launcher rail, the clock panel's sky and its System tanks
+  shaders/      `.frag` sources compiled by the engine at runtime: wallpaper transitions, the launcher rail, the clock panel's sky
   templates/    App colour files `lib/app_colours.lua` fills from the wallpaper
 ```
 

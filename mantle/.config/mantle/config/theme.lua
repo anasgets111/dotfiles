@@ -374,12 +374,11 @@ theme.notification_list_height = s(640, 480)
 -- The clock panel's forecast columns: a weekday, then a degree either side of its range bar.
 theme.weather_day_width        = s(44, 36)
 theme.weather_degree_width     = s(28, 24)
--- The clock panel's System detail: the chip and memory tanks share a height, the drive row its own.
-theme.system_chip_height       = s(118, 96)
-theme.system_memory_width      = s(150, 120)
-theme.system_vram_width        = s(80, 64)
-theme.system_gpu_width         = s(34, 28)
-theme.system_drive_height      = s(40, 32)
+-- The clock panel's System section: a row's name and value columns, its graphs and the tiles' meters.
+theme.system_label_width       = s(64, 52)
+theme.system_value_width       = s(96, 80)
+theme.system_graph_height      = s(28, 24)
+theme.system_spark_height      = s(16, 14)
 
 -- Two named sliders and a mixer.
 theme.audio_panel_width        = s(380, 300)
