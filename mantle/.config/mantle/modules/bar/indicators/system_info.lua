@@ -426,7 +426,7 @@ local function tile(name, value, tint, visual)
         spacing = theme.spacing.xs,
         children = {
             row { width = "fill", spacing = theme.spacing.xs, align_v = "center", children = {
-                cell(name, theme.DIM, theme.font.xs, { align_v = "center" }),
+                cell(name, theme.DIM, theme.font.xs, { width = "fill", align_v = "center" }),
                 cell(util.bold(value), util.lift(tint, function(t) return t or theme.FG end), theme.font.sm),
             } },
             column { width = "fill", height = SPARK, align_v = "end", children = { visual } },
@@ -455,7 +455,8 @@ local tiles = row {
         fill_tile("RAM", mantle.sysinfo:map(function(s) return (s and s.ram_percent or 0) .. "%" end),
             mantle.sysinfo:map(function(s) return s and s.ram_percent or 0 end, 0),
             mantle.sysinfo:map(function(s) return load_tint(s and s.ram_percent or 0) end)),
-        tile(fullest:map(function(v) return v.mounts[1] end), fullest:map(function(v) return v.percent .. "%" end),
+        tile(fullest:map(function(v) return v.mounts[1] == "/" and "Root" or v.mounts[1] end),
+            fullest:map(function(v) return v.percent .. "%" end),
             fullest:map(function(v) return load_tint(v.percent) end),
             meter(fullest, function(v) return v.percent end,
                 fullest:map(function(v) return load_tint(v.percent) or theme.ACCENT end), theme.spacing.sm)),
