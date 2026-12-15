@@ -139,10 +139,12 @@ local function volumes(disk)
         local mount = partition.mount_point
         if seen[key] then
             seen[key].mounts[#seen[key].mounts + 1] = mount
+            seen[key].label = seen[key].label or partition.label
             table.sort(seen[key].mounts)
         else
             seen[key] = {
                 mounts = { mount },
+                label = partition.label,
                 percent = partition.percent,
                 used = partition.used_bytes,
                 total = partition.total_bytes
@@ -172,6 +174,12 @@ local function mounts_of(volume)
     return table.concat(volume.mounts, " · ")
 end
 
+-- The filesystem's label, else its mounts; an unlabelled root reads Root.
+local function name_of(volume)
+    local mounts = mounts_of(volume)
+    return volume.label or (mounts == "/" and "Root" or mounts)
+end
+
 -- ## Verdict
 -- Every reading past its tint threshold, red before peach.
 local faults = computed({ mantle.sysinfo, disk_volumes }, function(sysinfo, all)
@@ -187,7 +195,7 @@ local faults = computed({ mantle.sysinfo, disk_volumes }, function(sysinfo, all)
     local gpu_load, gpu_temp = gpu_of(sysinfo, "util_percent") or 0, gpu_of(sysinfo, "temp") or 0
     check(load_tint(gpu_load), "GPU %d%%", gpu_load)
     check(heat_tint(gpu_temp), "GPU %d°", gpu_temp)
-    each_volume(all, function(volume) check(load_tint(volume.percent), "%s %d%%", mounts_of(volume), volume.percent) end)
+    each_volume(all, function(volume) check(load_tint(volume.percent), "%s %d%%", name_of(volume), volume.percent) end)
     local red = util.filter(out, function(fault) return fault.color == theme.RED end)
     return util.concat(red, util.filter(out, function(fault) return fault.color ~= theme.RED end))
 end, {})
@@ -452,10 +460,10 @@ local tiles = row {
             tile("GPU", gpu_load:map(function(p) return p .. "%" end), gpu_tint,
                 graph("gpu-tile", SPARK, gpu_tint:map(function(t) return t or theme.TEAL end), series("gpu", 0, 100))),
         } },
-        fill_tile("RAM", mantle.sysinfo:map(function(s) return (s and s.ram_percent or 0) .. "%" end),
+        fill_tile("RAM", mantle.sysinfo:map(function(s) return (s and s.ram_percent or 0) .. "%" end, "0%"),
             mantle.sysinfo:map(function(s) return s and s.ram_percent or 0 end, 0),
             mantle.sysinfo:map(function(s) return load_tint(s and s.ram_percent or 0) end)),
-        tile(fullest:map(function(v) return v.mounts[1] == "/" and "Root" or v.mounts[1] end),
+        tile(fullest:map(name_of),
             fullest:map(function(v) return v.percent .. "%" end),
             fullest:map(function(v) return load_tint(v.percent) end),
             meter(fullest, function(v) return v.percent end,
@@ -645,11 +653,11 @@ local volume_lines = list {
     key = function(mounts) return mounts end,
     each = function(mounts)
         local reading = disk_volumes:map(function(all)
-            local found = { used = 0, total = 0 }
+            local found = { mounts = { mounts }, used = 0, total = 0 }
             each_volume(all, function(volume) if mounts_of(volume) == mounts then found = volume end end)
             return found
         end)
-        return capacity_line(mounts, reading:map(function(v) return v.used end),
+        return capacity_line(reading:map(name_of), reading:map(function(v) return v.used end),
             reading:map(function(v) return v.total end))
     end,
 }
