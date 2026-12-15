@@ -55,7 +55,7 @@ local RESULTS_PADDING = theme.spacing.sm
 local SELECTION_RADIUS = theme.launcher_radius - RESULTS_PADDING
 local COLUMNS = math.floor((theme.launcher_width - 2 * RESULTS_PADDING) / theme.launcher_tile_width)
 local VISIBLE_ROWS = 5
-local STEPS = { Left = -1, Right = 1, Up = -1, Down = 1 }
+local STEPS = { Left = -1, Right = 1, Up = -1, Down = 1, Home = -1, End = 1 }
 local SCROLL = scroll("launcher_grid")
 
 local query = state("launcher_query", "")
@@ -196,7 +196,7 @@ local effective_selected = computed({ selected_id, results, special }, function(
 end)
 
 -- Left and right stay on their row, up and down keep the column the next row allows, and down from
--- the last row reaches the special row.
+-- the last row reaches the special row. Home and End jump to the first and last app.
 local function move(key)
     local items = rows:get()
     local lines = {}
@@ -214,6 +214,9 @@ local function move(key)
     end
     if key == "Left" or key == "Right" then
         column = column + STEPS[key]
+    elseif key == "Home" or key == "End" then
+        line = key == "Home" and 1 or #lines
+        column = key == "Home" and 1 or math.huge
     else
         line = line + STEPS[key]
     end
@@ -224,11 +227,11 @@ local function move(key)
         end
         return
     end
-    local app = entry.apps[(key == "Up" or key == "Down") and math.min(column, #entry.apps) or column]
+    local app = entry.apps[(key == "Left" or key == "Right") and column or math.min(column, #entry.apps)]
     if app then
         selected_id:set(app.id)
-        -- Up shows a row's title with it.
-        local titled = key == "Up" and items[entry.index - 1] and items[entry.index - 1].title
+        -- Up and Home show a row's title with it.
+        local titled = (key == "Up" or key == "Home") and items[entry.index - 1] and items[entry.index - 1].title
         SCROLL:reveal(titled and entry.index - 1 or entry.index)
     end
 end
