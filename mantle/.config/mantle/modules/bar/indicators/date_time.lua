@@ -55,9 +55,9 @@ local clock_tooltip = tooltip({
     -- The date line carries no air of its own, and shared `xs` left it against the border.
     padding_v = theme.spacing.md,
     height = calendar.height:map(function(grid)
-        -- Date, time and the two weather lines, each `sm` over `xs`, then the two `xs` action lines, each
+        -- The two weather lines (`sm` over `xs`), the `sm` date and the two `xs` action lines, each
         -- followed by a gap.
-        return grid + (DATE_LINE + TIME_LINE) * 2 + TIME_LINE * 2 + theme.spacing.md * 2 + theme.spacing.xs * 6
+        return grid + DATE_LINE * 2 + TIME_LINE * 3 + theme.spacing.md * 2 + theme.spacing.xs * 5
     end),
     children = {
         -- Two runs in one cell, not a row: this tip declares its width, and "Thunderstorm: Slight
@@ -76,12 +76,9 @@ local clock_tooltip = tooltip({
             local ago = system and system.time and weather.time_ago(at, system.time) or ""
             return ago ~= "" and ("Last updated " .. ago) or ""
         end, ""), theme.DIM, theme.font.xs, { width = "fill", align = "center" }),
-        cell(util.label(mantle.clock, function(system)
-            return os.date("%A %d %B %Y", system.time)
+        cell(util.label(util.today, function(noon)
+            return os.date("%A %d %B %Y", noon)
         end), theme.TOOLTIP_FG, theme.font.sm, { width = "fill", align = "center" }),
-        cell(util.label(mantle.clock, function(system)
-            return os.date("%I:%M:%S %p", system.time)
-        end), theme.DIM, theme.font.xs, { width = "fill", align = "center" }),
         calendar.node,
         cell("Click for notifications", theme.DIM, theme.font.xs, { width = "fill", align = "center" }),
         cell("Middle-click for Do Not Disturb", theme.DIM, theme.font.xs, { width = "fill", align = "center" }),
