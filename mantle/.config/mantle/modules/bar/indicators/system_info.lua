@@ -447,11 +447,12 @@ local function fill_tile(name, value, percent, tint)
         util.lift(tint, function(t) return t or theme.ACCENT end), theme.spacing.sm))
 end
 
+local tiles_box = geometry("sysinfo-tiles")
 local tiles = row {
     width = "fill",
+    geometry = tiles_box,
     spacing = theme.spacing.xl,
     padding = { left = theme.icon.md + theme.spacing.sm, right = theme.spacing.xs },
-    visible = expanded:map(function(open) return not open end),
     children = {
         -- The subtitle already names a hot CPU's temperature, so the tile keeps its load.
         tile("CPU", cpu_load:map(function(p) return p .. "%" end), cpu_tint,
@@ -692,6 +693,14 @@ return column {
             subtitle = subtitle,
             expanded = expanded,
         },
-        reveal(tiles, detail, expanded, { slot = notification_state.system.slot, spacing = theme.spacing.sm }),
+        -- The tiles fold away on the details' curve, so the pair trades height instead of jumping.
+        reveal(rect {
+            width = "fill",
+            height = computed({ expanded, tiles_box }, function(open, box) return open and 0 or box.height end),
+            clip = "box",
+            opacity = util.choose(expanded, 0, 1),
+            animate = { height = { duration = theme.animation_ms, easing = "out_cubic" }, opacity = theme.animation_ms },
+            children = { tiles },
+        }, detail, expanded, { slot = notification_state.system.slot, spacing = 0 }),
     },
 }
