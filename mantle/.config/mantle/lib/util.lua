@@ -116,6 +116,19 @@ function util.battery_at_most(battery, percent)
         and battery.percent <= percent
 end
 
+-- `"2h 14m left"`, or `""`. UPower estimates one duration at a time, and neither while it learns
+-- the rate, so an empty answer is ordinary in the first minute after a plug or a boot.
+function util.battery_eta(battery)
+    local seconds = battery.time_to_empty or battery.time_to_full
+    if not seconds then
+        return ""
+    end
+    local suffix = battery.time_to_empty and "left" or "to full"
+    local hours, minutes = seconds // 3600, seconds % 3600 // 60
+    return hours > 0 and string.format("%dh %02dm %s", hours, minutes, suffix)
+        or string.format("%dm %s", minutes, suffix)
+end
+
 -- The percent each `icons.battery_charging` glyph draws.
 local CHARGING_STEPS = { 20, 30, 50, 60, 80, 90, 100 }
 function util.battery_glyph(battery)

@@ -3,6 +3,9 @@ local util = require("lib.util")
 local cell = require("components.cell")
 local glyph = require("components.glyph")
 local tooltip = require("components.tooltip")
+local icon_button = require("components.icon_button")
+local ui_state = require("lib.ui_state")
+local battery_panel = require("modules.bar.panels.battery_panel")
 
 local SLOT = "battery"
 
@@ -16,19 +19,6 @@ local BATTERY_PHRASES = {
     pending_charge = "waiting to charge",
     pending_discharge = "waiting to discharge",
 }
-
--- `"2h 14m left"`, or `""`. UPower estimates one duration at a time, and neither while it learns
--- the rate, so an empty answer is ordinary in the first minute after a plug or a boot.
-local function battery_eta(battery)
-    local seconds = battery.time_to_empty or battery.time_to_full
-    if not seconds then
-        return ""
-    end
-    local suffix = battery.time_to_empty and "left" or "to full"
-    local hours, minutes = seconds // 3600, seconds % 3600 // 60
-    return hours > 0 and string.format("%dh %02dm %s", hours, minutes, suffix)
-        or string.format("%dm %s", minutes, suffix)
-end
 
 -- Colour marks low charge while draining; the glyph shows cable state. Plain ink otherwise, since a
 -- normal charge is nothing to look at.
@@ -53,38 +43,48 @@ local plug_flash = computed({ pulse(plugged, theme.animation_fast_ms * 4), plugg
     return fired and on
 end)
 
-local battery_module = row {
-    height = theme.control.sm,
-    align_v = "center",
-    spacing = theme.spacing.xs,
-    padding = { left = theme.spacing.xs, right = theme.spacing.sm },
+local function open(rect)
+    ui_state.toggle_panel(battery_panel.kind, rect)
+end
+
+local battery_module = icon_button(nil, nil, {
+    slot = SLOT,
+    accessible_name = "Battery",
     radius = theme.item_radius,
-    hover = hover(SLOT),
+    selected = ui_state.panel_showing(battery_panel.kind),
+    flat = true,
+    on_buttons = { left = open, right = open },
     -- A desktop's UPower `DisplayDevice` answers `present = false`, and a percentage pill reporting
     -- no percentage is worse than none. The map holds false until the first snapshot.
     visible = mantle.battery:map(function(battery)
         return battery.present
     end, false),
-    children = {
-        glyph(mantle.battery:map(util.battery_glyph, util.battery_glyph()), ink, theme.icon.md, {
-            align_v = "center",
-            font_variations = theme.symbol_axes.filled,
-            animate = plug_flash:map(function(flashing)
-                return {
-                    foreground = theme.animation_ms,
-                    opacity = flashing and {
-                        duration = theme.animation_fast_ms,
-                        loops = 2,
-                        keyframes = { 1, 0, { value = 1, duration = 0 }, 1 },
-                    } or nil,
-                }
-            end),
-        }),
-        cell(util.bold(util.label(mantle.battery, function(battery)
-            return string.format("%d%%", battery.percent)
-        end)), ink, theme.font.sm, { align_v = "center" }),
+    content = row {
+        height = "fill",
+        align_v = "center",
+        spacing = theme.spacing.xs,
+        padding = { left = theme.spacing.xs, right = theme.spacing.sm },
+        children = {
+            glyph(mantle.battery:map(util.battery_glyph, util.battery_glyph()), ink, theme.icon.md, {
+                align_v = "center",
+                font_variations = theme.symbol_axes.filled,
+                animate = plug_flash:map(function(flashing)
+                    return {
+                        foreground = theme.animation_ms,
+                        opacity = flashing and {
+                            duration = theme.animation_fast_ms,
+                            loops = 2,
+                            keyframes = { 1, 0, { value = 1, duration = 0 }, 1 },
+                        } or nil,
+                    }
+                end),
+            }),
+            cell(util.bold(util.label(mantle.battery, function(battery)
+                return string.format("%d%%", battery.percent)
+            end)), ink, theme.font.sm, { align_v = "center" }),
+        },
     },
-}
+})
 
 local battery_tooltip = tooltip({
     slot = SLOT,
@@ -92,7 +92,7 @@ local battery_tooltip = tooltip({
         if battery.state == "fully_charged" then
             return "Fully charged"
         end
-        local eta = battery_eta(battery)
+        local eta = util.battery_eta(battery)
         if eta ~= "" then
             return eta
         end

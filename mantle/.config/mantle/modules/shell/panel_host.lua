@@ -20,9 +20,10 @@ local media_panel = require("modules.bar.panels.media_panel")
 local tray_menu = require("modules.bar.panels.tray_menu")
 local screen_recorder_panel = require("modules.bar.panels.screen_recorder_panel")
 local phone_panel = require("modules.bar.panels.phone_panel")
+local battery_panel = require("modules.bar.panels.battery_panel")
 
 local panels = { network_panel, bluetooth_panel, notification_history, update_panel, audio_panel,
-    media_panel, tray_menu, screen_recorder_panel, phone_panel }
+    media_panel, tray_menu, screen_recorder_panel, phone_panel, battery_panel }
 
 local by_kind = {}
 local tooltips = {}

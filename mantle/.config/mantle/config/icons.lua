@@ -30,6 +30,9 @@ icons.battery_pending  = "\u{F67D}" -- battery_status_good
 icons.battery_levels   = { "\u{EBD9}", "\u{EBE0}", "\u{EBE2}", "\u{EBD2}", "\u{E1A4}" }
 -- battery_charging_20, _30, _50, _60, _80, _90, _full.
 icons.battery_charging = { "\u{F0A2}", "\u{F0A3}", "\u{F0A4}", "\u{F0A5}", "\u{F0A6}", "\u{F0A7}", "\u{E1A3}" }
+icons.charge_limit     = "\u{F24B}" -- battery_android_frame_shield
+icons.charge_full      = "\u{EA0B}" -- bolt
+icons.battery_health   = "\u{F6E9}" -- ecg_heart
 
 icons.brightness       = "\u{E1AE}" -- brightness_medium
 icons.keyboard         = "\u{E312}" -- keyboard
