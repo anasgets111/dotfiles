@@ -5,6 +5,9 @@ local util = require("lib.util")
 local osd = require("modules.osd.service")
 
 local thresholds = util.battery_thresholds
+-- A held battery drifts a percent and the firmware tops it up, ending each top-up in the same
+-- `charging` to `pending_charge` step as reaching the limit, so the pause shows once per plug-in.
+local pause_shown = state("battery_pause_shown", false)
 
 local function notify(summary, body, critical)
     process.detach("notify-send",
@@ -20,6 +23,7 @@ mantle.power:on_change(function(power, previous)
     if not (battery and battery.present) then
         return
     end
+    pause_shown:set(false)
     osd.show("battery", {
         glyph = power.on_battery and icons.battery_levels[2] or icons.battery_ac,
         text = power.on_battery and "Charger disconnected" or "Charger connected",
@@ -35,7 +39,8 @@ mantle.battery:on_change(function(battery, previous)
     -- `charging` to `pending_charge` proves only that charging stopped (limit, weak charger or thermal
     -- pause), so the card says what, not why. `pending_charge` also follows `discharging` briefly at
     -- every plug-in; gating on leaving `charging` drops that, and a plug-in already at the limit.
-    if battery.state == "pending_charge" and previous.state == "charging" then
+    if battery.state == "pending_charge" and previous.state == "charging" and not pause_shown:get() then
+        pause_shown:set(true)
         osd.show("battery", { glyph = icons.battery_pending, text = "Charging paused" })
     elseif previous.state == "charging" and battery.state ~= "charging"
         and (battery.state == "fully_charged" or battery.percent >= 100) then
