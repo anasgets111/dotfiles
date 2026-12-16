@@ -77,28 +77,13 @@ local function device_row(item)
     }
 end
 
--- A section label with a value at its far end, in the label's box so the two share a baseline.
+-- A section label, with a value at its far end, over its control.
 local function labelled(label, value, child, visible)
     return column {
         width = "fill",
         spacing = theme.spacing.xs,
         visible = visible,
-        children = {
-            row {
-                width = "fill",
-                children = {
-                    rect { width = "fill", children = { section_header(label) } },
-                    value and text {
-                        content = value,
-                        foreground = theme.DIM,
-                        font_size = theme.font.xs,
-                        height = theme.section_header_height,
-                        padding = { top = theme.spacing.xs },
-                    } or nil,
-                },
-            },
-            child,
-        },
+        children = { section_header(label, nil, value), child },
     }
 end
 
@@ -150,15 +135,16 @@ local balance = labelled("Balance", mantle.audio:map(function(audio) return bala
     }, has_balance)
 
 -- The default output card's codecs or channel layouts, one segmented bar.
+local NO_VARIANTS = { choices = {}, labels = {}, active = "" }
 local variants = mantle.audio:map(function(audio)
     local sink = audio_lib.default_sink(audio)
     local card = sink and util.find(audio.cards, function(card) return card.device == sink.card end)
     if card == nil then
-        return { choices = {}, labels = {}, active = "" }
+        return NO_VARIANTS
     end
     local choices, labels, active = audio_lib.variant_choices(card)
     return { card = card.device, mac = card.mac ~= nil, choices = choices, labels = labels, active = active }
-end, { choices = {}, labels = {}, active = "" })
+end, NO_VARIANTS)
 
 local variant_bar = labelled(variants:map(function(found) return found.mac and "Codec" or "Channels" end), nil,
     segmented {
@@ -215,7 +201,6 @@ local function audio_control(opts)
                     detail = kind,
                     active = device.active and port.active,
                     key = opts.name .. "-port-" .. device.id .. "-" .. port.index,
-                    height = rows.OPTION_HEIGHT,
                 }
             end
             if ports == nil then
@@ -227,14 +212,15 @@ local function audio_control(opts)
                     detail = kind,
                     active = device.active,
                     key = opts.name .. "-device-" .. device.id,
-                    height = rows.OPTION_HEIGHT,
                 }
             end
         end
         for _, creator in ipairs(audio_lib.creators(audio, direction)) do
             out[#out + 1] = util.with(creator, "kind", "profile")
             out[#out].key = opts.name .. "-profile-" .. creator.card .. "-" .. creator.index
-            out[#out].height = rows.OPTION_HEIGHT
+        end
+        for _, item in ipairs(out) do
+            item.height = rows.OPTION_HEIGHT
         end
         return out
     end, {})
@@ -282,8 +268,9 @@ local function audio_control(opts)
     end)
 
     local count = options:map(function(items) return #items end)
-    local expandable = computed({ count, opts.settings and opts.settings.shown or false },
-        function(n, settings) return n > 1 or settings end, false)
+    local expandable = opts.settings
+        and computed({ count, opts.settings.shown }, function(n, settings) return n > 1 or settings end, false)
+        or count:map(function(n) return n > 1 end)
 
     local is_muted = mantle.audio:map(function(audio)
         return active(audio).muted
@@ -345,7 +332,7 @@ local function audio_control(opts)
                 background = theme.ACCENT_MEDIUM,
                 border_width = { top = theme.border_width_medium },
                 border_color = theme.ACCENT,
-                animate = { height = { duration = 90, easing = "out_quad" } },
+                animate = { height = { duration = theme.animation_fast_ms, easing = "out_quad" } },
             },
             glyph(tile_glyph, util.choose(is_muted, theme.RED, theme.ACCENT),
                 rows.scaled(theme.icon.md, tile_glyph), { width = "fill", align = "center", align_v = "center" }),
@@ -412,7 +399,7 @@ local function audio_control(opts)
                 align_v = "center",
                 children = {
                     cell(util.bold(util.label(mantle.audio, function(audio)
-                        return audio_lib.device_name(audio_lib.active_device(audio[direction.devices])) or "No device"
+                        return audio_lib.device_name(active(audio)) or "No device"
                     end)), tint, theme.font.sm, { width = "fill", animate = { foreground = theme.animation_ms } }),
                     cell(subtitle, theme.DIM, theme.font.xs, { width = "fill" }),
                 },

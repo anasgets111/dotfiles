@@ -113,8 +113,6 @@ local function mixer_row(item)
     }
 end
 
-local count = mantle.audio:map(function(audio) return #shown(audio) end, 0)
-
 local list_node = section_list(mixer_rows, "audio_mixer", mixer_row)
 
 -- The header's live line: the one app playing by name, else how many.
@@ -135,7 +133,7 @@ return {
     -- Rows inset by a card's padding, so their titles share the cards' edge.
     body = column {
         width = "fill",
-        visible = count:map(function(n) return n > 0 end),
+        visible = mixer_rows:map(function(items) return #items > 0 end),
         children = {
             section_header("Apps"),
             column { width = "fill", padding = { left = rows.GRID.pad, right = rows.GRID.pad }, children = { list_node } },

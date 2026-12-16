@@ -214,7 +214,7 @@ end
 
 -- One picker option: a device, a profile or a port, with its kind's icon and how it connects. An
 -- unplugged one is greyed with "not connected" and takes no click; the current one carries the check.
----@param item { key: string, title: string, icon?: string, detail?: string, active?: boolean, available?: boolean }
+---@param item { key: string, title: string, icon: string, detail?: string, active?: boolean, available?: boolean }
 ---@param on_activate fun()
 function rows.option_row(item, on_activate)
     local plugged = item.available ~= false
@@ -224,7 +224,7 @@ function rows.option_row(item, on_activate)
     return panel_row {
         slot = "audio-option-" .. item.key,
         height = rows.OPTION_HEIGHT,
-        leading = icon_column(rows.glyph(item.icon or icons.speaker, item.active and theme.ACCENT or nil,
+        leading = icon_column(rows.glyph(item.icon, item.active and theme.ACCENT or nil,
             G.option_icon)),
         title = item.title,
         color = item.active and theme.ACCENT or nil,

@@ -112,7 +112,6 @@ icons.raise            = "\u{E895}" -- open_in_new
 icons.player_switch    = "\u{E8D4}" -- swap_horiz
 icons.queue            = "\u{E03D}" -- queue_music
 icons.cpu              = "\u{E322}" -- memory
-icons.ram              = "\u{F7A3}" -- memory_alt
 icons.gpu              = "\u{E30D}" -- developer_board
 icons.disk             = "\u{F80E}" -- hard_drive
 

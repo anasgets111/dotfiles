@@ -66,7 +66,9 @@ end
 -- The ink with the higher WCAG contrast on `hex`, compositing a translucent `hex` over `BG` first.
 -- Alone, the swatch reads light-purple `ON_HOVER` at 45% as bright, yet it reaches the screen dark.
 -- `dark_text` and `light_text` replace black and white, so a scheme's own inks can stand in.
+-- A `CLEAR` ground is a flat bar item, which sits on the capsule's glass.
 function theme.text_contrast(hex, dark_text, light_text)
+    hex = hex == theme.CLEAR and theme.GLASS_CONTROL or hex
     dark_text, light_text = dark_text or "#000000ff", light_text or "#ffffffff"
     local function luminance(r, g, b)
         local function linear(byte)
@@ -88,9 +90,10 @@ function theme.text_contrast(hex, dark_text, light_text)
     return ratio(dark_text) >= ratio(light_text) and dark_text or light_text
 end
 
--- The hover ground for any `background`: glass takes its own tint, anything else the 0.16 lift.
+-- The hover ground for any `background`: glass and clear take glass's tint, anything else the 0.16 lift.
 function theme.hover(color)
-    return color == theme.GLASS_CONTROL and theme.GLASS_CONTROL_HOVER or lighten(color, 0.16)
+    return (color == theme.GLASS_CONTROL or color == theme.CLEAR) and theme.GLASS_CONTROL_HOVER
+        or lighten(color, 0.16)
 end
 
 -- `opacity` multiplies down the subtree, so dimming a control is one property, not a colour per part.
@@ -215,7 +218,7 @@ theme.CLEAR                    = "#00000000"
 -- Lightening a light ground changes nothing, so light mode steps down Material's containers instead.
 theme.ELEVATED                 = dark and lighten(theme.BG, 0.12) or roles.surface_container_high
 local elevated_hover           = dark and lighten(theme.BG, 0.18) or roles.surface_container_highest
--- Tertiary text: section labels and empty-state hints, a step below `DIM`.
+-- Tertiary text: empty-state hints and graph scales, a step below `DIM`.
 theme.TEXT_MUTED               = theme.with_opacity(theme.DIM, theme.opacity.muted)
 theme.BORDER_SUBTLE            = theme.with_opacity(theme.SURFACE, 0.35)
 -- The shared card ground, so a card reads as a sheet above the bar rather than the same tone.
@@ -410,7 +413,7 @@ theme.rescue_log_height        = s(320, 240)
 -- rather than a gap.
 theme.panel_empty_height       = s(120, 90)
 theme.notification_width       = s(380, 300)
--- An `item_height` icon centred in a slightly larger header slot.
+-- A notification card's sender icon and thumbnail.
 theme.notification_app_icon    = s(40, 32)
 -- Fixed, because a glyph, a bar and a percentage never change length, and a card resizing under a
 -- held volume key would be the only thing moving on screen.

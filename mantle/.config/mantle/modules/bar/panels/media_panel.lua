@@ -214,7 +214,7 @@ local body = {
             if not player then
                 return "No player open"
             end
-            local state = player.play_state:sub(1, 1):upper() .. player.play_state:sub(2)
+            local state = util.humanize(player.play_state)
             local count = #ids
             if count < 2 then
                 return state

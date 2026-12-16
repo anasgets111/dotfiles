@@ -88,6 +88,12 @@ function util.concat(first, second)
 end
 
 --- Copy-on-write triggers a push without mutating a value under an unfinished resolve.
+-- "low-power" as "Low power": dashes and underscores read as spaces, the first letter a capital.
+function util.humanize(name)
+    local words = tostring(name):gsub("[-_]", " ")
+    return words:sub(1, 1):upper() .. words:sub(2)
+end
+
 function util.with(source, key, value)
     local copy = {}
     for name, held in pairs(type(source) == "table" and source or {}) do
@@ -117,13 +123,18 @@ function util.battery_at_most(battery, percent)
 end
 
 -- `"2h 14m left"`, or `""`. UPower estimates one duration at a time, and neither while it learns
--- the rate, so an empty answer is ordinary in the first minute after a plug or a boot.
-function util.battery_eta(battery)
+-- the rate, so an empty answer is ordinary in the first minute after a plug or a boot. A charge
+-- `limit` above the percent scales UPower's time to 100% down to it.
+function util.battery_eta(battery, limit)
     local seconds = battery.time_to_empty or battery.time_to_full
     if not seconds then
         return ""
     end
     local suffix = battery.time_to_empty and "left" or "to full"
+    if not battery.time_to_empty and limit and battery.percent < limit then
+        seconds = math.ceil(seconds * (limit - battery.percent) / (100 - battery.percent))
+        suffix = "to " .. limit .. "%"
+    end
     local hours, minutes = seconds // 3600, seconds % 3600 // 60
     return hours > 0 and string.format("%dh %02dm %s", hours, minutes, suffix)
         or string.format("%dm %s", minutes, suffix)

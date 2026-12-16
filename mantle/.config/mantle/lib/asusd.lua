@@ -8,11 +8,13 @@ local FIELDS = { "PlatformProfile", "PlatformProfileChoices", "PlatformProfileOn
     "ChargeControlEndThreshold" }
 -- rog-platform's `PlatformProfile` numbers, and the bar order, coolest first.
 local NAMES = { [0] = "balanced", [1] = "performance", [2] = "quiet", [3] = "low-power" }
+local NUMBERS = { balanced = 0, performance = 1, quiet = 2, ["low-power"] = 3 }
 local ORDER = { ["low-power"] = 1, quiet = 2, balanced = 3, performance = 4 }
 
 -- `charge_end` is the limit asusd keeps, which `full_once` lifts to 100% for one charge.
 ---@type StateSignal<false|{ profile: string, profiles: string[], profile_ac: string, profile_battery: string, charge_end: integer, full_once: boolean }>
 asusd.state = state("asusd", false)
+asusd.available = asusd.state:map(function(asus) return asus ~= false end)
 
 -- `busctl get-property` prints one `<signature> <values…>` line per property; an array leads with its length.
 local function read()
@@ -54,12 +56,10 @@ end
 
 -- The profile now and the one asusd restores on this power source, so a plug or unplug keeps it.
 function asusd.set_profile(name, on_battery)
-    for number, candidate in pairs(NAMES) do
-        if candidate == name then
-            set("PlatformProfile", "u", number)
-            set(on_battery and "PlatformProfileOnBattery" or "PlatformProfileOnAc", "u", number)
-        end
-    end
+    local number = NUMBERS[name]
+    if not number then return end
+    set("PlatformProfile", "u", number)
+    set(on_battery and "PlatformProfileOnBattery" or "PlatformProfileOnAc", "u", number)
 end
 
 function asusd.set_charge_end(percent)

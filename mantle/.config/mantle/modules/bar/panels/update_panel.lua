@@ -78,7 +78,7 @@ local function tag(label, color)
         align_v = "center",
         radius = theme.radius.sm,
         border_width = theme.border_width,
-        border_color = theme.with_opacity(color, 0.4),
+        border_color = theme.with_opacity(color, theme.opacity.medium),
         padding = { left = theme.spacing.xs, right = theme.spacing.xs },
         children = { cell(label, color, theme.font.xs) },
     }
@@ -336,7 +336,7 @@ local idle = view("idle", {
         spinning = checking,
         disabled = service.busy,
     }),
-    callout(icons.warning, warning, { tone = "neutral", visible = warning:map(function(text) return text ~= "" end) }),
+    callout(icons.warning, warning, { tone = "neutral" }),
     package_card,
     pacnew_row(),
     settings_row(),
@@ -362,9 +362,7 @@ local running = view("running", {
 local outcome = run:map(model.outcome)
 local done_actions, done_shown = followups()
 local ACTIONS = {
-    failed = row { width = "fill", children = {
-        primary("Retry update", service.install, "updates-retry", { glyph = icons.refresh, disabled = service.busy }),
-    } },
+    failed = primary("Retry update", service.install, "updates-retry", { glyph = icons.refresh, disabled = service.busy }),
     issues = row { width = "fill", spacing = theme.spacing.sm, children = {
         primary(run:map(function(current) return "Retry " .. model.plural(#(current.failures or {}), "tool") end),
             service.retry_tools, "updates-retry-tools", { glyph = icons.refresh, disabled = service.busy }),

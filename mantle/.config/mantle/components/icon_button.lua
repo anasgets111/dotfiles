@@ -23,9 +23,7 @@ return function(glyph, on_activate, opts)
     local mode = opts.state
     local base = opts.background or rest
     -- A custom ground lifts on hover by default, so a coloured state survives the pointer.
-    local base_hover = opts.background_hover or util.lift(base, function(colour)
-        return colour == theme.CLEAR and theme.GLASS_CONTROL_HOVER or theme.hover(colour)
-    end)
+    local base_hover = opts.background_hover or util.lift(base, theme.hover)
     local hovered = hover(opts.slot)
     local presses = state(opts.slot .. "-presses", 0)
 
@@ -38,7 +36,7 @@ return function(glyph, on_activate, opts)
     local foreground = opts.foreground or
         computed({ mode or "on", ground, hovered }, function(current, plain, is_hovered)
             return current == "off" and not is_hovered and theme.DIM or
-                theme.text_contrast(plain == theme.CLEAR and theme.GLASS_CONTROL or plain)
+                theme.text_contrast(plain)
         end)
 
     -- Selection wins the ring; otherwise it follows the pointer.
@@ -66,8 +64,8 @@ return function(glyph, on_activate, opts)
             -- A `config/icons.lua` glyph is one private-use codepoint; anything else is text, such as
             -- a workspace number or a layout code, in the text font.
             local function glyph_text(content)
-                local symbol = type(content) == "string" and utf8.len(content) == 1 and utf8.codepoint(content) >= 0xE000
-                    and utf8.codepoint(content) <= 0xF8FF
+                local code = type(content) == "string" and utf8.len(content) == 1 and utf8.codepoint(content)
+                local symbol = code and code >= 0xE000 and code <= 0xF8FF
                 return text {
                     content = content,
                     font = symbol and theme.symbol_font or nil,

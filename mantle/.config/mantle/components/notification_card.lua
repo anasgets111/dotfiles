@@ -242,6 +242,9 @@ return function(group, ui, opts)
     local is_group = #items > 1
     local critical = group.urgency == "critical"
     local open = is_group and ui.expanded_groups:map(function(groups) return groups[group.key] == true end) or nil
+    local folded = util.choose(open, false, true)
+    -- Popups only: history groups carry no `rank`.
+    local entry = group.rank and slide_in((group.rank - 1) * STAGGER_MS)
     local hovered = hover("notification-card-" .. scope .. "-" .. group.key)
 
     local function age_of(notification)
@@ -258,12 +261,7 @@ return function(group, ui, opts)
     local expanded = critical or ui.expanded_messages:map(function(messages) return messages[id_key] == true end)
     local clipped = elided("notification-text-" .. scope .. "-" .. id_key)
     local summary = lead.summary or ""
-    -- Member by member, since there is neither `dismiss_all` nor `dismiss_group`.
-    local function dismiss_all()
-        for _, notification in ipairs(items) do
-            mantle.notifications:dismiss(notification.id)
-        end
-    end
+    local function dismiss_all() notifications.dismiss(items) end
 
     local title_row = {
         cell(util.bold(summary), theme.FG, theme.font.md, {
@@ -359,7 +357,7 @@ return function(group, ui, opts)
             return tail_nodes
         end
         -- A row, since `action_button` centres itself in a column.
-        local unfold = row { width = "fill", margin = { left = -theme.spacing.sm }, visible = util.choose(open, false, true),
+        local unfold = row { width = "fill", margin = { left = -theme.spacing.sm }, visible = folded,
             children = {
                 action_button(string.format("%d more", #items - 1), toggle, "notification-unfold-" .. scope .. "-" .. group.key,
                     { tone = "text", height = theme.control.xs, glyph = icons.chevron_down }),
@@ -411,7 +409,7 @@ return function(group, ui, opts)
             background = theme.animation_ms,
             exit = FADE_EXIT,
             move = MOVE,
-        } or (is_group and { background = theme.animation_ms } or slide_in((group.rank - 1) * STAGGER_MS)),
+        } or (is_group and { background = theme.animation_ms } or entry),
         background = util.choose(hovered, lifted, rest),
         compositor_blur = not in_history,
         radius = theme.radius.md,
@@ -443,12 +441,12 @@ return function(group, ui, opts)
     end
     return column {
         width = "fill",
-        animate = slide_in((group.rank - 1) * STAGGER_MS),
+        animate = entry,
         translate = { x = 0 },
         opacity = 1,
         children = { card, column {
             width = "fill",
-            visible = util.choose(open, false, true),
+            visible = folded,
             children = { sheet(SHEET_INSET), sheet(SHEET_INSET * 2) },
         } },
     }

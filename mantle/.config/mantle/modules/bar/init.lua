@@ -11,8 +11,8 @@ local LEFT = {
 }
 local RIGHT = {
     "privacy",
-    { "volume", "network", "bluetooth", "phone", "keyboard_layout", "battery" },
-    "sys_tray", "date_time",
+    { "volume",  "network", "bluetooth", "phone", "keyboard_layout", "battery" },
+    { "sys_tray" }, "date_time",
 }
 local tooltips = {}
 

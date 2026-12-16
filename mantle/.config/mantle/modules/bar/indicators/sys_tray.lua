@@ -151,11 +151,8 @@ local indicator = row {
     height = theme.item_height,
     align_v = "center",
     hover = hover(SLOT),
-    padding = { left = theme.spacing.xs, right = theme.spacing.xs },
-    radius = theme.item_radius,
-    background = theme.GLASS_CONTROL,
-    border_width = theme.border_width,
-    border_color = theme.GLASS_BORDER,
+    -- With the capsule's own half, the same `xs` as before.
+    padding = { left = theme.spacing.xs / 2, right = theme.spacing.xs / 2 },
     -- Both children stay here; an invisible one takes no width, position or gap, so the pill
     -- measures whichever is showing.
     children = { items, empty_label },

@@ -98,7 +98,7 @@ return {
             ---@cast under Signal<Color>
             local ink = computed({ under, muted }, function(ground_colour, is_muted)
                 return is_muted and theme.DIM
-                    or theme.text_contrast(ground_colour == theme.CLEAR and theme.GLASS_CONTROL or ground_colour)
+                    or theme.text_contrast(ground_colour)
             end)
             return row {
                 width = "fill",

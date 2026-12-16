@@ -261,29 +261,28 @@ end
 
 -- A line graph: `main` filled under its stroke, `partner` a thin line over it. Each is a signal of
 -- `{ values, low, high }`; `ceiling` names the top of the scale.
-local function graph(slot, height, colour, main, partner, ceiling)
+local function graph(slot, height, colour, main, partner, top_label)
     local box = geometry("sysinfo-graph-" .. slot)
     local function commands(series, closed)
         return computed({ series, box }, function(s, b) return trace(s, b, closed) end, {})
     end
     local children = {
+        rect { width = "fill", height = theme.border_width, align_v = "center", background = theme.BORDER_SUBTLE },
         path { width = "fill", height = "fill", geometry = box, commands = commands(main, true),
             fill = util.lift(colour, function(c) return theme.with_opacity(c, theme.opacity.light) end) },
         path { width = "fill", height = "fill", commands = commands(main, false), stroke = colour,
             stroke_width = theme.border_width * 1.5, stroke_join = "round", stroke_cap = "round" },
     }
-    table.insert(children, 1, rect { width = "fill", height = theme.border_width, align_v = "center",
-        background = theme.BORDER_SUBTLE })
     if partner then
         children[#children + 1] = path { width = "fill", height = "fill", commands = commands(partner, false),
             stroke = PARTNER, stroke_width = theme.border_width, stroke_join = "round", stroke_cap = "round" }
     end
-    if ceiling then
+    if top_label then
         children[#children + 1] = row { padding = { top = theme.border_width, left = theme.border_width * 2 }, children = { row {
             padding = { left = theme.spacing.xs, right = theme.spacing.xs },
             radius = theme.radius.sm,
             background = BADGE,
-            children = { cell(ceiling, theme.TEXT_MUTED, theme.font.xs) },
+            children = { cell(top_label, theme.TEXT_MUTED, theme.font.xs) },
         } } }
     end
     return rect { width = "fill", height = height, radius = theme.radius.sm, clip = "rounded", background = WELL,
@@ -372,13 +371,7 @@ local function line(name, visual, primary, secondary, tint, below)
 end
 
 local function section(title, note, rows)
-    -- The note copies `section_header`'s box so both texts share a baseline.
-    local children = { row { width = "fill", children = {
-        section_header(title),
-        row { width = "fill", height = theme.section_header_height, padding = { top = theme.spacing.xs }, children = {
-            cell(note, theme.DIM, theme.font.xs, { width = "fill", align = "end" }),
-        } },
-    } } }
+    local children = { section_header(title, nil, note) }
     for _, item in ipairs(rows) do children[#children + 1] = item end
     return column { width = "fill", spacing = theme.spacing.sm, children = children }
 end
@@ -424,6 +417,8 @@ local gpu_load = mantle.sysinfo:map(function(sysinfo) return gpu_of(sysinfo, "ut
 local gpu_tint = mantle.sysinfo:map(function(sysinfo)
     return heat_tint(gpu_of(sysinfo, "temp") or 0) or load_tint(gpu_of(sysinfo, "util_percent") or 0)
 end)
+local gpu_colour = gpu_tint:map(function(t) return t or theme.TEAL end)
+local gpu_value = gpu_load:map(function(p) return p .. "%" end)
 
 local function share(part, whole) return whole > 0 and part / whole or 0 end
 
@@ -453,9 +448,10 @@ local function tile(name, value, tint, visual)
     }
 end
 
-local function fill_tile(name, value, percent, tint)
-    return tile(name, value, tint, meter(percent, function(p) return p end,
-        util.lift(tint, function(t) return t or theme.ACCENT end), theme.spacing.sm))
+local function fill_tile(name, percent)
+    local tint = percent:map(load_tint)
+    return tile(name, percent:map(function(p) return p .. "%" end), tint, meter(percent, function(p) return p end,
+        tint:map(function(t) return t or theme.ACCENT end), theme.spacing.sm))
 end
 
 local tiles_box = geometry("sysinfo-tiles")
@@ -469,17 +465,10 @@ local tiles = row {
         tile("CPU", cpu_load:map(function(p) return p .. "%" end), cpu_tint,
             graph("cpu-tile", SPARK, cpu_colour, series("cpu", 0, 100))),
         rect { width = "fill", visible = has_gpu, children = {
-            tile("GPU", gpu_load:map(function(p) return p .. "%" end), gpu_tint,
-                graph("gpu-tile", SPARK, gpu_tint:map(function(t) return t or theme.TEAL end), series("gpu", 0, 100))),
+            tile("GPU", gpu_value, gpu_tint, graph("gpu-tile", SPARK, gpu_colour, series("gpu", 0, 100))),
         } },
-        fill_tile("RAM", mantle.sysinfo:map(function(s) return (s and s.ram_percent or 0) .. "%" end, "0%"),
-            mantle.sysinfo:map(function(s) return s and s.ram_percent or 0 end, 0),
-            mantle.sysinfo:map(function(s) return load_tint(s and s.ram_percent or 0) end)),
-        tile(fullest:map(name_of),
-            fullest:map(function(v) return v.percent .. "%" end),
-            fullest:map(function(v) return load_tint(v.percent) end),
-            meter(fullest, function(v) return v.percent end,
-                fullest:map(function(v) return load_tint(v.percent) or theme.ACCENT end), theme.spacing.sm)),
+        fill_tile("RAM", mantle.sysinfo:map(function(s) return s and s.ram_percent or 0 end, 0)),
+        fill_tile(fullest:map(name_of), fullest:map(function(v) return v.percent end)),
     },
 }
 
@@ -551,8 +540,7 @@ local cpu_line = line("CPU", graph("cpu", theme.system_graph_height, cpu_colour,
     } })
 
 local gpu_line = rect { width = "fill", visible = has_gpu, children = {
-    line("GPU", graph("gpu", theme.system_graph_height, gpu_tint:map(function(t) return t or theme.TEAL end),
-            series("gpu", 0, 100), nil, "100%"), gpu_load:map(function(p) return p .. "%" end),
+    line("GPU", graph("gpu", theme.system_graph_height, gpu_colour, series("gpu", 0, 100), nil, "100%"), gpu_value,
         mantle.sysinfo:map(function(s)
             local temp = gpu_of(s, "temp")
             return temp and temp .. "°" or ""
@@ -593,7 +581,7 @@ local disk_lines = list {
             local disk = util.find(s and s.disks or {}, function(d) return d.name == name end)
             return disk and disk.busy_percent or 0
         end, 0)
-        return line(computed({ disk_volumes }, function(all) return #all == 1 and "Disk" or name end),
+        return line(disk_volumes:map(function(all) return #all == 1 and "Disk" or name end),
             graph("read-" .. name, theme.system_graph_height, theme.ACCENT, read, write, scale:map(ceiling)),
             busy:map(function(b) return b .. "%" end), "busy", nil,
             io_legend("read", "read:" .. name, "write", "write:" .. name))
@@ -704,7 +692,7 @@ return column {
         panel_row {
             slot = notification_state.system.slot,
             icon = icons.cpu,
-            icon_color = computed({ faults }, function(list) return list[1] and list[1].color or theme.FG end),
+            icon_color = faults:map(function(list) return list[1] and list[1].color or theme.FG end),
             title = "System",
             subtitle = subtitle,
             expanded = expanded,

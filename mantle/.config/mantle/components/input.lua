@@ -49,9 +49,10 @@ return function(opts)
             visible = util.linger(error_shown, theme.animation_ms),
             opacity = util.choose(error_shown, 1, 0),
             animate = { opacity = theme.animation_ms },
+            -- Shown, so it fades out with the wrapper rather than vanishing when the error clears.
             children = { callout(icons.warning, error:map(function(message)
                 return message or ""
-            end)) },
+            end), { visible = true }) },
         }
     end
 

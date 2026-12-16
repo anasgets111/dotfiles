@@ -98,9 +98,7 @@ local sky = shader {
 }
 
 local function clear_all()
-    for _, notification in ipairs(notifications.history(mantle.notifications:get())) do
-        mantle.notifications:dismiss(notification.id)
-    end
+    notifications.dismiss(notifications.history(mantle.notifications:get()))
 end
 
 local clear_row = row {

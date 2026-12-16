@@ -96,18 +96,11 @@ local battery_tooltip = tooltip({
         if eta ~= "" then
             return eta
         end
-        local phrase = BATTERY_PHRASES[battery.state] or "state unknown"
-        return phrase:sub(1, 1):upper() .. phrase:sub(2)
+        return util.humanize(BATTERY_PHRASES[battery.state] or "state unknown")
     end, "Battery unavailable"),
     detail = util.label(mantle.power, function(power)
-        local parts = {}
-        if power.on_battery ~= nil then
-            parts[#parts + 1] = power.on_battery and "Power: Battery" or "Power: AC"
-        end
-        if power.active_profile ~= nil then
-            parts[#parts + 1] = "PPD: " .. power.active_profile
-        end
-        return #parts > 0 and table.concat(parts, " · ") or "No power detail"
+        if power.on_battery == nil then return "No power detail" end
+        return power.on_battery and "Power: Battery" or "Power: AC"
     end),
 })
 

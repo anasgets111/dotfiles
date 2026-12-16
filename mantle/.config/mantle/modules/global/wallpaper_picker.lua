@@ -412,9 +412,7 @@ local effect_grid = list {
             options = names,
             value = wallpaper.effect,
             -- The file's name is the value; its title is what a person reads.
-            format = function(name)
-                return name:sub(1, 1):upper() .. name:sub(2)
-            end,
+            format = util.humanize,
             on_select = wallpaper.set_effect,
         }
     end,

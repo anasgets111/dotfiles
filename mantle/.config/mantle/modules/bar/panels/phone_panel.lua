@@ -6,6 +6,7 @@ local theme = require("config.theme")
 local icons = require("config.icons")
 local util = require("lib.util")
 local glyph = require("components.glyph")
+local connection_card = require("components.connection_card")
 local action_button = require("components.action_button")
 local section_header = require("components.section_header")
 local panel_header = require("components.panel_header")
@@ -51,6 +52,10 @@ local DEVICE_ICONS = {
     desktop = icons.display,
     tv = icons.television,
 }
+
+local function device_icon(device)
+    return DEVICE_ICONS[device.device_type] or icons.device.phone
+end
 
 -- A linked device's feature chips. A chip flips `disabled_plugins`, which drops the connection so the
 -- device learns it. Clipboard is one radio over two settings above them: "Off" is the plugin, and
@@ -266,6 +271,10 @@ local function device_settings(device)
     local function current(state)
         return util.find(state.devices, function(candidate) return candidate.id == id end)
     end
+    local reconnecting = android:map(function(state)
+        local now = current(state)
+        return now ~= nil and now.reconnecting
+    end)
     local chips = {}
     for _, entry in ipairs(PLUGINS) do
         local on = enabled(device, entry.plugin)
@@ -275,10 +284,7 @@ local function device_settings(device)
             tone = on and "accent" or "subtle",
             glyph = on and icons.check or entry.icon,
             height = theme.control.xs,
-            disabled = android:map(function(state)
-                local now = current(state)
-                return now ~= nil and now.reconnecting
-            end),
+            disabled = reconnecting,
         })
     end
     return column {
@@ -348,8 +354,7 @@ local function linked_card(item)
                     height = theme.control.md,
                     radius = theme.radius.md,
                     background = theme.ACCENT_SUBTLE,
-                    children = { glyph(DEVICE_ICONS[device.device_type] or icons.device.phone, theme.ACCENT, theme.icon.md,
-                        { align = "center", align_v = "center" }) },
+                    children = { glyph(device_icon(device), theme.ACCENT, theme.icon.md, connection_card.CENTRED) },
                 },
                 column {
                     width = "fill",
@@ -455,12 +460,7 @@ local function device_row(item)
         return command_rows(item)
     end
     local device = item.device
-    local leading = rect {
-        width = theme.icon.md,
-        height = theme.icon.md,
-        children = { glyph(DEVICE_ICONS[device.device_type] or icons.device.phone, theme.FG, theme.icon.md,
-            { align = "center", align_v = "center" }) },
-    }
+    local leading = connection_card.leading(device_icon(device), theme.FG)
     local trailing, subtitle = {}, nil
     if item.kind == "request" then
         subtitle = "Wants to pair"

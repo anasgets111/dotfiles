@@ -129,8 +129,7 @@ local function workspace_button(workspace)
         return (active or workspace.populated) and theme.GLASS_BORDER or theme.CLEAR
     end)
     local foreground = computed({ is_active, ground }, function(active, plain)
-        return theme.text_contrast((active or plain == theme.ACCENT_HOVER) and theme.ACCENT
-            or plain == theme.CLEAR and theme.GLASS_CONTROL or plain)
+        return theme.text_contrast(active and theme.ACCENT or plain)
     end)
     local opacity = dragging_from:map(function(from)
         if from == id then return theme.opacity.medium end

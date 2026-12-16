@@ -86,25 +86,25 @@ local clock_tooltip = tooltip({
 })
 
 -- Do-not-disturb wins over the waiting count.
-local QUIET = { glyph = icons.bell, colour = INK, axes = theme.symbol_axes.outline, count = 0 }
+local BELL_STYLE = {
+    [icons.bell] = { INK, theme.symbol_axes.outline },
+    [icons.bell_off] = { theme.DIM, theme.symbol_axes.outline },
+    [icons.bell_active] = { theme.ACCENT, theme.symbol_axes.filled },
+}
 local inbox = mantle.notifications:map(function(payload)
-    if payload and payload.dnd then
-        return { glyph = icons.bell_off, colour = theme.DIM, axes = theme.symbol_axes.outline, count = 0 }
-    end
-    local count = #notifications.history(payload)
-    return count > 0
-        and { glyph = icons.bell_active, colour = theme.ACCENT, axes = theme.symbol_axes.filled, count = count }
-        or QUIET
-end, QUIET)
+    local count = payload and payload.dnd and 0 or #notifications.history(payload)
+    return {
+        glyph = payload and payload.dnd and icons.bell_off or count > 0 and icons.bell_active or icons.bell,
+        count = count,
+    }
+end, { glyph = icons.bell, count = 0 })
 local bell = row {
     align_v = "center",
     spacing = theme.spacing.xs / 2,
     children = {
         swap(inbox:map(function(look) return look.glyph end), function(shown)
-            return glyph(shown, inbox:map(function(look) return look.colour end), theme.icon.md, {
-                align_v = "center",
-                font_variations = inbox:map(function(look) return look.axes end),
-            })
+            local style = BELL_STYLE[shown]
+            return glyph(shown, style[1], theme.icon.md, { align_v = "center", font_variations = style[2] })
         end, { align_v = "center" }),
         cell(util.bold(inbox:map(function(look) return tostring(look.count) end)), theme.ACCENT, theme.font.sm, {
             align_v = "center",

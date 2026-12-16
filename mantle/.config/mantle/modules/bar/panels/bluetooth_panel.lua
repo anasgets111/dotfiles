@@ -211,19 +211,12 @@ local function device_row(item)
     end
     local device = item.device
     local slot = "bluetooth-device-" .. tostring(device.mac)
-    if device.busy ~= nil then
-        -- No click, so a second pair or connect cannot start over the first.
-        return panel_row {
-            slot = slot,
-            leading = leading(device_icon(device), theme.FG),
-            title = display_name(device),
-            subtitle = device.busy .. "…",
-            trailing = spinner(true, theme.icon.md),
-        }
-    end
     -- A blocked row offers nothing BlueZ would refuse, and it binds no hover, so Forget stays shown.
     local trailing, on_activate, hint
-    if item.paired then
+    if device.busy ~= nil then
+        -- No click, so a second pair or connect cannot start over the first.
+        hint, trailing = device.busy .. "…", spinner(true, theme.icon.md)
+    elseif item.paired then
         hint = "Click to connect"
         trailing = panel_action_icon(icons.trash, function()
             mantle.bluetooth:forget(device.mac)
@@ -239,11 +232,13 @@ local function device_row(item)
         slot = slot,
         leading = leading(device_icon(device), theme.FG),
         title = display_name(device),
-        subtitle = device.blocked and "Blocked" or hint,
+        subtitle = device.busy == nil and device.blocked and "Blocked" or hint,
         trailing = trailing,
         on_activate = not device.blocked and on_activate or nil,
     }
 end
+
+local powered = mantle.bluetooth:map(enabled, false)
 
 local body = {
     panel_header {
@@ -251,7 +246,7 @@ local body = {
         icon = mantle.bluetooth:map(function(bluetooth)
             return enabled(bluetooth) and icons.bt_on or icons.bt_off
         end, icons.bt_off),
-        active = mantle.bluetooth:map(enabled, false),
+        active = powered,
         subtitle = util.label(mantle.bluetooth, state_line),
         trailing = {
             -- No adapter means no switch to flip. Hidden rather than greyed, because `toggle` has
@@ -270,7 +265,7 @@ local body = {
     },
     -- Lets devices find this one; the agent asks before any pairs.
     connection_card.frame(discoverable, {
-        visible = mantle.bluetooth:map(enabled, false),
+        visible = powered,
         children = {
             panel_row {
                 leading = leading(util.choose(discoverable, icons.bt_visible, icons.bt_hidden),
@@ -304,7 +299,7 @@ local body = {
             end
             return "No devices found"
         end),
-        computed({ mantle.bluetooth, rows, connected }, function(_, out, cards)
+        computed({ rows, connected }, function(out, cards)
             return #out == 0 and #cards == 0
         end, false)
     ),

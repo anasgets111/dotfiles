@@ -10,16 +10,17 @@ local action_button = require("components.action_button")
 
 local M = {}
 
-local CENTRED = { align = "center", align_v = "center" }
+M.CENTRED = { align = "center", align_v = "center" }
 
 -- The leading slot: a glyph centred in `control.md`.
 ---@param name string|Bound
 ---@param color Color|Bound
-function M.leading(name, color)
+---@param size? integer Glyph size; `icon.md` by default.
+function M.leading(name, color, size)
     return rect {
         width = theme.control.md,
         align_v = "center",
-        children = { glyph(name, color, theme.icon.md, CENTRED) },
+        children = { glyph(name, color, size or theme.icon.md, M.CENTRED) },
     }
 end
 

@@ -13,7 +13,7 @@ local PRESETS = {
 
 -- The active profile of `kind`; Wi-Fi also matches `ssid`, since another radio may hold a profile.
 function M.active_profile(state, kind, ssid)
-    return util.find(state and state.profiles or {}, function(profile)
+    return util.find(state and state.profiles, function(profile)
         return profile.active and profile.kind == kind and (ssid == nil or profile.ssid == ssid)
     end)
 end
@@ -91,13 +91,11 @@ end
 -- leak in beside it.
 ---@param lists? { ipv4: string[], ipv6: string[] } Custom's servers, from `parse`.
 function M.edit(choice, lists)
-    if choice == "Auto" then
-        return { ipv4 = { dns = {}, ignore_auto_dns = false }, ipv6 = { dns = {}, ignore_auto_dns = false } }
-    end
-    local chosen = PRESETS[choice] or lists
+    local auto = choice == "Auto"
+    local chosen = auto and { ipv4 = {}, ipv6 = {} } or PRESETS[choice] or lists
     return {
-        ipv4 = { dns = chosen.ipv4, ignore_auto_dns = true },
-        ipv6 = { dns = chosen.ipv6, ignore_auto_dns = true },
+        ipv4 = { dns = chosen.ipv4, ignore_auto_dns = not auto },
+        ipv6 = { dns = chosen.ipv6, ignore_auto_dns = not auto },
     }
 end
 

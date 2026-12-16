@@ -10,7 +10,6 @@ local cell = require("components.cell")
 local glyph = require("components.glyph")
 local icon_button = require("components.icon_button")
 local action_button = require("components.action_button")
-local info_badge = require("components.info_badge")
 
 local FIELD_HEIGHT = theme.control.xl
 local BADGE_SIZE = FIELD_HEIGHT
@@ -71,19 +70,30 @@ return function(opts)
     end)
     local font_size = opts.font_size or theme.font.lg
 
-    local caps = info_badge("Caps lock", theme.YELLOW, {
+    -- Ink by `text_contrast`, since white on yellow is unreadable.
+    local caps = row {
+        height = theme.control.xs,
+        align_v = "center",
         visible = mantle.keyboard:map(function(keyboard)
             return keyboard ~= nil and keyboard.caps_lock == true
         end, false),
-    })
+        padding = { left = theme.spacing.sm, right = theme.spacing.sm },
+        radius = theme.control.xs / 2,
+        background = theme.YELLOW,
+        border_width = theme.border_width,
+        border_color = theme.GLASS_BORDER,
+        children = { cell(util.bold("Caps lock"), theme.text_contrast(theme.YELLOW), theme.font.xs,
+            { align = "center", align_v = "center" }) },
+    }
     local message = cell(feedback, util.choose(failed, theme.RED, theme.DIM), font_size, {
         width = "fill", align = "start", align_v = opts.footer and "center" or "start", wrap = "word", max_lines = 2,
     })
 
+    local armed = util.choose(busy, false, true)
     local submit = opts.submit_label and action_button(opts.submit_label, nil, opts.slot, {
         tone = "solid",
         spinning = busy,
-        submits_secure = util.choose(busy, false, true),
+        submits_secure = armed,
     })
     local unlock = not submit and icon_button(icons.chevron_right, nil, {
         slot = opts.slot,
@@ -97,7 +107,7 @@ return function(opts)
         cursor = util.choose(busy, "default", "pointer"),
     })
     if unlock then
-        unlock.submits_secure = util.choose(busy, false, true)
+        unlock.submits_secure = armed
     end
 
     return column {
@@ -167,7 +177,7 @@ return function(opts)
                 padding = { left = ICON_INSET },
                 spacing = theme.spacing.sm,
                 align_v = "center",
-                children = { caps, message, opts.footer, submit or nil },
+                children = { caps, message, opts.footer, submit },
             } or column {
                 width = "fill",
                 padding = { left = ICON_INSET, right = BUTTON_INSET },

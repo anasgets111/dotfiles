@@ -66,15 +66,19 @@ function notifications.notification_key(notification)
     return string.format("%d:%d", notification.id or 0, notification.timestamp or 0)
 end
 
--- Whether history keeps a notification once its popup is over. `transient` asks to be popup-only,
--- and low urgency is chatter ("now playing", "download started") nobody returns to.
-function notifications.kept_in_history(notification)
-    return not notification.transient and notification.urgency ~= "low"
+-- What the history panel lists, which the bell counts and Clear all removes. `transient` asks to be
+-- popup-only, and low urgency is chatter ("now playing", "download started") nobody returns to.
+function notifications.history(payload)
+    return util.filter((payload and payload.feed) or {}, function(notification)
+        return not notification.transient and notification.urgency ~= "low"
+    end)
 end
 
--- What the history panel lists, which the bell counts and Clear all removes.
-function notifications.history(payload)
-    return util.filter((payload and payload.feed) or {}, notifications.kept_in_history)
+-- One by one, since the capability has no batch dismiss.
+function notifications.dismiss(list)
+    for _, notification in ipairs(list) do
+        mantle.notifications:dismiss(notification.id)
+    end
 end
 
 -- Whether history should still hold it at `now`: critical until acted on, the rest for a day.

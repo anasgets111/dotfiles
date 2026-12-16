@@ -64,7 +64,7 @@ local special_tooltip = tooltip({
     group_prefix = "special-",
     text = util.hold(hovered_name):map(function(name)
         local short = short_name(name)
-        return short ~= "" and short:sub(1, 1):upper() .. short:sub(2) or "Special workspace"
+        return short ~= "" and util.humanize(short) or "Special workspace"
     end),
 })
 

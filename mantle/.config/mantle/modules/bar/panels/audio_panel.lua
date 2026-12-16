@@ -1,7 +1,6 @@
 -- Output and Microphone cards, each its default device with one switcher, then the apps playing.
 -- The sections live in `modules/bar/panels/audio/`.
 local theme = require("config.theme")
-local icons = require("config.icons")
 local audio_lib = require("lib.audio")
 local panel_header = require("components.panel_header")
 local panel_empty_state = require("components.panel_empty_state")
@@ -13,7 +12,7 @@ local KIND = "audio"
 local body = {
     panel_header {
         title = "Audio",
-        icon = mantle.audio:map(audio_lib.volume_glyph, icons.vol_none),
+        icon = mantle.audio:map(audio_lib.volume_glyph, audio_lib.volume_glyph()),
         active = mantle.audio:map(function(audio)
             local sink = audio_lib.default_sink(audio)
             return sink ~= nil and sink.volume ~= nil and not sink.muted

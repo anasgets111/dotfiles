@@ -152,19 +152,12 @@ local rows = computed({ mantle.network, device }, function(network, target)
     return out
 end, {})
 
-local CENTRED = { align = "center", align_v = "center" }
-
--- The full fan as a track, since the tier glyphs' hairline outline vanishes at this size. As wide as
--- `connection_card.leading`, so every title lines up.
+-- The full fan as a track, since the tier glyphs' hairline outline vanishes at this size.
 local function fan(tier, color)
-    return rect {
-        width = theme.control.md,
-        align_v = "center",
-        children = {
-            glyph(icons.wifi[#icons.wifi], theme.INACTIVE, theme.wifi_fan_size, CENTRED),
-            glyph(util.lift(tier, function(level) return icons.wifi[level] end), color, theme.wifi_fan_size, CENTRED),
-        },
-    }
+    local box = connection_card.leading(icons.wifi[#icons.wifi], theme.INACTIVE, theme.wifi_fan_size)
+    box.children[2] = glyph(util.lift(tier, function(level) return icons.wifi[level] end), color,
+        theme.wifi_fan_size, connection_card.CENTRED)
+    return box
 end
 
 local function access_point_row(entry)
@@ -299,7 +292,7 @@ local function dns(which, profile, live)
                     } or {}
                 end),
             },
-            callout(icons.warning, refused, { visible = refused:map(function(message) return message ~= "" end) }),
+            callout(icons.warning, refused),
         },
     }
 end
