@@ -1,11 +1,17 @@
 ---
 name: skill-author
-description: Write, rewrite or remove the user's agent skills in the Dots repo so Claude, Codex and Gemini all get them. Use when the user says make this a skill, turn this into a skill, rewrite or clean up a skill, or remove a skill.
+description: Write, rewrite or remove the user's agent skills in the Dots repo so Claude, Codex and Gemini all get them. Use when the user says make this a skill, add a skill, update the skill, rewrite or clean up a skill, remove a skill, or asks why a skill didn't trigger.
 ---
 
 # Skill author
 
 The Dots repo is the one source: `/mnt/Work/1Progs/Dots/skills/.agents/skills/<name>/SKILL.md`. Never write skills anywhere else.
+
+## Rule, skill or doc
+
+- AGENTS.md (and CLAUDE.md): standing rules that apply to most turns in that scope. One rule per line. Never state that changes: PR or issue status, dates, "once #N merges", progress logs. Those go in issues, commits or memory.
+- Skill: a procedure, checklist or workflow that only some tasks need. Only its description is always loaded.
+- Reference doc: a long how-to used inside one area. AGENTS.md points to it in one line: "Before X, read `docs/x.md`".
 
 ## Write
 
@@ -17,14 +23,18 @@ The Dots repo is the one source: `/mnt/Work/1Progs/Dots/skills/.agents/skills/<n
 
 ## Test
 
-1. `python3 -I /mnt/Work/1Progs/Dots/skills/tools/skill_lint.py --shared <skill dir>`. Fix every FAIL.
-2. `Dots/bin/sync-skills`, then ask a fresh agent of each tool, with no tools allowed, whether `<name>` is in its skill list.
+1. `python3 -I /mnt/Work/1Progs/Dots/skills/tools/skill_lint.py --shared <skill dir>`. Fix every FAIL. A body over 800 tokens is a WARN: cut it or move detail to reference files; 2,000 is the hard limit.
+2. `/mnt/Work/1Progs/Dots/bin/sync-skills`, then ask a fresh agent of each tool, with no tools allowed, whether `<name>` is in its skill list.
 3. For a behaviour skill, run one real prompt with and without it and compare the replies.
 
 ## Ship
 
-Commit to Dots with a one-line message and push. The other machine's git hook runs `sync-skills` on pull.
+Commit to Dots with a one-line message. Push when the user approves or says land it. The other machine's git hook runs `sync-skills` on pull.
 
 ## Remove
 
-Delete the folder, remove its AGENTS.md pointers, run `sync-skills` (it drops dead links), commit, push.
+Delete the folder, remove its AGENTS.md pointers, run `sync-skills` (it drops dead links), commit. Push as above.
+
+## Claude workaround
+
+Claude doesn't read `~/.agents/skills` (anthropics/claude-code#31005), so `sync-skills` links each skill into `~/.claude/skills`. When that issue is fixed and Claude lists the skills without the links, remove the workaround: the Claude target in `bin/sync-skills`, the links in `~/.claude/skills` on both machines, the zetta-erp `.claude/skills` symlink, and this section.

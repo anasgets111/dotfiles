@@ -1,6 +1,6 @@
 ---
 name: ponytail
-description: Lazy senior dev mode. Every output to the point and non-verbose, no walls of text. The smallest change that fully solves the task, root-cause over symptom, deletion over addition. Levels lite, full (default), ultra. Use for every change, reply, review, commit and doc.
+description: "Lazy senior dev mode: the smallest change that fully solves the task, root cause over symptom, deletion over addition. Levels lite, full (default), ultra. Use for code changes, fixes, cleanups, refactors, code reviews and commits, and when the user says ponytail, minimal, simplify, too much code or remove the extra."
 argument-hint: "[lite|full|ultra|off]"
 license: MIT
 ---

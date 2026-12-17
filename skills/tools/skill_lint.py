@@ -21,8 +21,18 @@ def lint(path, shared):
         add("FAIL", "frontmatter", "missing --- block"); fm, body = "", txt
     else:
         fm, body = m.group(1), m.group(2)
+    try:
+        import yaml
+        if m and not isinstance(yaml.safe_load(fm), dict): add("FAIL", "frontmatter", "not a YAML mapping")
+    except ImportError: pass
+    except Exception as e: add("FAIL", "frontmatter YAML", str(e).splitlines()[0] + "; quote the description")
+    nm = re.search(r"^name:\s*(\S+)\s*$", fm, re.M)
+    if not nm: add("FAIL", "name", "missing")
+    elif os.path.basename(path) == "SKILL.md" and nm.group(1) != os.path.basename(os.path.dirname(os.path.abspath(path))):
+        add("FAIL", "name", f"{nm.group(1)!r} differs from folder name")
     dm = re.search(r"^description:\s*(.*?)(?=^\w[\w-]*:|\Z)", fm, re.S | re.M)
     desc = re.sub(r"\s+", " ", dm.group(1)).strip() if dm else ""
+    if len(desc) > 1 and desc[0] == desc[-1] and desc[0] in "\"'": desc = desc[1:-1]
     if not desc: add("FAIL", "description", "missing")
     elif len(desc) > DESC_MAX_CHARS: add("FAIL", "description length", f"{len(desc)} chars > {DESC_MAX_CHARS}")
     elif len(desc) > DESC_WARN_CHARS: add("WARN", "description length", f"{len(desc)} chars, always-on cost ~{len(desc)//4} tok")
@@ -31,6 +41,9 @@ def lint(path, shared):
     body_tok = len(body) // 4
     if body_tok > BODY_FAIL_TOK: add("FAIL", "body budget", f"~{body_tok} tok > {BODY_FAIL_TOK}; move detail to reference files")
     elif body_tok > BODY_WARN_TOK: add("WARN", "body budget", f"~{body_tok} tok > {BODY_WARN_TOK}")
+    if shared:                                                  # before stripping: `AskUserQuestion` still counts
+        hits = re.findall(CLAUDE_ONLY, txt)
+        if hits: add("FAIL", "Claude-only tool name (shared skill)", f"{len(hits)}× e.g. {hits[0]!r}")
     prose = re.sub(r"```.*?```", "", txt, flags=re.S)          # don't lint code blocks
     prose = re.sub(r"`[^`]*`", "", prose)
     prose = re.sub(r'"[^"\n]{1,120}"', "", prose)          # quoted examples (e.g. unslop's banned-phrase list)
@@ -43,13 +56,12 @@ def lint(path, shared):
         ("WARN", "fancy 'is' (unslop 7)", FANCY_IS),
         ("WARN", "inline-header list (unslop 13)", r"^\s*[-*]\s+\*\*[^*]+:\*\*"),
         ("WARN", "decorative emoji (unslop 14)", r"[\U0001F300-\U0001FAFF\u2705\u274C\u2728]"),
-        ("WARN", "Artifacts mention (user bans them)", r"^(?!.*\b(never|not|don'?t|no|unless)\b).*\bartifacts?\b.*$"),
+        ("WARN", "Artifacts mention (user bans them)", r"(?:^|[.!?]\s)(?![^.!?\n]*\b(?:never|not|don'?t|no|unless)\b)[^.!?\n]*\b(?:Claude Artifacts?|Artifacts? tool|publish an? Artifact)\b"),
     ]
-    if shared: checks.append(("FAIL", "Claude-only tool name (shared skill)", CLAUDE_ONLY))
     for level, rule, rx in checks:
         hits = re.findall(rx, prose, re.I | re.M)
         if hits:
-            ex = hits[0] if isinstance(hits[0], str) else hits[0][0]
+            ex = hits[0] if isinstance(hits[0], str) else next((h for h in hits[0] if h), "")
             add(level, rule, f"{len(hits)}× e.g. {ex!r}")
     heads = [h for h in re.findall(r"^#{1,4}\s+(.+)$", body, re.M) if len(h.split()) > 1]
     tc = [h for h in heads if sum(w[:1].isupper() for w in h.split()[1:]) >= max(1, len(h.split()[1:]) // 2 + 1)]

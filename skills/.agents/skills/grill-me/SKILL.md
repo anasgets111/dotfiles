@@ -1,7 +1,6 @@
 ---
 name: grill-me
-description: Relentlessly stress-test a plan, design or idea with systems thinking and YAGNI, one round of questions at a time. Use when the user says grill, grill me, stress-test this plan or poke holes in this.
-disable-model-invocation: true
+description: Stress-test a plan, design or idea with systems thinking and YAGNI, one round of questions at a time. Use when the user says grill, grill me, stress-test, poke holes, challenge this, is this a good idea or think this plan through.
 ---
 
 # Grill me
@@ -12,7 +11,7 @@ Stress-test the plan. Map the architecture as a dependency graph. Accept no assu
 
 Work in strict rounds. Ask only frontier questions, the ones whose prerequisites are settled. Hold downstream questions until their blockers are resolved.
 
-1. **YAGNI gate, round 0.** Does this need to exist? Can the standard library, an installed dependency, a platform feature or existing code in the project handle it?
+1. **YAGNI gate, round 0.** Does this need to exist? Can the standard library, an installed dependency, a standard open-source tool, a platform feature or existing code in the project handle it?
 2. **Find facts yourself.** Never ask the user for facts about code, system state or docs. Read and run tools to get them.
 3. **Grill.** Output the frontier questions, wait for answers, then recompute the frontier.
 

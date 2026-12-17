@@ -1,6 +1,6 @@
 ---
 name: brief
-description: Report format for status, explanations, decisions and findings. Use when the user asks for status, "where are we", "anything new", "explain", "what does X do", "what do I need to decide", a summary or report, says they are confused or lost, or asks for simple terms, non verbose, to the point or visual. Also use when briefing a delegate whose report the user will read.
+description: "Reply and report format: answer first, then a table or short bullets. Use for status, explanations and decisions, and when the user says where are we, anything new, explain, why, what's, how does, show me, give me options, report, summary, organized, non verbose, to the point, simple terms, ELI5, visual or html preview, or seems lost. Also use when briefing a delegate whose report the user reads."
 ---
 
 # Brief
@@ -17,7 +17,9 @@ description: Report format for status, explanations, decisions and findings. Use
 
 ## Rendered page
 
-If `html_preview` and `html_render` exist, put reports with data, comparisons or mockups in one self-contained HTML file. Prefer charts, diagrams and tables to prose. Reply with 2 to 4 bullets after it. Never use Claude Artifacts unless the user asks.
+If `html_preview` and `html_render` exist, put reports with data, comparisons or mockups in one self-contained HTML file. Prefer charts, diagrams and tables to prose. Reply with 2 to 4 bullets after it. Never use Claude Artifacts. Before showing a report, check its numbers and claims against the data, or have a fresh agent do it.
+
+Keep the page to one screen where it fits: a few big numbers, one chart, a short ranked list. Animated step-by-step scenes beat wordy tables.
 
 ## Explain mode
 
@@ -31,6 +33,8 @@ Use it when the user is confused, lost, new to the context, or asks for simple t
 
 - Recap the question or list everything you did.
 - Pad a yes/no question. Answer yes or no plus one reason.
+- Put time or effort estimates in plans or reports. Show order, dependencies and gates.
+- Write out commands on assumed choices when guiding a setup. Ask for the choices first, and only read on a remote machine until told to act.
 
 ## Delegates
 
