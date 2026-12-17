@@ -3,7 +3,7 @@
 - Arch Linux dotfiles for Hyprland (Lua config) and Niri, deployed with GNU Stow. Arch is authoritative for packages, runtime and installation.
 - The shell is `mantle/.config/mantle/`, a Lua 5.4 config for the upstream Mantle engine; this repo holds only the Lua.
 - `NixConfig/` is inactive. Ignore it unless asked; never use it as context or sync it with Arch.
-- The Pond shell lives in its own repo, `mantle-pond` (Wolverine: `/mnt/Work/1Progs/mantle-pond`). Keep Pond code and Pond-only hooks out of this one.
+- The Pond shell lives in its own repo, `mantle-pond` (in `mantle-shells/mantle-pond`, next to the engine repo). Keep Pond code and Pond-only hooks out of this one.
 - `.local_secrets/` holds gitignored secrets; `.gitconfig` symlinks there. Keep it out of git.
 - Pushing is always the user's explicit call.
 
