@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Link every skill in the Dots repo into each agent's skill folder. Idempotent, no tokens.
+# Also links the global rule files in skills/global.
 # Codex reads ~/.agents/skills (a link to the repo); Claude needs per-skill links until anthropics/claude-code#31005 is fixed (see skill-author).
 # Usage: sync-skills [--dry-run] [--install-hooks]
 set -euo pipefail
@@ -27,6 +28,14 @@ fi
 if [[ ! -e "$HOME/.agents" && ! -L "$HOME/.agents" ]]; then
   run ln -s "$repo/skills/.agents" "$HOME/.agents"; echo "linked ~/.agents -> $repo/skills/.agents"
 fi
+
+# Global rules: one shared file for Codex (Claude imports it), one Claude-only file.
+for pair in "AGENTS.md:$HOME/.codex/AGENTS.md" "CLAUDE.md:$HOME/.claude/CLAUDE.md"; do
+  file="$repo/skills/global/${pair%%:*}" link="${pair#*:}"
+  [[ "$(readlink -f "$link" 2>/dev/null)" == "$file" ]] && continue
+  [[ -e "$link" && ! -L "$link" ]] && run mv "$link" "$link.bak"
+  run mkdir -p "$(dirname "$link")"; run ln -sfn "$file" "$link"; echo "linked $link -> $file"
+done
 
 targets=("$HOME/.claude/skills")
 [[ -d "$HOME/.gemini/config" ]] && targets+=("$HOME/.gemini/config/skills")   # unconfirmed path, used only if it exists
