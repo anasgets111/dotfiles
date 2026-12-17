@@ -23,7 +23,7 @@ Claude can't generate images. When a task needs one (a mockup, icon, illustratio
 
 Spend whichever subscription has room. When a model is low, out, erroring or missing, switch to Opus without asking and say so in the report. When the Claude limits are out, use Astra. A quota switch is not a new default: never save it as a rule.
 
-From Wolverine, run Astra on the Mentalist environment (`target.environmentId`). It can't see Wolverine-only commits, so ship them there first (bundle or push a branch).
+From Wolverine, run Astra on the Mentalist environment (`target.environmentId`). It can't see Wolverine-only commits, so ship them there first (a git bundle; push a branch only with the user's OK).
 
 ## Rules
 

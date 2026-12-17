@@ -66,5 +66,5 @@ still reload the main shell.
 | Named state resets when its scalar seed changes; a table seed's new keys stay `nil` in the kept value | Keep the seed stable; read an added key as maybe `nil` |
 | `process.run` reports a command missing from `PATH` as `on_exit(nil)`, the same as a reload's kill | Run it through `env --`, which exits 127 and says why (`lib/updates.lua`) |
 | `timer`, `action` and `on_change` last one evaluation | Expect them to re-register on every reload |
-| `fonts` is read once at startup | Restart the shell after editing it |
+| `fonts` is read once at startup | Ask the user to restart the shell after editing it |
 | UPower's `PendingCharge` also follows `Discharging` | Only `Charging` to `PendingCharge` means charging stopped (`modules/global/power_events.lua`) |
