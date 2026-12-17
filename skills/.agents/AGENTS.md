@@ -5,6 +5,9 @@
 - Docs, PR bodies, commit messages and posts: load the unslop skill.
 - No attribution trailers (`Co-Authored-By:`, `Claude-Session:`, "Generated with ...") in commits or PR bodies.
 - No personal details in commit messages, PR bodies or public files: people's names, machine names that are people's names, home paths, IPs or private context. Only when the user asks for it explicitly.
+- Do quick, safe tasks yourself (an install, a rename, a fetch, a small fix) instead of listing them for the user. Hand over only what needs the user: logins, revoking keys, physical actions, decisions.
+- Don't edit repos the user doesn't own (company repos such as the Arsel Platform ones) unless the user says so.
+- When the user asks for a new rule in a repo they own, commit and push it in the same turn.
 
 # Setup
 
