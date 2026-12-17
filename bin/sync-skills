@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Link every skill in the Dots repo into each agent's skill folder. Idempotent, no tokens.
+# Codex reads ~/.agents/skills (already a link to the repo); Claude needs per-skill links.
+# Usage: sync-skills [--dry-run] [--install-hooks]
+set -euo pipefail
+
+src="$(cd "$(dirname "$(readlink -f "$0")")/../skills/.agents/skills" && pwd)"
+targets=("$HOME/.claude/skills")
+[[ -d "$HOME/.gemini/config" ]] && targets+=("$HOME/.gemini/config/skills")   # unconfirmed path, used only if it exists
+dry=0
+for arg in "$@"; do
+  case "$arg" in
+    --dry-run) dry=1 ;;
+    --install-hooks) git -C "$src/../../.." config core.hooksPath .githooks; echo "hooks: core.hooksPath=.githooks" ;;
+  esac
+done
+run() { if ((dry)); then echo "would: $*"; else "$@"; fi; }
+
+for t in "${targets[@]}"; do
+  run mkdir -p "$t"
+  for skill in "$src"/*/; do
+    name="$(basename "$skill")"
+    link="$t/$name"
+    if [[ -L "$link" && "$(readlink -f "$link")" == "$(readlink -f "$skill")" ]]; then continue; fi
+    if [[ -e "$link" && ! -L "$link" ]]; then echo "skip $link: a real folder is there"; continue; fi
+    run ln -sfn "${skill%/}" "$link"
+    echo "linked $name -> $t"
+  done
+  # Remove links into the repo whose skill was deleted.
+  for link in "$t"/*; do
+    [[ -L "$link" ]] || continue
+    dest="$(readlink "$link")"
+    [[ "$dest" == "$src"/* && ! -e "$dest" ]] && { run rm "$link"; echo "removed dead $link"; }
+  done
+done

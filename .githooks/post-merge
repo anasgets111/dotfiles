@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Keep agent skill links in sync after every pull.
+"$(git rev-parse --show-toplevel)/bin/sync-skills" >/dev/null || echo "sync-skills failed" >&2
