@@ -10,7 +10,7 @@ The Dots repo is the one source: `/mnt/Work/1Progs/Dots/skills/.agents/skills/<n
 ## Rule, skill or doc
 
 - AGENTS.md (and CLAUDE.md): standing rules that apply to most turns in that scope. One rule per line. Never state that changes: PR or issue status, dates, "once #N merges", progress logs. Those go in issues, commits or memory.
-- Skill: a procedure, checklist or workflow that only some tasks need. Only its description is always loaded.
+- Skill: a procedure, checklist or workflow that only some tasks need.
 - Reference doc: a long how-to used inside one area. AGENTS.md points to it in one line: "Before X, read `docs/x.md`".
 
 ## Write
@@ -37,4 +37,4 @@ Delete the folder, remove its AGENTS.md pointers, run `sync-skills` (it drops de
 
 ## Claude workaround
 
-Claude doesn't read `~/.agents/skills` (anthropics/claude-code#31005), so `sync-skills` links each skill into `~/.claude/skills`. When that issue is fixed and Claude lists the skills without the links, remove the workaround: the Claude target in `bin/sync-skills`, the links in `~/.claude/skills` on both machines, the zetta-erp `.claude/skills` symlink, and this section.
+Claude doesn't read `~/.agents/skills` (anthropics/claude-code#31005), so `sync-skills` links each skill into `~/.claude/skills`. Once it's fixed and Claude lists the skills without the links, remove the Claude target in `bin/sync-skills`, the `~/.claude/skills` links on both machines, the zetta-erp `.claude/skills/arabic-ui-localization` link and this section.

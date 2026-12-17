@@ -1,6 +1,6 @@
 # Craft floor
 
-Read before any UI edit. A pinned brief or the existing design overrides any line here except the bans. Build without announcing the checklist.
+A pinned brief or the existing design overrides any line here except the bans. Build without announcing the checklist.
 
 ## Check on the render
 

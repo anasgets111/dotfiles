@@ -2,7 +2,7 @@
 
 | Topic | Rule |
 | --- | --- |
-| App colours | `lib/app_colours.lua` writes `templates/` and `config/wallpaper_colours.lua` (gitignored, reloads the shell) from the first screen's wallpaper. The wallpaper picker sets the source (`colour_source`: the wallpaper, or a `config/colour_presets.lua` scheme on Catppuccin's slot names), the wallpaper style (`colour_style`), dark or light (`colour_scheme`, also `mantle call colours.mode`) and the accent: per wallpaper among Score's candidates (`colour_accents`), per preset by name (`colour_preset_accents`). Never edit a generated file; add a role to `theme.roles` or a template. Once per host, outside the repo: Vesktop's `enabledThemes` to `mantle.css` (while it is closed), Zen's `chrome/userChrome.css` on GTK system colours plus `zen.theme.use-system-colors`, Thunderbird's theme to System |
+| App colours | `lib/app_colours.lua` writes `templates/` and `config/wallpaper_colours.lua` (gitignored, reloads the shell) from the first screen's wallpaper. The wallpaper picker sets the source (`colour_source`: the wallpaper, or a `config/colour_presets.lua` scheme on Catppuccin's slot names), the wallpaper style (`colour_style`), dark or light (`colour_scheme`, also `mantle call colours.mode`) and the accent: per wallpaper among Score's candidates (`colour_accents`), per preset by name (`colour_preset_accents`). Add a role to `theme.roles` or a template. Once per host, outside the repo: Vesktop's `enabledThemes` to `mantle.css` (while it is closed), Zen's `chrome/userChrome.css` on GTK system colours plus `zen.theme.use-system-colors`, Thunderbird's theme to System |
 
 ## Colour traps
 

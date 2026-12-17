@@ -25,7 +25,7 @@ If the target or what must stay is unclear, ask two or three short questions fir
 6. Build it, then polish from real screenshots per [reference/polish.md](reference/polish.md).
 7. Move to the next idea only when this one is done.
 
-Never use Claude Artifacts. Show visuals in the HTML preview, and keep text short.
+Never use Claude Artifacts.
 
 ## Rules
 

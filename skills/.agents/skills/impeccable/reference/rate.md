@@ -4,7 +4,7 @@ Score what ships, from a screenshot or the running UI. Read the code only to exp
 
 ## Scores
 
-Score each aspect from 0 to 10. A 9 means you would ship it with pride. A 10 is rare. Most first drafts land at 5 to 7. Be honest: "I bet it is still 6/10" is the user's usual reply to an inflated score.
+Score each aspect from 0 to 10. A 9 means you would ship it with pride. A 10 is rare. Most first drafts land at 5 to 7. Be honest.
 
 | Aspect | What a 9 looks like |
 |---|---|

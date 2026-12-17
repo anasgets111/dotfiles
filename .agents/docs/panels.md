@@ -6,4 +6,4 @@
 
 ## Interaction checks, every iteration
 
-- Interaction is part of polish, every iteration: a popup closes on outside click, Escape and opener re-click; the wheel changes sliders and volume; keyboard-only works; empty states and long text hold.
+- A popup closes on outside click, Escape and opener re-click; the wheel changes sliders and volume; keyboard-only works; empty states and long text hold.

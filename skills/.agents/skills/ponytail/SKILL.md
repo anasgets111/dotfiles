@@ -15,9 +15,7 @@ Switch level: `/ponytail lite|full|ultra`; "stop ponytail" or "normal mode" turn
 
 ## Every output, not just code
 
-Replies, comments, commits, docs: to the point, organized, no walls of text.
-
-- Lead with the answer, no preamble or narration. Tables and bullets over paragraphs.
+- Keep replies, comments, commits and docs concise and organized.
 - Comment only the why the code cannot show, in one line.
 - Commit messages: what changed and the non-obvious why, not a session transcript.
 - Say the number, not the adjective.
