@@ -23,7 +23,9 @@ def lint(path, shared):
         fm, body = m.group(1), m.group(2)
     try:
         import yaml
-        if m and not isinstance(yaml.safe_load(fm), dict): add("FAIL", "frontmatter", "not a YAML mapping")
+        y = yaml.safe_load(fm) if m else None
+        if m and not isinstance(y, dict): add("FAIL", "frontmatter", "not a YAML mapping")
+        elif m and not isinstance(y.get("description"), str): add("FAIL", "description", "not a string")
     except ImportError: pass
     except Exception as e: add("FAIL", "frontmatter YAML", str(e).splitlines()[0] + "; quote the description")
     nm = re.search(r"^name:\s*(\S+)\s*$", fm, re.M)
@@ -35,7 +37,7 @@ def lint(path, shared):
     if len(desc) > 1 and desc[0] == desc[-1] and desc[0] in "\"'": desc = desc[1:-1]
     if not desc: add("FAIL", "description", "missing")
     elif len(desc) > DESC_MAX_CHARS: add("FAIL", "description length", f"{len(desc)} chars > {DESC_MAX_CHARS}")
-    elif len(desc) > DESC_WARN_CHARS: add("WARN", "description length", f"{len(desc)} chars, always-on cost ~{len(desc)//4} tok")
+    elif len(desc) > DESC_WARN_CHARS: add("FAIL", "description length", f"{len(desc)} chars, always-on cost ~{len(desc)//4} tok")
     if desc and not re.search(r"\b(use (when|for|whenever)|when the user|triggers?|says?)\b", desc, re.I):
         add("WARN", "description trigger", "no 'use when' / trigger words")
     body_tok = len(body) // 4

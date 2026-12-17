@@ -34,9 +34,9 @@ Show the user 3 to 5 ranked, falsifiable hypotheses: "If X causes it, changing Y
 One variable at a time. Tag temporary probes with `[DEBUG]`.
 
 ## 5. Fix
-Fix the root cause. The minimized repro becomes a permanent test with self-contained fixtures. Watch it fail, fix, watch it pass.
+Fix the root cause. The minimized repro becomes a permanent test with self-contained fixtures, unless the project's AGENTS.md says otherwise. Watch it fail, fix, watch it pass.
 
 ## 6. Cleanup
 - [ ] Loop and regression test green.
-- [ ] `git grep DEBUG` empty.
+- [ ] `git diff` adds no `[DEBUG]` probes.
 - [ ] Commit message names the confirmed hypothesis.

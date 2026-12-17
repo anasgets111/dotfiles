@@ -15,7 +15,7 @@ The Dots repo is the one source: `/mnt/Work/1Progs/Dots/skills/.agents/skills/<n
 
 ## Write
 
-1. Mine the user's own words for triggers: `rg -i '<topic>' ~/prompt-audit/data/*.jsonl` (field `text`). Put their phrases in the description.
+1. Mine the user's own words for triggers: `rg -i '<topic>' ~/prompt-audit/data/*.jsonl` (field `text`, on Wolverine; rebuild with `~/prompt-audit/extract_prompts.py`). With no data, ask the user for the phrases they type. Put their phrases in the description.
 2. Description: what it does and when to use it, with trigger words. At most 400 characters.
 3. Body: at most 800 tokens. Move detail to `reference/*.md` and link it from the body.
 4. Follow unslop. No Claude-only tool names. Never route output to Claude Artifacts.
@@ -29,7 +29,7 @@ The Dots repo is the one source: `/mnt/Work/1Progs/Dots/skills/.agents/skills/<n
 
 ## Ship
 
-Commit to Dots with a one-line message. Push when the user approves or says land it. The other machine's git hook runs `sync-skills` on pull.
+Commit to Dots with a one-line message. Push when the user approves or says land it. The other machine's git hooks (post-merge, post-rewrite) run `sync-skills` on pull, once `bin/sync-skills --install-hooks` has run there.
 
 ## Remove
 

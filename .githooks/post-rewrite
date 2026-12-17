@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# `git pull --rebase` skips post-merge; resync skill links after a rebase.
+[ "$1" = rebase ] && "$(git rev-parse --show-toplevel)/bin/sync-skills" >/dev/null
+exit 0

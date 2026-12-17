@@ -47,7 +47,7 @@ For a refactor, or any change to a check, guard or parser, compare every default
 ## 8. Run the repo's checks
 - Run the repo's own type-check, lint, format and tests for the touched areas.
 - Use the repo's commands (package scripts, Makefile, justfile, CI workflow), not generic ones.
-- Rebase onto the latest `origin/main` just before pushing, then rerun. Don't stack on an unmerged PR when the repo squash-merges.
+- Rebase onto the PR's latest base branch (`origin/main`, `origin/develop`, whatever the PR targets) just before pushing, then rerun. Don't stack on an unmerged PR when the repo squash-merges.
 - Record the pass counts. Never push red.
 
 ## 9. Reviewer briefs
