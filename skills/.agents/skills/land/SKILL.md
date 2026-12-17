@@ -25,7 +25,7 @@ Stop on a failed check or a conflict.
 3. Rebase on the remote and run the project checks on that tip. Fast-forward main only when they pass.
 4. Push to each of the user's own remotes in `git remote -v`. Skip upstreams and remotes they don't own.
 5. Close fixed issues GitHub didn't close. Comment on partly done ones. File follow-ups for deferred work.
-6. Clean both machines, only what this work created: merged worktrees with no uncommitted changes, their branches, screenshots, throwaway shells, stale `target/` dirs. Reach the other machine with `ssh mentalist` or `ssh wolverine`.
+6. Clean both machines, only what this work created: merged worktrees with no uncommitted changes, their branches, screenshots, throwaway shells, stale `target/` dirs.
 7. Tell the other machine's thread to pull and rebase. Name the exact commit if the user tests a swapped build.
 
 Report in brief format: what landed, what you cleaned, what the other machine must do.

@@ -15,8 +15,6 @@ Write like a senior systems architect: no AI patterns, nothing extra.
    - Be specific. Not "this is concerning" but "this runs one query per row inside the loop."
 3. Self-audit. Ask what still reads as AI-generated or junior, and fix it.
 
-Code advice (YAGNI, `ponytail:` comments) lives in the `ponytail` skill.
-
 ## Content
 
 1. **Puffery.** "robust", "blazing fast", "seamless", "innovative", "enterprise-grade", "testament to", or frameworks named without what each solves. State the metric, constraint or tool.
