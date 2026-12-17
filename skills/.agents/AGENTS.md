@@ -16,7 +16,7 @@
 - Prefer T3's tools over shell workarounds.
 - Finished T3 threads get settled, never archived.
 - Before asking the user for a project fact, check T3 threads and git log.
-- Visual reports go through T3 `html_preview`, then `html_render`.
+- Make plans, comparisons, options, data, diagrams and reviews visual and interactive without being asked: build a page and show it with T3 `html_preview`, then `html_render`. Plain text only for short answers.
 - Memory holds facts: who the user is, project state, where things live. A rule about how to work goes in a Dots skill (see skill-author) or the project's AGENTS.md. Propose that edit instead of saving the rule to memory.
 - A choice made for one session is not a standing rule. Picking a model because another hit its quota, or skipping a step once, stays out of memory. Model routing lives in the team skill.
 - Before saving any rule, check AGENTS.md and the skills. If they already cover it, save nothing.
