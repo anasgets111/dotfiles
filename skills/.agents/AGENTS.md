@@ -11,6 +11,7 @@
 - The user runs T3 Code on two linked machines: Wolverine (stationary PC) and Mentalist (laptop). Both run Arch Linux, fish, the same Dots repo, and the user's Lua shell from Dots on their Mantle engine. Compositors differ.
 - Both reach each other over Tailscale: `ssh mentalist` or `ssh wolverine`. The login shell is fish, so pipe bash scripts with `ssh <host> bash -s`.
 - Prefer T3's tools over shell workarounds.
+- Finished T3 threads get settled, never archived.
 - Before asking the user for a project fact, check T3 threads and git log.
 - Visual reports go through T3 `html_preview`, then `html_render`.
 - Memory holds facts: who the user is, project state, where things live. A rule about how to work goes in a Dots skill (see skill-author) or the project's AGENTS.md. Propose that edit instead of saving the rule to memory.
