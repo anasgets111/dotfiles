@@ -48,17 +48,9 @@ local function is_busy(updates, current)
 end
 local busy = computed({ mantle.updates, run }, is_busy, true)
 
-local pacman_log = mantle.updates:map(function(updates)
-    local own = {}
-    for index, line in ipairs(updates.install_log or {}) do
-        own[index] = model.strip_ansi(line)
-    end
-    return own
-end, {})
-
--- Pacman's output unless the run was tools only, then the tools'. yay colours even without a tty.
-local log_lines = computed({ pacman_log, run, tool_log }, function(own, current, lines)
-    return current.kind ~= "tools" and util.concat(own, lines) or lines
+-- Pacman's output unless the run was tools only, then the tools'.
+local log_lines = computed({ mantle.updates, run, tool_log }, function(updates, current, lines)
+    return current.kind ~= "tools" and util.concat(updates.install_log or {}, lines) or lines
 end, {})
 
 -- Ticked (absent counts as ticked) and on `PATH`; with `only`, the tools it names, ticked or not.
@@ -136,9 +128,9 @@ local function collect(command, args, done)
     end)
 end
 
--- ponytail: `/etc` only, where pacman's backup files live; unreadable directories are skipped.
+-- The files Merge configs' `pacdiff` would merge, from pacman's database.
 local function scan_pacnew()
-    collect("find", { "/etc", "(", "-name", "*.pacnew", "-o", "-name", "*.pacsave", ")" }, function(found)
+    collect("pacdiff", { "--output", "--nocolor" }, function(found)
         table.sort(found)
         pacnew:set(found)
     end)

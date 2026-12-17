@@ -88,10 +88,9 @@ function M.failure_reason(u)
     elseif EXIT_REASONS[u.install_exit_code] then
         return EXIT_REASONS[u.install_exit_code]
     end
-    local lines, error_line = {}, nil
-    for index, line in ipairs(u.install_log or {}) do
-        lines[index] = M.strip_ansi(line)
-        error_line = lines[index]:match("^error: (.+)") or error_line
+    local lines, error_line = u.install_log or {}, nil
+    for _, line in ipairs(lines) do
+        error_line = line:match("^error: (.+)") or error_line
     end
     return phrase(lines) or (error_line and capital(error_line))
         or manager(u) .. (u.install_exit_code == nil and " was stopped before it finished" or " stopped with an error")
@@ -104,7 +103,7 @@ function M.tool_reason(code, command, log)
     end
     local own, error_line, last = {}, nil, nil
     for index = #log, 1, -1 do
-        local line = M.strip_ansi(log[index]):match("^%s*(.-)%s*$")
+        local line = log[index]:match("^%s*(.-)%s*$")
         if line:find("^▶ ") then
             break
         end
