@@ -10,7 +10,7 @@ The Dots repo is the one source: `/mnt/Work/1Progs/Dots/skills/.agents/skills/<n
 ## Rule, skill or doc
 
 - AGENTS.md (and CLAUDE.md): standing rules that apply to most turns in that scope. One rule per line. Never state that changes: PR or issue status, dates, "once #N merges", progress logs. Those go in issues, commits or memory.
-- Global rules live in `Dots/skills/global/`: `AGENTS.md` is shared (Codex reads it as `~/.codex/AGENTS.md`, Claude imports it), `CLAUDE.md` holds Claude-only rules. `sync-skills` links both. Edit there, never the home copies.
+- Global rules: every agent `skills/.agents/AGENTS.md` (`~/.agents/AGENTS.md`), Claude only `skills/global/CLAUDE.md` (imports the first), Codex only `skills/global/CODEX.md`. Codex has no imports, so `sync-skills` builds `~/.codex/AGENTS.md` from the first and third. Edit in Dots, never the home copies, then run `sync-skills`.
 - Skill: a procedure, checklist or workflow that only some tasks need.
 - Reference doc: a long how-to used inside one area. AGENTS.md points to it in one line: "Before X, read `docs/x.md`".
 
