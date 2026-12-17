@@ -1,6 +1,6 @@
 ---
 name: unslop
-description: Cut AI tells and filler so text reads like a senior engineer wrote it. Use for any prose, including replies, docs, PR bodies, commit messages, code comments and issue text.
+description: Cut AI tells and filler so text reads like a senior engineer wrote it. Use when writing or editing docs, README, PR descriptions, commit messages, code comments, issue text, posts or messages, and when the user says unslop, reword, rewrite this, too long or sounds like AI.
 ---
 
 # Unslop
@@ -56,3 +56,4 @@ Code advice (YAGNI, `ponytail:` comments) lives in the `ponytail` skill.
 20. **One idea per sentence.** If the reader backtracks, split it or drop clauses.
 21. **Active voice.** "queries are validated" becomes "the compiler validates queries". Passive only when the actor is unknown or irrelevant.
 22. **Adverbs.** Cut the adverb or use a stronger verb: "runs quickly" becomes "runs in 5ms"; "significantly improves" becomes the measured delta.
+23. **First person.** Public posts written for the user (issues, PR bodies, comments) say "I", never "we" or "our".
