@@ -63,25 +63,13 @@ mantle/.config/mantle/
 | Panels | Four bands, top down. `panel_header` first, its subtitle one live state line, trailing only a badge (count), `panel_action_icon` (verb) or `toggle` (the subject's power). Then one row of controls, `accent` `action_button`s; a radio anywhere is one `segmented` bar, never a row of tiles; every primary in a panel is that tinted glass, `solid` belongs to a modal's confirm, `danger` to the one action that ends something running. Then a flat body: `section_header` + `panel_row`s; "more" is always `panel_row { expanded }` in place, never a view swap; a `panel_card` only wraps a composite control (row + slider, status + meter, a table). Last, text buttons that conclude what the body showed. A modal is the same panel with a `theme.font.xl` masthead (`on_close` included), `lg` padding, `md` spacing and its one scroll area on an `outlined` card; a search modal's search bar is its masthead |
 | Shaders | A new `shaders/wallpaper_<name>.frag` shows in the picker as `<name>`; other `.frag` files stay out of it. Add a `lib/wallpaper.lua` row only for non-zero uniforms |
 
-## Ponytail: lazy senior dev mode
+## Ponytail
 
-Lazy means efficient, not careless. The best code is the code never written.
+Use the `ponytail` skill for every change. Here, on top of it:
 
-- **Output.** Everything an agent writes (code, chat, comments, docs, commit messages) is to the point. No walls of text: tables first, bullets second, short prose last.
-- **Diffs.** Add the fewest lines possible and remove as many as possible. Delete dead, redundant and duplicated code around the change. The smallest diff in the wrong place is a second bug.
-- **Root cause.** Fix the cause, not the symptom. Grep every caller and fix the shared function once.
-- **Boring.** No new abstractions, dependencies, boilerplate or files unless required. Between similar-sized approaches, take the edge-case-correct one.
-- **Ceilings.** Mark a deliberate simplification (global lock, O(n²) scan, naive heuristic) with a `ponytail:` comment naming its ceiling and upgrade path.
-- **Checks.** No test files: verify with `just` and by driving the live shell.
-- **Full effort.** Understanding the problem, trust-boundary validation, data loss, security, accessibility, real-hardware calibration and explicit requests are never lazy.
-
-Before writing code, trace the real flow end to end, then stop at the first rung that holds:
-
-1. Does it need to exist? (YAGNI)
-2. Does the codebase already have it? Reuse it.
-3. Does the Lua API, a capability, the platform or an installed tool cover it? Use it.
-4. Can it be one line?
-5. Only then, the minimum code that works.
+- No test files: verify with `just` and by driving the live shell.
+- Delete dead, redundant and duplicated code around the change.
+- Before new code, check whether the Lua API, a capability or an installed tool covers it.
 
 ## Notable files
 

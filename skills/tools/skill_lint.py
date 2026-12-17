@@ -35,14 +35,14 @@ def lint(path, shared):
     prose = re.sub(r"`[^`]*`", "", prose)
     prose = re.sub(r'"[^"\n]{1,120}"', "", prose)          # quoted examples (e.g. unslop's banned-phrase list)
     checks = [
-        ("FAIL", "em/en dash (unslop 13)", r"[—–]"),
-        ("FAIL", "curly quotes (unslop 19)", r"[“”‘’]"),
-        ("FAIL", "chatbot phrase (unslop 20)", CHATBOT),
-        ("WARN", "AI vocabulary (unslop 7/31)", AI_VOCAB),
-        ("WARN", "filler (unslop 23)", FILLER),
-        ("WARN", "fancy 'is' (unslop 8)", FANCY_IS),
-        ("WARN", "inline-header list (unslop 16)", r"^\s*[-*]\s+\*\*[^*]+:\*\*"),
-        ("WARN", "decorative emoji (unslop 18)", r"[\U0001F300-\U0001FAFF\u2705\u274C\u2728]"),
+        ("FAIL", "em/en dash (unslop 11)", r"[—–]"),
+        ("FAIL", "curly quotes (unslop 14)", r"[“”‘’]"),
+        ("FAIL", "chatbot phrase (unslop 15)", CHATBOT),
+        ("WARN", "AI vocabulary (unslop 5/6)", AI_VOCAB),
+        ("WARN", "filler (unslop 6)", FILLER),
+        ("WARN", "fancy 'is' (unslop 7)", FANCY_IS),
+        ("WARN", "inline-header list (unslop 13)", r"^\s*[-*]\s+\*\*[^*]+:\*\*"),
+        ("WARN", "decorative emoji (unslop 14)", r"[\U0001F300-\U0001FAFF\u2705\u274C\u2728]"),
         ("WARN", "Artifacts mention (user bans them)", r"^(?!.*\b(never|not|don'?t|no|unless)\b).*\bartifacts?\b.*$"),
     ]
     if shared: checks.append(("FAIL", "Claude-only tool name (shared skill)", CLAUDE_ONLY))
@@ -53,9 +53,9 @@ def lint(path, shared):
             add(level, rule, f"{len(hits)}× e.g. {ex!r}")
     heads = [h for h in re.findall(r"^#{1,4}\s+(.+)$", body, re.M) if len(h.split()) > 1]
     tc = [h for h in heads if sum(w[:1].isupper() for w in h.split()[1:]) >= max(1, len(h.split()[1:]) // 2 + 1)]
-    if tc: add("WARN", "title case heading (unslop 17)", repr(tc[0]))
+    if tc: add("WARN", "title case heading (unslop 14)", repr(tc[0]))
     passive = len(re.findall(r"\b(is|are|was|were|be|been)\s+\w+ed\b", prose, re.I))
-    if passive > 4: add("WARN", "passive voice (unslop 29)", f"{passive}×")
+    if passive > 4: add("WARN", "passive voice (unslop 21)", f"{passive}×")
     return dict(path=path, desc_tok=len(desc) // 4, body_tok=body_tok, issues=out)
 
 def main():

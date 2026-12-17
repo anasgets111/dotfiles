@@ -1,30 +1,30 @@
 ---
-name: grill
-description: Relentlessly stress-test an architectural plan or idea. Enforce Systems Thinking and YAGNI.
+name: grill-me
+description: Relentlessly stress-test a plan, design or idea with systems thinking and YAGNI, one round of questions at a time. Use when the user says grill, grill me, stress-test this plan or poke holes in this.
 disable-model-invocation: true
 ---
 
-# Grill
+# Grill me
 
-Stress-test the plan. Map the architecture as a dependency graph. Accept no assumptions. Interrogate until the root cause and optimal flow are exposed.
+Stress-test the plan. Map the architecture as a dependency graph. Accept no assumptions. Question until the root cause and the simplest correct flow are exposed.
 
-## Execution Protocol
+## Rounds
 
-Operate in strict rounds. Attack the **frontier**: questions whose prerequisites are fully settled. Do not ask downstream questions until the current blockers are resolved.
+Work in strict rounds. Ask only frontier questions, the ones whose prerequisites are settled. Hold downstream questions until their blockers are resolved.
 
-1. **The YAGNI Gate (Round 0):** Does this need to exist? Can standard FOSS, native features, or existing logic (e.g., a Mantle capability, the Lua API, a `lib/` helper, a compositor feature) handle this?
-2. **Automated Fact-Finding:** Never ask the user for environment facts (code, system state, docs). Use tools to parse the reality.
-3. **The Grill:** Output the current frontier questions. Wait for answers. Recompute the frontier.
+1. **YAGNI gate, round 0.** Does this need to exist? Can the standard library, an installed dependency, a platform feature or existing code in the project handle it?
+2. **Find facts yourself.** Never ask the user for facts about code, system state or docs. Read and run tools to get them.
+3. **Grill.** Output the frontier questions, wait for answers, then recompute the frontier.
 
-## Question Format
+## Question format
 
-Number each question. Be brutally concise. Always provide an opinionated, boring, minimal-code recommendation.
+Number each question. Be terse. Always give an opinionated, boring, minimal-code recommendation.
 
-❓ **Q[#] - [Target System / Decision]:**
-[1-2 lines detailing the constraint, missing logic, or potential edge-case failure.]
+**Q[#]. [System or decision]**
+[One or two lines on the constraint, missing logic or edge case that could fail.]
 
-➡️ **Recommendation:** [The edge-case-correct, standard-library, or minimal abstraction solution]
+**Recommendation.** [The edge-case-correct, standard-library or minimal-abstraction answer.]
 
-## Completion Rule
+## Stop rule
 
-Stop after outputting a round. Wait for the user's reply. Do not guess downstream answers. The grill is complete only when the frontier is empty and zero architectural assumptions remain.
+Stop after each round and wait for the reply. Never guess downstream answers. The grill ends only when the frontier is empty and no architectural assumption remains.
