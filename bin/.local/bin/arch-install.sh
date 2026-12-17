@@ -58,7 +58,7 @@ COMMON_PACKAGES=(
     espeak-ng pipewire-alsa pipewire-jack pipewire-pulse playerctl rtkit speech-dispatcher wireplumber sound-theme-freedesktop
     # System
     gnome-keyring kvantum ly mkcert mold nautilus pacman-contrib pkgstats slurp wl-clipboard wl-clip-persist wtype
-    xdg-desktop-portal-gnome xdg-user-dirs qt5-wayland showmethekey cloudflared sshfs unixodbc
+    xdg-desktop-portal-gnome xdg-user-dirs qt5-wayland showmethekey cloudflared sshfs tailscale unixodbc
     # Shell
     bash-completion bat btop dysk expac eza fastfetch fd fish fnm fzf kitty starship tealdeer zoxide xsel
     # CLI
@@ -135,7 +135,7 @@ is_protected_partition() {
 # A disk is off limits when anything on it is mounted (the ISO, swap) or carries a protected label.
 disk_in_use() {
     local part
-    lsblk -nro MOUNTPOINT "$1" | grep -q . && return 0
+    [[ -n $(lsblk -nro MOUNTPOINT "$1") ]] && return 0
     for part in $(lsblk -lnpo NAME "$1"); do
         is_protected_partition "$part" && return 0
     done
@@ -556,7 +556,7 @@ EOF
 
 enable_system_services() {
     log_step "Enabling services"
-    systemctl enable NetworkManager systemd-timesyncd fstrim.timer bluetooth ly@tty2 fwupd-refresh.timer "${SERVICES[@]}"
+    systemctl enable NetworkManager systemd-timesyncd fstrim.timer bluetooth ly@tty2 fwupd-refresh.timer tailscaled "${SERVICES[@]}"
     sed -i \
         -e 's/^animation = none/animation = matrix/' \
         -e 's/^bigclock = none/bigclock = en/' \
