@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Link every skill in the Dots repo into each agent's skill folder. Idempotent, no tokens.
-# Also links the global rule files in skills/global.
+# Also links ~/.claude/CLAUDE.md and builds ~/.codex/AGENTS.md from the global rule files.
 # Codex reads ~/.agents/skills (a link to the repo); Claude needs per-skill links until anthropics/claude-code#31005 is fixed (see skill-author).
 # Usage: sync-skills [--dry-run] [--install-hooks]
 set -euo pipefail
@@ -29,13 +29,18 @@ if [[ ! -e "$HOME/.agents" && ! -L "$HOME/.agents" ]]; then
   run ln -s "$repo/skills/.agents" "$HOME/.agents"; echo "linked ~/.agents -> $repo/skills/.agents"
 fi
 
-# Global rules: one shared file for Codex (Claude imports it), one Claude-only file.
-for pair in "AGENTS.md:$HOME/.codex/AGENTS.md" "CLAUDE.md:$HOME/.claude/CLAUDE.md"; do
-  file="$repo/skills/global/${pair%%:*}" link="${pair#*:}"
-  [[ "$(readlink -f "$link" 2>/dev/null)" == "$file" ]] && continue
+# Global rules. Claude imports ~/.agents/AGENTS.md from its CLAUDE.md; Codex has no imports, so its file is built.
+claude_md="$repo/skills/global/CLAUDE.md" link="$HOME/.claude/CLAUDE.md"
+if [[ "$(readlink -f "$link" 2>/dev/null)" != "$claude_md" ]]; then
   [[ -e "$link" && ! -L "$link" ]] && run mv "$link" "$link.bak"
-  run mkdir -p "$(dirname "$link")"; run ln -sfn "$file" "$link"; echo "linked $link -> $file"
-done
+  run mkdir -p "$(dirname "$link")"; run ln -sfn "$claude_md" "$link"; echo "linked $link -> $claude_md"
+fi
+codex_md="$HOME/.codex/AGENTS.md"
+built="$(printf '<!-- Built by Dots bin/sync-skills from skills/.agents/AGENTS.md and skills/global/CODEX.md. Edit those. -->\n\n'; cat "$src/../AGENTS.md"; echo; cat "$repo/skills/global/CODEX.md")"
+if [[ -L "$codex_md" || ! -f "$codex_md" || "$(cat "$codex_md")" != "$built" ]]; then
+  if ((dry)); then echo "would: write $codex_md"; else
+    mkdir -p "$(dirname "$codex_md")"; rm -f "$codex_md"; printf '%s\n' "$built" > "$codex_md"; echo "built $codex_md"; fi
+fi
 
 targets=("$HOME/.claude/skills")
 [[ -d "$HOME/.gemini/config" ]] && targets+=("$HOME/.gemini/config/skills")   # unconfirmed path, used only if it exists
