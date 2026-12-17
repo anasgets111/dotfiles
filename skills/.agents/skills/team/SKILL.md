@@ -30,6 +30,7 @@ From Wolverine, run Astra on the Mentalist environment (`target.environmentId`).
 - In orchestrator threads, delegate. Keep your own context for coordinating.
 - Reviews and audits: when limits allow, run Opus (Mythos for security) and Astra in parallel on the same brief for different opinions. Opus covers breadth and design, Astra tries to break it.
 - One delegate per independent issue. When a batch comes back clean, start the next.
+- Astra flags unlikely edge cases as blockers. Ask it to rate each finding's likelihood, and before acting on one, drop those that need an odd sequence of human steps or only touch wording.
 - Cap Neon and Astra reports at 400 words. Neon's run about twice as long as Opus's.
 - Tell every reviewer: real-world bugs first, label anything rare.
 - Before posting findings, issue drafts or PR claims, get a Claude check unless one already reviewed this exact text.
