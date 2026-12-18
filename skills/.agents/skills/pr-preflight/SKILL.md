@@ -1,6 +1,6 @@
 ---
 name: pr-preflight
-description: Checklist before pushing PR work, opening a PR or pushing review fixes, in any repo. Catches missed ticket requirements, untested entrypoints, silent failures and fixes in the wrong PR. Use when the user says open a PR, push the PR, send the PR, PR ready or address review comments, and before git push of PR work or gh pr create.
+description: Checklist before pushing PR work, opening a PR or pushing review fixes, in any repo. Catches missed ticket requirements, untested entrypoints, silent failures and fixes in the wrong PR. Use when the user says open a PR, push the PR, push it on a PR branch, send the PR, PR ready or address review comments, and before git push of PR work or gh pr create.
 ---
 
 # PR preflight

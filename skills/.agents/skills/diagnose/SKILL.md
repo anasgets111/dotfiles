@@ -1,6 +1,6 @@
 ---
 name: diagnose
-description: "Diagnosis loop for hard bugs and performance regressions in any project. Use when the user reports a crash, hang, flicker, wrong output or layout, leak, slowdown or regression, or says investigate, debug, diagnose, I suspect, broken, doesn't work or why does X happen. Not for a skill that didn't trigger (use skill-author)."
+description: "Diagnosis loop for hard bugs and performance regressions in any project. Use when the user reports a crash, hang, flicker, wrong output or broken layout, leak, slowdown or regression, or says investigate, debug, diagnose, I suspect, broken, doesn't work, why does X happen or why is X broken. Not for a skill that didn't trigger (use skill-author) or a redesign (use impeccable)."
 ---
 
 # Diagnose
