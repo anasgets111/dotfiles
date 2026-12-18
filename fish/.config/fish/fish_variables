@@ -2,4 +2,3 @@
 # VERSION: 3.0
 SETUVAR --export PLAYWRIGHT_MCP_BROWSER:chromium
 SETUVAR __fish_initialized:4300
-SETUVAR fish_user_paths:/home/anas/\x2elocal/share/bun/bin

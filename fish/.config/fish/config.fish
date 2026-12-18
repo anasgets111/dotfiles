@@ -2,9 +2,7 @@
 fish_add_path -g -a /mnt/Work/0Coding/Exercism
 
 # 2. Context-Aware History
-if set -q TERMINAL_EMULATOR
-    set -gx fish_history phpstorm
-else if set -q VSCODE_INJECTION
+if set -q VSCODE_INJECTION
     set -gx fish_history vscode
 else if set -q ZED_TERM
     set -gx fish_history zed
@@ -17,18 +15,6 @@ function fish_should_add_to_history
     not string match -qr '^\s|mnt/Work/Downloads|SDL_VIDEODRIVER=wayland' -- $argv
 end
 
-# Declared here rather than with `fish_add_path` on its own: that writes the universal
-# `fish_user_paths`, and `fish_variables` is generated, so the entry lands in Dots as a diff no one
-# wrote. `-g` keeps it out of that file.
-fish_add_path -g $HOME/.local/share/pnpm/bin
-
-# >>> yerd PATH >>>
-if not contains "/home/anas/.local/share/yerd/bin" $PATH
-    set -gx PATH "/home/anas/.local/share/yerd/bin" $PATH
-end
-set -gx PHPRC "/home/anas/.local/share/yerd/php-cli.ini"
-# <<< yerd PATH <<<
-
 set -gx SCCACHE_CACHE_SIZE 10G
 
 if status is-interactive
@@ -39,6 +25,8 @@ if status is-interactive
     # 3. Tool Initialization
     type -q zoxide; and zoxide init fish --cmd cd | source
     type -q starship; and starship init fish | source
+    # Each fnm env prepends its own multishell; drop the ones a parent shell left.
+    set -gx PATH (string match -v -- '*/fnm_multishells/*' $PATH)
     type -q fnm; and fnm env --shell=fish --use-on-cd --version-file-strategy=recursive | source
 
     # 5. Smart Greeting
@@ -84,10 +72,5 @@ if status is-interactive
     abbr tb 'nc termbin.com 9999'
     abbr errors 'journalctl -p 3 -xb'
     abbr hw 'hwinfo --short'
-
-    # PostgreSQL environment variables
-    set -gx PGHOST 127.0.0.1
-    set -gx PGPORT 5432
-    set -gx PGUSER root
 
 end
