@@ -26,15 +26,6 @@ function copy
     end
 end
 
-function ssh --wraps=ssh
-    # Multiplexers kitty spawned inherit KITTY_WINDOW_ID; only TERM is rewritten per pane.
-    if test "$TERM" = xterm-kitty; and type -q kitten
-        command kitten ssh $argv
-    else
-        command ssh $argv
-    end
-end
-
 function sendText
     set -l filename $argv[1] file.txt
     set -l expiry (date --date='10 minutes' +%s%3N)
