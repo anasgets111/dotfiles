@@ -10,14 +10,11 @@ engine := "/mnt/Work/0Coding/1Rust/mantle"
 
 check: lua types mantle
 
-# `luac5.4` when installed. Lua 5.5's `luac` is the fallback: it also rejects valid 5.4, such as
-# assigning a `for` loop variable.
 [doc('Every Lua file parses and is formatted.')]
 lua:
     #!/usr/bin/env bash
     set -euo pipefail
-    luac=$(command -v luac5.4 || command -v luac)
-    find {{lua_dirs}} -name '*.lua' -print0 | xargs -0 -n1 "$luac" -p
+    find {{lua_dirs}} -name '*.lua' -print0 | xargs -0 -n1 luac -p
     echo "all lua parses"
     python3 {{engine}}/tools/luafmt.py --check {{lua_dirs}}
 
