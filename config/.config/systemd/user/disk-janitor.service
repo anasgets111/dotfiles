@@ -1,0 +1,8 @@
+[Unit]
+Description=Prune container leftovers and package caches
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/disk-janitor
+Nice=19
+IOSchedulingClass=idle

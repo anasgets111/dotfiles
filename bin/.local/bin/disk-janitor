@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Daily cleanup of what agents and tools leave on the root partition. Run by disk-janitor.timer.
+# No `set -e`: one failing step must not skip the rest.
+set -u
+
+podman volume prune -f # anonymous only: named volumes need --all, never pass it
+podman image prune -f  # dangling only: -a would delete tagged images of stopped stacks
+pnpm store prune
+uv cache prune
+
+# Playwright: keep only the newest revision of each browser.
+pw=~/.cache/ms-playwright
+for kind in $(ls "$pw" 2>/dev/null | sed -n 's/-[0-9]*$//p' | sort -u); do
+	ls -d "$pw/$kind"-[0-9]* | sort -V | head -n -1 | xargs -r rm -rf
+done
+
+# npm and yarn have no prune: drop npx packages unused for 30 days, wipe a cache past 2 GiB.
+[[ -d ~/.npm/_npx ]] && find ~/.npm/_npx -mindepth 1 -maxdepth 1 -mtime +30 -exec rm -rf {} +
+for c in ~/.npm/_cacache ~/.cache/yarn; do
+	[[ -d $c ]] && (($(du -sm "$c" | cut -f1) > 2048)) && rm -rf "$c"
+done
+exit 0

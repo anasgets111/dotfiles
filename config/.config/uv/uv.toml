@@ -1,0 +1,2 @@
+# Same disk as the projects, so venvs hardlink from the cache instead of copying.
+cache-dir = "/mnt/Work/.uv"
