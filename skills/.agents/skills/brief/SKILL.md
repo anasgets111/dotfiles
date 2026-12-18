@@ -1,6 +1,6 @@
 ---
 name: brief
-description: "Status reports, explanations and decisions: answer first, then a table or short bullets. Use when the user says where are we, anything new, explain, why, what's, how does, show me, give me options, report, summary, organized, non verbose, to the point, simple terms, ELI5, visual or html preview, or seems lost. Also use when briefing a delegate whose report the user reads. Not for one-line answers."
+description: "Status reports, explanations and decisions: answer first, then a table or bullets. Use when the user says where are we, anything new, explain, why, what's, how does, show me, give me options, report, summary, non verbose, to the point, ELI5, visual or html preview, or seems lost. Also for briefing a delegate whose report the user reads. Not for one-line answers or a bug's cause (use diagnose)."
 ---
 
 # Brief

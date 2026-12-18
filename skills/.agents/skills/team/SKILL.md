@@ -1,6 +1,6 @@
 ---
 name: team
-description: "Model routing for delegates, reviews, second opinions and image work in T3 Code: Opus, Mythos, Haiku, Codex Astra, Gemini Neon. Use when the user says send a delegate, send agents, send 2, delegate to, ask Opus, Mythos, Astra or Neon, review with, get opinions, judge, rate it or research, when starting delegates, subagents or threads, when a task needs an image, or when a model hits its limit."
+description: "Model routing for delegates, reviews, second opinions and image work in T3 Code: Opus, Mythos, Haiku, Codex Astra, Gemini Neon. Use when the user says send a delegate, send agents, send 2, delegate to, ask Opus, Mythos, Astra or Neon, review with, get opinions, judge or research, when starting delegates, subagents or threads, when a task needs an image, or when a model hits its limit."
 ---
 
 # Team

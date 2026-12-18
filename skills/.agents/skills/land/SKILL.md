@@ -1,6 +1,6 @@
 ---
 name: land
-description: "Land finished work across Wolverine and Mentalist: commit, push, ff main, close issues, clean worktrees, tell the other machine to pull. Use when the user says land it, ship it, commit and push, push it, merge it, ff main or pull it on the other machine. Cleanup, settle or close the issues alone allow only that step."
+description: "Land finished work across Wolverine and Mentalist: commit, push, ff main, close issues, clean worktrees, tell the other machine to pull. Use when the user says land it, ship it, commit and push, push it, merge it, ff main or pull it on the other machine. On a branch with an open PR, run pr-preflight before pushing. Cleanup, settle or close the issues alone allow only that step."
 ---
 
 # Land
@@ -23,10 +23,11 @@ Stop on a failed check or a conflict.
 1. Review with one reviewer; pick the model per the team skill. Re-review only after non-trivial fixes.
 2. Commit one issue per commit: `Fixes #N` when the commit completes the issue, `Refs #N` when it doesn't. Rewrite unpushed history freely.
 3. Rebase on the remote and run the project checks on that tip. Fast-forward main only when they pass.
-4. Push to each of the user's own remotes in `git remote -v`. Skip upstreams and remotes they don't own.
-5. Close fixed issues GitHub didn't close. Comment on partly done ones. File follow-ups for deferred work.
-6. Clean both machines, only what this work created: merged worktrees with no uncommitted changes, their branches, screenshots, throwaway shells, stale `target/` dirs.
-7. Tell the other machine's thread to pull and rebase. Name the exact commit if the user tests a swapped build.
+4. Branch has an open PR: run pr-preflight before pushing.
+5. Push to each of the user's own remotes in `git remote -v`. Skip upstreams and remotes they don't own.
+6. Close fixed issues GitHub didn't close. Comment on partly done ones. File follow-ups for deferred work.
+7. Clean both machines, only what this work created: merged worktrees with no uncommitted changes, their branches, screenshots, throwaway shells, stale `target/` dirs.
+8. Tell the other machine's thread to pull and rebase. Name the exact commit if the user tests a swapped build.
 
 Report in brief format: what landed, what you cleaned, what the other machine must do.
 

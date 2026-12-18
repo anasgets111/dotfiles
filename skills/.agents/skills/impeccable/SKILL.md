@@ -1,6 +1,6 @@
 ---
 name: impeccable
-description: Design, redesign, rate and polish UI. Use when the user says design, UI, UX, mock, mockup, options, polish, pixel peep, looks off, ugly, pretty, judge or rate it, 9/10, animation, icons, layout, panel, page, screenshots, paper aesthetic or Arsel identity, for web apps, Frappe/ERP, the Mantle desktop shell, landing pages and slides.
+description: Design, redesign, rate and polish UI. Use when the user says design, UI, UX, mock, mockup, design options, polish, pixel peep, looks off, ugly, pretty, rate it, 9/10, animation, icons, layout, panel, page, screenshots, paper aesthetic or Arsel identity, for web apps, Frappe/ERP, the Mantle desktop shell, landing pages and slides. Not for UI that breaks or flickers (use diagnose).
 ---
 
 # Impeccable
