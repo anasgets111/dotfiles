@@ -1,9 +1,3 @@
-# WezTerm sends custom Ctrl/Shift+Backspace sequences.
-bind ctrl-delete 'commandline -f kill-word'
-bind \e\[7\;5~ 'commandline -f backward-kill-word'
-bind shift-delete 'commandline -f kill-line'
-bind \e\[7\;2~ 'commandline -f backward-kill-line'
-
 function sail
     set -l executable "$PWD/sail"
     test -x "$executable"; or set executable vendor/bin/sail
