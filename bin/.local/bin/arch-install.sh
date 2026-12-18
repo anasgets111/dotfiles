@@ -556,7 +556,8 @@ EOF
 
 enable_system_services() {
     log_step "Enabling services"
-    systemctl enable NetworkManager systemd-timesyncd fstrim.timer bluetooth ly@tty2 fwupd-refresh.timer tailscaled "${SERVICES[@]}"
+    systemctl enable NetworkManager systemd-timesyncd fstrim.timer bluetooth ly@tty2 fwupd-refresh.timer paccache.timer tailscaled "${SERVICES[@]}"
+    install -Dm644 /dev/stdin /etc/systemd/system/paccache.timer.d/daily.conf <<<$'[Timer]\nOnCalendar=\nOnCalendar=daily'
     sed -i \
         -e 's/^animation = none/animation = matrix/' \
         -e 's/^bigclock = none/bigclock = en/' \
@@ -605,8 +606,8 @@ bootstrap_user_environment() {
     run_as_user "$DOTS_DIR" home config bin xdg-desktop-portal btop kitty mantle fish nvim mpv containers zed skills \
         "${STOW_PACKAGES[@]}" <<'SCRIPT'
 		rm -f "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.bash_logout"
-		# Without a real ~/.local or ~/.config/containers, stow folds the whole dir into the repo and apps write their data there.
-		mkdir -p "$HOME/.local" "$HOME/.config/containers/containers.conf.d"
+		# Without a real ~/.local, ~/.config/containers, ~/.config/systemd/user or ~/.config/uv, stow folds the whole dir into the repo and apps write their data there.
+		mkdir -p "$HOME/.local" "$HOME/.config/containers/containers.conf.d" "$HOME/.config/systemd/user" "$HOME/.config/uv"
 		xdg-user-dirs-update --set DOWNLOAD /mnt/Work/Downloads
 		xdg-user-dirs-update --set PROJECTS "$HOME"
 		xdg-user-dirs-update
