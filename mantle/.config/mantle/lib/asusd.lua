@@ -71,15 +71,19 @@ function asusd.charge_full_once()
     process.capture("busctl", { "--system", "call", SERVICE, PATH, IFACE, "OneShotFullCharge" }, read)
 end
 
--- Each change asusd signals, and asusd joining or leaving the bus, re-reads everything.
-read()
-process.run("gdbus", { "monitor", "--system", "--dest", SERVICE, "--object-path", PATH }, function(line)
-    if line:find("does not have an owner", 1, true) then
-        asusd.state:set(false)
-    elseif line:find("is owned by", 1, true) or line:find("PlatformProfile", 1, true)
-        or line:find("ChargeControlEndThreshold", 1, true) then
-        read()
-    end
-end, function() end)
+-- Only where asusctl is installed: each change asusd signals, and asusd joining or leaving the bus,
+-- re-reads everything. asusd is not bus-activatable, so the monitor waits for it to start.
+file.read("/usr/lib/systemd/system/asusd.service", function(unit)
+    if not unit then return end
+    read()
+    process.run("gdbus", { "monitor", "--system", "--dest", SERVICE, "--object-path", PATH }, function(line)
+        if line:find("does not have an owner", 1, true) then
+            asusd.state:set(false)
+        elseif line:find("is owned by", 1, true) or line:find("PlatformProfile", 1, true)
+            or line:find("ChargeControlEndThreshold", 1, true) then
+            read()
+        end
+    end, function() end)
+end)
 
 return asusd
