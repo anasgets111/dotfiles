@@ -27,7 +27,7 @@ return {
         },
     },
     -- fnm keeps npm globals per Node release, so the prune above deletes mudslide; reinstall it.
-    { name = "mudslide",     requires = "fnm",      run = { { "npm", "i", "-g", "mudslide@0.39.1" } } },
+    { name = "mudslide",     requires = "fnm",      run = { { "npm", "i", "-g", "mudslide@latest" } } },
     { name = "pnpm globals", requires = "pnpm",     run = { { "pnpm", "update", "-g" } } },
     {
         name = "Playwright",
