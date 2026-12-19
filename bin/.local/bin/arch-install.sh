@@ -63,7 +63,7 @@ COMMON_PACKAGES=(
     bash-completion bat btop dysk expac eza fastfetch fd fish fnm fzf kitty starship tealdeer zoxide xsel
     # CLI
     7zip curl ffmpegthumbnailer git git-filter-repo git-lfs github-cli inotify-tools jq
-    less neovim rate-mirrors rsync sassc shfmt stow stylua tokei tree-sitter-cli unzip unrar wget zip
+    less neovim prettier python-black rate-mirrors ripgrep rsync sassc shfmt stow stylua tokei tree-sitter-cli unzip unrar wget zip
     # Dev
     clang just mdbook pnpm podman podman-compose podman-docker rustup sccache uv yaak
     # Apps
