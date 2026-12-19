@@ -20,7 +20,7 @@ Stop on a failed check or a conflict.
 
 ## Steps
 
-1. Review with one reviewer; pick the model per the team skill. Re-review only after non-trivial fixes.
+1. Review with one reviewer, even where the team skill runs two; pick the model per the team skill. Re-review only after non-trivial fixes.
 2. Commit one issue per commit: `Fixes #N` when the commit completes the issue, `Refs #N` when it doesn't. Rewrite unpushed history freely.
 3. Rebase on the remote and run the project checks on that tip. Fast-forward main only when they pass.
 4. Branch has an open PR: run pr-preflight before pushing.
