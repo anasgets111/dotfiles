@@ -5,7 +5,7 @@ input {
     keyboard {
         xkb {
             layout "us,eg"
-            options "grp:alt_shift_toggle,lv3:ralt_alt"
+            options "lv3:ralt_alt"
         }
         track-layout "window"
         numlock
@@ -24,37 +24,12 @@ prefer-no-csd
 
 layout {
     gaps 11
-    center-focused-column "never"
     always-center-single-column
-
-    preset-column-widths {
-        proportion 0.33333
-        proportion 0.5
-        proportion 0.66667
-    }
 
     default-column-width { proportion 1.0; }
 
     focus-ring {
         width 2
-        active-color "#7fc8ff"
-        inactive-color "#505050"
-        urgent-color "#9b0000"
-    }
-
-    border {
-        off
-        width 4
-        active-color "#ffc87f"
-        inactive-color "#505050"
-        urgent-color "#9b0000"
-    }
-
-    shadow {
-        softness 30
-        spread 5
-        offset x=0 y=5
-        color "#0007"
     }
 }
 
@@ -66,7 +41,6 @@ blur {
 
 cursor {
     xcursor-theme "Bibata-Modern-Ice"
-    xcursor-size 24
 }
 
 animations {
@@ -77,9 +51,10 @@ animations {
     slowdown 0.74
 }
 
-screenshot-path "~/Pictures/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png"
-
 hotkey-overlay { skip-at-startup; }
+
+// No X11 apps here.
+xwayland-satellite { off; }
 
 // --- Startup Applications ---
 // At login niri's spawn env has not imported ~/.local/share/cargo/bin yet; a cargo build wins over mantle-bin.
@@ -93,7 +68,6 @@ spawn-at-startup "Telegram"
 spawn-at-startup "vesktop"
 spawn-at-startup "thunderbird"
 spawn-at-startup "xdg-terminal-exec"
-spawn-at-startup "yerdd"
 
 // --- Workspaces ---
 // Named for app routing and niri-stash; Niri chooses outputs.
@@ -253,9 +227,11 @@ binds {
     Mod+Shift+W repeat=false { spawn "mantle" "toggle" "modal" "wallpaper_picker"; }
     Mod+Ctrl+P repeat=false { spawn "mantle" "toggle" "modal" "idle_settings"; }
     Super+L { spawn "loginctl" "lock-session"; }
-    Print { screenshot; }
-    Ctrl+Print { screenshot-screen; }
-    Alt+Print { screenshot-window; }
+    Print { screenshot send-notification=false; }
+    Ctrl+Print { screenshot-screen send-notification=false; }
+    Alt+Print { screenshot-window send-notification=false; }
+    // On release, so Alt+Shift+<key> shortcuts still reach apps.
+    Alt+Shift { release { switch-layout "next"; }; }
     Shift+Print repeat=false { spawn "mantle" "call" "rec.toggle"; }
     Ctrl+Alt+Delete { spawn "missioncenter"; }
     Mod+Shift+P { power-off-monitors; }

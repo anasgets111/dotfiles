@@ -3,6 +3,7 @@ local file_manager = "uwsm app -- nautilus"
 local browser = "uwsm app -- zen-browser"
 local menu = "mantle toggle modal launcher"
 local lock_command = "loginctl lock-session"
+local layout_keys = { "ALT + SHIFT_L", "ALT + SHIFT_R", "SHIFT + ALT_L", "SHIFT + ALT_R" }
 
 local function bind(keys, dispatcher, options)
     if type(keys) == "string" then keys = { keys } end
@@ -85,6 +86,8 @@ local keybinds = {
     { "Scroll_Lock",                                     hl.dsp.exec_cmd("hex dictation start") },
     { "Scroll_Lock",                                     hl.dsp.exec_cmd("hex dictation stop"),                          { release = true } },
     { mod .. " + M",                                     hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle") },
+    -- Layout on Alt+Shift release, in either order; any other key in between cancels it, so app shortcuts keep Alt+Shift.
+    { layout_keys,                                       hl.dsp.exec_cmd("hyprctl switchxkblayout all next"),            { release = true } },
 
     -- System and lock
     { mod .. " + L",                                     hl.dsp.exec_cmd(lock_command) },
