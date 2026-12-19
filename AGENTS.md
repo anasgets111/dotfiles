@@ -5,7 +5,7 @@
 - `NixConfig/` is inactive. Ignore it unless asked; never use it as context or sync it with Arch.
 - The Pond shell lives in its own repo, `mantle-pond` (in `mantle-shells/mantle-pond`, next to the engine repo). Keep Pond code and Pond-only hooks out of this one.
 - `.local_secrets/` holds gitignored secrets; `.gitconfig` symlinks there. Keep it out of git.
-- Pushing is always the user's explicit call.
+- Pushing is always the user's explicit call. Asking for a new rule is that call for the rule's own commit (global rules).
 
 ## Commands
 

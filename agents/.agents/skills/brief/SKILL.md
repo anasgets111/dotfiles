@@ -9,15 +9,14 @@ description: "Status reports, explanations and decisions: answer first, then a t
 2. Then only what the user needs to act. Pick one form:
    - a table (item, status, effect)
    - up to 6 one-line bullets
-   - a rendered page, when there are numbers, comparisons, a flow or more than 6 items
+   - a rendered page, when the page rule in `~/.agents/AGENTS.md` calls for one
 3. List decisions as question, options, recommendation. Write "none" if there are none.
 4. Mark anything unverified. Never present a guess as a finding.
 5. End with one line on risk or what you skipped, if any.
-6. Budget: 120 words for a status or explanation. Past that, cut detail or render a page.
 
 ## Rendered page
 
-If `html_preview` and `html_render` exist, put reports with data, comparisons or mockups in one self-contained HTML file. Prefer charts, diagrams and tables to prose. Reply with 2 to 4 bullets after it. Never use Claude Artifacts. Before showing a report, check its numbers and claims against the data, or have a fresh agent do it.
+If `html_preview` and `html_render` exist, make the page one self-contained HTML file. Prefer charts, diagrams and tables to prose. Never use Claude Artifacts. Before showing a report, check its numbers and claims against the data, or have a fresh agent do it.
 
 Keep the page to one screen where it fits: a few big numbers, one chart, a short ranked list. Animated step-by-step scenes beat wordy tables.
 

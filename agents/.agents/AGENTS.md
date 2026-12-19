@@ -11,7 +11,7 @@
 - Do quick, safe tasks yourself (an install, a rename, a fetch, a small fix) instead of listing them for the user. Hand over only what needs the user: logins, revoking keys, physical actions, decisions.
 - Never block a turn waiting in the foreground on something that may not exit (an installer, server or download). Run it in the background, cap any wait loop at 2 minutes, and stop the loop as soon as the process exits or its log or health check says it's ready.
 - Don't edit repos the user doesn't own (company repos such as the Arsel Platform ones) unless the user says so.
-- When the user asks for a new rule in a repo they own, commit and push it in the same turn.
+- When the user asks for a new rule in a repo they own, commit it and push that commit in the same turn. The ask is the explicit push call for that commit only, so it overrides a repo's "pushing is the user's call" rule for it. If other unpushed commits would go with it, ask first.
 
 # Setup
 

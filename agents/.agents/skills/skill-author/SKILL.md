@@ -30,7 +30,7 @@ The Dots repo is the one source: `/mnt/Work/1Progs/Dots/agents/.agents/skills/<n
 
 ## Ship
 
-Commit to Dots with a one-line message. Push when the user approves or says land it. The other machine's git hooks (post-merge, post-rewrite) run `sync-skills` on pull, once `bin/sync-skills --install-hooks` has run there.
+Commit to Dots with a one-line message. Push when the user asked for this rule (see the push rule in `~/.agents/AGENTS.md`), approves or says land it. The other machine's git hooks (post-merge, post-rewrite) run `sync-skills` on pull, once `bin/sync-skills --install-hooks` has run there.
 
 ## Remove
 
