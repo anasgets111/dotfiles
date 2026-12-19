@@ -5,35 +5,16 @@
 {
   // Core & Window
   "disable_ai": true,
-  "diff_view_style": "split",
   "auto_update": false,
-  "on_last_window_closed": "quit_app",
-  "when_closing_with_no_tabs": "keep_window_open",
-  "default_open_behavior": "existing_window",
   "cli_default_open_behavior": "new_window",
   "window_decorations": "server",
-  "redact_private_values": false,
-  "telemetry": {
-    "diagnostics": true,
-    "metrics": true,
-    "anthropic_retention": false,
-  },
   "session": {
     "trust_all_worktrees": true,
   },
   // Theme & Typography
-  "theme": {
-    "mode": "system",
-    "light": "Mantle",
-    "dark": "Mantle",
-  },
-  "icon_theme": {
-    "mode": "system",
-    "light": "Material Icon Theme",
-    "dark": "Material Icon Theme",
-  },
+  "theme": "Mantle",
+  "icon_theme": "Material Icon Theme",
   "ui_font_family": "CaskaydiaCove Nerd Font",
-  "buffer_font_size": 15,
   // Editor Behavior
   "formatter": "language_server",
   "format_on_save": "on",
@@ -71,13 +52,9 @@
   },
   "outline_panel": {
     "dock": "left",
-    "indent_size": 20.0,
   },
   // Terminal
   "terminal": {
-    "toolbar": {
-      "breadcrumbs": false,
-    },
     "blinking": "on",
     "cursor_shape": "bar",
     "font_family": "CaskaydiaCove Nerd Font Mono",
@@ -90,7 +67,6 @@
   },
   "git_panel": {
     "group_by": "staging",
-    "commit_title_max_length": 0,
     "dock": "left",
     "tree_view": true,
   },
@@ -100,11 +76,9 @@
     "catppuccin": true,
     "dockerfile": true,
     "fish": true,
-    "html": true,
     "ini": true,
     "kdl": true,
     "material-icon-theme": true,
-    "mcp-server-context7": true,
     "php": true,
     "log": true,
     "qml": true,
@@ -125,7 +99,7 @@
   "languages": {
     "Blade": {
       "language_servers": [
-        "phpantom_lsp",
+        "phpantom",
         "!intelephense",
         "!phpactor",
         "!phptools",
@@ -143,7 +117,7 @@
     },
     "PHP": {
       "language_servers": [
-        "phpantom_lsp",
+        "phpantom",
         "!intelephense",
         "!phpactor",
         "!phptools",
