@@ -4,11 +4,11 @@ add_newline = false
 palette = "mantle"
 
 format = """
-[╭─](mauve)$os$shell$username$hostname$directory$git_branch$git_status$cmd_duration$fill\
-$nodejs$python$php$rust$golang$time$line_break\
+[╭─](mauve)$os$shell$username$hostname$directory$git_branch$git_status[](text_light)$fill\
+$cmd_duration$nodejs$python$php$rust$golang$time$line_break\
 [╰─](mauve)$character"""
 
-# `text_light` and `base_dark` swap on light, so each pair stays readable; `git_*` sit on `text_light`.
+# `text_light` and `base_dark` swap on light, so each pair stays readable; `git_*` sit on `text_light`; root is `base_dark` on `red_error`.
 [palettes.mantle]
 mauve = "{{primary}}"
 green_success = "{{green}}"
@@ -17,7 +17,6 @@ text_light = "{{on_surface}}"
 surface_dark = "{{surface_container_highest}}"
 overlay_grey = "{{on_surface_variant}}"
 base_dark = "{{surface}}"
-red_root = "{{red}}"
 git_red = "{{inverse_red}}"
 git_green = "{{inverse_green}}"
 git_orange = "{{inverse_peach}}"
@@ -49,34 +48,33 @@ Windows = ""
 format = "[$indicator](text_light bg:surface_dark)[](fg:surface_dark bg:overlay_grey)"
 disabled = false
 bash_indicator = " "
-zsh_indicator = " "
-nu_indicator = " "
-fish_indicator = " "
+fish_indicator = ""
 unknown_indicator = " "
 
 [username]
-show_always = true
-format = "[ $user](base_dark bg:overlay_grey)"
-style_user = "base_dark"
-style_root = "red_root"
+format = "[ $user]($style)"
+style_user = "base_dark bg:overlay_grey"
+style_root = "bold base_dark bg:red_error"
 
 [hostname]
 ssh_only = false
-format = "[:$hostname ](base_dark bg:overlay_grey)[](fg:overlay_grey bg:text_light)"
+format = "[ $hostname ](base_dark bg:overlay_grey)[](fg:overlay_grey bg:text_light)"
 ssh_symbol = ""
 
 [directory]
 style = "base_dark bg:text_light"
-truncation_length = 4
+truncation_length = 3
 truncate_to_repo = true
 home_symbol = ""
 read_only = " "
-format = "[  $path]($style)[$read_only]($style)"
+format = "[  $path]($style)[$read_only]($style)"
 
 [git_branch]
 style = "base_dark bg:text_light"
 symbol = " "
-format = "[| $symbol$branch]($style)"
+truncation_length = 24
+truncation_symbol = "…"
+format = "[ $symbol$branch]($style)"
 
 [git_status]
 style = "base_dark bg:text_light"
@@ -87,6 +85,7 @@ staged = "[ $count](git_green bg:text_light)"
 untracked = "[ $count](git_orange bg:text_light)"
 stashed = "[ $count](git_teal bg:text_light)"
 behind = "[ ⇣$count](git_red bg:text_light)"
+diverged = "[ ⇡$ahead_count⇣$behind_count](git_blue bg:text_light)"
 ahead = "[ ⇡$count](git_blue bg:text_light)"
 conflicted = "[ $count](git_purple bg:text_light)"
 deleted = "[ $count](git_purple bg:text_light)"
@@ -95,12 +94,11 @@ renamed = "[ $count](git_purple bg:text_light)"
 [cmd_duration]
 show_milliseconds = true
 min_time = 0
-format = "[](fg:text_light bg:mauve)[  $duration ](base_dark bg:mauve)[](mauve)"
+format = "[](mauve)[ $duration](base_dark bg:mauve)[](mauve) "
 
 [nodejs]
-format = "[](mauve)[ $version](base_dark bg:mauve)[](mauve) "
+format = "[](text_light)[ $version](base_dark bg:text_light)[](text_light) "
 version_format = "${major}.${minor}"
-detect_files = ["package.json"]
 
 [python]
 format = "[](text_light)[ ($virtualenv )$version](base_dark bg:text_light)[](text_light) "
@@ -120,6 +118,5 @@ version_format = "${major}"
 
 [time]
 disabled = false
-format = "[](overlay_grey)[  $time ](base_dark bg:overlay_grey)[](overlay_grey)"
-use_12hr = true
+format = "[](overlay_grey)[ $time](base_dark bg:overlay_grey)[](overlay_grey)"
 time_format = "%I:%M %p"

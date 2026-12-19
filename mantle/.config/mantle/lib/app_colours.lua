@@ -57,9 +57,10 @@ local TARGETS = {
                 colors = json.decode(text), variants = { [dark and "light" or "dark"] = json.decode(other) } }
         end,
     },
-    -- Starship and fish re-read at the next prompt; fish through `conf.d/mantle_theme.fish`.
+    -- Starship re-reads at the next prompt. Interactive fish re-chooses the theme on SIGURG
+    -- (`conf.d/mantle_theme.fish`); every other fish ignores it.
     { template = "starship.toml", out = "~/.config/starship.toml" },
-    { template = "fish.theme",    out = "~/.config/fish/themes/mantle.theme" },
+    { template = "fish.theme",    out = "~/.config/fish/themes/mantle.theme", reload = { "pkill", { "-URG", "-x", "fish" } } },
     -- Every Neovim already on `mantle` re-sources it.
     {
         template = "nvim.lua",
