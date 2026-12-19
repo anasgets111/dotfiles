@@ -5,12 +5,12 @@ description: Write, rewrite or remove the user's agent skills in the Dots repo s
 
 # Skill author
 
-The Dots repo is the one source: `/mnt/Work/1Progs/Dots/skills/.agents/skills/<name>/SKILL.md`. Never write skills anywhere else.
+The Dots repo is the one source: `/mnt/Work/1Progs/Dots/agents/.agents/skills/<name>/SKILL.md`. Never write skills anywhere else.
 
 ## Rule, skill or doc
 
 - AGENTS.md (and CLAUDE.md): standing rules that apply to most turns in that scope. One rule per line. Never state that changes: PR or issue status, dates, "once #N merges", progress logs. Those go in issues, commits or memory.
-- Global rules: every agent `skills/.agents/AGENTS.md` (`~/.agents/AGENTS.md`), Claude only `skills/global/CLAUDE.md` (imports the first), Codex only `skills/global/CODEX.md`. Codex has no imports, so `sync-skills` builds `~/.codex/AGENTS.md` from the first and third. Edit in Dots, never the home copies. The commit hook runs `sync-skills`; run it by hand to test before committing.
+- Global rules: every agent `agents/.agents/AGENTS.md` (`~/.agents/AGENTS.md`), Claude only `agents/global/CLAUDE.md` (imports the first), Codex only `agents/global/CODEX.md`. Codex has no imports, so `sync-skills` builds `~/.codex/AGENTS.md` from the first and third. Edit in Dots, never the home copies. The commit hook runs `sync-skills`; run it by hand to test before committing.
 - Skill: a procedure, checklist or workflow that only some tasks need.
 - Reference doc: a long how-to used inside one area. AGENTS.md points to it in one line: "Before X, read `docs/x.md`".
 
@@ -24,7 +24,7 @@ The Dots repo is the one source: `/mnt/Work/1Progs/Dots/skills/.agents/skills/<n
 
 ## Test
 
-1. `python3 -I /mnt/Work/1Progs/Dots/skills/tools/skill_lint.py --shared <skill dir>`. Fix every FAIL. A body over 800 tokens is a WARN: cut it or move detail to reference files; 2,000 is the hard limit.
+1. `python3 -I /mnt/Work/1Progs/Dots/agents/tools/skill_lint.py --shared <skill dir>`. Fix every FAIL. A body over 800 tokens is a WARN: cut it or move detail to reference files; 2,000 is the hard limit.
 2. `/mnt/Work/1Progs/Dots/bin/sync-skills`, then ask a fresh agent of each tool, with no tools allowed, whether `<name>` is in its skill list.
 3. For a behaviour skill, run one real prompt with and without it and compare the replies.
 
