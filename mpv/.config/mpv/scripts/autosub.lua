@@ -1,9 +1,8 @@
 --=============================================================================
 -->>    SUBLIMINAL PATH:
 --=============================================================================
---          This script uses Subliminal to download subtitles,
---          so make sure to specify your system's Subliminal location below:
-local subliminal = '/sbin/subliminal'
+--          This script uses Subliminal (from PATH) to download subtitles:
+local subliminal = 'subliminal'
 --=============================================================================
 -->>    SUBTITLE LANGUAGE:
 --=============================================================================
@@ -21,7 +20,7 @@ local username = os.getenv("OPENSUBTITLES_USER")
 local password = os.getenv("OPENSUBTITLES_PASS")
 local logins = {}
 if username and password and username ~= "" and password ~= "" and username ~= "USERNAME" then
-    logins[#logins + 1] = { '--opensubtitles', username, password }
+    logins = { '--provider.opensubtitles.username', username, '--provider.opensubtitles.password', password }
 end
 
 --=============================================================================
@@ -60,10 +59,8 @@ local function download_subs(language)
     local cmd = { args = { subliminal } }
     local a = cmd.args
 
-    for _, login in ipairs(logins) do
-        a[#a + 1] = login[1]
-        a[#a + 1] = login[2]
-        a[#a + 1] = login[3]
+    for _, arg in ipairs(logins) do
+        a[#a + 1] = arg
     end
     if bools.debug then
         -- To see `--debug` output start MPV from the terminal!
@@ -108,8 +105,6 @@ end
 
 -- Control function: only download if necessary
 local function control_downloads()
-    -- Make MPV accept external subtitle files with language specifier:
-    mp.set_property('sub-auto', 'fuzzy')
     -- Set subtitle language preference:
     mp.set_property('slang', languages[1][2])
     mp.msg.warn('Reactivate external subtitle files:')

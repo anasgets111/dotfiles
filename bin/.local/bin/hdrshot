@@ -21,8 +21,8 @@ trap 'rm -f "$tmp"' EXIT
 hyprshot --mode "$mode" --freeze --raw | tee "$tmp" >/dev/null || exit 0
 
 # Bail out quietly if the capture was cancelled or the PNG is incomplete.
-head -c8 "$tmp" 2>/dev/null | grep -qa $'\x89PNG' || exit 0
-tail -c12 "$tmp" 2>/dev/null | grep -qa 'IEND' || exit 0
+grep -qa $'\x89PNG' < <(head -c8 "$tmp" 2>/dev/null) || exit 0
+grep -qa 'IEND' < <(tail -c12 "$tmp" 2>/dev/null) || exit 0
 
 flock -u "$lock_fd"
 

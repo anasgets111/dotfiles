@@ -125,8 +125,7 @@ EXCLUDES=(
     '.stowrc'
 
     # Stow-managed files (config module)
-    '.config/electron-flags.conf'
-    '.config/fastfetchTheme.jsonc'
+    '.config/fastfetch'
     '.config/xdg-terminals.list'
 
     # Hex runtime state (keeps settings, onboarding and models)
