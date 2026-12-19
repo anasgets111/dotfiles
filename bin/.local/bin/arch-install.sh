@@ -603,7 +603,7 @@ bootstrap_user_environment() {
 
     systemctl --global enable podman.socket podman-restart.service hex.service
 
-    run_as_user "$DOTS_DIR" home config bin xdg-desktop-portal btop kitty mantle fish nvim mpv containers zed skills \
+    run_as_user "$DOTS_DIR" home config bin xdg-desktop-portal btop kitty mantle fish nvim mpv containers zed \
         "${STOW_PACKAGES[@]}" <<'SCRIPT'
 		rm -f "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.bash_logout"
 		# Without a real ~/.local, ~/.config/containers, ~/.config/systemd/user or ~/.config/uv, stow folds the whole dir into the repo and apps write their data there.
@@ -616,6 +616,7 @@ bootstrap_user_environment() {
 			[[ -e "$target" && ! -L "$target" ]] && rm -rf "$target"
 		done
 		cd "$1" && shift && stow -R -t "$HOME" "$@"
+		bin/sync-skills --install-hooks
 		# qt6ct-kde's icon engine drops `-symbolic` when Tela has the full-colour icon, so Telegram's
 		# monochrome tray names point at Tela's own panel icons.
 		for panel in /usr/share/icons/Tela-circle-dracula/*/panel; do

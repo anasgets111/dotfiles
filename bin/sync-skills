@@ -24,9 +24,11 @@ if ((hooks)); then
   else run git -C "$repo" config core.hooksPath .githooks; fi
 fi
 
-# Point ~/.agents at the repo so Codex and Gemini see the skills; a real folder there is left alone.
-if [[ ! -e "$HOME/.agents" || -L "$HOME/.agents" ]] && [[ "$(readlink -f "$HOME/.agents" 2>/dev/null)" != "$repo/agents/.agents" ]]; then
+# Point ~/.agents at the repo so Codex and Gemini see the skills. Replace only a missing or dead link.
+if [[ ! -e "$HOME/.agents" ]]; then
   run ln -sfn "$repo/agents/.agents" "$HOME/.agents"; echo "linked ~/.agents -> $repo/agents/.agents"
+elif [[ "$(readlink -f "$HOME/.agents")" != "$repo/agents/.agents" ]]; then
+  echo "skip ~/.agents: not a link to $repo/agents/.agents" >&2
 fi
 
 # Global rules. Claude imports ~/.agents/AGENTS.md from its CLAUDE.md; Codex has no imports, so its file is built.
