@@ -7,33 +7,21 @@ export FULL_NAME
 # Tool homes
 export CARGO_HOME="$HOME/.local/share/cargo"
 export CARGOBIN="$CARGO_HOME/bin"
-export FNM_PATH="$HOME/.local/share/fnm"
 export GNUPGHOME="$HOME/.local/share/gnupg"
 export MYSQL_HOST=127.0.0.1
 export BIN="$HOME/.local/bin"
-export GTK2_RC_FILES="$HOME/.config/gtk-2.0/gtkrc-2.0"
-export LESSHISTFILE="$HOME/.cache/less_history"
+# uv tool executables live outside ~/.local/bin
+export UV_TOOL_BIN_DIR="$HOME/.local/share/uv/bin"
 
 # NVIDIA
 if command -v nvidia-smi >/dev/null 2>&1; then
-    export LIBVA_DRIVER_NAME=nvidia
-    export NVD_BACKEND=direct
-    export GBM_BACKEND=nvidia-drm
-    export __GL_GSYNC_ALLOWED=1
     export __GLX_VENDOR_LIBRARY_NAME=nvidia
-    export EGL_PLATFORM=wayland
 fi
 
-# Wayland
-export QT_QPA_PLATFORM=wayland
-export GDK_BACKEND=wayland
-export CLUTTER_BACKEND=wayland
-export MOZ_ENABLE_WAYLAND=1
-export GDK_SCALE=1
-export QT_SCALE_FACTOR=1
+# Qt
 export QT_QPA_PLATFORMTHEME=qt6ct
 
-export PATH="$CARGOBIN:$BIN:$HOME/.config/composer/vendor/bin:$PATH"
+export PATH="$CARGOBIN:$BIN:$UV_TOOL_BIN_DIR:$HOME/.config/composer/vendor/bin:$PATH"
 
 # Dotfiles and secrets
 export DOTFILES="/mnt/Work/1Progs/Dots"
