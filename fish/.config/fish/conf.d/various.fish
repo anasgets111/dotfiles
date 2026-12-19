@@ -11,17 +11,3 @@ end
 function backup --argument filename
     cp -- "$filename" "$filename.bak"
 end
-
-function copy
-    if test (count $argv) -eq 2; and test -d "$argv[1]"
-        cp -r -- (string trim --right --chars=/ -- $argv[1]) "$argv[2]"
-    else
-        cp -- $argv
-    end
-end
-
-function sendText
-    set -l filename $argv[1] file.txt
-    set -l expiry (date --date='10 minutes' +%s%3N)
-    curl -F "file=@-;filename=$filename[1]" -F "secret=1" -F "expires=$expiry" https://0x0.st
-end
