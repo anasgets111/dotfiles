@@ -62,7 +62,7 @@ stow -t "$HOME" mantle hypr niri home config xdg-desktop-portal bin
 ```bash
 stow -t "$HOME" fish nvim kitty mpv btop                # shell, editor, terminal, player, monitor
 stow -t "$HOME" ghostty alacritty foot wezterm nushell   # alternative terminals and shells
-stow -t "$HOME" skills                                     # global Codex skills
+bin/sync-skills --install-hooks                          # agent rules and skills for Claude and Codex
 ```
 
 Unstow packages with `stow -D -t "$HOME" <package>`. The `home` package provides `~/.stowrc` pointing at this repository, allowing `stow` and `stow -D` to run from any directory without `-t`. [`arch-install.sh`](bin/.local/bin/arch-install.sh) automates the full Arch install and stow setup for my machines.
