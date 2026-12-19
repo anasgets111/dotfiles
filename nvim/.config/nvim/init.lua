@@ -5,7 +5,6 @@ vim.g.have_nerd_font = true
 
 -- Options
 for option, value in pairs({
-    termguicolors = true,
     number = true,
     relativenumber = true,
     signcolumn = "yes",
@@ -22,7 +21,6 @@ for option, value in pairs({
     confirm = true,
     breakindent = true,
     clipboard = "unnamedplus",
-    background = "dark",
 }) do
     vim.o[option] = value
 end
@@ -49,19 +47,18 @@ vim.pack.add({
     "https://github.com/NMAC427/guess-indent.nvim",
     "https://github.com/folke/todo-comments.nvim",
     "https://github.com/lewis6991/gitsigns.nvim",
-    "https://github.com/saghen/blink.cmp",
+    { src = "https://github.com/saghen/blink.cmp", version = vim.version.range("1.*") },
     "https://github.com/neovim/nvim-lspconfig",
     "https://github.com/mason-org/mason.nvim",
     "https://github.com/mason-org/mason-lspconfig.nvim",
 }, { confirm = false })
 
 -- Autocmds
+-- Lua, markdown, help and query start treesitter from their ftplugins; the other bundled parsers don't.
 vim.api.nvim_create_autocmd("FileType", {
+    pattern = { "c", "vim" },
     callback = function(args)
-        local lang = vim.treesitter.language.get_lang(vim.bo[args.buf].filetype)
-        if lang then
-            pcall(vim.treesitter.start, args.buf, lang)
-        end
+        vim.treesitter.start(args.buf)
     end,
 })
 vim.api.nvim_create_autocmd("TextYankPost", {
@@ -173,15 +170,7 @@ require("gitsigns").setup({
 })
 
 -- Completion
-require("blink.cmp").setup({
-    fuzzy = {
-        implementation = "prefer_rust_with_warning",
-        prebuilt_binaries = {
-            download = true,
-            force_version = "v1.10.2",
-        },
-    },
-})
+require("blink.cmp").setup({})
 
 -- LSP
 local lsp_servers = {
@@ -194,13 +183,9 @@ local lsp_server_names = vim.tbl_keys(lsp_servers)
 require("mason").setup()
 
 for server, config in pairs(lsp_servers) do
-    vim.lsp.config(server, {
-        settings = config,
-        on_attach = function(_, bufnr)
-            vim.keymap.set("n", "grd", vim.lsp.buf.definition, { buf = bufnr })
-        end,
-    })
+    vim.lsp.config(server, { settings = config })
 end
+vim.keymap.set("n", "grd", vim.lsp.buf.definition, { desc = "Go to definition" })
 
 require("mason-lspconfig").setup({
     ensure_installed = lsp_server_names,
