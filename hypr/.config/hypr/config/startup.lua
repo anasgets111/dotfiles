@@ -11,7 +11,6 @@ local startup_commands = {
     "uwsm app -- thunderbird",
     "uwsm app -- Telegram",
     "uwsm app -- vesktop",
-    "uwsm app -- yerdd",
 }
 
 hl.on("hyprland.start", function()
