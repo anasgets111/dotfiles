@@ -27,7 +27,7 @@ if status is-interactive
     if type -q starship
         starship init fish --print-full-init | source
         function starship_transient_prompt_func
-            starship module character
+            starship module character $argv
         end
         enable_transience
     end
