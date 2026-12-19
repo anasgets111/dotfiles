@@ -5,7 +5,7 @@ palette = "mantle"
 
 format = """
 [╭─](mauve)$os$shell$username$hostname$directory$git_branch$git_status[](text_light)$fill\
-$cmd_duration$nodejs$python$php$rust$golang$time$line_break\
+$status$cmd_duration$nodejs$python$php$rust$golang$time$line_break\
 [╰─](mauve)$character"""
 
 # `text_light` and `base_dark` swap on light, so each pair stays readable; `git_*` sit on `text_light`; root is `base_dark` on `red_error`.
@@ -65,7 +65,8 @@ ssh_symbol = ""
 style = "base_dark bg:text_light"
 truncation_length = 3
 truncate_to_repo = true
-home_symbol = ""
+truncation_symbol = "…/"
+home_symbol = "~"
 read_only = " "
 format = "[  $path]($style)[$read_only]($style)"
 
@@ -92,9 +93,13 @@ deleted = "[ $count](git_purple bg:text_light)"
 renamed = "[ $count](git_purple bg:text_light)"
 
 [cmd_duration]
-show_milliseconds = true
-min_time = 0
+min_time = 2000
 format = "[](mauve)[ $duration](base_dark bg:mauve)[](mauve) "
+
+[status]
+disabled = false
+symbol = ""
+format = "[](red_error)[$symbol $status](base_dark bg:red_error)[](red_error) "
 
 [nodejs]
 format = "[](text_light)[ $version](base_dark bg:text_light)[](text_light) "

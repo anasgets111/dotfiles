@@ -1,175 +1,187 @@
 {
-	"$schema": "https://raw.githubusercontent.com/fastfetch-cli/fastfetch/dev/doc/json_schema.json",
-	"display": {
-		"separator": " ",
-		"key": { "width": 21 },
-		"disableLinewrap": true
-	},
-	"modules": [
-		// ─────────────── Hardware ───────────────
-		{
-			"type": "custom",
-			"format": "{#green}╭────────────────────── Hardware ──────────────────────╮"
-		},
-		{
-			"type": "board",
-			"key": "│  Motherboard:",
-			"keyColor": "green"
-		},
-		{
-			"type": "bios",
-			"key": "│  BIOS:",
-			"keyColor": "green"
-		},
-		{
-			"type": "battery",
-			"key": "│  Battery:",
-			"keyColor": "green"
-		},
-		{
-			"type": "cpu",
-			"key": "│ 󰻠 CPU:",
-			"keyColor": "green",
-			"format": "{name}"
-		},
-		{
-			"type": "gpu",
-			"key": "│ 󰢮 GPU:",
-			"keyColor": "green",
-			"format": "{name} {driver}"
-		},
-		{
-			"type": "memory",
-			"key": "│ 󰑭 RAM:",
-			"keyColor": "green"
-		},
-		{
-			"type": "disk",
-			"key": "│ 󰋊 Disk:",
-			"keyColor": "green",
-			"folders": "/"
-		},
-		{
-			"type": "custom",
-			"format": "{#green}╰──────────────────────────────────────────────────────╯"
-		},
-
-		// ─────────────── Software ───────────────
-		{
-			"type": "custom",
-			"format": "{#yellow}╭────────────────────── Software ──────────────────────╮"
-		},
-		{
-			"type": "os",
-			"key": "│  OS:",
-			"keyColor": "yellow",
-			"format": "{name} BTW"
-		},
-		{
-			"type": "initsystem",
-			"key": "│  Init:",
-			"keyColor": "yellow",
-			"format": "{name}"
-		},
-		{
-			"type": "kernel",
-			"key": "│  Kernel:",
-			"keyColor": "yellow"
-		},
-		{
-			"type": "shell",
-			"key": "│  Shell:",
-			"keyColor": "yellow"
-		},
-		{
-			"type": "packages",
-			"key": "│ 󰏖 Packages:",
-			"keyColor": "yellow"
-		},
-		{
-			"type": "processes",
-			"key": "│  Processes:",
-			"keyColor": "yellow"
-		},
-		{
-			"type": "custom",
-			"format": "{#yellow}╰──────────────────────────────────────────────────────╯"
-		},
-
-		// ─────────────── Graphical Interface ───────────────
-		{
-			"type": "custom",
-			"format": "{#blue}╭──────────────── Graphical Interface ─────────────────╮"
-		},
-		{
-			"type": "wm",
-			"key": "│  WM:",
-			"keyColor": "blue"
-		},
-		{
-			"type": "theme",
-			"key": "│ 󰉼 Theme:",
-			"keyColor": "blue"
-		},
-		{
-			"type": "icons",
-			"key": "│ 󰀻 Icons:",
-			"keyColor": "blue",
-			"format": "{icons2}"
-		},
-		{
-			"type": "cursor",
-			"key": "│ 󰇀 Cursor:",
-			"keyColor": "blue"
-		},
-		{
-			"type": "terminal",
-			"key": "│  Terminal:",
-			"keyColor": "blue"
-		},
-		{
-			"type": "terminalfont",
-			"key": "│  Term Font:",
-			"keyColor": "blue",
-			"format": "{name}"
-		},
-		{
-			"type": "custom",
-			"format": "{#blue}╰──────────────────────────────────────────────────────╯"
-		},
-
-		// ─────────────── System Times ───────────────
-		{
-			"type": "custom",
-			"format": "{#magenta}╭──────────────────── System Times ────────────────────╮"
-		},
-		{
-			"type": "command",
-			"key": "│ 󰌽 Linux Journey:",
-			"keyColor": "magenta",
-			"text": "echo $(( ( $(date +%s) - 1707948000 ) / 2592000 )) months"
-		},
-		{
-			"type": "command",
-			"key": "│ 󰣇 Arch Journey:",
-			"keyColor": "magenta",
-			"text": "echo $(( ( $(date +%s) - 1719003600 ) / 86400 )) days"
-		},
-		{
-			"type": "disk",
-			"key": "│ 󰃰 Current OS Age:",
-			"keyColor": "magenta",
-			"folders": "/",
-			"format": "{days} days"
-		},
-		{
-			"type": "uptime",
-			"key": "│ 󰅐 Uptime:",
-			"keyColor": "magenta"
-		},
-		{
-			"type": "custom",
-			"format": "{#magenta}╰──────────────────────────────────────────────────────╯"
-		}
-	]
+  "$schema": "https://raw.githubusercontent.com/fastfetch-cli/fastfetch/dev/doc/json_schema.json",
+  // Frames are 58 wide from column 42 (after the logo); each value ends with a cursor jump to the right wall at column 99, so values must stay within 36 columns.
+  "display": {
+    "separator": " ",
+    "key": {
+      "width": 20
+    },
+    "disableLinewrap": true
+  },
+  "modules": [
+    {
+      "type": "custom",
+      "format": "{#green}╭─────────────────────── Hardware ───────────────────────╮"
+    },
+    {
+      "type": "board",
+      "key": "│  Motherboard:",
+      "keyColor": "green",
+      "format": "{name}\u001b[99G{#bold_green}│"
+    },
+    {
+      "type": "bios",
+      "key": "│  BIOS:",
+      "keyColor": "green",
+      "format": "{version} ({release})\u001b[99G{#bold_green}│"
+    },
+    {
+      "type": "battery",
+      "key": "│  Battery:",
+      "keyColor": "green",
+      "format": "{capacity} [{status}]\u001b[99G{#bold_green}│"
+    },
+    {
+      "type": "cpu",
+      "key": "│ 󰻠 CPU:",
+      "keyColor": "green",
+      "format": "{name}\u001b[99G{#bold_green}│"
+    },
+    {
+      "type": "gpu",
+      "key": "│ 󰢮 GPU:",
+      "keyColor": "green",
+      "format": "{name}\u001b[99G{#bold_green}│"
+    },
+    {
+      "type": "memory",
+      "key": "│ 󰑭 RAM:",
+      "keyColor": "green",
+      "format": "{used} / {total} ({percentage})\u001b[99G{#bold_green}│"
+    },
+    {
+      "type": "disk",
+      "key": "│ 󰋊 Disk:",
+      "keyColor": "green",
+      "format": "{size-used} / {size-total} ({size-percentage})\u001b[99G{#bold_green}│",
+      "folders": "/"
+    },
+    {
+      "type": "custom",
+      "format": "{#green}╰────────────────────────────────────────────────────────╯"
+    },
+    {
+      "type": "custom",
+      "format": "{#yellow}╭─────────────────────── Software ───────────────────────╮"
+    },
+    {
+      "type": "os",
+      "key": "│  OS:",
+      "keyColor": "yellow",
+      "format": "{name} BTW\u001b[99G{#bold_yellow}│"
+    },
+    {
+      "type": "initsystem",
+      "key": "│  Init:",
+      "keyColor": "yellow",
+      "format": "{name}\u001b[99G{#bold_yellow}│"
+    },
+    {
+      "type": "kernel",
+      "key": "│  Kernel:",
+      "keyColor": "yellow",
+      "format": "{sysname} {release}\u001b[99G{#bold_yellow}│"
+    },
+    {
+      "type": "shell",
+      "key": "│  Shell:",
+      "keyColor": "yellow",
+      "format": "{pretty-name}{?version} {version}{?}\u001b[99G{#bold_yellow}│"
+    },
+    {
+      "type": "packages",
+      "key": "│ 󰏖 Packages:",
+      "keyColor": "yellow",
+      "format": "{pacman} (pacman)\u001b[99G{#bold_yellow}│"
+    },
+    {
+      "type": "processes",
+      "key": "│  Processes:",
+      "keyColor": "yellow",
+      "format": "{result} ({threads} threads)\u001b[99G{#bold_yellow}│"
+    },
+    {
+      "type": "custom",
+      "format": "{#yellow}╰────────────────────────────────────────────────────────╯"
+    },
+    {
+      "type": "custom",
+      "format": "{#blue}╭───────────────── Graphical Interface ──────────────────╮"
+    },
+    {
+      "type": "wm",
+      "key": "│  WM:",
+      "keyColor": "blue",
+      "format": "{pretty-name}{?version} {version}{?} ({protocol-name})\u001b[99G{#bold_blue}│"
+    },
+    {
+      "type": "theme",
+      "key": "│ 󰉼 Theme:",
+      "keyColor": "blue",
+      "format": "{?theme1}{theme1}, {?}{theme2}\u001b[99G{#bold_blue}│"
+    },
+    {
+      "type": "icons",
+      "key": "│ 󰀻 Icons:",
+      "keyColor": "blue",
+      "format": "{icons2}\u001b[99G{#bold_blue}│"
+    },
+    {
+      "type": "cursor",
+      "key": "│ 󰇀 Cursor:",
+      "keyColor": "blue",
+      "format": "{theme}{?size} ({size}px){?}\u001b[99G{#bold_blue}│"
+    },
+    {
+      "type": "terminal",
+      "key": "│  Terminal:",
+      "keyColor": "blue",
+      "format": "{pretty-name}{?version} {version}{?}\u001b[99G{#bold_blue}│"
+    },
+    {
+      "type": "terminalfont",
+      "key": "│  Term Font:",
+      "keyColor": "blue",
+      "format": "{name}\u001b[99G{#bold_blue}│"
+    },
+    {
+      "type": "custom",
+      "format": "{#blue}╰────────────────────────────────────────────────────────╯"
+    },
+    {
+      "type": "custom",
+      "format": "{#magenta}╭───────────────────── System Times ─────────────────────╮"
+    },
+    {
+      "type": "command",
+      "key": "│ 󰌽 Linux Journey:",
+      "keyColor": "magenta",
+      "format": "{result}\u001b[99G{#bold_magenta}│",
+      "text": "echo $(( ( $(date +%s) - 1707948000 ) / 2592000 )) months"
+    },
+    {
+      "type": "command",
+      "key": "│ 󰣇 Arch Journey:",
+      "keyColor": "magenta",
+      "format": "{result}\u001b[99G{#bold_magenta}│",
+      "text": "echo $(( ( $(date +%s) - 1719003600 ) / 86400 )) days"
+    },
+    {
+      "type": "disk",
+      "key": "│ 󰃰 OS Age:",
+      "keyColor": "magenta",
+      "format": "{days} days\u001b[99G{#bold_magenta}│",
+      "folders": "/"
+    },
+    {
+      "type": "uptime",
+      "key": "│ 󰅐 Uptime:",
+      "keyColor": "magenta",
+      "format": "{formatted}\u001b[99G{#bold_magenta}│"
+    },
+    {
+      "type": "custom",
+      "format": "{#magenta}╰────────────────────────────────────────────────────────╯"
+    }
+  ]
 }
