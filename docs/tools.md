@@ -16,7 +16,7 @@
 | Path | Holds |
 | --- | --- |
 | `bin/.local/bin/arch-install.sh` | Full Arch install: Wolverine, Mentalist or a new host detected from its hardware |
-| `home/.profile` | XDG dirs, NVIDIA env, Wayland toolkit config, PATH |
+| `home/.profile` | Tool homes, uv tool dir, NVIDIA GLX vendor, qt6ct, PATH |
 | `home/.stowrc` | Points stow at this repo and `~` |
 | `.luarc.json` | One LuaLS config for the mantle, Hyprland, Neovim and mpv Lua |
 | `fish/.config/fish/conf.d/various.fish` | Custom fish functions |
@@ -38,5 +38,5 @@ The default terminal resolves through `xdg-terminal-exec`.
 | Hyprland writes `hyprland.log` with a delay, so a read right after an event can miss it | Follow `hyprctl rollinglog -f` |
 | `niri msg action spawn` passes an activation token that overrides `open-focused false` | Spawn through `env -u XDG_ACTIVATION_TOKEN`, then focus explicitly |
 | `niri --config x validate` is rejected | `niri validate --config x` |
-| `niri msg action screenshot*` posts a notification, which joins the popup stack and shifts later captures | Dismiss or crop it before judging notification layout |
+| `niri msg action screenshot*` posts a notification, which joins the popup stack and shifts later captures | Pass `--send-notification false` |
 | `systemd-run --scope` rejects `--pipe`, and fixed-name scopes linger after exit | Transient service with `--pipe --collect` |

@@ -80,6 +80,7 @@ Core shortcuts. Full mappings live in [`keybinds.lua`](hypr/.config/hypr/config/
 | `Print` / `Ctrl+Print` | Screenshot region / output |
 | `Shift+Print` | Start or stop recording |
 | `Super+M` | Mute microphone |
+| `Alt+Shift` (on release) | Next keyboard layout |
 
 ## Configuration
 
@@ -101,7 +102,7 @@ Core shortcuts. Full mappings live in [`keybinds.lua`](hypr/.config/hypr/config/
 | --- | --- |
 | `mantle/` | `components/`, `config/`, `lib/`, `modules/`, and transition `shaders/` |
 | `hypr/`, `niri/` | Compositor configurations for Hyprland and Niri |
-| `home/`, `config/` | Shell profile, `.stowrc`, XDG, Starship, Fastfetch, app flags |
+| `home/`, `config/` | Shell profile, `.stowrc`, XDG, Fastfetch, uv |
 | `fish/`, `nushell/`, `nvim/` | Shells and editor |
 | `kitty/`, `ghostty/`, `alacritty/`, `foot/`, `wezterm/` | Terminals |
 | `mpv/` | mpv config and scripts |
