@@ -158,8 +158,8 @@ local body = {
         -- What the open forecast and system detail measure, so the panel stays on screen with both open.
         max_height = computed({ ui.forecast.expanded, geometry(ui.forecast.slot .. "-details"), ui.system.expanded,
             geometry(ui.system.slot .. "-details") }, function(forecast, forecast_box, detail, detail_box)
-            return theme.notification_list_height - (forecast and forecast_box and forecast_box.height or 0)
-                - (detail and detail_box and detail_box.height or 0)
+            return math.max(0, theme.notification_list_height - (forecast and forecast_box and forecast_box.height or 0)
+                - (detail and detail_box and detail_box.height or 0))
         end),
         scroll = scroll("notification_feed"),
         animate = { scroll = theme.scroll_ease },
