@@ -80,7 +80,7 @@ Core shortcuts. Full mappings live in [`keybinds.lua`](hypr/.config/hypr/config/
 | `Print` / `Ctrl+Print` | Screenshot region / output |
 | `Shift+Print` | Start or stop recording |
 | `Super+M` | Mute microphone |
-| `Alt+Shift` (on release) | Next keyboard layout |
+| `Alt+Shift` | Next keyboard layout |
 
 ## Configuration
 
