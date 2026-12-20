@@ -2,7 +2,7 @@
 hl.config({
     input = {
         kb_layout = "us,eg",
-        kb_options = "lv3:ralt_alt",
+        kb_options = "grp:alt_shift_toggle,lv3:ralt_alt",
         numlock_by_default = true,
         touchpad = {
             natural_scroll = true,

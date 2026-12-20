@@ -5,7 +5,7 @@ input {
     keyboard {
         xkb {
             layout "us,eg"
-            options "lv3:ralt_alt"
+            options "grp:alt_shift_toggle,lv3:ralt_alt"
         }
         track-layout "window"
         numlock
@@ -230,8 +230,6 @@ binds {
     Print { screenshot send-notification=false; }
     Ctrl+Print { screenshot-screen send-notification=false; }
     Alt+Print { screenshot-window send-notification=false; }
-    // On release, so Alt+Shift+<key> shortcuts still reach apps.
-    Alt+Shift { release { switch-layout "next"; }; }
     Shift+Print repeat=false { spawn "mantle" "call" "rec.toggle"; }
     Ctrl+Alt+Delete { spawn "missioncenter"; }
     Mod+Shift+P { power-off-monitors; }
