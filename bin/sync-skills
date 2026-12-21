@@ -16,6 +16,10 @@ done
 run() { if ((dry)); then echo "would: $*"; else "$@"; fi; }
 
 repo="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+# A linked worktree (e.g. a T3 thread's) would point every link at itself, and they break when it is removed.
+if [[ "$(git -C "$repo" rev-parse --git-dir 2>/dev/null)" != "$(git -C "$repo" rev-parse --git-common-dir 2>/dev/null)" ]]; then
+  echo "skip: $repo is a linked worktree; run sync-skills from the main checkout" >&2; exit 0
+fi
 src="$repo/agents/.agents/skills"
 
 if ((hooks)); then

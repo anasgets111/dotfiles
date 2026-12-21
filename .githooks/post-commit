@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
 # Rebuild agent rules and skill links when a commit touches them, so the editing machine is current too.
-git diff-tree --no-commit-id --name-only -r HEAD | grep -q '^agents/' || exit 0
+git diff-tree --no-commit-id --name-only -r HEAD | grep -qE '^(agents/|bin/sync-skills$)' || exit 0
 "$(git rev-parse --show-toplevel)/bin/sync-skills" >/dev/null
