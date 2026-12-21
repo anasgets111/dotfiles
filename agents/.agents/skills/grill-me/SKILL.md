@@ -17,6 +17,8 @@ Work in strict rounds. Ask only frontier questions, the ones whose prerequisites
 
 ## Question format
 
+If the harness has a structured question tool (multiple choice, free-text "Other"), ask each round through it: one question per item, 2 to 4 options, the recommended option first and marked "(Recommended)", each option with a one-line trade-off. Use the text format below only when no such tool exists.
+
 Number each question. Be terse. Always give an opinionated, boring, minimal-code recommendation.
 
 **Q[#]. [System or decision]**
