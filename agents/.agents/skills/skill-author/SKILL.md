@@ -10,7 +10,7 @@ The Dots repo is the one source: `/mnt/Work/1Progs/Dots/agents/.agents/skills/<n
 ## Rule, skill or doc
 
 - AGENTS.md (and CLAUDE.md): standing rules that apply to most turns in that scope. One rule per line. Never state that changes: PR or issue status, dates, "once #N merges", progress logs. Those go in issues, commits or memory.
-- Global rules: every agent `agents/.agents/AGENTS.md` (`~/.agents/AGENTS.md`), Claude only `agents/global/CLAUDE.md` (imports the first), Codex only `agents/global/CODEX.md`. Codex has no imports, so `sync-skills` builds `~/.codex/AGENTS.md` from the first and third. Edit in Dots, never the home copies. The commit hook runs `sync-skills`; run it by hand to test before committing.
+- Global rules: every agent `agents/.agents/AGENTS.md` (`~/.agents/AGENTS.md`), Claude only `agents/global/CLAUDE.md` (imports the first), Codex only `agents/global/CODEX.md`. Codex has no imports, so `sync-skills` builds `~/.codex/AGENTS.md` from the first and third. Antigravity (Gemini) ignores `~/.agents`, so `sync-skills` links `~/.gemini/AGENTS.md` to the first and the skills into `~/.gemini/config/skills`. Edit in Dots, never the home copies. The commit hook runs `sync-skills`; run it by hand to test before committing.
 - Skill: a procedure, checklist or workflow that only some tasks need.
 - Reference doc: a long how-to used inside one area. AGENTS.md points to it in one line: "Before X, read `docs/x.md`".
 

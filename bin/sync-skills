@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Link every skill in the Dots repo into each agent's skill folder. Idempotent, no tokens.
-# Also links ~/.claude/CLAUDE.md and builds ~/.codex/AGENTS.md from the global rule files.
+# Also links ~/.claude/CLAUDE.md and ~/.gemini/AGENTS.md, and builds ~/.codex/AGENTS.md from the global rule files.
 # Codex reads ~/.agents/skills (a link to the repo); Claude needs per-skill links until anthropics/claude-code#31005 is fixed (see skill-author).
 # Usage: sync-skills [--dry-run] [--install-hooks]
 set -euo pipefail
@@ -24,7 +24,7 @@ if ((hooks)); then
   else run git -C "$repo" config core.hooksPath .githooks; fi
 fi
 
-# Point ~/.agents at the repo so Codex and Gemini see the skills. Replace only a missing or dead link.
+# Point ~/.agents at the repo so Codex sees the skills. Replace only a missing or dead link.
 if [[ ! -e "$HOME/.agents" ]]; then
   run ln -sfn "$repo/agents/.agents" "$HOME/.agents"; echo "linked ~/.agents -> $repo/agents/.agents"
 elif [[ "$(readlink -f "$HOME/.agents")" != "$repo/agents/.agents" ]]; then
@@ -44,8 +44,17 @@ if [[ -L "$codex_md" || ! -f "$codex_md" || "$(cat "$codex_md")" != "$built" ]];
     mkdir -p "$(dirname "$codex_md")"; rm -f "$codex_md"; printf '%s\n' "$built" > "$codex_md"; echo "built $codex_md"; fi
 fi
 
+# Antigravity (Gemini) reads ~/.gemini/AGENTS.md and ~/.gemini/config/skills, not ~/.agents. Only when Antigravity is installed.
 targets=("$HOME/.claude/skills")
-[[ -d "$HOME/.gemini/config" ]] && targets+=("$HOME/.gemini/config/skills")   # unconfirmed path, used only if it exists
+if [[ -d "$HOME/.gemini" ]]; then
+  gem_md="$HOME/.gemini/AGENTS.md" rules="$repo/agents/.agents/AGENTS.md"
+  if [[ "$(readlink -f "$gem_md" 2>/dev/null)" != "$rules" ]]; then
+    if [[ -e "$gem_md" && ! -L "$gem_md" ]]; then echo "skip $gem_md: a real file is there" >&2
+    elif [[ -e "$gem_md" && "$(readlink -f "$gem_md")" != */agents/.agents/AGENTS.md ]]; then echo "skip $gem_md: links to $(readlink -f "$gem_md")" >&2
+    else run ln -sfn "$rules" "$gem_md"; echo "linked $gem_md"; fi
+  fi
+  targets+=("$HOME/.gemini/config/skills")
+fi
 
 for t in "${targets[@]}"; do
   run mkdir -p "$t"
