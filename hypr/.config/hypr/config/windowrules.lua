@@ -10,6 +10,8 @@ hl.window_rule({ match = { class = ".*" }, suppress_event = "maximize" })
 hl.window_rule({ match = { fullscreen = true }, no_blur = true, no_anim = true })
 hl.window_rule({ match = { class = "steam_app_.*" }, fullscreen = true, immediate = true })
 hl.window_rule({ match = { class = [[ai\.storyteller\.photocraft]] }, opaque = true, no_blur = true })
+-- Keep Wayland frame callbacks alive off-workspace so T3 preview snapshots do not time out.
+hl.window_rule({ match = { class = [[com\.t3tools\.T3Code]] }, render_unfocused = true })
 
 -- Lazy Workspaces
 local lazy_apps = {
