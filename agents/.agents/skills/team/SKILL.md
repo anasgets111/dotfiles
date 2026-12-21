@@ -1,6 +1,6 @@
 ---
 name: team
-description: "Model routing for delegates, reviews, second opinions and image work in T3 Code: Opus, Mythos, Haiku, Codex Astra, Gemini Neon. Use when the user says send a delegate, send agents, send 2, delegate to, ask Opus, Mythos, Astra or Neon, review with, get opinions, judge or research, when starting delegates, subagents or threads, when a task needs an image, or when a model hits its limit."
+description: "Model routing for delegates, reviews, second opinions and image work in T3 Code: Opus, Mythos, Haiku, Codex Astra, Gemini Neon, Gemini Helium. Use when the user says send a delegate, send agents, send 2, delegate to, ask Opus, Mythos, Astra, Neon or Helium, review with, get opinions, judge or research, when starting delegates, subagents or threads, when a task needs an image, or when a model hits its limit."
 ---
 
 # Team
@@ -14,6 +14,7 @@ A model the user names always wins. These are the only models in use.
 | Claude Haiku (`claude-haiku-5-5`) | Both machines | Small, well-defined, mechanical work: lookups, routing and trigger tests, classifying or extracting from a list, renames, format checks. Not for judgement, design or multi-step debugging |
 | Codex Astra (`gpt-6.3-astra`) | Mentalist only | Big jobs at Mythos size. The most thorough, less coherent: give it a tight brief and a fixed report shape, and check its claims |
 | Gemini Neon | Both, through Antigravity | Performance work, cleanups and copywriting. Very low limits: save it for those |
+| Gemini Helium (`gemini-helium`) | Both, through Antigravity | Small and mid code tasks where tests matter: it writes the most thorough tests and follows the skills best, close to Sonnet on quality and ahead of Haiku. About 2x slower per run than Sonnet, so not for one-line lookups |
 
 ## Images
 
