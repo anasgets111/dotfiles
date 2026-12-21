@@ -1,6 +1,6 @@
 # Codex only (Codex lists skill names only, so match on these)
 
-- team: delegates, subagents, picking models, reviews, "send a delegate", "ask Opus/Astra/Neon", images
+- team: delegates, subagents, picking models, reviews, "send a delegate", "ask Opus/Astra/Neon/Helium", images
 - brief: status, explain, report, summary, "organized", "non verbose", "where are we"
 - land: "land it", "commit and push", "push it", "merge it", "ff main"
 - pr-preflight: before pushing PR work or opening a PR
