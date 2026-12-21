@@ -13,8 +13,8 @@ A model the user names always wins. These are the only models in use.
 | Claude Mythos (`claude-mythos-5-2`) | Both machines | Very hard problems, security reviews and audits (the user is approved for security work on Mantle and their company's backend), and ideas for other models to build. Pick it over Fable: same model, more freedom on security |
 | Claude Haiku (`claude-haiku-5-5`) | Both machines | Small, well-defined, mechanical work: lookups, routing and trigger tests, classifying or extracting from a list, renames, format checks. Not for judgement, design or multi-step debugging |
 | Codex Astra (`gpt-6.3-astra`) | Mentalist only | Big jobs at Mythos size. The most thorough, less coherent: give it a tight brief and a fixed report shape, and check its claims |
-| Gemini Neon | Both, through Antigravity | Performance work, cleanups and copywriting. Very low limits: save it for those |
-| Gemini Helium (`gemini-helium`) | Both, through Antigravity | Small and mid code tasks where tests matter: it writes the most thorough tests and follows the skills best, close to Sonnet on quality and ahead of Haiku. About 2x slower per run than Sonnet, so not for one-line lookups |
+| Gemini Neon | Both, through Antigravity | Performance work, cleanups and copywriting. Writes the fastest, simplest perf code and tests it. Say in the brief when float output must stay exact, and have Opus review. Very low limits: save it for those |
+| Gemini Helium (`gemini-helium`) | Both, through Antigravity | Small and mid code tasks where tests matter: it writes the most thorough tests and follows the skills best, close to Sonnet on quality and ahead of Haiku. About 2x slower per run than Sonnet, so not for one-line lookups. The perf stand-in when Neon's limits are low |
 
 ## Images
 
