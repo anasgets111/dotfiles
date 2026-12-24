@@ -452,6 +452,8 @@ theme.launcher_radius          = s(28, 20)
 theme.launcher_tile_width      = s(120, 84)
 theme.launcher_tile_height     = s(106, 84)
 theme.launcher_icon            = s(48, 36)
+-- One window in the workspace preview card.
+theme.window_tile_width        = s(240, 180)
 theme.launcher_tooltip_width   = s(110, 90)
 theme.launcher_shadow_blur     = s(24, 16)
 theme.launcher_shadow_y        = s(7, 5)

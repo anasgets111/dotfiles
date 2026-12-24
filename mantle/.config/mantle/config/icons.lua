@@ -11,6 +11,7 @@ icons.lock             = "\u{E88D}" -- lock
 icons.sleep            = "\u{F037}" -- mode_standby
 icons.settings         = "\u{E8B8}" -- settings
 icons.launcher         = "\u{E5C3}" -- apps
+icons.windows          = "\u{E6FA}" -- select_window
 icons.web              = "\u{E894}" -- language, the launcher's open-link row
 icons.search           = "\u{E8B6}" -- search
 icons.calc             = "\u{EA5F}" -- calculate

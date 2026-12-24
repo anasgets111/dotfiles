@@ -6,6 +6,7 @@
 --
 -- Search mode shows a row of recent apps over every other app while the query is empty, then one
 -- row of app tiles above the first provider to claim the query: currency, calculator, then web.
+-- Windows mode shows live pictures of the open windows and focuses one.
 -- Apps mode is the whole grid, A-Z until a query ranks it.
 -- Ranking, the web provider and the mode rail live in `launcher/`.
 local theme = require("config.theme")
@@ -22,6 +23,7 @@ local calc = require("modules.global.launcher.calc")
 local currency = require("modules.global.launcher.currency")
 local mode_rail = require("modules.global.launcher.rail")
 local web_provider = require("modules.global.launcher.web")
+local window_tile = require("components.window_tile")
 
 ---What a provider returns when it claims a query, and the whole of what the special row draws. One
 ---table carries these fields because a `computed` can hold it.
@@ -37,11 +39,18 @@ local web_provider = require("modules.global.launcher.web")
 local KIND = "launcher"
 local MODES = {
     { id = "apps",       label = "Apps",       icon = icons.launcher },
+    { id = "windows",    label = "Windows",    icon = icons.windows },
     { id = "wallpapers", label = "Wallpapers", icon = icons.wallpaper },
     { id = "calc",       label = "Calculator", icon = icons.calc },
     { id = "web",        label = "Web",        icon = icons.web },
 }
-local PROMPTS = { search = "Search", apps = "Search apps", calc = "Enter an expression", web = "Search the web" }
+local PROMPTS = {
+    search = "Search",
+    apps = "Search apps",
+    windows = "Search windows",
+    calc = "Enter an expression",
+    web = "Search the web",
+}
 -- Special-row id in `selected_id`, not a desktop-file id; desktop-file ids never start with a space.
 local SPECIAL = " special"
 
@@ -55,6 +64,8 @@ local RESULTS_PADDING = theme.spacing.sm
 local SELECTION_RADIUS = theme.launcher_radius - RESULTS_PADDING
 local COLUMNS = math.floor((theme.launcher_width - 2 * RESULTS_PADDING) / theme.launcher_tile_width)
 local VISIBLE_ROWS = 5
+local WINDOW_COLUMNS = 3
+local WINDOW_WIDTH = math.floor(COLUMNS * theme.launcher_tile_width / WINDOW_COLUMNS)
 local STEPS = { Left = -1, Right = 1, Up = -1, Down = 1, Home = -1, End = 1 }
 local SCROLL = scroll("launcher_grid")
 
@@ -110,10 +121,10 @@ end)
 
 local EMPTY_MATCHES = { apps = {}, best = 0, used = 0 }
 local trimmed = query:map(util.trim)
--- Gate ranking on mode and lowercased trimmed query: calc and web never show apps, and trailing
+-- Gate ranking on mode and lowercased trimmed query: calc, web and windows never show apps, and trailing
 -- spaces or case changes leave the ranked list intact.
 local app_needle = computed({ mode, trimmed }, function(current, text)
-    if current == "calc" or current == "web" then
+    if current == "calc" or current == "web" or current == "windows" then
         return false
     end
     return text:lower()
@@ -128,8 +139,31 @@ end, EMPTY_MATCHES)
 local function by_name(left, right)
     return left.name:lower() < right.name:lower()
 end
+-- By workspace while the query is empty, else best match first; ties keep the workspace order.
+local open_windows = computed({ mode, trimmed, mantle.windows, mantle.applications },
+    function(current, text, open, applications)
+        if current ~= "windows" then return {} end
+        if text == "" then return open.windows end
+        local needle, scores, found = text:lower(), {}, {}
+        for index, window in ipairs(open.windows) do
+            local app = util.app_entry(applications, window.app_id)
+            local title = window.title:lower()
+            -- A long title holds almost any few letters in order, so it needs the query whole.
+            local score = math.max(app_provider.score((app and app.name or window.app_id):lower(), needle, 80),
+                title:find(needle, 1, true) and app_provider.score(title, needle, 60) or -1)
+            if score >= 0 then
+                found[#found + 1] = window
+                scores[window] = score - index / 1000
+            end
+        end
+        table.sort(found, function(left, right) return scores[left] > scores[right] end)
+        return found
+    end, {})
 -- Tile groups, titled only while an empty search splits one row of recent apps from the rest.
-local sections = computed({ matches, mode, trimmed }, function(found, current, text)
+local sections = computed({ matches, mode, trimmed, open_windows }, function(found, current, text, windows)
+    if current == "windows" then
+        return { { apps = windows, windows = true } }
+    end
     local apps = found.apps
     if text ~= "" then
         return { { apps = current == "search" and { table.unpack(apps, 1, math.min(#apps, COLUMNS)) } or apps } }
@@ -150,8 +184,8 @@ local rows = sections:map(function(groups)
     local items = {}
     for _, group in ipairs(groups) do
         items[#items + 1] = group.title and { title = group.title } or nil
-        for _, chunk in ipairs(util.chunk(group.apps, COLUMNS)) do
-            items[#items + 1] = { apps = chunk }
+        for _, chunk in ipairs(util.chunk(group.apps, group.windows and WINDOW_COLUMNS or COLUMNS)) do
+            items[#items + 1] = { apps = chunk, windows = group.windows }
         end
     end
     return items
@@ -161,7 +195,7 @@ end)
 local special = computed(
     { trimmed, matches, store.currency_rates, store.currency_updated_at, util.today, mode },
     function(text, found, rates, updated_at, today, current)
-        if text == "" or current == "apps" then
+        if text == "" or current == "apps" or current == "windows" then
             return nil
         end
         if current == "calc" then
@@ -267,6 +301,11 @@ local function activate()
     if id == "" then
         return
     end
+    if mode:get() == "windows" then
+        -- Hyprland refuses to focus a window while the launcher holds the keyboard, until it unmaps.
+        timer(theme.animation_ms + 50, function() mantle.windows:focus(id) end)
+        return close()
+    end
     if id == SPECIAL then
         local row = special:get()
         if not row then
@@ -334,9 +373,19 @@ local function app_tile(app)
     }))
 end
 
+---@param window WindowEntry
+local function open_window_tile(window)
+    return window_tile.new(window, selectable(window.id, {
+        hover = hover("launcher-window-" .. window.id),
+        width = WINDOW_WIDTH,
+        radius = SELECTION_RADIUS,
+    }))
+end
+
 local grid_height = rows:map(function(items)
     return util.fit_height(items, VISIBLE_ROWS * theme.launcher_tile_height, 0, function(item)
-        return item.title and theme.section_header_height or theme.launcher_tile_height
+        return item.title and theme.section_header_height
+            or item.windows and window_tile.height(WINDOW_WIDTH) or theme.launcher_tile_height
     end, function(item) return not item.title end)
 end)
 
@@ -355,7 +404,7 @@ local grid = list {
         else
             local tiles = {}
             for i, app in ipairs(item.apps) do
-                tiles[i] = app_tile(app)
+                tiles[i] = item.windows and open_window_tile(app) or app_tile(app)
             end
             child = row { children = tiles }
         end
@@ -474,6 +523,9 @@ end)
 local return_hover = hover("launcher-return")
 local pill_close_hover = hover("launcher-pill-close")
 
+local mode_hovers = {}
+for index in ipairs(MODES) do mode_hovers[index] = hover("launcher-mode-" .. index) end
+
 local search = on_rail(row {
     height = SIZE,
     clip = "none",
@@ -534,10 +586,11 @@ local search = on_rail(row {
             focus_ring = false,
             font_size = theme.font.xl,
             foreground = theme.FG,
-            placeholder = computed({ mode, rail, hover("launcher-mode-1"), hover("launcher-mode-2"),
-                hover("launcher-mode-3"), hover("launcher-mode-4") }, function(current, open, apps, walls, calc, web)
-                return open and (apps and MODES[1].label or walls and MODES[2].label or calc and MODES[3].label
-                    or web and MODES[4].label) or PROMPTS[current]
+            placeholder = computed({ mode, rail, table.unpack(mode_hovers) }, function(current, open, ...)
+                for index, entry in ipairs(MODES) do
+                    if open and select(index, ...) then return entry.label end
+                end
+                return PROMPTS[current]
             end),
             on_change = function(text)
                 query:set(text)

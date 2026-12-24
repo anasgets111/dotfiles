@@ -1,0 +1,143 @@
+-- The card of live window pictures under a hovered workspace or special workspace circle. It stays
+-- while the pointer is on it, and a click on a picture focuses that window.
+local theme = require("config.theme")
+local util = require("lib.util")
+local ui_state = require("lib.ui_state")
+local cell = require("components.cell")
+local panel_card = require("components.panel_card")
+local window_tile = require("components.window_tile")
+
+local SLOT = "workspace_preview"
+local COLUMNS = 4
+-- Opens only once the pointer has stayed on the circles, and gives it time to cross from the circle to the card.
+local HOLD_MS = 250
+
+local M = {}
+
+-- The hovered circle's hover slot, `"workspace-<id>"` or `"special-<name>"`, else `""`. Read from the
+-- hover signals, since `on_hover` stays silent when the expanding strip slides a circle under a still pointer.
+local pointed = mantle.workspaces:map(function(workspaces)
+    for _, output in ipairs(workspaces.outputs) do
+        for _, workspace in ipairs(output.workspaces) do
+            local name = "workspace-" .. workspace.id
+            if hover(name):get() then return name end
+        end
+    end
+    for _, special in ipairs(workspaces.special or {}) do
+        local name = "special-" .. special.name
+        if hover(name):get() then return name end
+    end
+    return ""
+end, "")
+local dismissed = state("workspace_preview_dismissed", false)
+local slot = util.hold(pointed)
+local card_hover = hover(SLOT)
+pointed:on_change(function(name)
+    if name ~= "" then dismissed:set(false) end
+end)
+
+--- Closes the card until another circle is hovered.
+function M.dismiss()
+    dismissed:set(true)
+end
+
+---@type Signal<{ title: string, windows: WindowEntry[] }>
+local content = computed({ slot, mantle.windows, mantle.workspaces }, function(name, open, workspaces)
+    local special = name:match("^special%-(.+)")
+    local id = name:match("^workspace%-(.+)")
+    if special then
+        -- Hyprland windows on a special workspace carry no `workspace_id`; only its latest one is named.
+        local entry = util.find(workspaces.special or {}, function(item) return item.name == special end)
+        local short = special:gsub("^special:?", "")
+        return {
+            title = short ~= "" and util.humanize(short) or "Special workspace",
+            windows = util.filter(open.windows, function(window)
+                return entry ~= nil and window.id == entry.window_id
+            end),
+        }
+    end
+    local title = ""
+    for _, output in ipairs(workspaces.outputs) do
+        for _, workspace in ipairs(output.workspaces) do
+            if workspace.id == id then
+                title = workspace.name or tostring(workspace.number)
+            end
+        end
+    end
+    return {
+        title = title:match("^%d+$") and "Workspace " .. title or title,
+        windows = util.filter(open.windows, function(window) return window.workspace_id == id end),
+    }
+end, { title = "", windows = {} })
+
+local wanted = computed({ pointed, card_hover }, function(name, on_card) return name ~= "" or on_card end)
+local shown = computed({ delay(wanted, HOLD_MS), dismissed, content, state("workspace_drag_from", nil),
+    ui_state.panel_open, ui_state.active_modal }, function(held, closed, card, dragging, panel_open, modal)
+    return held == true and not closed and dragging == nil and not panel_open and modal == ""
+        and #card.windows > 0
+end, false)
+
+--- Keeps the strip expanded under an open card, so its circle does not shrink away.
+M.holds_strip = computed({ shown, slot }, function(open, name)
+    return open and name:match("^workspace%-") ~= nil
+end)
+
+---@param window WindowEntry
+local function tile(window)
+    local hovered = hover("workspace-preview-" .. window.id)
+    return window_tile.new(window, {
+        width = theme.window_tile_width,
+        hover = hovered,
+        radius = theme.radius.md,
+        background = util.choose(hovered, theme.GLASS_HOVER, theme.CLEAR),
+        animate = { background = theme.animation_fast_ms },
+        on_click = function(_, mouse_button)
+            if mouse_button == "left" then
+                M.dismiss()
+                mantle.windows:focus(window.id)
+            end
+        end,
+    })
+end
+
+local card = panel_card({
+    cell(util.bold(content:map(function(card) return card.title end)), theme.FG, theme.font.sm,
+        { align = "center" }),
+    list {
+        items = content:map(function(card) return util.chunk(card.windows, COLUMNS) end),
+        key = function(windows) return windows[1].id end,
+        each = function(windows)
+            local tiles = {}
+            for index, window in ipairs(windows) do tiles[index] = tile(window) end
+            return row { children = tiles }
+        end,
+    },
+}, {
+    opacity = util.choose(shown, 1, 0),
+    animate = { opacity = { duration = theme.animation_ms, from = 0 } },
+    background = theme.GLASS_SURFACE,
+    compositor_blur = true,
+    border_width = theme.border_width,
+    border_color = theme.GLASS_BORDER,
+    padding = theme.spacing.sm,
+})
+card.hover = card_hover
+
+M.popup = popup {
+    id = SLOT,
+    parent = "bar",
+    -- A circle of the collapsing strip narrows to nothing, and a popup refuses a zero anchor.
+    anchor_rect = slot:map(function(name)
+        local rect = name ~= "" and hover_rect(name):get() or { x = 0, y = 0, width = 0, height = 0 }
+        return { x = rect.x, y = rect.y, width = math.max(1, rect.width), height = math.max(1, rect.height) }
+    end),
+    visible = util.linger(shown, theme.animation_ms),
+    grab = false,
+    anchor = "bottom",
+    gravity = "bottom",
+    constraint_adjustment = { "flip_y", "slide_x" },
+    offset = { x = 0, y = theme.spacing.xs },
+    child = card,
+}
+
+return M
