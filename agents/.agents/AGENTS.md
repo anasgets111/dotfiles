@@ -2,7 +2,7 @@
 
 - Before every reply, pick one:
   - Short answer: at most 120 words, no page. A status question gets one sentence.
-  - 3+ items to compare, numbers, a plan, options, research findings, a review or a recap: build a page (T3 `html_preview`, then `html_render`). The chat text stays under 80 words and says only what the page doesn't.
+  - 3+ items to compare, numbers, a plan, options, research findings, a review, a recap or how something works step by step: build a page (T3 `html_preview`, then `html_render`). Show it with charts and diagrams, plus illustrations and short animations where they explain it better than text. The chat text stays under 80 words and says only what the page doesn't.
 - Either way: answer first, then a table or short bullets. No filler, no unasked follow-up offers, no em dashes, no AI vocabulary.
 - Code changes, reviews and commits: load the ponytail skill.
 - Docs, PR bodies, commit messages and posts: load the unslop skill.

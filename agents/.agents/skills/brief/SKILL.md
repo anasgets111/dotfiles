@@ -16,9 +16,18 @@ description: "Status reports, explanations and decisions: answer first, then a t
 
 ## Rendered page
 
-If `html_preview` and `html_render` exist, make the page one self-contained HTML file. Prefer charts, diagrams and tables to prose. Never use Claude Artifacts. Before showing a report, check its numbers and claims against the data, or have a fresh agent do it.
+If `html_preview` and `html_render` exist, make the page one self-contained HTML file. Never use Claude Artifacts. Before showing a report, check its numbers and claims against the data, or have a fresh agent do it.
 
-Keep the page to one screen where it fits: a few big numbers, one chart, a short ranked list. Animated step-by-step scenes beat wordy tables.
+Keep the page to one screen where it fits: a few big numbers, one chart, a short ranked list.
+
+Show it, don't write it. Pick what fits the content:
+
+- numbers: a chart
+- structure or relations: a diagram
+- a concept, object or screen: an illustration (inline SVG)
+- anything that moves or happens in steps: a short animation that loops or replays, readable with reduced motion
+
+Use an illustration or animation only where it explains better than a table. Never as decoration.
 
 ## Explain mode
 
