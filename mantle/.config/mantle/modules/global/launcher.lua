@@ -5,7 +5,8 @@
 -- and falls back to the first. Mouse and arrows move the same selection.
 --
 -- Search mode shows a row of recent apps over every other app while the query is empty, then one
--- row of app tiles above the first provider to claim the query: currency, calculator, then web.
+-- row of app tiles, one of open windows, and the first provider to claim the query: currency,
+-- calculator, then web.
 -- Windows mode shows live pictures of the open windows and focuses one.
 -- Apps mode is the whole grid, A-Z until a query ranks it.
 -- Ranking, the web provider and the mode rail live in `launcher/`.
@@ -142,7 +143,7 @@ end
 -- By workspace while the query is empty, else best match first; ties keep the workspace order.
 local open_windows = computed({ mode, trimmed, mantle.windows, mantle.applications },
     function(current, text, open, applications)
-        if current ~= "windows" then return {} end
+        if current ~= "windows" and (current ~= "search" or text == "") then return {} end
         if text == "" then return open.windows end
         local needle, scores, found = text:lower(), {}, {}
         for index, window in ipairs(open.windows) do
@@ -159,14 +160,25 @@ local open_windows = computed({ mode, trimmed, mantle.windows, mantle.applicatio
         table.sort(found, function(left, right) return scores[left] > scores[right] end)
         return found
     end, {})
--- Tile groups, titled only while an empty search splits one row of recent apps from the rest.
+-- Tile groups, titled where one search shows two: recent apps over the rest, or apps over open windows.
 local sections = computed({ matches, mode, trimmed, open_windows }, function(found, current, text, windows)
     if current == "windows" then
         return { { apps = windows, windows = true } }
     end
     local apps = found.apps
     if text ~= "" then
-        return { { apps = current == "search" and { table.unpack(apps, 1, math.min(#apps, COLUMNS)) } or apps } }
+        if current ~= "search" then
+            return { { apps = apps } }
+        end
+        -- Under the apps, so Enter still launches the best match.
+        return {
+            { apps = { table.unpack(apps, 1, math.min(#apps, COLUMNS)) } },
+            {
+                title = #windows > 0 and "Open windows" or nil,
+                apps = { table.unpack(windows, 1, math.min(#windows, WINDOW_COLUMNS)) },
+                windows = true,
+            },
+        }
     end
     local recent = current == "search" and math.min(found.used, COLUMNS) or 0
     local rest = { table.unpack(apps, recent + 1) }
@@ -301,7 +313,7 @@ local function activate()
     if id == "" then
         return
     end
-    if mode:get() == "windows" then
+    if util.find(open_windows:get(), function(window) return window.id == id end) then
         -- Hyprland refuses to focus a window while the launcher holds the keyboard, until it unmaps.
         timer(theme.animation_ms + 50, function() mantle.windows:focus(id) end)
         return close()
