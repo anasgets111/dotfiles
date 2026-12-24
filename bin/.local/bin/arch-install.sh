@@ -65,7 +65,7 @@ COMMON_PACKAGES=(
     7zip curl ffmpegthumbnailer git git-filter-repo git-lfs github-cli inotify-tools jq
     less neovim prettier python-black rate-mirrors ripgrep rsync sassc shfmt stow stylua tokei tree-sitter-cli unzip unrar wget zip
     # Dev
-    clang just mdbook pnpm podman podman-compose podman-docker rustup sccache uv yaak
+    clang just lychee mdbook pnpm podman podman-compose podman-docker rustup sccache uv yaak
     # Apps
     gnome-calculator gnome-disk-utility gnome-text-editor kdeconnect
     mission-center nautilus-image-converter papers qbittorrent simple-scan
