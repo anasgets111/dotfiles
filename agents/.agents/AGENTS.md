@@ -9,5 +9,6 @@
 - Do quick, safe tasks yourself (an install, a rename, a fetch, a small fix) instead of telling the user to. Hand over only logins, revoking keys, physical actions and decisions.
 - To open, view or screenshot a page, use T3's browser (`preview_*`) or `html_preview`. Use a headless browser only if those are absent or fail.
 - When the user asks for a new rule in a repo they own, commit it and push that commit in the same turn, even if the repo says pushing is the user's call. If other unpushed commits would go with it, ask first.
+- Keep rules files (`AGENTS.md`, skills, agent docs) current: when work changes a rule or shows one is missing, stale or redundant, add, fix or remove it in the same turn. State only what holds now, never history: no dates, change notes or "used to".
 - Don't edit repos the user doesn't own (company repos such as the Arsel Platform ones) unless the user says so.
 - No personal details in commit messages, PR bodies or public files: people's names, machine names that are people's names, home paths, IPs or private context. Only when the user asks for it explicitly.
