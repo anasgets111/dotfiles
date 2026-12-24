@@ -2,39 +2,23 @@
 -- are not here: logind answers to both, so they need no branch.
 --
 -- Hyprland 0.56 parses its command socket as Lua, so a dispatcher is `hl.dsp.<name>(...)` and the
--- pre-0.56 `dispatch exit` dies in that parser. `dpms` reads `action`, one of `on`/`off`/`toggle`,
--- and toggles when passed no table, so the field is always explicit.
-local COMMANDS = {
-    niri = {
-        logout = { cmd = "niri", args = { "msg", "action", "quit", "--skip-confirmation" } },
-        displays_on = { cmd = "niri", args = { "msg", "action", "power-on-monitors" } },
-        displays_off = { cmd = "niri", args = { "msg", "action", "power-off-monitors" } },
-    },
-    hyprland = {
-        logout = { cmd = "hyprctl", args = { "dispatch", "hl.dsp.exit()" } },
-        displays_on = { cmd = "hyprctl", args = { "dispatch", 'hl.dsp.dpms({ action = "on" })' } },
-        displays_off = { cmd = "hyprctl", args = { "dispatch", 'hl.dsp.dpms({ action = "off" })' } },
-    },
+-- pre-0.56 `dispatch exit` dies in that parser.
+local LOGOUT = {
+    niri = { "niri", { "msg", "action", "quit", "--skip-confirmation" } },
+    hyprland = { "hyprctl", { "dispatch", "hl.dsp.exit()" } },
 }
 
 local compositor = {}
 
---- Detach `verb` for the running compositor.
----
---- `false` means nothing ran: no implementor, or `workspaces` has not answered yet. A caller
---- must not record the verb as done on `false`.
---- @param verb "logout"|"displays_on"|"displays_off"
---- @return boolean ran
-function compositor.detach(verb)
+function compositor.logout()
     local workspaces = mantle.workspaces:get()
     local name = workspaces and workspaces.compositor
-    local command = name and COMMANDS[name] and COMMANDS[name][verb]
+    local command = LOGOUT[name or ""]
     if command == nil then
-        log.warn(("no `%s` command for compositor %s; nothing ran"):format(verb, tostring(name)))
-        return false
+        log.warn(("no logout command for compositor %s; nothing ran"):format(tostring(name)))
+        return
     end
-    process.detach(command.cmd, command.args)
-    return true
+    process.detach(command[1], command[2])
 end
 
 return compositor
