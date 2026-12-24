@@ -5,12 +5,10 @@ local tooltip = require("components.tooltip")
 
 local SLOT = "keyboard_layout"
 
--- First two letters of the layout name, uppercased, so "English (US)" reads "EN".
--- ponytail: wrong for any layout whose first two letters are not its short code, which is most
--- non-Latin scripts named in their own language. The fix is the XKB code, which `mantle.keyboard`
--- would have to carry.
+-- "EN" from the engine's short name, else the first two letters of the layout's display name.
 local function layout_short(keyboard)
-    return (((keyboard and keyboard.active_layout) or "?"):gsub("[^%a]", ""):sub(1, 2)):upper()
+    local short = keyboard and (keyboard.active_layout_short or keyboard.active_layout:gsub("[^%a]", ""):sub(1, 2))
+    return (short or "?"):upper()
 end
 
 local function next_layout()
