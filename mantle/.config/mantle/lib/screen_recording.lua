@@ -27,6 +27,7 @@ local AUDIO = {
 -- capture, and the file being written.
 local capture_label = state("recorder_label", "")
 local output_path = state("recorder_path", "")
+local saved_path = state("recorder_saved_path", "")
 
 -- Between asking for a capture and the recorder answering; `slurp` alone is a whole subprocess of
 -- user interaction.
@@ -285,6 +286,7 @@ local function announce_saved(exit_code)
         return
     end
 
+    saved_path:set(path)
     local duration = format_elapsed(elapsed_of(mantle.clock:now(), began_at:get(), paused_total:get(), paused_at:get()))
     process.capture("notify-send", {
         "-a", "Screen Recorder",
@@ -345,6 +347,7 @@ return {
     capture_label = capture_label,
     starting = starting,
     failure = failure,
+    saved_path = saved_path,
     dismiss_failure = function() failure:set("") end,
     monitor = monitor,
     directory = directory,
