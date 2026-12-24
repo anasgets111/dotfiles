@@ -7,7 +7,10 @@
 -- `idle.sleep_held` is true.
 local idle = require("lib.idle")
 local store = require("lib.store")
-local compositor = require("lib.compositor")
+
+-- The engine starts a capability at its first read; one in the blanking stage itself would find `nil`.
+local outputs = mantle.outputs
+outputs:get()
 
 -- Display power and keyboard backlight move together: a lit keyboard under a dark screen means
 -- blanking stopped halfway.
@@ -16,10 +19,12 @@ local function set_displays_powered(powered)
         return
     end
     -- `idle.blanked` is the `dpms` stage's `done` predicate. Setting it on a no-op arms lock and
-    -- then suspend over a lit screen, and the guard above refuses every retry.
-    if not compositor.detach(powered and "displays_on" or "displays_off") then
+    -- then suspend over a lit screen, and nothing retries until the next input.
+    if outputs:get() == nil then
+        log.warn("no screen list yet; screens left as they are")
         return
     end
+    outputs:power_all(powered)
     idle.blanked:set(not powered)
     mantle.keyboard:set_backlight(powered and 100 or 0)
 end

@@ -25,7 +25,7 @@ local ACTIONS = {
         label = "Log out",
         icon = icons.logout,
         run = function()
-            compositor.detach("logout")
+            compositor.logout()
         end,
     },
     {
