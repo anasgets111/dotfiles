@@ -1,4 +1,4 @@
--- The mode rail: the search pill shrinks while four buttons bud out of its end and melt apart.
+-- The mode rail: the search pill shrinks while five buttons bud out of its end and melt apart.
 -- `shaders/launcher_sheen.frag` paints the fill; this places the buttons and their blur on the same
 -- curves, walked as keyframes because the shader's springs have no engine easing.
 local theme = require("config.theme")
@@ -14,8 +14,8 @@ local STEPS = 31
 local SIZE = theme.launcher_search_height
 local GAP = theme.launcher_mode_gap
 local SLOT = SIZE + GAP
--- The pill's width with the rail open; the shader draws four buttons.
-local OPEN_WIDTH = theme.launcher_width - 4 * SLOT
+-- The pill's width with the rail open; the shader draws five buttons.
+local OPEN_WIDTH = theme.launcher_width - 5 * SLOT
 
 local function smoothstep(value)
     local amount = math.max(0, math.min(1, value))
@@ -34,12 +34,12 @@ local function growth(index, progress)
     if index == 1 then
         return response(progress, 0.055, 10.5, 10.5, 1)
     end
-    local rate = ({ 3.8, 3.1, 2.7 })[index - 1]
+    local rate = ({ 3.8, 3.1, 2.7, 2.4 })[index - 1]
     return response(progress, 0, rate, rate, 0)
 end
 
 -- Delay, decay and frequency of each trailing button's travel out of the first.
-local TRAVEL = { { 0.06, 7.2, 8.9 }, { 0.036, 5.4, 6.2 }, { 0.032, 5.4, 5.35 } }
+local TRAVEL = { { 0.06, 7.2, 8.9 }, { 0.036, 5.4, 6.2 }, { 0.032, 5.4, 5.35 }, { 0.03, 5.4, 4.8 } }
 
 -- How far button `index` sits from its resting slot.
 local function offset(index, progress)

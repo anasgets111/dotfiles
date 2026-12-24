@@ -2,7 +2,7 @@
 -- letters from a long comment and return unrelated apps.
 local M = {}
 
-local function field_score(text, needle, weight)
+function M.score(text, needle, weight)
     if text == "" then
         return -1
     end
@@ -65,10 +65,10 @@ function M.rank(index, needle, usage)
     for _, entry in ipairs(index) do
         local app = entry.app
         local value = needle == "" and 0 or math.max(
-            field_score(entry.name, needle, 80),
-            field_score(entry.generic_name, needle, 60),
-            field_score(entry.keywords, needle, 40),
-            field_score(entry.id, needle, 20)
+            M.score(entry.name, needle, 80),
+            M.score(entry.generic_name, needle, 60),
+            M.score(entry.keywords, needle, 40),
+            M.score(entry.id, needle, 20)
         )
         if value >= 0 then
             scored[#scored + 1] = { app = app, score = value, usage = usage_of(usage, now, app.id) }

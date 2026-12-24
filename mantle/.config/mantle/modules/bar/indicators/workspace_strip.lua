@@ -13,6 +13,7 @@ local theme = require("config.theme")
 local util = require("lib.util")
 local icon_button = require("components.icon_button")
 local expanding_pill = require("components.expanding_pill")
+local preview = require("modules.bar.workspace_preview")
 
 local PADDED_SLOTS = 10
 -- A press held this long becomes a drag.
@@ -98,7 +99,9 @@ end
 local listed = mantle.workspaces:map(workspaces_of, {})
 local pill = expanding_pill.new({
     slot = "workspace-pill",
-    hold_open = is_dragging,
+    hold_open = computed({ is_dragging, preview.holds_strip }, function(dragging, held)
+        return dragging or held
+    end),
     collapse_ms = theme.animation_ms + HOLD_MS,
     count = listed:map(function(entries)
         return #entries
@@ -137,6 +140,7 @@ local function workspace_button(workspace)
     end)
     local cursor = workspace.populated and util.choose(is_dragging, "grabbing", "pointer") or nil
     local function focus_workspace()
+        preview.dismiss()
         if not is_active:get() then
             mantle.workspaces:focus(id)
         end
@@ -276,4 +280,4 @@ local drag_ghost = rect {
     end),
 }
 
-return { pill = pill, indicator = strip, drag_ghost = drag_ghost }
+return { pill = pill, indicator = strip, drag_ghost = drag_ghost, tooltips = { preview.popup } }
