@@ -1,5 +1,5 @@
 -- Idle: two capture buttons, the audio choice (the setting a recording cannot fix afterwards), the
--- video settings folded into one row, and the folder. While a capture runs, its controls and the folder.
+-- video settings folded into one row, the last recording to drag out, and the folder. While a capture runs, its controls and the folder.
 local util = require("lib.util")
 local theme = require("config.theme")
 local icons = require("config.icons")
@@ -177,6 +177,25 @@ local function wide_button(label, on_activate, slot, icon, opts)
     return action_button(label, on_activate, slot, opts)
 end
 
+local last_recording = panel_row {
+    title = "Last recording",
+    icon = icons.play,
+    subtitle = recorder.saved_path:map(function(path) return "Drag to share · " .. (path:match("[^/]+$") or "") end),
+    slot = "recorder-last",
+    visible = computed({ mode, recorder.saved_path }, function(current, path)
+        return current == "idle" and path ~= ""
+    end),
+    on_activate = function()
+        ui_state.close_panel()
+        process.detach("xdg-open", { recorder.saved_path:get() })
+    end,
+}
+last_recording.on_drag_out = function()
+    -- The panel's click catcher covers the screen, so it has to go before anything can take the drop.
+    ui_state.close_panel()
+    return { files = { recorder.saved_path:get() } }
+end
+
 local body = {
     panel_header {
         title = "Screen recorder",
@@ -237,6 +256,7 @@ local body = {
         },
     },
 
+    last_recording,
     panel_row {
         title = "Open recordings",
         icon = icons.folder_play,
