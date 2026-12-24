@@ -126,9 +126,11 @@ card.hover = card_hover
 M.popup = popup {
     id = SLOT,
     parent = "bar",
-    -- A circle of the collapsing strip narrows to nothing, and a popup refuses a zero anchor.
+    -- `hover_rect` keeps the rect of the hover's start, before the strip expanded, so its circles use
+    -- their live one. A collapsed circle has no width, and a popup refuses a zero anchor.
     anchor_rect = slot:map(function(name)
-        local rect = name ~= "" and hover_rect(name):get() or { x = 0, y = 0, width = 0, height = 0 }
+        local id = name:match("^workspace%-(.+)")
+        local rect = (id and geometry("workspace-btn-" .. id) or hover_rect(name)):get()
         return { x = rect.x, y = rect.y, width = math.max(1, rect.width), height = math.max(1, rect.height) }
     end),
     visible = util.linger(shown, theme.animation_ms),
