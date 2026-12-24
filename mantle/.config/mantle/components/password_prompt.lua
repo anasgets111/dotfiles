@@ -16,6 +16,43 @@ local BADGE_SIZE = FIELD_HEIGHT
 -- Centre both controls on the pill's rounded ends.
 local ICON_INSET = (FIELD_HEIGHT - theme.icon.md) / 2
 local BUTTON_INSET = (FIELD_HEIGHT - theme.control.lg) / 2
+-- A circle, a rounded square and a diamond in turn, one per typed character.
+local MARK = theme.icon.sm
+local MARK_GAP = theme.spacing.sm
+-- What the lock card's field holds, after its padding, icon, chevron and gaps. More characters type unseen.
+local FIELD_WIDTH = theme.dialog_width - 2 * theme.spacing.xl - ICON_INSET - BUTTON_INSET - theme.icon.md
+    - theme.control.lg - 2 * theme.spacing.sm
+local function centred(size, radius, rotate)
+    return rect {
+        width = MARK,
+        height = MARK,
+        children = { rect {
+            width = size,
+            height = size,
+            align_h = "center",
+            align_v = "center",
+            radius = radius,
+            rotate = rotate,
+            background = theme.ACCENT,
+        } },
+    }
+end
+local MARKS = {
+    max = math.floor((FIELD_WIDTH + MARK_GAP) / (MARK + MARK_GAP)),
+    layout = row { height = "fill", spacing = MARK_GAP },
+    fade = theme.animation_fast_ms,
+    empty = function() return rect { width = MARK, height = MARK, align_v = "center" } end,
+    filled = function(index)
+        local shape = index % 3
+        if shape == 1 then return centred(MARK - 2, MARK / 2) end
+        return shape == 2 and centred(MARK - 3, theme.radius.sm / 2) or centred(MARK - 4, theme.radius.sm / 4, 45)
+    end,
+    cursor = function()
+        local dot = centred(MARK / 2, MARK / 4)
+        dot.animate = { opacity = { duration = 1000, keyframes = { 1, 0.2, 1 }, loops = "infinite" } }
+        return dot
+    end,
+}
 -- A wrong password shakes the pill left and right, damping out.
 local SHAKE = {
     duration = 60,
@@ -161,8 +198,8 @@ return function(opts)
                     textfield {
                         width = "fill",
                         height = FIELD_HEIGHT,
-                        placeholder = "Password",
-                        mask_character = "•",
+                        accessible_name = "Password",
+                        mask_slots = MARKS,
                         secure_submit = { capability = opts.capability, action = "authenticate" },
                         on_cancel = opts.on_cancel,
                         font_size = font_size,
