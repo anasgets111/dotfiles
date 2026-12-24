@@ -1,6 +1,6 @@
 ---
 name: brief
-description: "Status reports, explanations and decisions: answer first, then a table or bullets. Use when the user says where are we, anything new, explain, why, what's, how does, show me, give me options, report, summary, non verbose, to the point, ELI5, visual or html preview, or seems lost. Also for briefing a delegate whose report the user reads. Not for one-line answers or a bug's cause (use diagnose)."
+description: "Status reports, explanations and decisions: answer first, then a table or bullets. Use when the user says where are we, anything new, explain, why, what's, how does, show me, give me options, report, summary, non verbose, to the point, ELI5, visual or html preview, or seems lost. Also for briefing a delegate whose report the user reads. Not for one-line answers."
 ---
 
 # Brief
@@ -16,7 +16,7 @@ description: "Status reports, explanations and decisions: answer first, then a t
 
 ## Rendered page
 
-If `html_preview` and `html_render` exist, make the page one self-contained HTML file. Never use Claude Artifacts. Before showing a report, check its numbers and claims against the data, or have a fresh agent do it.
+If `html_preview` and `html_render` exist, make the page one self-contained HTML file. Before showing a report, check its numbers and claims against the data, or have a fresh agent do it.
 
 Keep the page to one screen where it fits: a few big numbers, one chart, a short ranked list.
 
@@ -40,7 +40,6 @@ Use it when the user is confused, lost, new to the context, or asks for simple t
 ## Don't
 
 - Recap the question or list everything you did.
-- Pad a yes/no question. Answer yes or no plus one reason.
 - Put time or effort estimates in plans or reports. Show order, dependencies and gates.
 - Write out commands on assumed choices when guiding a setup. Ask for the choices first, and only read on a remote machine until told to act.
 

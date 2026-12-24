@@ -1,6 +1,6 @@
 ---
 name: land
-description: "Land finished work across Wolverine and Mentalist: commit, push, ff main, close issues, clean worktrees, tell the other machine to pull. Use when the user says land it, ship it, commit and push, push it, merge it, ff main or pull it on the other machine. On a branch with an open PR, run pr-preflight before pushing. Cleanup, settle or close the issues alone allow only that step."
+description: "Land finished work across Wolverine and Mentalist: commit, push, ff main, close issues, clean worktrees, tell the other machine to pull. Use when the user says land it, ship it, commit and push, push it, merge it, ff main or pull it on the other machine. Cleanup, settle or close the issues alone allow only that step."
 ---
 
 # Land
@@ -23,7 +23,7 @@ Stop on a failed check or a conflict.
 1. Review with one reviewer, even where the team skill runs two; pick the model per the team skill. Re-review only after non-trivial fixes.
 2. Commit one issue per commit: `Fixes #N` when the commit completes the issue, `Refs #N` when it doesn't. Rewrite unpushed history freely.
 3. Rebase on the remote and run the project checks on that tip. Fast-forward main only when they pass.
-4. Branch has an open PR: run pr-preflight before pushing.
+4. Branch has an open PR: check it against the ticket and its review comments first, rebase on the PR's own base, then rerun the checks. If an earlier open PR caused a bug, fix it there too. Don't stack on an unmerged PR when the repo squash-merges.
 5. Push to each of the user's own remotes in `git remote -v`. Skip upstreams and remotes they don't own.
 6. Close fixed issues GitHub didn't close. Comment on partly done ones. File follow-ups for deferred work.
 7. Clean both machines, only what this work created: merged worktrees with no uncommitted changes, their branches, screenshots, throwaway shells, stale `target/` dirs.

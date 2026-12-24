@@ -19,8 +19,8 @@ The Dots repo is the one source: `/mnt/Work/1Progs/Dots/agents/.agents/skills/<n
 1. Mine the user's own words for triggers: `rg -i '<topic>' ~/prompt-audit/data/*.jsonl` (field `text`, on Wolverine; rebuild with `~/prompt-audit/extract_prompts.py`). With no data, ask the user for the phrases they type. Put their phrases in the description.
 2. Description: what it does and when to use it, with trigger words. At most 400 characters.
 3. Body: at most 800 tokens. Move detail to `reference/*.md` and link it from the body.
-4. Follow unslop. No Claude-only tool names. Never route output to Claude Artifacts.
-5. Add a one-line pointer to the AGENTS.md of each project that needs it: "Use the `<name>` skill for <job>". Pointers make skills fire. Descriptions alone rarely do.
+4. Plain, specific prose. No Claude-only tool names.
+5. The description is the trigger. Add a pointer to a project's AGENTS.md ("Use the `<name>` skill for <job>") only when a real prompt there failed to load the skill. Codex sees skill names only, so add a line to `agents/global/CODEX.md`.
 
 ## Test
 
@@ -34,7 +34,7 @@ Commit to Dots with a one-line message. Push when the user asked for this rule (
 
 ## Remove
 
-Delete the folder, remove its AGENTS.md pointers, run `sync-skills` (it drops dead links), commit. Push as above.
+Delete the folder, remove its AGENTS.md pointers and its `agents/global/CODEX.md` line, run `sync-skills` (it drops dead links), commit. Push as above.
 
 ## Claude workaround
 

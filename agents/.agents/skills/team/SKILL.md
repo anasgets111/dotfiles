@@ -1,6 +1,6 @@
 ---
 name: team
-description: "Model routing for delegates, reviews, second opinions and image work in T3 Code: Opus, Mythos, Haiku, Codex Astra, Gemini Neon, Gemini Helium. Use when the user says send a delegate, send agents, send 2, delegate to, ask Opus, Mythos, Astra, Neon or Helium, review with, get opinions, judge or research, when starting delegates, subagents or threads, when a task needs an image, or when a model hits its limit."
+description: "Model routing for delegates, reviews, second opinions and image work: Opus, Mythos, Haiku, Codex Astra, Gemini Neon, Gemini Helium. Use when the user says send a delegate, send agents, send 2, delegate to, ask Opus, Mythos, Astra, Neon or Helium, review with, get opinions, judge or research, when starting delegates, subagents or threads, when a task needs an image, or when a model hits its limit."
 ---
 
 # Team
@@ -9,7 +9,7 @@ A model the user names always wins. These are the only models in use.
 
 | Model | Where | Use for |
 |---|---|---|
-| Claude Opus | Both machines | The default for implementation, review and coordinating. The fallback whenever another model is low or out |
+| Claude Opus | Both machines | The default for implementation, review and coordinating |
 | Claude Mythos (`claude-mythos-5-2`) | Both machines | Very hard problems, security reviews and audits (the user is approved for security work on Mantle and their company's backend), and ideas for other models to build. Pick it over Fable: same model, more freedom on security |
 | Claude Haiku (`claude-haiku-5-5`) | Both machines | Small, well-defined, mechanical work: lookups, routing and trigger tests, classifying or extracting from a list, renames, format checks. Not for judgement, design or multi-step debugging |
 | Codex Astra (`gpt-6.3-astra`) | Mentalist only | Big jobs at Mythos size. The most thorough, less coherent: give it a tight brief and a fixed report shape, and check its claims |
@@ -29,7 +29,7 @@ From Wolverine, run Astra on the Mentalist environment (`target.environmentId`).
 ## Rules
 
 - In orchestrator threads, delegate. Keep your own context for coordinating.
-- Reviews and audits (landing reviews use one reviewer, per the land skill): when limits allow, run Opus (Mythos for security) and Astra in parallel on the same brief for different opinions. Opus covers breadth and design, Astra tries to break it.
+- Reviews and audits: when limits allow, run Opus (Mythos for security) and Astra in parallel on the same brief for different opinions. Opus covers breadth and design, Astra tries to break it.
 - One delegate per independent issue. When a batch comes back clean, start the next.
 - Astra flags unlikely edge cases as blockers. Ask it to rate each finding's likelihood, and before acting on one, drop those that need an odd sequence of human steps or only touch wording.
 - Cap Neon and Astra reports at 400 words. Neon's run about twice as long as Opus's.

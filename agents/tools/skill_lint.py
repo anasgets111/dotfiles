@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lint SKILL.md files for unslop rules and token budget. Deterministic, no model calls.
+"""Lint SKILL.md files for prose rules and token budget. Deterministic, no model calls.
 Usage: python3 -I skill_lint.py [--shared] PATH... (files or skill dirs). Exit 1 if any FAIL.
 --shared: also fail on Claude-only tool names (skill is meant for Claude, Codex and Gemini)."""
 import re, sys, os
@@ -48,16 +48,16 @@ def lint(path, shared):
         if hits: add("FAIL", "Claude-only tool name (shared skill)", f"{len(hits)}× e.g. {hits[0]!r}")
     prose = re.sub(r"```.*?```", "", txt, flags=re.S)          # don't lint code blocks
     prose = re.sub(r"`[^`]*`", "", prose)
-    prose = re.sub(r'"[^"\n]{1,120}"', "", prose)          # quoted examples (e.g. unslop's banned-phrase list)
+    prose = re.sub(r'"[^"\n]{1,120}"', "", prose)          # quoted examples (e.g. a banned-phrase list)
     checks = [
-        ("FAIL", "em/en dash (unslop 11)", r"[—–]"),
-        ("FAIL", "curly quotes (unslop 14)", r"[“”‘’]"),
-        ("FAIL", "chatbot phrase (unslop 15)", CHATBOT),
-        ("WARN", "AI vocabulary (unslop 5/6)", AI_VOCAB),
-        ("WARN", "filler (unslop 6)", FILLER),
-        ("WARN", "fancy 'is' (unslop 7)", FANCY_IS),
-        ("WARN", "inline-header list (unslop 13)", r"^\s*[-*]\s+\*\*[^*]+:\*\*"),
-        ("WARN", "decorative emoji (unslop 14)", r"[\U0001F300-\U0001FAFF\u2705\u274C\u2728]"),
+        ("FAIL", "em/en dash", r"[—–]"),
+        ("FAIL", "curly quotes", r"[“”‘’]"),
+        ("FAIL", "chatbot phrase", CHATBOT),
+        ("WARN", "AI vocabulary", AI_VOCAB),
+        ("WARN", "filler", FILLER),
+        ("WARN", "fancy 'is'", FANCY_IS),
+        ("WARN", "inline-header list", r"^\s*[-*]\s+\*\*[^*]+:\*\*"),
+        ("WARN", "decorative emoji", r"[\U0001F300-\U0001FAFF\u2705\u274C\u2728]"),
         ("WARN", "Artifacts mention (user bans them)", r"(?:^|[.!?]\s)(?![^.!?\n]*\b(?:never|not|don'?t|no|unless)\b)[^.!?\n]*\b(?:Claude Artifacts?|Artifacts? tool|publish an? Artifact)\b"),
     ]
     for level, rule, rx in checks:
@@ -67,9 +67,9 @@ def lint(path, shared):
             add(level, rule, f"{len(hits)}× e.g. {ex!r}")
     heads = [h for h in re.findall(r"^#{1,4}\s+(.+)$", body, re.M) if len(h.split()) > 1]
     tc = [h for h in heads if sum(w[:1].isupper() for w in h.split()[1:]) >= max(1, len(h.split()[1:]) // 2 + 1)]
-    if tc: add("WARN", "title case heading (unslop 14)", repr(tc[0]))
+    if tc: add("WARN", "title case heading", repr(tc[0]))
     passive = len(re.findall(r"\b(is|are|was|were|be|been)\s+\w+ed\b", prose, re.I))
-    if passive > 4: add("WARN", "passive voice (unslop 21)", f"{passive}×")
+    if passive > 4: add("WARN", "passive voice", f"{passive}×")
     return dict(path=path, desc_tok=len(desc) // 4, body_tok=body_tok, issues=out)
 
 def main():
