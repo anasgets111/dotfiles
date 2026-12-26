@@ -16,6 +16,8 @@ hl.config({
     misc = {
         mouse_move_enables_dpms = true,
         key_press_enables_dpms = true,
+        -- A clicked notification brings its app to the front; off, the window is only marked urgent.
+        focus_on_activate = true,
     },
 })
 
