@@ -18,16 +18,16 @@ description: "Status reports, explanations and decisions: answer first, then a t
 
 If `html_preview` and `html_render` exist, make the page one self-contained HTML file. Before showing a report, check its numbers and claims against the data, or have a fresh agent do it.
 
-Keep the page to one screen where it fits: a few big numbers, one chart, a short ranked list.
+Show it, don't write it. You choose the medium. Ask what the user would want to see move, compare or try, then build that. Ideas, not a fixed list:
 
-Show it, don't write it. Pick what fits the content:
+- numbers: a chart with its key points labelled, exact values on hover
+- a choice: the same scene drawn once per option, side by side
+- "it depends": a slider for the unknown, with the answer changing live
+- steps, timing or a bug: one scene that plays, with Replay and a way to step through
+- a screen: a small mockup with real rows and labels that reacts like the app
+- an object or idea: an illustration
 
-- numbers: a chart
-- structure or relations: a diagram
-- a concept, object or screen: an illustration (inline SVG)
-- anything that moves or happens in steps: a short animation that loops or replays, readable with reduced motion
-
-Use an illustration or animation only where it explains better than a table. Never as decoration.
+The answer, every option and the key facts show before any click, and with reduced motion. Extra detail goes behind a hover or click, not into paragraphs. No decoration. Check in `html_preview` that nothing overlaps or runs off the page.
 
 ## Explain mode
 
