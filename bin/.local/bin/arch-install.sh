@@ -58,7 +58,7 @@ COMMON_PACKAGES=(
     espeak-ng pipewire-alsa pipewire-jack pipewire-pulse playerctl rtkit speech-dispatcher wireplumber sound-theme-freedesktop
     # System
     gnome-keyring kvantum ly mkcert mold nautilus pacman-contrib pkgstats slurp wl-clipboard wl-clip-persist wtype
-    xdg-desktop-portal-gnome xdg-user-dirs qt5-wayland showmethekey cloudflared sshfs tailscale unixodbc
+    xdg-desktop-portal-gnome xdg-user-dirs showmethekey cloudflared sshfs tailscale unixodbc
     # Shell
     bash-completion bat btop dysk expac eza fastfetch fd fish fnm fzf kitty starship tealdeer zoxide xsel
     # CLI
