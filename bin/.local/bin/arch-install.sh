@@ -33,6 +33,7 @@ DOTS_REMOTES=(https://github.com/anasgets111/dotfiles https://codeberg.org/anasg
 TARGET_ROOT="/mnt"
 BTRFS_OPTS="noatime,compress=zstd:1"
 OMARCHY_SIGNING_KEY="40DFB630FF42BCFFB047046CF0134EE680CAC571"
+ARDIA_SIGNING_KEY="A7B4D2851BB44561DD10C03B484742F0A39B0332"
 SCRIPT_PATH=$(realpath "${BASH_SOURCE[0]}")
 # Known machines by /sys/class/dmi/id/product_name; anything else installs as a new system.
 declare -A KNOWN_PRODUCTS=(["MS-7C94"]=Wolverine)
@@ -58,7 +59,7 @@ COMMON_PACKAGES=(
     espeak-ng pipewire-alsa pipewire-jack pipewire-pulse playerctl rtkit speech-dispatcher wireplumber sound-theme-freedesktop
     # System
     gnome-keyring kvantum ly mkcert mold nautilus pacman-contrib pkgstats slurp wl-clipboard wl-clip-persist wtype
-    xdg-desktop-portal-gnome xdg-user-dirs showmethekey cloudflared sshfs tailscale unixodbc
+    xdg-desktop-portal-gnome xdg-terminal-exec xdg-user-dirs showmethekey cloudflared sshfs tailscale unixodbc
     # Shell
     bash-completion bat btop dysk expac eza fastfetch fd fish fnm fzf kitty starship tealdeer zoxide xsel
     # CLI
@@ -67,37 +68,37 @@ COMMON_PACKAGES=(
     # Dev
     clang just lychee mdbook pnpm podman podman-compose podman-docker rustup sccache uv yaak
     # Apps
-    gnome-calculator gnome-disk-utility gnome-text-editor kdeconnect
+    gnome-calculator gnome-disk-utility gnome-text-editor gpu-screen-recorder
     mission-center nautilus-image-converter papers qbittorrent simple-scan
-    telegram-desktop thunderbird
+    rustdesk telegram-desktop thunderbird
     cava mpv-mpris satty zed
     # Theme / fonts
     adw-gtk-theme breeze tela-circle-icon-theme-dracula
     adobe-source-code-pro-fonts gnu-free-fonts inter-font noto-fonts-emoji noto-fonts-extra opendesktop-fonts
     otf-font-awesome terminus-font ttf-bitstream-vera ttf-cascadia-code-nerd ttf-fira-code ttf-firacode-nerd ttf-liberation
-    ttf-roboto ttf-roboto-mono-nerd ttf-scheherazade-new ttf-jetbrains-mono-nerd
+    ttf-material-symbols-variable ttf-roboto ttf-roboto-mono-nerd ttf-scheherazade-new ttf-jetbrains-mono-nerd
 )
 NVIDIA_PACKAGES=(nvidia-open nvidia-settings libva-nvidia-driver lib32-nvidia-utils)
 INTEL_GPU_PACKAGES=(intel-media-driver vulkan-intel)
 AMD_GPU_PACKAGES=(vulkan-radeon)
 LAPTOP_PACKAGES=(brightnessctl sof-firmware)
 HYPRLAND_PACKAGES=(hyprland hyprpicker hyprshot uwsm xdg-desktop-portal-hyprland)
-WOLVERINE_PACKAGES=(gamemode lib32-gamemode mangohud steam solaar openrgb)
-MENTALIST_PACKAGES=(acpi_call pipewire-libcamera pipewire-v4l2)
+WOLVERINE_PACKAGES=(gamemode lib32-gamemode mangohud steam solaar openrgb cliphist hyprsunset)
+MENTALIST_PACKAGES=(acpi_call grim pipewire-libcamera pipewire-v4l2)
 
 # AUR only
-AUR_PACKAGES=(ttf-lucide-font mantle-bin)
+AUR_PACKAGES=(mantle-bin)
 
-# Chaotic-AUR / Omarchy (post-chroot)
+# Chaotic-AUR / Omarchy / Ardia (post-chroot)
 COMMON_EXTRA_PACKAGES=(
     omarchy-keyring shellcheck-bin yay bibata-cursor-theme fish-autopair qt6ct-kde
-    nautilus-code-git xdg-terminal-exec-git gpu-screen-recorder-git
-    vesktop rustdesk-bin
+    nautilus-code-git
+    vesktop
     piper-tts-git hex-bin t3code-bin
     zen-browser-bin subliminal-git
-    ttf-material-icons-git ttf-material-symbols-variable-git ttf-ms-fonts
+    ttf-material-icons-git ttf-ms-fonts
 )
-WOLVERINE_EXTRA_PACKAGES=(heroic-games-launcher-bin helium-browser-bin)
+WOLVERINE_EXTRA_PACKAGES=(heroic-games-launcher-bin ardia-bin cadcraft gridcraft wordcraft)
 MENTALIST_EXTRA_PACKAGES=(asusctl)
 AUXILIARY_PARTITION_LABELS=(Work Media Games)
 
@@ -204,7 +205,7 @@ resolve_profile() {
     if [[ "$COMPOSITOR" == hyprland ]]; then
         PACKAGES+=("${HYPRLAND_PACKAGES[@]}") STOW_PACKAGES=(hypr)
     else
-        EXTRA_PACKAGES+=(niri-git) STOW_PACKAGES=(niri)
+        PACKAGES+=(niri) STOW_PACKAGES=(niri)
     fi
     case "$HOSTNAME" in
     Wolverine)
@@ -537,6 +538,16 @@ configure_package_repositories() {
     ensure_pacman_repo /etc/pacman.conf chaotic-aur 'Include = /etc/pacman.d/chaotic-mirrorlist'
     pacman-key --recv-keys "$OMARCHY_SIGNING_KEY" --keyserver keys.openpgp.org
     pacman-key --lsign-key "$OMARCHY_SIGNING_KEY"
+    if [[ " ${EXTRA_PACKAGES[*]} " == *" ardia-bin "* ]]; then
+        # On no keyserver. Signing by fingerprint fails if the site serves another key.
+        curl -fsSL https://ardia.dev/arch/ardia.asc -o /tmp/ardia.asc
+        pacman-key --add /tmp/ardia.asc
+        pacman-key --lsign-key "$ARDIA_SIGNING_KEY"
+        # shellcheck disable=SC2016  # $arch is a pacman token
+        ensure_pacman_repo /etc/pacman.conf ardia \
+            'SigLevel = Required TrustedOnly' \
+            'Server = https://ardia.dev/arch/stable/$arch'
+    fi
     # shellcheck disable=SC2016  # $arch is a pacman token
     ensure_pacman_repo /etc/pacman.conf omarchy \
         'SigLevel = Required DatabaseOptional' \
@@ -694,7 +705,7 @@ self_check() {
     [[ "${SERVICES[*]}" == nvidia-persistenced && ${#INITRAMFS_MODULES[@]} == 4 && "$USER_GROUPS" == wheel,input,gamemode ]]
     CPU_VENDOR=genuineintel GPU_VENDORS=" 0x8086" IS_LAPTOP=1 HOSTNAME=Scratch COMPOSITOR=niri
     resolve_profile
-    [[ "${PACKAGES[*]}" == "intel-ucode ${INTEL_GPU_PACKAGES[*]} ${LAPTOP_PACKAGES[*]}" && "${EXTRA_PACKAGES[*]}" == niri-git ]]
+    [[ "${PACKAGES[*]}" == "intel-ucode ${INTEL_GPU_PACKAGES[*]} ${LAPTOP_PACKAGES[*]} niri" && ${#EXTRA_PACKAGES[@]} == 0 ]]
     [[ ${#SERVICES[@]} == 0 && ${#INITRAMFS_MODULES[@]} == 0 && "$USER_GROUPS" == wheel,input ]]
 
     INSTALL_STATE_FILE="$dir/install.state"
