@@ -20,7 +20,7 @@ masks=/var/lib/greeter/.config/systemd/user
 rm -rf "$masks"
 install -d -m755 "$masks"
 for unit in xdg-desktop-portal.service /etc/systemd/user/*.target.wants/*.service; do
-    [ "${unit##*/}" = "*.service" ] || ln -s /dev/null "$masks/${unit##*/}"
+    [ "${unit##*/}" = "*.service" ] || ln -sf /dev/null "$masks/${unit##*/}"
 done
 install -d -m755 -o "$owner" -g "$(id -gn "$owner")" /var/lib/mantle-login
 
