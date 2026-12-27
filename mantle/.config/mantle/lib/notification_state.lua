@@ -113,7 +113,10 @@ mantle.notifications:on_change(function(inbox)
     for _, notification in ipairs((inbox and inbox.feed) or {}) do
         ids[tostring(notification.id)] = true
         keys[notifications.notification_key(notification)] = true
-        groups[notifications.group_key(notification)] = true
+        local group = notifications.group_key(notification)
+        groups[group] = true
+        -- The popups' card for arrivals while held.
+        groups[group .. ":new"] = true
     end
     prune(M.expanded_messages, ids)
     prune(M.popup_seen, keys)
