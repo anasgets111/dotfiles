@@ -19,10 +19,7 @@ end
 
 ---@param window WindowEntry
 function M.new(window, props)
-    local app_icon = mantle.applications:map(function(applications)
-        local app = util.app_entry(applications, window.app_id)
-        return app and app.icon or "application-x-executable"
-    end, "application-x-executable")
+    local app_icon = util.app_icon(window, "application-x-executable")
     props.height = M.height(props.width)
     props.padding = PADDING
     props.spacing = theme.spacing.xs

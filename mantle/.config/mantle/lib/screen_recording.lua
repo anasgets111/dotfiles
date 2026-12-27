@@ -148,16 +148,6 @@ local function set_setting(key, value)
     store:set("screen_recorder", util.with(store.screen_recorder:get(), key, value))
 end
 
-local function format_elapsed(seconds)
-    seconds = math.max(0, math.floor(seconds))
-    local hours = math.floor(seconds / 3600)
-    local minutes = math.floor(seconds / 60) % 60
-    if hours > 0 then
-        return string.format("%d:%02d:%02d", hours, minutes, seconds % 60)
-    end
-    return string.format("%d:%02d", minutes, seconds % 60)
-end
-
 local function elapsed_of(now, began, banked, open_since)
     if began <= 0 then
         return 0
@@ -169,7 +159,7 @@ end
 local elapsed_text = computed(
     { mantle.clock, began_at, paused_total, paused_at, recording },
     function(system, began, banked, open_since, up)
-        return up and format_elapsed(elapsed_of(system.monotonic, began, banked, open_since)) or ""
+        return up and util.clock(elapsed_of(system.monotonic, began, banked, open_since)) or ""
     end,
     ""
 )
@@ -319,7 +309,7 @@ local function announce_saved(exit_code)
     end
 
     saved_path:set(path)
-    local duration = format_elapsed(elapsed_of(mantle.clock:now(), began_at:get(), paused_total:get(), paused_at:get()))
+    local duration = util.clock(elapsed_of(mantle.clock:now(), began_at:get(), paused_total:get(), paused_at:get()))
     process.capture("notify-send", {
         "-a", "Screen Recorder",
         "-i", "media-record",

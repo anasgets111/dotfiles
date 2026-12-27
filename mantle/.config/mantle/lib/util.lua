@@ -175,11 +175,13 @@ function util.app_entry(applications, app_id)
     return index and applications.entries[index]
 end
 
-function util.app_icon(entry)
+---@param fallback? string The icon without an installed app. Default none.
+function util.app_icon(entry, fallback)
+    fallback = fallback or ""
     return mantle.applications:map(function(applications)
         local app = util.app_entry(applications, entry.app_id)
-        return (app and app.icon) or ""
-    end, "")
+        return app and app.icon or fallback
+    end, fallback)
 end
 
 -- Noon today: it changes once a day, so a reader re-resolves at midnight, not on each clock tick.
@@ -289,10 +291,7 @@ function util.hold(signal, initial)
 end
 
 function util.shown_when(signal, predicate)
-    return signal:map(function(value)
-        local ok, shown = try(predicate, value)
-        return ok and shown or false
-    end)
+    return signal:map(function(value) return util.read_bool(value, predicate) end)
 end
 
 -- Fit whole rows so the scrolling edge never cuts through one. A list that scrolls never ends its view
@@ -322,6 +321,15 @@ end
 function util.read_bool(value, read)
     local ok, result = try(read, value)
     return ok == true and result == true
+end
+
+-- "4:05", or "1:04:05" from an hour up.
+function util.clock(seconds)
+    seconds = math.max(0, math.floor(seconds))
+    if seconds >= 3600 then
+        return string.format("%d:%02d:%02d", seconds // 3600, seconds // 60 % 60, seconds % 60)
+    end
+    return string.format("%d:%02d", seconds // 60, seconds % 60)
 end
 
 -- Whitespace off both ends. Parenthesised: `gsub` also returns its count.

@@ -97,11 +97,7 @@ local function clock(microseconds)
     if microseconds == nil or microseconds < 0 then
         return "--:--"
     end
-    local seconds = math.floor(microseconds / 1000000)
-    if seconds >= 3600 then
-        return string.format("%d:%02d:%02d", seconds // 3600, seconds // 60 % 60, seconds % 60)
-    end
-    return string.format("%d:%02d", seconds // 60, seconds % 60)
+    return util.clock(microseconds / 1000000)
 end
 
 local has_player = selected:map(function(player)

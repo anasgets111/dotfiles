@@ -155,11 +155,12 @@ function wallpaper.folder_in(files)
     return files and files.watched and files.watched[wallpaper.FOLDER] or nil
 end
 
----Connector names of every screen.
+---Connector names of every screen, now or in the given list.
+---@param screens? Screen[]
 ---@return string[]
-function wallpaper.outputs()
+function wallpaper.outputs(screens)
     local names = {}
-    for _, screen in ipairs(mantle.screens:get()) do
+    for _, screen in ipairs(screens or mantle.screens:get()) do
         names[#names + 1] = screen.name
     end
     return names

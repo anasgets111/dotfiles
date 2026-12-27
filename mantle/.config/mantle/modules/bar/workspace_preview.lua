@@ -117,8 +117,7 @@ local card = panel_card({
     animate = { opacity = { duration = theme.animation_ms, from = 0 } },
     background = theme.GLASS_SURFACE,
     compositor_blur = true,
-    border_width = theme.border_width,
-    border_color = theme.GLASS_BORDER,
+    outlined = true,
     padding = theme.spacing.sm,
 })
 card.hover = card_hover

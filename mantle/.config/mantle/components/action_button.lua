@@ -38,7 +38,7 @@ local GROUND = {
 ---@param label string|Bound
 ---@param on_activate? fun() Absent on a `submits_secure` button, whose click is the field's Enter.
 ---@param slot string A `hover` slot unique to this button; two buttons sharing one light up together.
----@param opts? { icon?: string, glyph?: string|Bound, tone?: "accent"|"quiet"|"subtle"|"solid"|"danger"|"text"|"text_danger", width?: integer|"fill", height?: integer, font_size?: integer, max_lines?: integer, visible?: boolean|Bound, disabled?: Signal, spinning?: boolean|Signal, submits_secure?: boolean|Bound }
+---@param opts? { icon?: string, glyph?: string|Bound, tone?: "accent"|"quiet"|"subtle"|"solid"|"danger"|"text"|"text_danger", width?: integer|"fill", height?: integer, font_size?: integer, max_lines?: integer, visible?: boolean|Bound, disabled?: Signal, spinning?: Signal, submits_secure?: boolean|Bound }
 return function(label, on_activate, slot, opts)
     opts = opts or {}
     local ground = GROUND[opts.tone or "accent"]
@@ -106,9 +106,8 @@ return function(label, on_activate, slot, opts)
         },
         animate = { background = theme.animation_ms },
         on_click = function(_, mouse_button)
-            local spinning = opts.spinning and
-                (type(opts.spinning) == "userdata" and opts.spinning:get() or opts.spinning == true)
-            if mouse_button == "left" and on_activate and not spinning and not (opts.disabled and opts.disabled:get()) then
+            if mouse_button == "left" and on_activate and not (opts.spinning and opts.spinning:get())
+                and not (opts.disabled and opts.disabled:get()) then
                 on_activate()
             end
         end,

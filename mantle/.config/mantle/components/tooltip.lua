@@ -73,8 +73,7 @@ return function(opts)
             animate = { opacity = theme.animation_ms },
             background = theme.GLASS_SURFACE,
             compositor_blur = true,
-            border_width = theme.border_width,
-            border_color = theme.GLASS_BORDER,
+            outlined = true,
             padding = {
                 top = opts.padding_v or theme.spacing.xs,
                 bottom = opts.padding_v or theme.spacing.xs,

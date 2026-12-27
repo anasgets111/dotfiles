@@ -356,15 +356,7 @@ local search = search_bar(textfield {
 -- Each option set is one segmented bar. The monitor bar's options are a signal, since screens change.
 local monitor_row = segmented {
     slot = "wallpaper-monitor",
-    options = mantle.screens:map(function(screens)
-        local options = { ALL }
-        for _, screen in ipairs(screens) do
-            if screen.name and screen.name ~= "" then
-                options[#options + 1] = screen.name
-            end
-        end
-        return options
-    end),
+    options = mantle.screens:map(function(screens) return util.concat({ ALL }, wallpaper.outputs(screens)) end),
     value = effective_monitor,
     format = function(value)
         return value == ALL and "All displays" or value

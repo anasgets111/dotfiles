@@ -10,9 +10,7 @@ local switch = require("components.switch")
 
 ---@param slot string A `hover` slot unique to this switch.
 return function(signal, read, on_change, slot)
-    local on = signal:map(function(value)
-        return util.read_bool(value, read)
-    end)
+    local on = util.shown_when(signal, read)
     local node, tint = switch(on, slot, function()
         on_change(not util.read_bool(signal:get(), read))
     end, {
