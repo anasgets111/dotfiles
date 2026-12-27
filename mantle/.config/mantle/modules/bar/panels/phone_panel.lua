@@ -118,7 +118,10 @@ end
 
 local function by_name(left, right)
     local a, b = left.name:lower(), right.name:lower()
-    return a ~= b and a < b or left.id < right.id
+    if a ~= b then
+        return a < b
+    end
+    return left.id < right.id
 end
 
 -- Paired and reachable devices, sorted, for the bar glyph and the header line.
