@@ -46,7 +46,6 @@ types:
 [doc('The shell config evaluates and lays out.')]
 mantle:
     mantle check -c mantle/.config/mantle
-    mantle check -c mantle/.config/mantle/demo
     mantle check -c login
 
 [doc('Install or update the login screen and use it from the next boot (asks for sudo).')]

@@ -42,12 +42,6 @@ mantle/.config/mantle/
 | Theme | `config/theme.lua` tokens and `config/icons.lua` glyphs. Never hardcode colours, sizes or spacing |
 | Shaders | A new `shaders/wallpaper_<name>.frag` shows in the picker as `<name>`; other `.frag` files stay out of it. Add a `lib/wallpaper.lua` row only for non-zero uniforms |
 
-## Demo instance
-
-`mantle/.config/mantle/demo/` is an effects demo run as its own instance (`mantle -c`), sharing
-`config/`, `components/` and `lib/` through symlinks. Not required by `shell.lua`, but its edits
-still reload the main shell.
-
 ## Login screen
 
 `login/` is a greetd login screen drawn like the lock screen. It is not a stow package: `just login`

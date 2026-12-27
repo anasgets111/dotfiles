@@ -10,7 +10,7 @@
 ## Commands
 
 - **Never run `stow` or start the shell** (`mantle`, `mantle -d`) unless told to.
-- Saving a `.lua` reloads the running shell in place. A failed reload keeps the last scene and shows the error in the bar. Edits under `mantle/.config/mantle/demo/` reload the main shell too.
+- Saving a `.lua` reloads the running shell in place. A failed reload keeps the last scene and shows the error in the bar.
 - **Never run `mantle init`**, and ignore the "stubs differ" warning: `.luarc.json` reads the engine checkout's `lua-meta`. For fresh types, pull the engine repo.
 - **The live shell is the user's desktop.** Confirm with the user before forcing state (`mantle set`, `mantle input`) or sending test notifications. Snapshot with a bare `mantle set` right before, and restore from that snapshot only. Before live tests, read `docs/live.md`.
 - Run `just mantle` (`mantle check -c mantle/.config/mantle`) after every edit.
