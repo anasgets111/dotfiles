@@ -2,6 +2,7 @@
 local M = {}
 
 local disclosure = require("lib.disclosure")
+local util = require("lib.util")
 
 -- The bar host centres its card on x and width, then clamps it to the output.
 M.popup_anchor = state("popup_anchor", { x = 0, y = 0, width = 70, height = 24 })
@@ -60,9 +61,7 @@ function M.panel_showing(kind)
 end
 
 function M.modal_showing(kind)
-    return M.active_modal:map(function(current)
-        return current == kind
-    end)
+    return util.is(M.active_modal, kind)
 end
 
 -- Includes modal changes made through `mantle toggle`.

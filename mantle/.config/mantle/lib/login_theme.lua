@@ -1,7 +1,6 @@
 -- Keeps the login screen on the first screen's wallpaper and this shell's colours. It gets data, never
 -- code. Root creates the folder where that login screen is set up; without it nothing is copied, and a new
 -- one is filled at the next reload.
-local store = require("lib.store")
 local wallpaper = require("lib.wallpaper")
 
 local FOLDER = "/var/lib/mantle-login"
@@ -17,17 +16,9 @@ find "$1" -maxdepth 1 -name 'wallpaper.*' ! -name "$3" -delete
 -- A colour change rewrites this file, which reloads the shell and so runs `sync` again.
 local found, colours = pcall(require, "config.wallpaper_colours")
 
-local picture = computed({ mantle.folders, mantle.screens, store.wallpapers }, function(files, screens, wallpapers)
-    local first = screens[1]
-    return first and {
-        path = wallpaper.path_in(wallpapers, first.name, files),
-        fit = wallpaper.fit_in(wallpapers, first.name),
-    } or {}
-end, {})
-
 local last
 local function sync()
-    local now = picture:get()
+    local now = wallpaper.first:get()
     if mantle.storage:get() == nil or not now.path or not found then
         return
     end
@@ -42,6 +33,6 @@ local function sync()
     end, function() end)
 end
 
-picture:on_change(sync)
+wallpaper.first:on_change(sync)
 mantle.storage:on_change(sync)
 sync()

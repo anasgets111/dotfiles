@@ -539,9 +539,7 @@ local body = {
         android:broadcast()
     end, "phone-search", {
         width = "fill",
-        spinning = flash:map(function(key)
-            return key == "search"
-        end),
+        spinning = util.is(flash, "search"),
         visible = computed({ android, no_devices }, function(state, none)
             return state.available and none
         end, false),

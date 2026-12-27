@@ -119,6 +119,15 @@ function wallpaper.fit_of(output)
     end)
 end
 
+-- `{ path, fit }` on the first screen, whose picture sets the colours and the login screen; empty without one.
+wallpaper.first = computed({ mantle.folders, mantle.screens, store.wallpapers }, function(files, screens, wallpapers)
+    local first = screens[1]
+    return first and {
+        path = wallpaper.path_in(wallpapers, first.name, files),
+        fit = wallpaper.fit_in(wallpapers, first.name),
+    } or {}
+end, {})
+
 ---Set all outputs in one write: the stored signal updates only on the next push.
 local function write(outputs, key, value, read)
     local stored = store.wallpapers:get()

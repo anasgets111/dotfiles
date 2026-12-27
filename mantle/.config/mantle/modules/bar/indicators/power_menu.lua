@@ -2,6 +2,7 @@
 -- shells out, so a Renderer crash mid-flight cannot reap a shutdown. The countdown is a
 -- `mantle.clock:now()` deadline, not a timer, so a clock step cannot fire it early.
 local theme = require("config.theme")
+local util = require("lib.util")
 local icons = require("config.icons")
 local tooltip = require("components.tooltip")
 local expanding_pill = require("components.expanding_pill")
@@ -96,9 +97,7 @@ local function slot(index)
     local role = pending:map(function(key)
         return role_of(index, key)
     end)
-    local is_chosen = pending:map(function(key)
-        return key == action.key
-    end)
+    local is_chosen = util.is(pending, action.key)
     local slot_hovered = hover("power-" .. action.key)
     return pill.cell(rect {
         align_h = "center",

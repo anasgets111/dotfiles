@@ -373,11 +373,7 @@ end, false)
 local compositor_name = mantle.workspaces:map(function(workspaces)
     return workspaces.compositor
 end)
-local wallpaper_path = computed({ mantle.folders, mantle.screens, store.wallpapers },
-    function(files, screens, wallpapers)
-        local first = screens[1]
-        return first and wallpaper.path_in(wallpapers, first.name, files) or ""
-    end, "")
+local wallpaper_path = wallpaper.first:map(function(first) return first.path or "" end)
 
 for _, signal in ipairs({ storage_ready, store.colour_source, store.colour_style, store.colour_contrast,
     store.colour_scheme, store.colour_accents, store.colour_preset_accents, mantle.screens, wallpaper_path,

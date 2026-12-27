@@ -22,9 +22,7 @@ local switch = require("components.switch")
 return function(opts)
     local format = opts.format or tostring
     local function segment(value)
-        local chosen = opts.value:map(function(current)
-            return current == value
-        end)
+        local chosen = util.is(opts.value, value)
         local node, label = switch(chosen, opts.slot .. "-" .. tostring(value), function()
             opts.on_select(value)
         end, {

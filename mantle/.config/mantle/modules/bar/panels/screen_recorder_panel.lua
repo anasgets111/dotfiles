@@ -7,7 +7,7 @@ local panel_row = require("components.panel_row")
 local panel_header = require("components.panel_header")
 local panel_action_icon = require("components.panel_action_icon")
 local segmented = require("components.segmented")
-local section_header = require("components.section_header")
+local labelled = require("components.labelled")
 local action_button = require("components.action_button")
 local callout = require("components.callout")
 local store = require("lib.store")
@@ -131,7 +131,7 @@ local function option_group(group, visible)
         labels[option.value] = option.label
         values[#values + 1] = option.value
     end
-    local bar = segmented {
+    return labelled(group.title, nil, segmented {
         slot = "recorder-" .. group.key,
         tone = "subtle",
         options = values,
@@ -145,17 +145,7 @@ local function option_group(group, visible)
         on_select = function(value)
             recorder.set_setting(group.key, value)
         end,
-    }
-
-    return column {
-        width = "fill",
-        spacing = theme.spacing.xs,
-        visible = visible,
-        children = {
-            section_header(group.title),
-            bar,
-        },
-    }
+    }, visible)
 end
 
 local video_children = {}

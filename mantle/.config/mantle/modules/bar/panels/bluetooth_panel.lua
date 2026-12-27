@@ -8,6 +8,7 @@ local audio_lib = require("lib.audio")
 local action_button = require("components.action_button")
 local toggle = require("components.toggle")
 local section_header = require("components.section_header")
+local labelled = require("components.labelled")
 local panel_header = require("components.panel_header")
 local panel_row = require("components.panel_row")
 local panel_action_icon = require("components.panel_action_icon")
@@ -129,28 +130,20 @@ local function device_card(item)
                 { "Type",    category == "Generic" and "Other" or category },
                 { "Address", mac },
             }),
-            column {
-                width = "fill",
-                spacing = theme.spacing.xs,
-                visible = codec:map(function(found) return found ~= nil end),
-                children = {
-                    section_header("Codec"),
-                    segmented {
-                        slot = slot .. "-codec",
-                        options = codec:map(function(found) return found and found.labels or {} end),
-                        value = codec:map(function(found) return found and found.active or "" end),
-                        on_select = function(label)
-                            local found = codec:get()
-                            local choice = found and util.find(found.choices, function(candidate)
-                                return candidate.label == label
-                            end)
-                            if choice and not choice.active then
-                                mantle.audio:set_card_profile(found.card, choice.index)
-                            end
-                        end,
-                    },
-                },
-            },
+            labelled("Codec", nil, segmented {
+                slot = slot .. "-codec",
+                options = codec:map(function(found) return found and found.labels or {} end),
+                value = codec:map(function(found) return found and found.active or "" end),
+                on_select = function(label)
+                    local found = codec:get()
+                    local choice = found and util.find(found.choices, function(candidate)
+                        return candidate.label == label
+                    end)
+                    if choice and not choice.active then
+                        mantle.audio:set_card_profile(found.card, choice.index)
+                    end
+                end,
+            }, codec:map(function(found) return found ~= nil end)),
         },
         actions = {
             forget = function() mantle.bluetooth:forget(mac) end,

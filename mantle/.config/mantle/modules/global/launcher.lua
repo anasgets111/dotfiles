@@ -76,9 +76,7 @@ local mode = state("launcher_mode", "search")
 local rail = state("launcher_rail", false)
 local rail_focus = state("launcher_rail_focus", 1)
 local search_focus = focus_target("launcher_search")
-local web = mode:map(function(current)
-    return current == "web"
-end)
+local web = util.is(mode, "web")
 local on_rail = mode_rail.binder(rail)
 
 -- The web pill's press: a dip over 25% of the run and a rise over the next 37%, mirrored on exit.
@@ -484,9 +482,7 @@ local special_row = row(selectable(SPECIAL, {
         row {
             align_v = "center",
             spacing = theme.spacing.sm,
-            visible = effective_selected:map(function(id)
-                return id == SPECIAL
-            end),
+            visible = util.is(effective_selected, SPECIAL),
             children = {
                 cell(special_field("hint"), theme.DIM, theme.font.sm, { align_v = "center" }),
                 rect {

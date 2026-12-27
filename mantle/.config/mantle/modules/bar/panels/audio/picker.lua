@@ -12,6 +12,7 @@ local glyph = require("components.glyph")
 local panel_card = require("components.panel_card")
 local reveal = require("components.reveal")
 local section_header = require("components.section_header")
+local labelled = require("components.labelled")
 local section_list = require("components.section_list")
 local segmented = require("components.segmented")
 local slider = require("components.slider")
@@ -74,16 +75,6 @@ local function device_row(item)
         end,
         set_volume = function(value) mantle.audio:set_volume(id, value) end,
         set_muted = function(muted) mantle.audio:set_muted(id, muted) end,
-    }
-end
-
--- A section label, with a value at its far end, over its control.
-local function labelled(label, value, child, visible)
-    return column {
-        width = "fill",
-        spacing = theme.spacing.xs,
-        visible = visible,
-        children = { section_header(label, nil, value), child },
     }
 end
 

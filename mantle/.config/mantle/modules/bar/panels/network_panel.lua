@@ -367,12 +367,6 @@ local ethernet_card = radio_card("ethernet", {
 -- `credential_step` says which step is on screen, `hidden_join` whether the list stands aside.
 local step = join.credential_step
 
-local function during(name)
-    return step:map(function(current)
-        return current == name
-    end)
-end
-
 -- A failure keeps the sheet up here, rather than returning the error to the row it came from.
 local sheet_title = util.bold(computed({ step, join.hidden_ssid, mantle.network }, function(current, name, network)
     local target = network.password_ssid or name
@@ -502,7 +496,7 @@ local body = {
             -- `autofocus` rather than a click: `panel_host` turns keyboard `exclusive` on the same
             -- edge. The draft is stored per keystroke because Next has no other way to read it.
             input {
-                visible = during("name"),
+                visible = util.is(step, "name"),
                 field = textfield {
                     autofocus = true,
                     placeholder = "Network name",
@@ -515,7 +509,7 @@ local body = {
                 },
             },
             input {
-                visible = during("password"),
+                visible = util.is(step, "password"),
                 field = textfield {
                     placeholder = "Password",
                     secure_submit = { capability = "network", action = "connect" },
@@ -525,8 +519,8 @@ local body = {
             row {
                 spacing = theme.spacing.xs,
                 align_v = "center",
-                visible = during("waiting"),
-                children = { spinner(during("waiting"), theme.icon.md), cell("Connecting…", theme.DIM, theme.font.xs) },
+                visible = util.is(step, "waiting"),
+                children = { spinner(util.is(step, "waiting"), theme.icon.md), cell("Connecting…", theme.DIM, theme.font.xs) },
             },
             -- Under the field, not at the card's top: the error belongs to the network being asked
             -- about. A password step carries one when NetworkManager rejected the last key.
@@ -544,7 +538,7 @@ local body = {
                     action_button("Cancel", join.cancel_network_join, "network-sheet-cancel", { tone = "quiet" }),
                     action_button("Next", submit_hidden_name, "network-sheet-next", {
                         tone = "accent",
-                        visible = during("name"),
+                        visible = util.is(step, "name"),
                         disabled = join.hidden_draft:map(function(draft)
                             return util.trim(draft) == ""
                         end),
@@ -552,11 +546,11 @@ local body = {
                     -- No `on_activate`: its click *is* the field's Enter, the only path a password
                     -- has out of the Renderer.
                     action_button("Connect", nil, "network-sheet-connect",
-                        { tone = "accent", submits_secure = true, visible = during("password") }),
+                        { tone = "accent", submits_secure = true, visible = util.is(step, "password") }),
                     -- A failed attempt leaves no pending intent, so Retry is a fresh join.
                     action_button("Retry", function()
                         join_hidden(join.hidden_ssid:get())
-                    end, "network-sheet-retry", { tone = "accent", glyph = icons.warning, visible = during("failed") }),
+                    end, "network-sheet-retry", { tone = "accent", glyph = icons.warning, visible = util.is(step, "failed") }),
                 },
             },
         },

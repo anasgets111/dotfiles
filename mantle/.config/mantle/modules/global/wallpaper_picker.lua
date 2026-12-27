@@ -192,12 +192,8 @@ end)
 ---@param entry FileEntry
 local function tile(entry)
     local hovered = hover("wallpaper-tile-" .. entry.path)
-    local selected = effective_selected:map(function(path)
-        return path == entry.path
-    end)
-    local applied = current_path:map(function(path)
-        return path == entry.path
-    end)
+    local selected = util.is(effective_selected, entry.path)
+    local applied = util.is(current_path, entry.path)
     return rect {
         width = TILE_WIDTH,
         height = TILE_HEIGHT,
@@ -302,24 +298,19 @@ local folder_state = computed({ mantle.folders, filtered }, function(files, show
     return "ok"
 end, "loading")
 
-local function state_is(name)
-    return folder_state:map(function(current)
-        return current == name
-    end)
-end
-
 local empty_states = {
-    panel_empty_state("Loading wallpapers…", state_is("loading"), { icon = spinner(state_is("loading"), theme.icon.xl) }),
+    panel_empty_state("Loading wallpapers…", util.is(folder_state, "loading"),
+        { icon = spinner(util.is(folder_state, "loading"), theme.icon.xl) }),
     panel_empty_state(
         mantle.folders:map(function(files)
             local folder = wallpaper.folder_in(files)
             return string.format("Cannot read %s: %s", wallpaper.FOLDER, folder and folder.error or "")
         end, string.format("Cannot read %s: ", wallpaper.FOLDER)),
-        state_is("error"),
+        util.is(folder_state, "error"),
         { icon = icons.wallpaper }
     ),
-    panel_empty_state("No wallpapers found", state_is("empty"), { icon = icons.wallpaper }),
-    panel_empty_state("No results found", state_is("no_match")),
+    panel_empty_state("No wallpapers found", util.is(folder_state, "empty"), { icon = icons.wallpaper }),
+    panel_empty_state("No results found", util.is(folder_state, "no_match")),
 }
 
 -- Enter calls `on_submit`, then `on_change("")` as the field clears. `current_path` still holds the

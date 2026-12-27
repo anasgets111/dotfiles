@@ -7,6 +7,7 @@ local notifications = require("lib.notifications")
 local ui = require("lib.notification_state")
 local store = require("lib.store")
 local section_header = require("components.section_header")
+local labelled = require("components.labelled")
 local panel_header = require("components.panel_header")
 local panel_empty_state = require("components.panel_empty_state")
 local segmented = require("components.segmented")
@@ -225,27 +226,20 @@ local body = {
             column { width = "fill", padding = theme.spacing.xs, children = { weather_widget } },
         },
     },
-    column {
-        width = "fill",
-        spacing = theme.spacing.xs,
-        children = {
-            section_header("Do not disturb"),
-            segmented {
-                slot = "notifications-dnd",
-                tone = "subtle",
-                options = { "off", "sharing", "on" },
-                value = dnd_mode,
-                format = function(mode) return DND_LABELS[mode] end,
-                on_select = function(mode)
-                    mantle.notifications:set_dnd(mode == "on")
-                    -- "On" keeps the sharing rule for when it is turned off again.
-                    if mode ~= "on" then
-                        store:set("notifications_dnd_while_sharing", mode == "sharing")
-                    end
-                end,
-            },
-        },
-    },
+    labelled("Do not disturb", nil, segmented {
+        slot = "notifications-dnd",
+        tone = "subtle",
+        options = { "off", "sharing", "on" },
+        value = dnd_mode,
+        format = function(mode) return DND_LABELS[mode] end,
+        on_select = function(mode)
+            mantle.notifications:set_dnd(mode == "on")
+            -- "On" keeps the sharing rule for when it is turned off again.
+            if mode ~= "on" then
+                store:set("notifications_dnd_while_sharing", mode == "sharing")
+            end
+        end,
+    }),
     system_info,
     column {
         width = "fill",

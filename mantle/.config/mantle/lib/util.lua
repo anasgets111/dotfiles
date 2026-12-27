@@ -35,6 +35,11 @@ function util.choose(value, yes, no)
     end)
 end
 
+-- Whether `signal` holds `value`.
+function util.is(signal, value)
+    return signal:map(function(current) return current == value end)
+end
+
 function util.find(items, predicate)
     for _, item in ipairs(items or {}) do
         if predicate(item) then
