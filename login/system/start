@@ -1,21 +1,13 @@
 #!/bin/sh
 # greetd runs this as the greeter account. The login screen needs a compositor: the first one installed
-# here, or the one named as an argument in `config.toml`. Each config ends its compositor with Mantle.
-# To add one, give it a config that runs `$MANTLE_LOGIN` and then quits, and a line in `run`.
+# of those below. Each config ends its compositor with Mantle.
+# To add one, give it a config that runs `$MANTLE_LOGIN` and then quits, and a line here.
 MANTLE_LOGIN="/usr/local/lib/mantle-greeter/mantle -c /etc/greetd/mantle"
 # Data the desktop shell keeps current (`lib/login_theme.lua`); `synced.lua` checks it.
 MANTLE_LOGIN_THEME=$(head -c 4096 /var/lib/mantle-login/theme.json 2>/dev/null)
 export MANTLE_LOGIN MANTLE_LOGIN_THEME
 
-run() {
-    command -v "$1" >/dev/null || return 0
-    echo "login screen: starting $1"
-    case $1 in
-        niri) exec niri --config /etc/greetd/niri.kdl ;;
-        Hyprland) exec Hyprland --config /etc/greetd/hyprland.lua ;;
-    esac
-}
-
-for compositor in "$@" niri Hyprland; do run "$compositor"; done
+command -v niri >/dev/null && exec niri --config /etc/greetd/niri.kdl
+command -v Hyprland >/dev/null && exec Hyprland --config /etc/greetd/hyprland.lua
 echo "login screen: install niri or hyprland" >&2
 exit 1

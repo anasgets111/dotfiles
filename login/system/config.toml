@@ -3,5 +3,4 @@
 vt = 7
 
 [default_session]
-# `start niri` or `start Hyprland` picks one where both are installed.
 command = "systemd-cat -t greeter /etc/greetd/start"

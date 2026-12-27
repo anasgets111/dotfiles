@@ -52,7 +52,7 @@ running it again. Nothing under it reloads the main shell.
 | --- | --- |
 | `shell.lua`, `synced.lua` | The screen, and the picture and colours `lib/login_theme.lua` copies to `/var/lib/mantle-login` |
 | `config`, `components`, `lib`, `shaders` | Links to the desktop shell's. The greeter's account has no home of yours: nothing it draws may read `$HOME` or `lib/store.lua` |
-| `system/start` | Starts the first compositor installed, niri then Hyprland. `system/config.toml` can name one |
+| `system/start` | Starts the first compositor installed, niri then Hyprland |
 | `system/niri.kdl`, `system/hyprland.lua` | The login's own compositor configs; the desktop's are not read |
 | `setup.sh` | Installs all of it and enables greetd, with the engine build it is given beside the pacman one |
 
