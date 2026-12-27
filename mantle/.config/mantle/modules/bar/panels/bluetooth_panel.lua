@@ -38,13 +38,13 @@ end
 
 -- BlueZ names a device it has no name for by its address, and beacons advertise bare hex.
 local function unnamed(device)
-    local name = device.name or ""
+    local name = device.name
     local digits = name:gsub("[%-:]", "")
     return #digits >= 12 and digits:match("^%x+$") ~= nil or name == ""
 end
 
 local function display_name(device)
-    return (device.name or "") ~= "" and device.name or device.mac or "?"
+    return device.name ~= "" and device.name or device.mac
 end
 
 local leading = connection_card.leading
@@ -58,7 +58,7 @@ local function state_line(bluetooth)
     if not bluetooth.enabled then
         return "Off"
     end
-    local connected = bluetooth.connected_devices or {}
+    local connected = bluetooth.connected_devices
     if #connected == 1 then
         return "Connected to " .. display_name(connected[1])
     end
@@ -69,7 +69,7 @@ end
 -- stream pushes compare equal and leave the cards alone.
 local codecs = mantle.audio:map(function(audio)
     local out = {}
-    for _, card in ipairs((audio and audio.cards) or {}) do
+    for _, card in ipairs(audio.cards) do
         if card.mac ~= nil then
             local choices, labels, active = audio_lib.variant_choices(card)
             if #choices > 0 then
@@ -101,7 +101,7 @@ local function device_card(item)
         return util.find(bluetooth.connected_devices, function(device) return device.mac == mac end)
     end)
     local codec = codecs:map(function(all) return all[mac] end)
-    local category = (item.category or "generic"):gsub("^%l", string.upper)
+    local category = util.humanize(item.category)
     return connection_card.card {
         slot = slot,
         leading = leading(device_icon(item), theme.ACCENT),
@@ -119,7 +119,7 @@ local function device_card(item)
                 runs[#runs + 1] = { text = " · " .. found.active }
             end
             return runs
-        end, "Connected"),
+        end),
         connected = live:map(function(device) return device ~= nil and device.busy == nil end),
         expanded = open_mac:map(function(open) return open == mac end),
         toggle = function() open_mac:set(open_mac:get() == mac and "" or mac) end,
@@ -301,7 +301,7 @@ local body = {
         end),
         computed({ rows, connected }, function(out, cards)
             return #out == 0 and #cards == 0
-        end, false)
+        end)
     ),
 }
 

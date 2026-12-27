@@ -111,7 +111,7 @@ local days = computed({ weather.daily, weather.temperature, util.today }, functi
         rows[#rows + 1] = range_row(daily, index, index == first, low, math.max(1, high - low), now)
     end
     return rows
-end, {})
+end)
 
 return panel_row {
     slot = notification_state.forecast.slot,

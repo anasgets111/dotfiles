@@ -29,7 +29,7 @@ local KIND = "network"
 -- `nil` without Wi-Fi hardware, where the flat actions report it.
 local picked = state("network_device", "")
 local device = computed({ mantle.network, picked }, function(network, id)
-    local devices = (network and network.wifi_devices) or {}
+    local devices = network.wifi_devices
     return util.find(devices, function(candidate)
         return candidate.id == id
     end) or devices[1]
@@ -132,7 +132,7 @@ local function before(left, right)
 end
 
 local rows = computed({ mantle.network, device }, function(network, target)
-    local connecting = network and network.connecting_ssid
+    local connecting = network.connecting_ssid
     local joining = target and util.wifi_joining(target)
     local sections = { saved = {}, available = {} }
     -- The joined network has the Wi-Fi card above the list.
@@ -252,9 +252,9 @@ local function dns(which, profile, live)
         apply("Custom", lists)
     end
     local refused = computed({ mantle.network_profiles, profile }, function(state, target)
-        local error = state and state.error
+        local error = state.error
         return error and target and error.uuid == target.uuid and error.message or ""
-    end, "")
+    end)
     return column {
         width = "fill",
         spacing = theme.spacing.xs,
@@ -318,7 +318,7 @@ local wifi_card = radio_card("wifi", {
         return network.wifi_enabled and "Not connected" or "Off"
     end), device }, function(text, target)
         return util.joining_text({ target }) or text
-    end, ""),
+    end),
     connected = joined:map(function(ap) return ap ~= nil end),
     expanded = disclosure.state("network_details_open", false),
     -- Band and strength are in the subtitle already.
@@ -380,7 +380,7 @@ end
 
 -- A failure keeps the sheet up here, rather than returning the error to the row it came from.
 local sheet_title = util.bold(computed({ step, join.hidden_ssid, mantle.network }, function(current, name, network)
-    local target = (network and network.password_ssid) or name
+    local target = network.password_ssid or name
     if current == "name" then
         return "Hidden network"
     elseif current == "waiting" then
@@ -425,12 +425,8 @@ local rescan = nil
 
 local function tick()
     local target = device:get()
-    if not radio_on(mantle.network:get()) then
-        return
-    elseif target then
+    if target and radio_on(mantle.network:get()) then
         mantle.network:scan_device(target.id)
-    else
-        mantle.network:scan()
     end
 end
 
@@ -490,7 +486,7 @@ local body = {
     callout(icons.warning, error_message, {
         visible = computed({ mantle.network, step, error_dismissed }, function(network, current, dismissed)
             return current == "" and not dismissed
-                and network ~= nil and network.connect_error ~= nil and network.connecting_ssid == nil
+                and network.connect_error ~= nil and network.connecting_ssid == nil
         end, false),
         trailing = panel_action_icon(icons.close, function()
             error_dismissed:set(true)
@@ -544,7 +540,7 @@ local body = {
             callout(icons.warning, error_message, {
                 visible = computed({ step, mantle.network }, function(current, network)
                     return current == "failed"
-                        or (current == "password" and network ~= nil and network.connect_error ~= nil)
+                        or (current == "password" and network.connect_error ~= nil)
                 end, false),
             }),
             row {
@@ -586,9 +582,7 @@ local body = {
     },
     panel_empty_state(
         computed({ mantle.network, device }, function(network, target)
-            if network == nil then
-                return "NetworkManager is not responding"
-            elseif not network.networking_enabled then
+            if not network.networking_enabled then
                 return "Turn on networking to see networks"
             elseif not network.wifi_present then
                 return "No Wi-Fi adapter found"
@@ -601,7 +595,7 @@ local body = {
         end, "NetworkManager is not responding"),
         -- A wired desktop with no Wi-Fi has nothing to report.
         computed({ mantle.network, device, join.hidden_join }, function(network, target, joining)
-            if network ~= nil and not network.wifi_present and network.ethernet_enabled then
+            if not network.wifi_present and network.ethernet_enabled then
                 return false
             end
             return not radio_on(network) or (not joining
@@ -612,7 +606,6 @@ local body = {
 
 return {
     kind = KIND,
-    width = theme.panel_width,
     keyboard = computed({ join.credential_step, dns_editing }, function(step, editing)
         return (step ~= "" or editing ~= "") and "exclusive" or "none"
     end),

@@ -23,9 +23,7 @@ local network_module = icon_button(mantle.network:map(util.network_glyph, util.n
     state = mantle.network:map(function(network)
         return network.connected and "on" or "off"
     end, "off"),
-    visible = mantle.network:map(function(network)
-        return network ~= nil
-    end, false),
+    visible = mantle.network:map(function() return true end, false),
 })
 
 local function network_text_of(network)

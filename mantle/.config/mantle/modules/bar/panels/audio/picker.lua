@@ -269,7 +269,7 @@ local function audio_control(opts)
 
     local count = options:map(function(items) return #items end)
     local expandable = opts.settings
-        and computed({ count, opts.settings.shown }, function(n, settings) return n > 1 or settings end, false)
+        and computed({ count, opts.settings.shown }, function(n, settings) return n > 1 or settings end)
         or count:map(function(n) return n > 1 end)
 
     local is_muted = mantle.audio:map(function(audio)
@@ -486,7 +486,7 @@ local output, output_tooltip = audio_control {
         node = column { width = "fill", spacing = theme.spacing.sm, children = { variant_bar, balance } },
         shown = computed({ variants, has_balance }, function(found, stereo)
             return #found.choices > 0 or stereo
-        end, false),
+        end),
     },
 }
 

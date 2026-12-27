@@ -125,7 +125,7 @@ end
 
 local player_ids = mantle.mpris:map(function(mpris)
     local ids = {}
-    for index, player in ipairs((mpris and mpris.players) or {}) do
+    for index, player in ipairs(mpris.players) do
         ids[index] = player.id
     end
     return ids

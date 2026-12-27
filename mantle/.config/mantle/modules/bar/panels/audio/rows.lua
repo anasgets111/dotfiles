@@ -38,7 +38,6 @@ rows.GRID = {
     -- The same in a mute button, where the speaker beside it sits in a smaller box.
     mute_scale = {
         [icons.mic] = 0.9,
-        [icons.mic_muted] = 0.9,
     },
 }
 local G = rows.GRID
@@ -169,7 +168,7 @@ function rows.level_row(opts)
                     },
                     rows.percent_cell(computed({ held, volume }, function(value, current)
                         return rows.percent(value >= 0 and value or current)
-                    end, "--"), tint),
+                    end), tint),
                     -- Both of a direction's mute glyphs share the unmuted one's scale.
                     rect { width = G.mute, align_v = "center", children = { panel_action_icon(
                         muted:map(function(is_muted) return rows.mute_glyph(is_muted, opts.is_input) end),

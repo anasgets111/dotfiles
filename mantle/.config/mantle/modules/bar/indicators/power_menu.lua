@@ -14,7 +14,7 @@ local pending = state("power_pending", "")
 local deadline = state("power_deadline", 0)
 
 local seconds_left = computed({ mantle.clock, deadline }, function(system, at)
-    return math.max(0, at - ((system and system.monotonic) or 0))
+    return math.max(0, at - system.monotonic)
 end, 0)
 
 -- In order. `logout` is the compositor's own exit, so it goes through `lib.compositor`; reboot
@@ -24,9 +24,7 @@ local ACTIONS = {
         key = "logout",
         label = "Log out",
         icon = icons.logout,
-        run = function()
-            compositor.logout()
-        end,
+        run = compositor.logout,
     },
     {
         key = "reboot",

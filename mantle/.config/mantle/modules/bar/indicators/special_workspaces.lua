@@ -4,7 +4,7 @@ local icon_button = require("components.icon_button")
 local preview = require("modules.bar.workspace_preview")
 
 local function specials_of(workspaces)
-    return (workspaces and workspaces.special) or {}
+    return workspaces.special or {}
 end
 
 local function short_name(name)

@@ -20,7 +20,7 @@ local PADDED_SLOTS = 10
 local HOLD_MS = 200
 
 local function output_of(workspaces)
-    return workspaces and (workspaces.outputs or {})[1]
+    return workspaces.outputs[1]
 end
 
 -- Pad up to `PADDED_SLOTS` or the highest number in use. On Hyprland a numbered workspace's `id` is
@@ -28,8 +28,8 @@ end
 -- real one would. Named workspaces have no number and follow the padded range.
 local function workspaces_of(workspaces)
     local out = output_of(workspaces)
-    local listed = out and (out.workspaces or {}) or {}
-    if not (workspaces and workspaces.compositor == "hyprland") then
+    local listed = out and out.workspaces or {}
+    if workspaces.compositor ~= "hyprland" then
         return listed
     end
     local by_number, named, highest = {}, {}, PADDED_SLOTS

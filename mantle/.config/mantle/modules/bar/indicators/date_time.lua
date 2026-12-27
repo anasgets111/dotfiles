@@ -73,7 +73,7 @@ local clock_tooltip = tooltip({
             }
         end), theme.TOOLTIP_FG, theme.font.sm, { width = "fill", align = "center" }),
         cell(computed({ weather.updated_at, mantle.clock }, function(at, system)
-            local ago = system and system.time and weather.time_ago(at, system.time) or ""
+            local ago = weather.time_ago(at, system.time)
             return ago ~= "" and ("Last updated " .. ago) or ""
         end, ""), theme.DIM, theme.font.xs, { width = "fill", align = "center" }),
         cell(util.label(util.today, function(noon)
@@ -92,9 +92,9 @@ local BELL_STYLE = {
     [icons.bell_active] = { theme.ACCENT, theme.symbol_axes.filled },
 }
 local inbox = mantle.notifications:map(function(payload)
-    local count = payload and payload.dnd and 0 or #notifications.history(payload)
+    local count = payload.dnd and 0 or #notifications.history(payload)
     return {
-        glyph = payload and payload.dnd and icons.bell_off or count > 0 and icons.bell_active or icons.bell,
+        glyph = payload.dnd and icons.bell_off or count > 0 and icons.bell_active or icons.bell,
         count = count,
     }
 end, { glyph = icons.bell, count = 0 })

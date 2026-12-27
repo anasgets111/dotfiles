@@ -5,18 +5,13 @@ local util = require("lib.util")
 local icon_button = require("components.icon_button")
 local tooltip = require("components.tooltip")
 local ui_state = require("lib.ui_state")
-
--- A binary older than `android_connect` has no phone to show; the bar skips a nil indicator.
-if not mantle.android_connect then
-    return { tooltips = {} }
-end
 local phone_panel = require("modules.bar.panels.phone_panel")
 
 local SLOT = "phone"
 local android = mantle.android_connect
 
 local function requested(state)
-    return state ~= nil and util.find(state.devices or {}, function(device) return device.pairing_requested end) ~= nil
+    return util.find(state.devices, function(device) return device.pairing_requested end) ~= nil
 end
 
 local function open(rect)
@@ -54,9 +49,7 @@ local phone_module = rect {
     width = RING,
     height = RING,
     align_v = "center",
-    visible = android:map(function(state)
-        return state ~= nil and state.available
-    end, false),
+    visible = android:map(function(state) return state.available end, false),
     children = {
         button,
         rect {

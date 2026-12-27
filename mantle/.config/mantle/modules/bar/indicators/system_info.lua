@@ -28,7 +28,7 @@ local function peak(list)
 end
 
 local function gpu_of(sysinfo, field)
-    return sysinfo and sysinfo.gpu and sysinfo.gpu[field]
+    return sysinfo.gpu and sysinfo.gpu[field]
 end
 
 local function rate(bytes)
@@ -128,7 +128,7 @@ local function read_memory(key)
     end)
 end
 local memory_key = computed({ expanded, notifications_showing, mantle.sysinfo }, function(open, showing, sysinfo)
-    return open and showing and sysinfo and string.format("%d:%d", sysinfo.ram_percent, sysinfo.swap_percent) or false
+    return open and showing and string.format("%d:%d", sysinfo.ram_percent, sysinfo.swap_percent) or false
 end, false)
 memory_key:on_change(read_memory)
 read_memory(memory_key:get())
@@ -167,7 +167,7 @@ end
 -- Plain data, derived once: an activity tick leaves it equal, so its readers wait for a disk push.
 local disk_volumes = mantle.sysinfo:map(function(sysinfo)
     local out = {}
-    for _, disk in ipairs(sysinfo and sysinfo.disks or {}) do
+    for _, disk in ipairs(sysinfo.disks) do
         out[#out + 1] = { name = disk.name, volumes = volumes(disk) }
     end
     return out
@@ -218,7 +218,7 @@ local subtitle = computed({ faults, mantle.clock, boot, expanded }, function(lis
     end
     if #list > 2 then runs[#runs + 1] = { text = string.format(" · +%d", #list - 2), color = list[3].color } end
     if #runs == 0 then runs[1] = { text = "All calm" } end
-    if clock and clock.time and info.started > 0 then
+    if info.started > 0 then
         runs[#runs + 1] = { text = " · up " .. util.duration(clock.time - info.started) }
     end
     if open and info.duration then runs[#runs + 1] = { text = " · booted in " .. info.duration } end
@@ -264,7 +264,7 @@ end
 local function graph(slot, height, colour, main, partner, top_label)
     local box = geometry("sysinfo-graph-" .. slot)
     local function commands(series, closed)
-        return computed({ series, box }, function(s, b) return trace(s, b, closed) end, {})
+        return computed({ series, box }, function(s, b) return trace(s, b, closed) end)
     end
     local children = {
         rect { width = "fill", height = theme.border_width, align_v = "center", background = theme.BORDER_SUBTLE },
@@ -388,8 +388,8 @@ local function latest(key)
     end)
 end
 
-local cores = mantle.sysinfo:map(function(sysinfo) return sysinfo and sysinfo.temp_cores or {} end, {})
-local temp_source = mantle.sysinfo:map(function(sysinfo) return sysinfo and sysinfo.temp_source end)
+local cores = mantle.sysinfo:map(function(sysinfo) return sysinfo.temp_cores end, {})
+local temp_source = mantle.sysinfo:map(function(sysinfo) return sysinfo.temp_source end)
 local core_count = state("sysinfo_core_count", 0)
 if core_count:get() == 0 then
     file.read("/proc/cpuinfo", function(text)
@@ -397,7 +397,7 @@ if core_count:get() == 0 then
         if count then core_count:set(count) end
     end)
 end
-local cpu_load = mantle.sysinfo:map(function(sysinfo) return sysinfo and sysinfo.cpu_percent or 0 end, 0)
+local cpu_load = mantle.sysinfo:map(function(sysinfo) return sysinfo.cpu_percent end, 0)
 local cpu_temp = cores:map(peak)
 -- A hot CPU speaks in degrees: its line and number switch from load to temperature together.
 local cpu_hot = cpu_temp:map(function(celsius) return heat_tint(celsius) ~= nil end)
@@ -412,7 +412,7 @@ local cpu_value = computed({ cpu_hot, cpu_temp, cpu_load }, function(hot, celsiu
     return hot and string.format("%d°", celsius) or string.format("%d%%", load)
 end)
 
-local has_gpu = mantle.sysinfo:map(function(sysinfo) return sysinfo and sysinfo.gpu ~= nil end, false)
+local has_gpu = mantle.sysinfo:map(function(sysinfo) return sysinfo.gpu ~= nil end, false)
 local gpu_load = mantle.sysinfo:map(function(sysinfo) return gpu_of(sysinfo, "util_percent") or 0 end, 0)
 local gpu_tint = mantle.sysinfo:map(function(sysinfo)
     return heat_tint(gpu_of(sysinfo, "temp") or 0) or load_tint(gpu_of(sysinfo, "util_percent") or 0)
@@ -467,7 +467,7 @@ local tiles = row {
         rect { width = "fill", visible = has_gpu, children = {
             tile("GPU", gpu_value, gpu_tint, graph("gpu-tile", SPARK, gpu_colour, series("gpu", 0, 100))),
         } },
-        fill_tile("RAM", mantle.sysinfo:map(function(s) return s and s.ram_percent or 0 end, 0)),
+        fill_tile("RAM", mantle.sysinfo:map(function(s) return s.ram_percent end, 0)),
         fill_tile(fullest:map(name_of), fullest:map(function(v) return v.percent end)),
     },
 }
@@ -476,13 +476,12 @@ local tiles = row {
 local IO_FLOOR = 16 * 1024 * 1024
 local NET_FLOOR = 1024 * 1024
 
--- The next 1, 2 or 5 step above `value` with some headroom, so a spike never touches the top.
+-- The next 1, 1.25, 1.5 or 2 times a power of two above `value` with some headroom, so a spike never touches the top.
 local function nice(value)
     local step = 2 ^ math.floor(math.log(value * 1.15, 2))
     for _, k in ipairs({ 1, 1.25, 1.5, 2 }) do
         if step * k >= value * 1.15 then return step * k end
     end
-    return step * 2
 end
 
 -- Two directions on one scale that rises with the traffic but never below `floor`.
@@ -578,7 +577,7 @@ local disk_lines = list {
     each = function(name)
         local read, write, scale = traffic("read:" .. name, "write:" .. name, IO_FLOOR)
         local busy = mantle.sysinfo:map(function(s)
-            local disk = util.find(s and s.disks or {}, function(d) return d.name == name end)
+            local disk = util.find(s.disks, function(d) return d.name == name end)
             return disk and disk.busy_percent or 0
         end, 0)
         return line(disk_volumes:map(function(all) return #all == 1 and "Disk" or name end),
@@ -675,7 +674,7 @@ local capacity = section("Capacity", computed({ memory, disk_volumes }, function
         parts[#parts + 1] = string.format("%s %s", disk.name, util.bytes(total))
     end
     return table.concat(parts, " · ")
-end, ""), { memory_line, swap_line, vram_line, volume_lines })
+end), { memory_line, swap_line, vram_line, volume_lines })
 
 local detail = column {
     width = "fill",

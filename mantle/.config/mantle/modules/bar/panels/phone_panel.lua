@@ -1,6 +1,6 @@
 -- KDE Connect devices through `mantle.android_connect`. Each linked device is a card with its own
--- actions, so two phones never share one ambiguous set of controls. Opening the panel broadcasts
--- (`lib/ui_state.lua`), so a phone that dropped off answers again.
+-- actions, so two phones never share one ambiguous set of controls. Opening the panel broadcasts,
+-- so a phone that dropped off answers again.
 local section_list = require("components.section_list")
 local theme = require("config.theme")
 local icons = require("config.icons")
@@ -127,7 +127,7 @@ end
 -- Paired and reachable devices, sorted, for the bar glyph and the header line.
 local function linked(state)
     local out = {}
-    for _, device in ipairs(state and state.devices or {}) do
+    for _, device in ipairs(state.devices) do
         if group_of(device) == "linked" then
             out[#out + 1] = device
         end
@@ -502,7 +502,7 @@ end
 
 local no_devices = computed({ rows, cards }, function(out, linked_cards)
     return #linked_cards == 0 and util.find(out, function(item) return item.device ~= nil end) == nil
-end, false)
+end)
 
 local body = {
     panel_header {

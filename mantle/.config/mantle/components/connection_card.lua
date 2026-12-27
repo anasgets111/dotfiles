@@ -42,7 +42,7 @@ function M.card(opts)
     local hovered = hover(opts.slot)
     local open = computed({ opts.expanded, opts.connected }, function(on, linked)
         return on and linked
-    end, false)
+    end)
     local head = {
         row {
             width = "fill",

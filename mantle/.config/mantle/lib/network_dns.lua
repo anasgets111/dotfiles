@@ -13,7 +13,7 @@ local PRESETS = {
 
 -- The active profile of `kind`; Wi-Fi also matches `ssid`, since another radio may hold a profile.
 function M.active_profile(state, kind, ssid)
-    return util.find(state and state.profiles, function(profile)
+    return util.find(state.profiles, function(profile)
         return profile.active and profile.kind == kind and (ssid == nil or profile.ssid == ssid)
     end)
 end

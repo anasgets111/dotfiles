@@ -87,7 +87,7 @@ local filtered = computed({ folder_entries, trimmed }, function(folder, needle)
         end
     end
     return found
-end, {})
+end)
 
 local rows = filtered:map(function(entries)
     return util.chunk(entries, COLUMNS)
@@ -96,7 +96,7 @@ end)
 -- An unplugged selection reads as "all" but is kept, so a replugged screen gets it back.
 local effective_monitor = computed({ monitor, mantle.screens }, function(chosen, screens)
     return util.find(screens, function(screen) return screen.name == chosen end) and chosen or ALL
-end, ALL)
+end)
 
 local function targets_now()
     local chosen = effective_monitor:get()
@@ -119,7 +119,7 @@ local function targeted(read)
                 end
             end
             return first or ""
-        end, "")
+        end)
 end
 
 local current_path = targeted(wallpaper.path_in)

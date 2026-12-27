@@ -11,7 +11,7 @@ local EMPTY_LABEL = "Desktop"
 -- sending null (`workspaces/controller.rs`). `util.app_entry` maps `active_client.app_id` to a
 -- `.desktop` entry.
 local function focused(applications, workspaces)
-    local client = workspaces and workspaces.active_client
+    local client = workspaces.active_client
     return client, client and util.app_entry(applications, client.app_id)
 end
 
@@ -34,7 +34,7 @@ local icon_name = computed({ mantle.applications, mantle.workspaces }, function(
 end, "applications-system")
 local title = computed({ mantle.applications, mantle.workspaces }, label, EMPTY_LABEL)
 local app_id = mantle.workspaces:map(function(workspaces)
-    local client = workspaces and workspaces.active_client
+    local client = workspaces.active_client
     return client and client.app_id or ""
 end, "")
 

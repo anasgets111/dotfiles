@@ -33,7 +33,7 @@ local lock_active = mantle.lock:map(function(lock) return lock.active end, true)
 -- Nothing shows the spectrum behind the lock or a blanked screen.
 local active = computed({ cava.playing, idle.blanked, lock_active }, function(is_playing, blanked, locked)
     return is_playing and not blanked and not locked
-end, false)
+end)
 
 local child
 local frames = 0

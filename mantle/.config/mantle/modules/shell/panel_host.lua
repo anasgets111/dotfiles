@@ -78,7 +78,7 @@ local card_x_margin = computed({ ui_state.popup_anchor, mantle.screens, card_wid
         x = math.max(x, theme.spacing.sm + CORNER)
     end
     return { left = math.floor(math.max(0, x)) - CORNER }
-end, { left = -CORNER })
+end)
 
 -- The card drops from behind the bar and retracts the same way, `linger` keeping it for the exit.
 -- Travel is the shown section's measured height plus chrome, so a switch while closed retracts to

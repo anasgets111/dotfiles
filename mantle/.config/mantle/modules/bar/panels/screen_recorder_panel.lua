@@ -64,7 +64,7 @@ local VIDEO = {
 local settings_expanded = disclosure.state("recorder_settings_expanded", false)
 
 local function selected_option(group, settings)
-    local chosen = (type(settings) == "table" and settings[group.key]) or group.fallback
+    local chosen = settings[group.key] or group.fallback
     return util.find(group.options, function(option) return option.value == chosen end)
 end
 
@@ -82,7 +82,7 @@ end)
 
 local mode = computed({ recorder.recording, recorder.paused, recorder.starting }, function(up, held, starting)
     return up and (held and "paused" or "recording") or starting and "starting" or "idle"
-end, "idle")
+end)
 local function during(...)
     local modes = { ... }
     return mode:map(function(current) return util.find(modes, function(m) return m == current end) ~= nil end)
@@ -90,7 +90,7 @@ end
 local idle = during("idle")
 local failed = computed({ mode, recorder.failure }, function(current, failure)
     return current == "idle" and failure ~= ""
-end, false)
+end)
 
 -- A monitor by model where it has one; the connector otherwise.
 local function screen_name(screens, output)
@@ -121,8 +121,7 @@ local status_text = computed(
             return "No focused screen"
         end
         return #screens > 1 and "Ready · Screen records " .. screen_name(screens, output) or "Ready"
-    end,
-    "Ready"
+    end
 )
 
 -- Each setting has one label and one segmented control.

@@ -129,14 +129,14 @@ local app_needle = computed({ mode, trimmed }, function(current, text)
         return false
     end
     return text:lower()
-end, "")
+end)
 local app_index = mantle.applications:map(app_provider.index, {})
 local matches = computed({ app_index, app_needle, store.app_usage }, function(index, text, usage)
     if text == false then
         return EMPTY_MATCHES
     end
     return app_provider.rank(index, text, usage)
-end, EMPTY_MATCHES)
+end)
 local function by_name(left, right)
     return left.name:lower() < right.name:lower()
 end

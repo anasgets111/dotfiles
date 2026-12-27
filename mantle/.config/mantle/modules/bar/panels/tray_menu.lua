@@ -37,7 +37,7 @@ local function flatten(entries, depth, parent_path, open, out)
         local base = parent_path .. "/" .. id
         local path = count == 1 and base or (base .. "#" .. tostring(count))
         out[#out + 1] = { entry = entry, depth = depth, path = path, has_icons = has_icons }
-        if #(entry.children or {}) > 0 and open[path] then
+        if #entry.children > 0 and open[path] then
             flatten(entry.children, depth + 1, path, open, out)
         end
     end
@@ -52,7 +52,7 @@ end, {})
 -- Plain characters, not `config/icons.lua` glyphs, draw what the application's toolkit would. A
 -- submenu marker outranks a check mark; off and indeterminate toggles draw nothing.
 local function marker(entry)
-    if #(entry.children or {}) > 0 then
+    if #entry.children > 0 then
         return "\u{203A}"
     end
     if entry.toggle_state ~= 1 then
@@ -69,7 +69,7 @@ local function strip_mnemonics(label)
 end
 
 local function activate(entry, path)
-    if #(entry.children or {}) > 0 then
+    if #entry.children > 0 then
         local open = expanded:get()
         local opening = not open[path]
         expanded:set(util.with(open, path, opening or nil))
@@ -156,8 +156,6 @@ local body = item_id:map(function(id)
         animate = { scroll = theme.scroll_ease },
         items = rows,
         each = row_for,
-        -- Full tree path (with sibling occurrence only on duplicates) keeps row identity stable
-        -- without colliding across repeated ids or nesting levels.
         key = function(row_entry)
             return row_entry.path
         end,

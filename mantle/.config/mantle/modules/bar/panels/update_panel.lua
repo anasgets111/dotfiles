@@ -45,7 +45,7 @@ local log_entries = log_lines:map(function(lines)
     return out
 end)
 local warning = look:map(function(current) return current.warning end)
-local tools_runnable = computed({ store.updates_dev_tools, service.tools_present }, service.runnable_names, {})
+local tools_runnable = computed({ store.updates_dev_tools, service.tools_present }, service.runnable_names)
 
 local function check()
     mantle.updates:check()
@@ -197,7 +197,7 @@ local function include_row(on, locked, opts)
     opts.height = theme.control.md
     opts.opacity = util.choose(locked, theme.opacity.disabled, 1)
     opts.on_activate = function()
-        if toggle and not locked:get() then
+        if not locked:get() then
             toggle()
         end
     end
@@ -315,7 +315,7 @@ local function followups(extra, extra_shown)
             if restart_on then list[#list + 1] = restart end
             if more then list[#list + 1] = extra end
             return list
-        end, {})
+        end)
     local shown = nodes:map(function(list) return #list > 0 end)
     return row { width = "fill", spacing = theme.spacing.sm, visible = shown, children = nodes }, shown
 end
@@ -347,7 +347,7 @@ local idle = view("idle", {
         function() service.update_tools(tools_runnable:get()) end, "updates-tools-only", icons.download,
         { disabled = service.busy }), computed({ tools_runnable, has_packages }, function(names, pending)
         return #names > 0 and not pending
-    end, false))),
+    end))),
 })
 
 local running = view("running", {

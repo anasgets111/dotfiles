@@ -19,7 +19,7 @@ end
 -- The hovered item's two lines. `said` is the sender's own `ToolTip`, without a first line that
 -- repeats the label. Some send only the name ("Vesktop"), others live state ("DL speed: 0 B/s").
 local hovered = computed({ util.hold(hovered_id), mantle.tray, mantle.applications }, function(id, tray, applications)
-    local found = tray and tray.items and util.find(tray.items, function(item)
+    local found = util.find(tray.items, function(item)
         return item.id == id
     end)
     local label = found and item_label(found, applications) or (id ~= "" and id or "Tray item")
@@ -27,18 +27,6 @@ local hovered = computed({ util.hold(hovered_id), mantle.tray, mantle.applicatio
     local first, others = said:match("^([^\n]*)\n?(.*)$")
     return { label = label, said = first:lower() == label:lower() and others or said }
 end, { label = "Tray item", said = "" })
-
--- Hide `passive`: the spec treats it as no presentation, so disabling an application's tray icon
--- removes it.
-local function items_of(tray)
-    local out = {}
-    for _, item in ipairs((tray and tray.items) or {}) do
-        if item.status ~= "passive" then
-            out[#out + 1] = item
-        end
-    end
-    return out
-end
 
 -- `needs_attention` uses the attention artwork when sent. Telegram instead rewrites `icon_name` to
 -- `-attention-symbolic`, so fall back to the base pair rather than draw nothing.
@@ -53,7 +41,11 @@ end
 -- letters.
 local ITEM_WIDTH = theme.icon.md + theme.spacing.sm
 
-local visible_items = mantle.tray:map(items_of, {})
+-- Hide `passive`: the spec treats it as no presentation, so disabling an application's tray icon
+-- removes it.
+local visible_items = mantle.tray:map(function(tray)
+    return util.filter(tray.items, function(item) return item.status ~= "passive" end)
+end, {})
 local has_items = visible_items:map(function(items)
     return #items > 0
 end)
@@ -66,7 +58,6 @@ local items = list {
     -- the pointer a shorter target.
     height = "fill",
     direction = "horizontal",
-    spacing = 0,
     align_v = "center",
     scroll = scroll("sys_tray"),
     animate = { scroll = theme.scroll_ease },
@@ -159,7 +150,7 @@ local indicator = row {
     height = theme.item_height,
     align_v = "center",
     hover = hover(SLOT),
-    -- With the capsule's own half, the same `xs` as before.
+    -- With the capsule's own half, this adds up to `xs`.
     padding = { left = theme.spacing.xs / 2, right = theme.spacing.xs / 2 },
     -- Both children stay here; an invisible one takes no width, position or gap, so the pill
     -- measures whichever is showing.

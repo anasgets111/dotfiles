@@ -25,7 +25,7 @@ local charge_end = computed({ asusd.state, mantle.battery }, function(asus, batt
     if asus then
         return not asus.full_once and asus.charge_end < 100 and asus.charge_end or nil
     end
-    local threshold = battery and battery.charge_threshold
+    local threshold = battery.charge_threshold
     return threshold and threshold.enabled and threshold["end"] < 100 and threshold["end"] or nil
 end)
 local has_limit = charge_end:map(function(limit) return limit ~= nil end)
@@ -51,7 +51,7 @@ end
 
 -- ## Profiles
 local profiles = computed({ asusd.state, mantle.power }, function(asus, power)
-    return asus and asus.profiles or power and power.profiles or {}
+    return asus and asus.profiles or power.profiles or {}
 end, {})
 
 local profile_bar = column {
@@ -63,7 +63,7 @@ local profile_bar = column {
             slot = "battery-profile",
             options = profiles,
             value = computed({ asusd.state, mantle.power }, function(asus, power)
-                return asus and asus.profile or power and power.active_profile
+                return asus and asus.profile or power.active_profile
             end),
             format = util.humanize,
             on_select = function(name)
@@ -90,8 +90,8 @@ local profile_bar = column {
 local function percent_of(battery) return battery.present and battery.percent or 0 end
 
 local rate = computed({ mantle.power, mantle.battery }, function(power, battery)
-    local watts = power and power.energy_rate
-    if not watts or watts < 0.5 or not battery or battery.state == "pending_charge" then return "" end
+    local watts = power.energy_rate
+    if not watts or watts < 0.5 or battery.state == "pending_charge" then return "" end
     return string.format("%.1f W %s", watts, util.battery_is_draining(battery.state) and "out" or "in")
 end, "")
 
@@ -190,7 +190,7 @@ local upower_limit = panel_row {
     end, "battery-limit-upower"),
     visible = computed({ asusd.available, upower_supported }, function(asus, supported)
         return not asus and supported
-    end, false),
+    end),
 }
 
 local full_once_on = asusd.state:map(function(asus) return asus ~= false and asus.full_once end)
@@ -219,7 +219,7 @@ local charging = column {
     width = "fill",
     visible = computed({ asusd.available, upower_supported }, function(asus, supported)
         return asus or supported
-    end, false),
+    end),
     children = { section_header("charging"), asusd_limit, upower_limit, full_once },
 }
 
@@ -294,7 +294,7 @@ local body = {
         title = "Battery",
         icon = mantle.battery:map(util.battery_glyph, util.battery_glyph()),
         subtitle = computed({ mantle.battery, charge_end }, function(battery, limit)
-            return battery and state_line(battery, limit) or "--"
+            return state_line(battery, limit)
         end, "--"),
     },
     profile_bar,

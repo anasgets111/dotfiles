@@ -25,7 +25,7 @@ local END = "notification_feed_end"
 -- One radio over two settings: DND itself, and the rule that mutes popups while the screen is shared.
 local DND_LABELS = { off = "Off", sharing = "While sharing", on = "On" }
 local dnd_mode = computed({ mantle.notifications, store.notifications_dnd_while_sharing }, function(payload, sharing)
-    return payload and payload.dnd and "on" or sharing ~= false and "sharing" or "off"
+    return payload.dnd and "on" or sharing and "sharing" or "off"
 end, "sharing")
 
 -- The list as it stood when the pointer or a draft took hold of it. Arrivals wait for the release,

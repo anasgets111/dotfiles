@@ -75,7 +75,7 @@ local shown = computed({ delay(wanted, HOLD_MS), dismissed, content, state("work
     ui_state.panel_open, ui_state.active_modal }, function(held, closed, card, dragging, panel_open, modal)
     return held == true and not closed and dragging == nil and not panel_open and modal == ""
         and #card.windows > 0
-end, false)
+end)
 
 --- Keeps the strip expanded under an open card, so its circle does not shrink away.
 M.holds_strip = computed({ shown, slot }, function(open, name)
@@ -137,7 +137,6 @@ M.popup = popup {
     grab = false,
     anchor = "bottom",
     gravity = "bottom",
-    constraint_adjustment = { "flip_y", "slide_x" },
     offset = { x = 0, y = theme.spacing.xs },
     child = card,
 }

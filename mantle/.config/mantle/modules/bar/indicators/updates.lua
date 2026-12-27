@@ -7,7 +7,7 @@ local service = require("lib.updates")
 -- Left click checks when there is nothing to see, and opens the panel otherwise.
 local quiet = computed({ service.phase, service.look }, function(phase, look)
     return phase == "idle" and look.tone == "dim"
-end, false)
+end)
 
 local indicator = icon_button(service.look:map(function(look) return look.icon end), nil, {
     -- Right click always opens the panel: at idle it is otherwise unreachable, and with it the settings.

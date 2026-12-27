@@ -447,7 +447,7 @@ return function(group, ui, opts)
                 hover = over_members,
                 children = computed({ open, moving }, function(is_open, is_moving)
                     return (is_open or is_moving) and tail() or {}
-                end, {}),
+                end),
             }, open, {
                 slot = "notification-members-" .. scope .. "-" .. group.key,
                 spacing = 0,
