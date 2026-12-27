@@ -306,9 +306,6 @@ local function choose_mode(target)
 end
 
 local function activate()
-    if rail:get() then
-        return choose_mode(MODES[rail_focus:get()].id)
-    end
     local id = effective_selected:get()
     if id == "" then
         return
@@ -536,6 +533,8 @@ local pill_close_hover = hover("launcher-pill-close")
 local mode_hovers = {}
 for index in ipairs(MODES) do mode_hovers[index] = hover("launcher-mode-" .. index) end
 
+-- Enter empties the field after `on_submit`; a mode picked on the rail keeps what was typed, as a click does.
+local kept
 local search = on_rail(row {
     height = SIZE,
     align_v = "center",
@@ -602,13 +601,21 @@ local search = on_rail(row {
                 return PROMPTS[current]
             end),
             on_change = function(text)
+                text, kept = kept or text, nil
                 query:set(text)
                 selected_id:set("")
                 if text ~= "" then
                     rail:set(false)
                 end
             end,
-            on_submit = activate,
+            on_submit = function(text)
+                if not rail:get() then
+                    return activate()
+                end
+                kept = text ~= "" and text or nil
+                choose_mode(MODES[rail_focus:get()].id)
+                search_focus:set_text(text)
+            end,
             -- Escape closes the rail, leaves a mode, then closes; the engine clears text first and
             -- drops focus on every Escape, so each stage that stays takes it back.
             on_cancel = function(cleared)
