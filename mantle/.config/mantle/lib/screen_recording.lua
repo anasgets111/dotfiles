@@ -113,6 +113,43 @@ local function file_stem(dir, output)
     return prefix .. (highest + 1)
 end
 
+local function session_of(payload)
+    return ((payload or {}).sessions or {})[RECORDER]
+end
+
+---@type TimerHandle?
+local start_check = nil
+
+-- The recorder answered: `error` is why it did not come up, `nil` that it did.
+local function answered(error)
+    if start_check then
+        start_check:cancel()
+        start_check = nil
+    end
+    starting:set(false)
+    if error then
+        failure:set(error)
+        -- It never came up, so there is nothing left for a pending cancel to stop.
+        cancelled:set(false)
+    end
+end
+
+-- The same start error twice running is no change, so nothing is pushed for the second.
+local function check_start()
+    start_check = timer(2000, function()
+        start_check = nil
+        local session = session_of(mantle.processes:get())
+        if starting:get() and not (session and session.running) then
+            local error = session and session.start_error or ""
+            answered(error ~= "" and error or "The recorder did not start")
+        end
+    end)
+end
+-- A reload drops the timer, and a `slurp` with its callback, but keeps `starting`.
+if starting:get() then
+    check_start()
+end
+
 local function set_setting(key, value)
     store:set("screen_recorder", util.with(store.screen_recorder:get(), key, value))
 end
@@ -173,6 +210,7 @@ local function launch(target, output, label)
     began_at:set(mantle.clock:now())
     starting:set(true)
     recorder:start("gpu-screen-recorder", args)
+    check_start()
 end
 
 -- `"selection"` puts `slurp` on screen first; `-o` makes a click take the whole output. Its stdout
@@ -305,10 +343,6 @@ local function announce_saved(exit_code)
     end)
 end
 
-local function session_of(payload)
-    return ((payload or {}).sessions or {})[RECORDER]
-end
-
 -- Both edges the Supervisor can report: it came up, or `start_error` says why it did not.
 mantle.processes:on_change(function(current, previous)
     local was = session_of(previous)
@@ -317,7 +351,7 @@ mantle.processes:on_change(function(current, previous)
         return
     end
     if now.running then
-        starting:set(false)
+        answered()
         -- The press arrived before there was a process to signal; this is the first moment there is.
         if cancelled:get() then
             cancelled:set(false)
@@ -328,10 +362,7 @@ mantle.processes:on_change(function(current, previous)
     -- The edge, not the field: `start_error` stays set until the next `start`, so a later push would
     -- read an old failure as this attempt's.
     if now.start_error ~= "" and now.start_error ~= ((was or {}).start_error or "") then
-        starting:set(false)
-        failure:set(now.start_error)
-        -- It never came up, so there is nothing left for a pending cancel to stop.
-        cancelled:set(false)
+        answered(now.start_error)
     end
     if was ~= nil and was.running then
         announce_saved(now.exit_code)
