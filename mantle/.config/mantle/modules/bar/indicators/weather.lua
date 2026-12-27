@@ -10,8 +10,6 @@ local glyph = require("components.glyph")
 local panel_row = require("components.panel_row")
 local panel_action_icon = require("components.panel_action_icon")
 
--- `past_days=1` puts yesterday first.
-local TODAY = 2
 local BAR = theme.spacing.xs + 1
 local DOT = BAR * 2
 
@@ -20,8 +18,14 @@ local function degrees(value)
     return string.format("%d°", math.floor((value or 0) + 0.5))
 end
 
-local function has_data(daily)
-    return type(daily) == "table" and type(daily.time) == "table" and #daily.time > 0
+-- By date, since a forecast stored before midnight still leads with the day before yesterday.
+local function today_index(daily, now)
+    local today = os.date("%Y-%m-%d", now)
+    for index, date in ipairs(daily.time or {}) do
+        if date == today then
+            return index
+        end
+    end
 end
 
 -- Cold to warm across the shown days' own extremes, so a colour means the same degree on every bar.
@@ -29,8 +33,7 @@ local function heat(t)
     return t < 0.5 and theme.mix(theme.BLUE, theme.ACCENT, t * 2) or theme.mix(theme.ACCENT, theme.PEACH, t * 2 - 1)
 end
 
-local function range_row(daily, index, low, span, now)
-    local today = index == TODAY
+local function range_row(daily, index, today, low, span, now)
     local min, max = daily.temperature_2m_min[index] or 0, daily.temperature_2m_max[index] or 0
     local from, to = (min - low) / span, (max - low) / span
     local track = row {
@@ -93,19 +96,19 @@ local function range_row(daily, index, low, span, now)
     }
 end
 
-
-local days = computed({ weather.daily, weather.temperature }, function(daily, now)
-    if not has_data(daily) then
+local days = computed({ weather.daily, weather.temperature, util.today }, function(daily, now, noon)
+    local first = today_index(daily, noon)
+    if not first then
         return {}
     end
-    local last, low, high = math.min(#daily.time, TODAY + 9), math.huge, -math.huge
-    for index = TODAY, last do
+    local last, low, high = math.min(#daily.time, first + 9), math.huge, -math.huge
+    for index = first, last do
         low = math.min(low, daily.temperature_2m_min[index] or low)
         high = math.max(high, daily.temperature_2m_max[index] or high)
     end
     local rows = {}
-    for index = TODAY, last do
-        rows[#rows + 1] = range_row(daily, index, low, math.max(1, high - low), now)
+    for index = first, last do
+        rows[#rows + 1] = range_row(daily, index, index == first, low, math.max(1, high - low), now)
     end
     return rows
 end, {})
@@ -118,13 +121,14 @@ return panel_row {
     subtitle = computed({ weather.failed, weather.code, weather.temperature, weather.daily, weather.updated_at,
         mantle.clock }, function(bad, code, now, daily, at, system)
         local ago = weather.time_ago(at, system.time)
-        if not has_data(daily) then
+        local today = today_index(daily, system.time)
+        if not today then
             return bad and "Weather unavailable" or "Loading forecast…"
         elseif bad then
             return "Couldn't update · last reading " .. ago
         end
         return string.format("%s %s · H %s L %s · updated %s", degrees(now), weather.info(code).desc,
-            degrees(daily.temperature_2m_max[TODAY]), degrees(daily.temperature_2m_min[TODAY]), ago)
+            degrees(daily.temperature_2m_max[today]), degrees(daily.temperature_2m_min[today]), ago)
     end, "Loading forecast…"),
     expanded = notification_state.forecast.expanded,
     animate_details = true,
