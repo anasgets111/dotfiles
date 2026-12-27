@@ -198,7 +198,11 @@ local function desktop_button(slot)
         border_width = theme.border_width,
         border_color = theme.GLASS_BORDER,
         cursor = util.choose(choice, "pointer", "default"),
-        accessible_name = "Desktop",
+        -- A click focuses a named node, and nothing in Lua can focus a secure field. Losing the name as the
+        -- list opens gives the keys back to the password, and Tab still reaches it while closed.
+        accessible_name = computed({ choice, choosing }, function(many, open)
+            return many and not open and "Desktop" or ""
+        end),
         on_click = function() choosing:set(choice:get() and not choosing:get()) end,
         children = {
             glyph(icons.display, theme.FG, theme.icon.md, { align_v = "center" }),
