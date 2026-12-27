@@ -1,4 +1,5 @@
 local theme = require("config.theme")
+local icons = require("config.icons")
 local util = require("lib.util")
 local cell = require("components.cell")
 local glyph = require("components.glyph")
@@ -44,10 +45,10 @@ local battery_module = icon_button(nil, nil, {
     selected = ui_state.panel_showing(battery_panel.kind),
     flat = true,
     on_buttons = { left = open, right = open },
-    -- A desktop's UPower `DisplayDevice` answers `present = false`, and a percentage pill reporting
-    -- no percentage is worse than none. The map holds false until the first snapshot.
+    -- A desktop's UPower `DisplayDevice` answers `present = false`: the pill then stands for the first
+    -- mouse or headset, without a percent, and hides when there is none.
     visible = mantle.battery:map(function(battery)
-        return battery.present
+        return battery.present or #battery.peripherals > 0
     end, false),
     content = row {
         height = "fill",
@@ -55,7 +56,10 @@ local battery_module = icon_button(nil, nil, {
         spacing = theme.spacing.xs,
         padding = { left = theme.spacing.xs, right = theme.spacing.sm },
         children = {
-            glyph(mantle.battery:map(util.battery_glyph, util.battery_glyph()), ink, theme.icon.md, {
+            glyph(mantle.battery:map(function(battery)
+                local device = not battery.present and battery.peripherals[1]
+                return device and (icons.device[device.kind] or icons.device.generic) or util.battery_glyph(battery)
+            end, util.battery_glyph()), ink, theme.icon.md, {
                 align_v = "center",
                 font_variations = theme.symbol_axes.filled,
                 animate = plug_flash:map(function(flashing)
@@ -71,7 +75,10 @@ local battery_module = icon_button(nil, nil, {
             }),
             cell(util.bold(util.label(mantle.battery, function(battery)
                 return string.format("%d%%", battery.percent)
-            end)), ink, theme.font.sm, { align_v = "center" }),
+            end)), ink, theme.font.sm, {
+                align_v = "center",
+                visible = mantle.battery:map(function(battery) return battery.present end, false),
+            }),
         },
     },
 })
@@ -79,6 +86,13 @@ local battery_module = icon_button(nil, nil, {
 local battery_tooltip = tooltip({
     slot = SLOT,
     text = computed({ mantle.battery, battery_panel.charge_end }, function(battery, limit)
+        if not battery.present then
+            local parts = {}
+            for _, device in ipairs(battery.peripherals) do
+                parts[#parts + 1] = device.name .. " " .. battery_panel.charge_of(device)
+            end
+            return table.concat(parts, " · ")
+        end
         if battery.state == "fully_charged" then
             return "Fully charged"
         end

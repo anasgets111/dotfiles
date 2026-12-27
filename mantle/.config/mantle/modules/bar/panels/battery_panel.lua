@@ -96,6 +96,7 @@ local rate = computed({ mantle.power, mantle.battery }, function(power, battery)
 end, "")
 
 local charge_card = connection_card.frame(true, {
+    visible = mantle.battery:map(function(battery) return battery.present end, false),
     padding = theme.spacing.md,
     spacing = theme.spacing.sm,
     children = {
@@ -265,12 +266,17 @@ local health = column {
 -- ## Devices
 local peripherals = mantle.battery:map(function(battery) return battery.peripherals end, {})
 
+-- The percent, or the coarse level some devices report instead.
+local function charge_of(device)
+    return device.percent and device.percent .. "%" or device.level or ""
+end
+
 local function peripheral_row(device)
     return panel_row {
         icon = icons.device[device.kind] or icons.device.generic,
         title = device.name,
         subtitle = util.humanize(device.kind) .. (device.state == "charging" and " · charging" or ""),
-        trailing = cell(util.bold(device.percent and device.percent .. "%" or device.level or ""), theme.FG,
+        trailing = cell(util.bold(charge_of(device)), theme.FG,
             theme.font.sm, { align_v = "center" }),
     }
 end
@@ -313,4 +319,4 @@ local body = {
     },
 }
 
-return { kind = KIND, body = body, charge_end = charge_end }
+return { kind = KIND, body = body, charge_end = charge_end, charge_of = charge_of }
