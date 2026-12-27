@@ -76,15 +76,8 @@ greeter:on_change(function(login)
     end
 end)
 
--- What PAM said, such as a lockout or a fingerprint hint, stays beside any error.
 local function login_status(login)
-    if login.starting then return "Starting…" end
-    if #login.sessions == 0 then return "No desktop is installed." end
-    if #login.messages == 0 then return nil end
-    local said = {}
-    for _, message in ipairs(login.messages) do said[#said + 1] = message.text end
-    if login.error ~= "" then said[#said + 1] = login.error end
-    return table.concat(said, "\n")
+    return login.starting and "Starting…" or #login.sessions == 0 and "No desktop is installed." or nil
 end
 
 -- The initials; with more than one person, a click shows the next and a small mark says so.

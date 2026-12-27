@@ -100,10 +100,18 @@ return function(opts)
         if status then
             return status
         end
+        -- PAM's own lines, such as a lockout: its verdict alone reads as a typing mistake. A retry sends them again.
+        local said, error = {}, state.error
+        for _, message in ipairs(state.messages) do
+            if not util.find(said, function(text) return text == message.text end) then said[#said + 1] = message.text end
+        end
+        if #said > 0 then
+            if error ~= "" and not ERROR_TEXT[error] then said[#said + 1] = error end
+            return table.concat(said, " ")
+        end
         if state.authenticating then
             return "Checking…"
         end
-        local error = state.error
         return ERROR_TEXT[error] or (error ~= "" and error) or opts.idle or ""
     end)
     local font_size = opts.font_size or theme.font.lg
@@ -124,7 +132,12 @@ return function(opts)
             { align = "center", align_v = "center" }) },
     }
     local message = cell(feedback, util.choose(failed, theme.RED, theme.DIM), font_size, {
-        width = "fill", align = "start", align_v = opts.footer and "center" or "start", wrap = "word", max_lines = 2,
+        width = "fill",
+        align = "start",
+        align_v = opts.footer and "center" or "start",
+        wrap = "word",
+        -- Beside a footer the width is short, and a lockout says how long it lasts at the end.
+        max_lines = opts.footer and 4 or 2,
     })
 
     local armed = util.choose(busy, false, true)
