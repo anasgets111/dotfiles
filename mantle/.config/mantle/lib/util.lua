@@ -349,9 +349,11 @@ function util.clock(seconds)
     return string.format("%d:%02d", seconds // 60, seconds % 60)
 end
 
--- Whitespace off both ends. Parenthesised: `gsub` also returns its count.
+-- Whitespace off both ends, in one pass: `%s+$` would retry from every space of a long run.
 function util.trim(text)
-    return (tostring(text or ""):gsub("^%s+", ""):gsub("%s+$", ""))
+    text = tostring(text or "")
+    local from = text:find("%S")
+    return from and text:match(".*%S", from) or ""
 end
 
 -- Drops only commas that group thousands: `1,50` is a decimal elsewhere, so its comma stays.

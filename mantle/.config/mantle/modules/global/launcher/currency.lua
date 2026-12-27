@@ -147,7 +147,7 @@ end)
 ---@return LauncherRow|nil
 function M.claims(query, rates, updated_at, allow_bare, today)
     -- A comma left over is a decimal elsewhere, so `1,50` goes to a web search.
-    local text = util.ungroup(util.trim(query):lower())
+    local text = util.ungroup((util.trim(query):lower():gsub("%s+", " ")))
     local source, target = split(text)
     local amount, from = parse_source(source or text, source ~= nil or allow_bare)
     if not (amount and from) then

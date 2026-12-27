@@ -27,7 +27,7 @@ function M.claims(input)
     local expression = plain
         :gsub("%*%*", "^")
         :gsub("^%s*%+", "")
-        :gsub("([%d%.]+)%%", "(%1/100)")
+        :gsub("%f[%d.]([%d%.]+)%%", "(%1/100)")
         :gsub("[%d%.]+", function(number)
             return number:find(".", 1, true) and number or (number .. ".0")
         end)

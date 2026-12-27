@@ -588,6 +588,8 @@ local search = on_rail(row {
         textfield {
             id = "launcher_input",
             focus_target = search_focus,
+            -- Above the longest link that opens, so a longer one is refused, not cut.
+            max_length = 4096,
             width = "fill",
             height = "fill",
             autofocus = true,
