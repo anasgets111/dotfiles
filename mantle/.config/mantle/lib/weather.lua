@@ -15,8 +15,8 @@ local util = require("lib.util")
 local weather = {}
 
 local REFRESH_SECONDS = 3600
-local RETRY_SECONDS = { 2, 4 }
--- A reload's kill exits nil. Counting that as a failure spends the two short rungs, then the hour.
+local RETRY_SECONDS = { 2, 4, 15, 60 }
+-- A reload's kill exits nil. Counting that as a failure spends the short rungs, then the hour.
 local KILLED_RETRY_SECONDS = 5
 local MANUAL_FLOOR_SECONDS = 30
 
@@ -126,8 +126,8 @@ weather.fetching = in_flight
 local retries = state("weather_retries", 0)
 local next_attempt = state("weather_next_attempt", 0)
 
--- Monotonic, not wall: setting the clock must not park the next attempt an hour out. The stored
--- freshness deadline below is wall, and the two are never compared.
+-- Retries only, and monotonic: setting the clock must not park one. A success clears it, so the
+-- stored reading's own wall time, which also counts suspend, decides the next fetch.
 local function schedule(seconds)
     next_attempt:set(mantle.clock:now() + seconds)
 end
@@ -141,7 +141,7 @@ local function failed()
     weather.failed:set(true)
     local attempt = retries:get() + 1
     local backoff = RETRY_SECONDS[attempt]
-    -- Out of short retries: wait for the hour, and reset so that hour's cycle gets its own two.
+    -- Out of short retries: wait for the hour, and reset so that hour's cycle gets its own.
     retries:set(backoff and attempt or 0)
     schedule(backoff or REFRESH_SECONDS)
 end
@@ -175,7 +175,7 @@ local function fetch_weather(latitude, longitude)
         weather.failed:set(false)
         retries:set(0)
         log.debug("weather:", current.temperature, "C, code", current.weathercode)
-        schedule(REFRESH_SECONDS)
+        next_attempt:set(0)
     end)
 end
 
@@ -229,14 +229,27 @@ function weather.refresh()
     fetch()
 end
 
+-- Wall time gains on the monotonic clock only in suspend, or when the clock is set forward. Either
+-- way a retry parked before it is stale.
+local WAKE_GAP_SECONDS = 60
+local clock_gap = nil
+
 mantle.clock:on_change(function(system)
+    if system then
+        local gap = system.time - system.monotonic
+        if clock_gap and gap - clock_gap > WAKE_GAP_SECONDS then
+            retries:set(0)
+            next_attempt:set(0)
+        end
+        clock_gap = gap
+    end
     if not system or in_flight:get() or mantle.storage:get() == nil then
         return
     end
     local due = next_attempt:get()
-    -- Nothing scheduled: the deadline is the stored reading's own hour, in wall time.
-    local waiting = due == 0 and system.time < store.weather_updated_at:get() + REFRESH_SECONDS
-        or due ~= 0 and system.monotonic < due
+    -- A reading from the future means the clock was set back; fetch rather than wait it out.
+    local age = system.time - store.weather_updated_at:get()
+    local waiting = due == 0 and age >= 0 and age < REFRESH_SECONDS or due ~= 0 and system.monotonic < due
     if not waiting then
         fetch()
     end
