@@ -51,8 +51,6 @@ local function bluetooth_text_of(bluetooth)
     local secondary = ""
     if #devices > 1 then
         secondary = string.format("Others: %d more", #devices - 1)
-    elseif #devices == 0 and bluetooth.discovering then
-        secondary = "Scanning is active"
     end
     return {
         text = #devices > 0 and string.format("Bluetooth: connected (%d)", #devices) or "Bluetooth: on",
