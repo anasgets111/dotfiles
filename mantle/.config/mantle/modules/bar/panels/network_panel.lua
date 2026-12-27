@@ -41,6 +41,10 @@ local function access_points(target)
     return (target and target.available_networks) or {}
 end
 
+local function joined_point(target)
+    return util.find(access_points(target), function(ap) return ap.active end)
+end
+
 local function detail_line(first, second)
     return first and second and (first .. " · " .. second) or first or second or ""
 end
@@ -106,9 +110,12 @@ mantle.network:on_change(function(network, previous)
     if network.connecting_ssid ~= nil and previous.connecting_ssid == nil then
         error_dismissed:set(false)
     elseif previous.connecting_ssid ~= nil and network.connecting_ssid == nil and network.connect_error == nil then
-        -- An aborted join also clears `connecting_ssid` with no error, so success is the radio now
-        -- holding that network, not the spinner stopping.
-        local joined = util.active_access_point(network)
+        -- An aborted join also clears `connecting_ssid` with no error, so success is the joining radio
+        -- now holding that network, not the spinner stopping.
+        local radio = util.find(previous.wifi_devices, function(candidate) return candidate.connecting_ssid ~= nil end)
+        local joined = joined_point(radio and util.find(network.wifi_devices, function(candidate)
+            return candidate.id == radio.id
+        end))
         if joined ~= nil and joined.ssid == previous.connecting_ssid and ui.panel_is(KIND) then
             ui.close_panel()
         end
@@ -211,9 +218,7 @@ local function radio_card(radio, opts)
     return connection_card.card(opts)
 end
 
-local joined = device:map(function(target)
-    return util.find(access_points(target), function(ap) return ap.active end)
-end)
+local joined = device:map(joined_point)
 local function joined_text(read, fallback)
     return computed({ joined, mantle.network }, function(ap, network)
         return ap and read(ap, util.signal_tier(ap.strength)) or fallback and fallback(network) or ""
