@@ -122,6 +122,23 @@ return function(opts)
         per_name[opts.name] = entry
     end
 
+    -- A held value outlives a missed push by a second, unless a drag takes over.
+    local function release_later()
+        if entry.timer then
+            entry.timer:cancel()
+        end
+        entry.timer = timer(1000, function()
+            entry.timer = nil
+            if not dragging:get() then
+                clear_hold(entry, active, opts.name, pending)
+            end
+        end)
+    end
+    -- A reload clears the timer but keeps the named value.
+    if entry.timer == nil and pending:get() >= 0 and not dragging:get() then
+        release_later()
+    end
+
     local function hold(value)
         if not active then
             clear_hold(entry, nil, opts.name, pending)
@@ -136,15 +153,7 @@ return function(opts)
             max = max,
             tolerance = tolerance,
         }
-        if entry.timer then
-            entry.timer:cancel()
-        end
-        entry.timer = timer(1000, function()
-            entry.timer = nil
-            if not dragging:get() then
-                clear_hold(entry, active, opts.name, pending)
-            end
-        end)
+        release_later()
     end
 
     -- `whole` positions up or down from the held or reported value.
