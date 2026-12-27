@@ -14,14 +14,14 @@ local request = mantle.bluetooth:map(function(bluetooth)
     return bluetooth and bluetooth.pairing_request
 end)
 
+-- The last request, so the card keeps its words and buttons while it fades out after the answer.
+local held = util.hold(request, false)
+
 local function when(predicate)
-    return request:map(function(asked)
-        return asked ~= nil and predicate(asked)
+    return held:map(function(asked)
+        return asked and predicate(asked) or false
     end)
 end
-
--- The last request, so the card keeps its words while it fades out after the answer.
-local held = util.hold(request, false)
 
 local function text(read)
     return held:map(function(asked)
@@ -80,7 +80,9 @@ return panel {
     exclusive_zone = false,
     visible = util.linger(showing, theme.animation_ms),
     -- Exclusive while asking for a secret: the sole `secure_submit` field arms on keyboard focus.
-    keyboard_interactivity = util.choose(entry, "exclusive", "none"),
+    keyboard_interactivity = request:map(function(asked)
+        return asked ~= nil and is_entry(asked) and "exclusive" or "none"
+    end),
     child = rect(card_motion({
         children = { panel_card({
             cell(text(function(asked)
