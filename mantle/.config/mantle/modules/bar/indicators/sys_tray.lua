@@ -16,15 +16,16 @@ local function item_label(item, applications)
     return (entry and entry.name) or (base ~= "" and base) or item.id or "Tray item"
 end
 
--- The hovered item's two lines. `said` is the sender's own `ToolTip`, kept only when it adds to the
--- label. Some repeat the name ("Vesktop"), others carry live state ("DL speed: 0 B/s").
+-- The hovered item's two lines. `said` is the sender's own `ToolTip`, without a first line that
+-- repeats the label. Some send only the name ("Vesktop"), others live state ("DL speed: 0 B/s").
 local hovered = computed({ util.hold(hovered_id), mantle.tray, mantle.applications }, function(id, tray, applications)
     local found = tray and tray.items and util.find(tray.items, function(item)
         return item.id == id
     end)
     local label = found and item_label(found, applications) or (id ~= "" and id or "Tray item")
     local said = (found and found.tooltip) or ""
-    return { label = label, said = not said:lower():find(label:lower(), 1, true) and said or "" }
+    local first, others = said:match("^([^\n]*)\n?(.*)$")
+    return { label = label, said = first:lower() == label:lower() and others or said }
 end, { label = "Tray item", said = "" })
 
 -- Hide `passive`: the spec treats it as no presentation, so disabling an application's tray icon
