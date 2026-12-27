@@ -46,11 +46,10 @@ local selecting = nil
 -- have reported `running` yet, and a reload drops `selecting` while the child lives on.
 local cancelled = state("recorder_cancelled", false)
 
--- Pause arithmetic, which no process reports: `paused_total` banks finished pauses and `paused_at`
--- stamps an open one, elapsed being the difference. Every stamp is `mantle.clock:now()`,
+-- Pause arithmetic, which no process reports: `paused_at` stamps an open pause, and ending it moves
+-- `began_at` forward by its length. Every stamp is `mantle.clock:now()`,
 -- including the start, since durations only compare within one origin. `state`, so they survive a
 -- reload; a replaced Renderer resets them and its paused seconds count as recorded.
-local paused_total = state("recorder_paused_total", 0)
 local paused_at = state("recorder_paused_at", 0)
 local began_at = state("recorder_began_at", 0)
 
@@ -148,18 +147,14 @@ local function set_setting(key, value)
     store:set("screen_recorder", util.with(store.screen_recorder:get(), key, value))
 end
 
-local function elapsed_of(now, began, banked, open_since)
-    if began <= 0 then
-        return 0
-    end
-    local held = banked + (open_since > 0 and (now - open_since) or 0)
-    return math.max(0, now - began - held)
+local function elapsed_of(now, began, open_since)
+    return began > 0 and math.max(0, (open_since > 0 and open_since or now) - began) or 0
 end
 
 local elapsed_text = computed(
-    { mantle.clock, began_at, paused_total, paused_at, recording },
-    function(system, began, banked, open_since, up)
-        return up and util.clock(elapsed_of(system.monotonic, began, banked, open_since)) or ""
+    { mantle.clock, began_at, paused_at, recording },
+    function(system, began, open_since, up)
+        return up and util.clock(elapsed_of(system.monotonic, began, open_since)) or ""
     end,
     ""
 )
@@ -187,7 +182,6 @@ local function launch(target, output, label)
 
     capture_label:set(label or output)
     output_path:set(path)
-    paused_total:set(0)
     paused_at:set(0)
     began_at:set(mantle.clock:now())
     starting:set(true)
@@ -276,7 +270,9 @@ local function toggle_pause()
     recorder:signal("USR2")
     local open_since = paused_at:get()
     if open_since > 0 then
-        paused_total:set(paused_total:get() + (mantle.clock:now() - open_since))
+        -- Zero after a replaced Renderer: the start is unknown, and stays so.
+        local began = began_at:get()
+        began_at:set(began > 0 and began + mantle.clock:now() - open_since or 0)
         paused_at:set(0)
     else
         paused_at:set(mantle.clock:now())
@@ -309,7 +305,7 @@ local function announce_saved(exit_code)
     end
 
     saved_path:set(path)
-    local duration = util.clock(elapsed_of(mantle.clock:now(), began_at:get(), paused_total:get(), paused_at:get()))
+    local duration = util.clock(elapsed_of(mantle.clock:now(), began_at:get(), paused_at:get()))
     process.capture("notify-send", {
         "-a", "Screen Recorder",
         "-i", "media-record",
@@ -352,7 +348,6 @@ mantle.processes:on_change(function(current, previous)
     end
     if was ~= nil and was.running then
         announce_saved(now.exit_code)
-        paused_total:set(0)
         paused_at:set(0)
     end
 end)
