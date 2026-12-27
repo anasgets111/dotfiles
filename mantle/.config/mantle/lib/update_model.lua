@@ -1,5 +1,7 @@
 -- The update run as pure data: transitions, phase, look and copy. `lib/updates.lua` stores the run and
 -- runs the effects.
+local util = require("lib.util")
+
 local M = {}
 
 -- Seconds without an `installing` push before a started install counts as never started.
@@ -63,18 +65,6 @@ function M.duration(seconds)
     end
     local minutes, rest = seconds // 60, seconds % 60
     return rest == 0 and (minutes .. " min") or string.format("%d min %d sec", minutes, rest)
-end
-
-function M.ago(at, now)
-    local seconds = now - at
-    if seconds < 60 then
-        return "just now"
-    elseif seconds < 3600 then
-        return (seconds // 60) .. " min ago"
-    elseif seconds < 86400 then
-        return (seconds // 3600) .. " h ago"
-    end
-    return M.plural(seconds // 86400, "day") .. " ago"
 end
 
 -- Why the install failed, in plain words. Exit codes never reach the user.
@@ -258,7 +248,7 @@ function M.look(phase, u, run, ctx)
             or ctx.polkit and "Waiting for your password"
             or count ~= "" and package ~= "" and ("Installing " .. package)
             or "Updating " .. ((run.expected or 0) > 0 and M.plural(run.expected, "package") or "packages")
-        look.detail = count ~= "" and count or ("Started " .. M.ago(run.started_at or ctx.now, ctx.now))
+        look.detail = count ~= "" and count or ("Started " .. util.ago(run.started_at or ctx.now, ctx.now))
     elseif phase == "failed" then
         look.glyph, look.tone, look.title, look.detail = "update_err", "red", "Update failed", run.reason
     elseif phase == "issues" then
@@ -281,16 +271,16 @@ function M.look(phase, u, run, ctx)
         look.detail = size > 0 and (ctx.bytes(size) .. " to download") or ""
         if u.check_error then
             look.warning = string.format("Couldn't refresh: %s. This list is from %s.", M.plain(u.check_error),
-                checked and M.ago(checked, ctx.now) or "an earlier check")
+                checked and util.ago(checked, ctx.now) or "an earlier check")
         end
     elseif phase == "checking" then
         look.glyph, look.tone, look.title = "checking", "accent", "Checking for updates…"
-        look.detail = checked and ("Last checked " .. M.ago(checked, ctx.now)) or ""
+        look.detail = checked and ("Last checked " .. util.ago(checked, ctx.now)) or ""
     elseif phase == "check_failed" then
         look.glyph, look.tone, look.title, look.warning = "update_err", "peach", "Couldn't check for updates",
             M.plain(u.check_error)
     else
-        look.detail = checked and ("Checked " .. M.ago(checked, ctx.now)) or "Not checked yet"
+        look.detail = checked and ("Checked " .. util.ago(checked, ctx.now)) or "Not checked yet"
     end
     if look.warning == "" and (phase == "idle" or phase == "pending") and u.aur_error then
         look.warning = "AUR not checked: " .. M.plain(u.aur_error)

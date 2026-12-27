@@ -319,7 +319,7 @@ return function(group, ui, opts)
             return notifications.absolute_time(notification.timestamp)
         end
         return mantle.clock:map(function(system)
-            local age = notifications.age(system.time, notification.timestamp)
+            local age = util.age(notification.timestamp or system.time, system.time)
             return age == "" and "now" or age
         end, "now")
     end

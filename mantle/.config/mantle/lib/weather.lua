@@ -251,21 +251,6 @@ mantle.clock:on_change(function(system)
     end
 end)
 
-local TIME_STEPS = { { 86400, "%dd ago" }, { 3600, "%dh ago" }, { 60, "%dm ago" } }
-
-function weather.time_ago(at, now)
-    if not at or at == 0 or not now then
-        return ""
-    end
-    local seconds = math.max(0, now - at)
-    for _, step in ipairs(TIME_STEPS) do
-        if seconds >= step[1] then
-            return string.format(step[2], seconds // step[1])
-        end
-    end
-    return "just now"
-end
-
 ---The weekday an ISO `YYYY-MM-DD` from `daily.time` names.
 ---@param iso string|nil
 ---@return string

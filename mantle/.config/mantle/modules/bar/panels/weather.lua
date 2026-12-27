@@ -119,7 +119,7 @@ return panel_row {
     -- The reading, today's range and its age; without a forecast, why, with the refresh as the retry.
     subtitle = computed({ weather.failed, weather.code, weather.temperature, weather.daily, weather.updated_at,
         mantle.clock }, function(bad, code, now, daily, at, system)
-        local ago = weather.time_ago(at, system.time)
+        local ago = util.ago(at, system.time)
         local today = today_index(daily, system.time)
         if not today then
             return bad and "Weather unavailable" or "Loading forecast…"

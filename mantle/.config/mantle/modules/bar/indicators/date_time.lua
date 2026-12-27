@@ -73,8 +73,7 @@ local clock_tooltip = tooltip({
             }
         end), theme.TOOLTIP_FG, theme.font.sm, { width = "fill", align = "center" }),
         cell(computed({ weather.updated_at, mantle.clock }, function(at, system)
-            local ago = weather.time_ago(at, system.time)
-            return ago ~= "" and ("Last updated " .. ago) or ""
+            return at > 0 and ("Last updated " .. util.ago(at, system.time)) or ""
         end, ""), theme.DIM, theme.font.xs, { width = "fill", align = "center" }),
         cell(util.label(util.today, function(noon)
             return os.date("%A %d %B %Y", noon)

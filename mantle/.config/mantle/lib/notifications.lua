@@ -87,19 +87,6 @@ function notifications.stale(notification, now)
     return notification.urgency ~= "critical" and (notification.timestamp or 0) < now - HISTORY_SECONDS
 end
 
--- A held popup's age: nothing under a minute, then minutes, hours or days.
-function notifications.age(now, timestamp)
-    local seconds = now - (timestamp or now)
-    if seconds < 60 then
-        return ""
-    elseif seconds < 3600 then
-        return string.format("%d min", seconds // 60)
-    elseif seconds < 86400 then
-        return string.format("%d h", seconds // 3600)
-    end
-    return string.format("%d d", seconds // 86400)
-end
-
 -- The card a notification joins: `desktop_entry` (stable, and looks up the installed name and icon),
 -- else `app_name`. Critical ones keep their own card, so later chatter cannot bury an alarm.
 function notifications.group_key(notification)

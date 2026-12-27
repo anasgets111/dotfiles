@@ -369,6 +369,24 @@ function util.duration(seconds)
         hours > 0 and string.format("%d h %d m", hours, minutes % 60) or string.format("%d m", minutes)
 end
 
+-- How long since `at`: "5 min", "3 h" or "2 d", and "" inside the first minute.
+function util.age(at, now)
+    local seconds = now - at
+    if seconds < 60 then
+        return ""
+    elseif seconds < 3600 then
+        return string.format("%d min", seconds // 60)
+    elseif seconds < 86400 then
+        return string.format("%d h", seconds // 3600)
+    end
+    return string.format("%d d", seconds // 86400)
+end
+
+function util.ago(at, now)
+    local age = util.age(at, now)
+    return age == "" and "just now" or age .. " ago"
+end
+
 -- A 0..1 share as a clamped percentage `width` or `height`.
 function util.percent(fraction)
     return string.format("%.2f%%", math.max(0, math.min(1, fraction)) * 100)
