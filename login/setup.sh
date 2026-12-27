@@ -46,7 +46,7 @@ install_files() {
 
 case ${1:-} in
     install) install_files "${2:-}" ;;
-    on) systemctl enable greetd ;;
+    on) systemctl enable --force greetd ;; # takes the place of SDDM, GDM and the like
     off) systemctl disable greetd ;;
     *) sed -n '2,5s/^# \?//p' "$0"; exit 2 ;;
 esac
