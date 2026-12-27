@@ -32,7 +32,7 @@ local window_tile = require("components.window_tile")
 ---@field kind "currency"|"calc"|"web" What `activate` does with `payload`: copy it, or open it.
 ---@field hint string The verb beside the Enter keycap: what Enter does to this row.
 ---@field icon string
----@field icon_is_text? boolean The glyph needs the body family, not the Nerd Font one.
+---@field icon_is_text? boolean A flag or a sign for the text fonts, not an icon.
 ---@field title string The answer itself, or the query a web row searches.
 ---@field subtitle string
 ---@field payload string
@@ -454,13 +454,14 @@ local special_row = row(selectable(SPECIAL, {
     spacing = theme.spacing.sm,
     padding = { left = theme.spacing.sm, right = theme.spacing.sm },
     children = {
-        -- One node, the family chosen by signal: under the Icon family a regional indicator never
-        -- reaches the colour emoji face at the end of the fallback chain.
+        -- One node, the family chosen by signal: a flag or a coin sign needs the text fonts, whose
+        -- fallback chain ends in the colour emoji face.
         cell(special_field("icon"), theme.FG, theme.icon.xl, {
             align_v = "center",
             font = special:map(function(row)
-                return (row and row.icon_is_text) and "Body" or "Icon"
+                return not (row and row.icon_is_text) and theme.symbol_font or nil
             end),
+            font_variations = theme.symbol_axes.outline,
         }),
         column {
             width = "fill",
