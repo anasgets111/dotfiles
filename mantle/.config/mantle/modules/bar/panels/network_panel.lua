@@ -62,7 +62,7 @@ end
 
 -- Header subtitle, in priority order: an off stack speaks before its radios. No payload means
 -- NetworkManager never answered.
-local function state_line(network)
+local function state_line(network, target)
     if network == nil then
         return "Unavailable"
     end
@@ -82,7 +82,7 @@ local function state_line(network)
     if not network.wifi_enabled then
         return "Wi-Fi off"
     end
-    return util.primary_wifi(network).scanning and "Scanning…" or "Not connected"
+    return target and target.scanning and "Scanning…" or "Not connected"
 end
 
 local function header_glyph(network)
@@ -454,7 +454,7 @@ local body = {
         active = mantle.network:map(function(network)
             return network.networking_enabled
         end, false),
-        subtitle = mantle.network:map(state_line, state_line()),
+        subtitle = computed({ mantle.network, device }, state_line, state_line()),
         trailing = {
             -- Controls the whole stack; off hides the radio cards.
             toggle(mantle.network, function(network)
@@ -585,7 +585,7 @@ local body = {
         on_activate = join.open_hidden_prompt,
     },
     panel_empty_state(
-        mantle.network:map(function(network)
+        computed({ mantle.network, device }, function(network, target)
             if network == nil then
                 return "NetworkManager is not responding"
             elseif not network.networking_enabled then
@@ -594,7 +594,7 @@ local body = {
                 return "No Wi-Fi adapter found"
             elseif not network.wifi_enabled then
                 return "Turn on Wi-Fi to see networks"
-            elseif util.primary_wifi(network).scanning then
+            elseif target and target.scanning then
                 return "Looking for networks…"
             end
             return "No networks found"
