@@ -65,7 +65,7 @@ stow -t "$HOME" ghostty alacritty foot wezterm nushell   # alternative terminals
 bin/sync-skills --install-hooks                          # agent rules and skills for Claude and Codex
 ```
 
-Unstow packages with `stow -D -t "$HOME" <package>`. The `home` package provides `~/.stowrc` pointing at this repository, allowing `stow` and `stow -D` to run from any directory without `-t`. [`arch-install.sh`](bin/.local/bin/arch-install.sh) automates the full Arch install and stow setup for my machines.
+Unstow packages with `stow -D -t "$HOME" <package>`. The `home` package provides `~/.stowrc` pointing at this repository, allowing `stow` and `stow -D` to run from any directory without `-t`. [`arch-install.sh`](bin/.local/bin/arch-install.sh) automates the full Arch install and stow setup for my machines. It can also install the [Paper](https://github.com/anasgets111/mantle-paper) desktop for someone else, with groups of apps to pick from.
 
 ## Keybinds
 

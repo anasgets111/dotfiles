@@ -15,7 +15,7 @@
 
 | Path | Holds |
 | --- | --- |
-| `bin/.local/bin/arch-install.sh` | Full Arch install: Wolverine, Mentalist or a new host detected from its hardware |
+| `bin/.local/bin/arch-install.sh` | Full Arch install: Wolverine, Mentalist, a new host with my desktop, or one with the Paper desktop, whose packages and settings live in `setup.sh` of the `mantle-paper` repo |
 | `home/.profile` | Tool homes, uv tool dir, NVIDIA GLX vendor, qt6ct, PATH |
 | `home/.stowrc` | Points stow at this repo and `~` |
 | `.luarc.json` | One LuaLS config for the mantle, Hyprland, Neovim and mpv Lua |
