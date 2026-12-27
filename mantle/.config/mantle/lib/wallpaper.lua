@@ -1,4 +1,5 @@
--- File and fit per output, stored as one `{ path, fit }` table per output under `wallpapers`.
+-- File and fit per output, stored as one `{ path, fit }` table per output under `wallpapers`, plus `all` for a
+-- display without its own.
 -- Drawing and picking live in `modules/global/wallpaper{,_picker}.lua`. The `mantle.folders` watches
 -- start during evaluation, so the picker and the bar's right-click have their listings before they open.
 local store = require("lib.store")
@@ -94,7 +95,7 @@ end
 ---@param files FoldersState|nil
 ---@return string
 function wallpaper.path_in(wallpapers, output, files)
-    local stored = wallpapers[output] and wallpapers[output].path
+    local stored = (wallpapers[output] or wallpapers.all or {}).path
     if type(stored) == "string" and stored ~= "" and not missing_in(files, stored) then
         return stored
     end
@@ -103,7 +104,7 @@ function wallpaper.path_in(wallpapers, output, files)
 end
 
 function wallpaper.fit_in(wallpapers, output)
-    local fit = (wallpapers[output] or {}).fit
+    local fit = (wallpapers[output] or wallpapers.all or {}).fit
     return is_fit(fit) and fit or "cover"
 end
 
@@ -135,8 +136,12 @@ local function write(outputs, key, value, read)
     for _, output in ipairs(outputs) do
         local selected = type(value) == "function" and value() or value
         if read(stored, output) ~= selected then
-            next_value = util.with(next_value, output, util.with(next_value[output], key, selected))
+            next_value = util.with(next_value, output, util.with(next_value[output] or next_value.all, key, selected))
         end
+    end
+    -- Every display was set, so one plugged in later takes the same. No connector is called "all".
+    if #outputs == #mantle.screens:get() then
+        next_value = util.with(next_value, "all", next_value[outputs[1]] or next_value.all)
     end
     if next_value ~= stored then
         store:set("wallpapers", next_value)
