@@ -1,27 +1,24 @@
--- The login screen, drawn like `modules/global/lock.lua`: clock, identity and password card over a
--- frosted wallpaper. `config`, `components`, `lib` and `shaders` are the desktop shell's own; its
--- current picture and colours come through `synced.lua`.
+-- The login screen: `components/lock_scene.lua`, which the lock screen draws too, plus a list of desktops.
+-- `config`, `components`, `lib` and `shaders` are the desktop shell's own; its current picture and colours
+-- come through `synced.lua`.
 fonts { "CaskaydiaCove Nerd Font Propo", "Noto Sans", "Noto Color Emoji" }
 
-local theme           = require("config.theme")
-local icons           = require("config.icons")
-local util            = require("lib.util")
-local cell            = require("components.cell")
-local glyph           = require("components.glyph")
-local panel_card      = require("components.panel_card")
-local password_prompt = require("components.password_prompt")
-local scrim           = require("components.scrim")
-local synced          = require("synced")
+local theme      = require("config.theme")
+local icons      = require("config.icons")
+local util       = require("lib.util")
+local cell       = require("components.cell")
+local glyph      = require("components.glyph")
+local lock_scene = require("components.lock_scene")
+local panel_card = require("components.panel_card")
+local synced     = require("synced")
 
-local STAGGER         = 90
-
-local greeter         = mantle.greeter
+local greeter    = mantle.greeter
 -- The one directory the greeter's account can write to.
-local saved           = persistent_table { path = "~/state/login-screen.json", defaults = { user = "", session = "" } }
+local saved      = persistent_table { path = "~/state/login-screen.json", defaults = { user = "", session = "" } }
 
 -- People who can log in, `{ user, name }`, and the one shown.
-local people          = state("people", {})
-local shown           = state("shown", "")
+local people     = state("people", {})
+local shown      = state("shown", "")
 
 local function choose(user)
     shown:set(user)
@@ -88,39 +85,6 @@ local function login_status(login)
     for _, message in ipairs(login.messages) do said[#said + 1] = message.text end
     if login.error ~= "" then said[#said + 1] = login.error end
     return table.concat(said, "\n")
-end
-
-local function entering(props, order, offset, scale)
-    local delay = order * STAGGER
-    props.opacity, props.translate, props.scale = 1, { y = 0 }, scale and 1 or nil
-    props.animate = {
-        opacity = { duration = theme.animation_slow_ms, easing = "out_cubic", delay = delay, from = 0 },
-        translate = { duration = theme.animation_very_slow_ms, easing = "out_cubic", delay = delay, from = { y = offset } },
-        scale = scale and { duration = theme.animation_very_slow_ms, easing = "out_cubic", delay = delay, from = 0.94 } or
-            nil,
-    }
-    return props
-end
-
-local function status_item(icon_glyph, label, visible)
-    return row {
-        spacing = theme.spacing.xs,
-        visible = visible,
-        align_v = "center",
-        children = {
-            glyph(icon_glyph, theme.DIM, theme.icon.md, { align_v = "center" }),
-            cell(label, theme.FG, theme.font.md, { align_v = "center" }),
-        },
-    }
-end
-
-local function clock_runs(time)
-    local now = os.date("*t", time)
-    local hour = now.hour % 12
-    return {
-        { text = tostring(hour == 0 and 12 or hour), bold = true },
-        { text = string.format(":%02d", now.min) },
-    }
 end
 
 -- The initials; with more than one person, a click shows the next and a small mark says so.
@@ -249,20 +213,12 @@ local function desktop_list(slot)
 end
 
 local function content(output)
-    local time = column(entering({
-        align_h = "center",
-        spacing = theme.spacing.xs,
-        children = {
-            cell(mantle.clock:map(function(system) return clock_runs(system.time) end, clock_runs()),
-                theme.FG, theme.lock_clock, { align = "center" }),
-            cell(util.label(mantle.clock, function(system)
-                return string.format("%s %d", os.date("%A, %B", system.time), os.date("*t", system.time).day)
-            end), theme.DIM, theme.font.xl, { align = "center" }),
-        },
-    }, 0, -theme.spacing.md))
-
-    local card = panel_card({
-        password_prompt({
+    return lock_scene.scene({
+        up = true,
+        wallpaper = synced.wallpaper,
+        fit = synced.fit,
+        frost = { backdrop = { blur = theme.blur.wallpaper } },
+        prompt = {
             capability = "greeter",
             slot = "login-" .. output,
             idle = "Press Enter to log in",
@@ -271,55 +227,10 @@ local function content(output)
             title = full_name,
             title_size = theme.font.xl,
             subtitle = computed({ shown, host }, function(user, name) return user .. "@" .. name end),
-        }),
-    }, {
-        width = theme.dialog_width,
-        align_h = "center",
-        padding = theme.spacing.xl,
-        background = theme.with_opacity(theme.ELEVATED, theme.opacity.medium),
-        glass = true,
-        radius = theme.radius.xl,
-        effect = { backdrop = { blur = theme.blur.card } },
+        },
+        lead = desktop_button("desktop-" .. output),
+        over = desktop_list("desktops-" .. output),
     })
-
-    local status = row(entering({
-        align_h = "center",
-        align_v = "end",
-        margin = { bottom = theme.spacing.xl * 2 },
-        spacing = theme.spacing.xl,
-        children = {
-            desktop_button("desktop-" .. output),
-            status_item(mantle.battery:map(util.battery_glyph, util.battery_glyph()),
-                util.label(mantle.battery, function(battery) return string.format("%d%%", battery.percent) end),
-                mantle.battery:map(function(battery) return battery.present end, false)),
-            status_item(mantle.network:map(util.network_glyph, util.network_glyph()),
-                util.label(mantle.network, function(network) return network.ssid or "Offline" end)),
-        },
-    }, 2, theme.spacing.md))
-
-    return rect {
-        width = "fill",
-        height = "fill",
-        background = theme.BG,
-        children = {
-            image { source = synced.wallpaper, fit = synced.fit, width = "fill", height = "fill", async = true },
-            scrim(nil, {
-                effect = { backdrop = { blur = theme.blur.wallpaper } },
-                animate = { effect = { duration = theme.animation_slow_ms, easing = "out_cubic", from = {} } },
-            }),
-            column {
-                align_h = "center",
-                align_v = "center",
-                spacing = theme.spacing.xl * 2,
-                children = {
-                    time,
-                    column(entering({ align_h = "center", children = { card } }, 1, -theme.spacing.md, true)),
-                },
-            },
-            status,
-            desktop_list("desktops-" .. output),
-        },
-    }
 end
 
 return {
