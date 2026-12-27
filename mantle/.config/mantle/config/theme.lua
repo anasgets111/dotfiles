@@ -165,7 +165,7 @@ function theme.preset_roles(name, dark, accent)
         surface_container_lowest = dark and p.mantle or p.base,
         surface_container_low = p.mantle,
         surface_container = p.mantle,
-        -- Light containers darken upward, as Material's do; every light crust is lighter than surface0.
+        -- Light containers darken upward, as Material's do; no light crust is darker than surface0.
         surface_container_high = dark and p.surface0 or p.crust,
         surface_container_highest = dark and p.surface1 or p.surface0,
         on_surface = p.text,
