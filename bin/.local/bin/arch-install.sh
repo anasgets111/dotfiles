@@ -648,9 +648,8 @@ SCRIPT
     fi
     "$DOTS_DIR/bin/.local/bin/setup-reboot-required" || log_warning "Failed to install reboot-required hook; continuing."
     # Last, so it sees every service the steps above enabled for all users.
-    local login_setup="$DOTS_DIR/login/setup.sh"
-    { SUDO_USER=$USERNAME "$login_setup" install /usr/bin/mantle && "$login_setup" on; } ||
-        log_warning "Failed to set up the login screen; log in on the text console and run 'just login && just login on' in $DOTS_DIR."
+    SUDO_USER=$USERNAME "$DOTS_DIR/login/setup.sh" /usr/bin/mantle ||
+        log_warning "Failed to set up the login screen; log in on the text console and run 'just login' in $DOTS_DIR."
 }
 
 live_main() {
