@@ -29,16 +29,12 @@ local by_kind = {}
 local tooltips = bar_mod.tooltips
 local sections = {}
 local section_rects = {}
-local dynamic_kinds = {}
-local dynamic_keyboards = {}
+local keyboards = {}
 
 for _, panel_item in ipairs(panels) do
     by_kind[panel_item.kind] = panel_item
     tooltips = util.concat(tooltips, panel_item.tooltips)
-    if type(panel_item.keyboard) ~= "string" and panel_item.keyboard ~= nil then
-        dynamic_kinds[#dynamic_kinds + 1] = panel_item.kind
-        dynamic_keyboards[#dynamic_keyboards + 1] = panel_item.keyboard
-    end
+    table.insert(keyboards, panel_item.keyboard or "none")
     local rect = geometry("panel-section-" .. panel_item.kind)
     table.insert(section_rects, rect)
     sections[panel_item.kind] = column {
@@ -50,6 +46,15 @@ for _, panel_item in ipairs(panels) do
         on_hover = panel_item.on_hover,
         children = panel_item.body,
     }
+end
+
+-- `kind`'s own value among one per panel, in the order of `panels`.
+local function pick(kind, ...)
+    for index, panel in ipairs(panels) do
+        if panel.kind == kind then
+            return (select(index, ...))
+        end
+    end
 end
 
 local shown_section = ui_state.panel_kind:map(function(kind)
@@ -87,12 +92,8 @@ local CARD_PADDING = theme.spacing.md
 -- The card starts `radius.md` above the bar's bottom edge, which cuts its top corners square.
 local CARD_CHROME = CARD_PADDING * 2 + theme.radius.md
 local card_height = computed({ ui_state.panel_kind, table.unpack(section_rects) }, function(kind, ...)
-    for index, panel in ipairs(panels) do
-        if panel.kind == kind then
-            local height = select(index, ...).height
-            return height > 0 and height + CARD_CHROME or nil
-        end
-    end
+    local rect = pick(kind, ...)
+    return rect and rect.height > 0 and rect.height + CARD_CHROME or nil
 end)
 local hidden_top = card_height:map(function(height)
     return height and -(height + theme.spacing.xs) or -theme.panel_slide
@@ -191,21 +192,10 @@ local host = panel {
     -- click there takes the keyboard and other windows give it back.
     -- The audio sliders step on arrow keys once a click focuses one.
     -- While closed, `none` keeps focus on the active workspace.
-    keyboard_interactivity = computed(
-        { ui_state.panel_open, ui_state.panel_kind, table.unpack(dynamic_keyboards) },
+    keyboard_interactivity = computed({ ui_state.panel_open, ui_state.panel_kind, table.unpack(keyboards) },
         function(open, kind, ...)
-            if not open then
-                return "none"
-            end
-            for i, dyn_kind in ipairs(dynamic_kinds) do
-                if kind == dyn_kind then
-                    return select(i, ...)
-                end
-            end
-            local panel = by_kind[kind]
-            return (panel and panel.keyboard) or "none"
-        end
-    ),
+            return open and pick(kind, ...) or "none"
+        end),
     -- Input follows drawn nodes, so a closed panel leaves only the bar and its corners clickable.
     child = function(output)
         local here = computed({ ui_state.panel_open, ui_state.panel_output }, function(open, on)
