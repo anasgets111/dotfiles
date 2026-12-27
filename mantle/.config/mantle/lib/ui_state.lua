@@ -10,6 +10,9 @@ M.popup_anchor = state("popup_anchor", { x = 0, y = 0, width = 70, height = 24 }
 M.panel_open = state("panel_open", false)
 M.panel_kind = state("panel_kind", "")
 M.panel_instance = state("panel_instance", 0)
+-- The screen whose bar the pointer was last on, and the one the panel opened from; "" is every screen.
+M.pointer_output = state("pointer_output", "")
+M.panel_output = state("panel_output", "")
 
 -- One string permits only one modal and makes `mantle toggle modal launcher` a single keybind.
 M.active_modal = state("modal", "")
@@ -24,7 +27,17 @@ function M.close_panel()
     M.panel_open:set(false)
 end
 
+-- Its screen unplugged: nothing unseen may stay open and hold the keyboard.
+mantle.screens:on_change(function(screens)
+    local on = M.panel_output:get()
+    if on ~= "" and not util.find(screens, function(screen) return screen.name == on end) then
+        M.close_panel()
+    end
+end)
+
 function M.open_panel(kind, rect)
+    local screen = util.find(mantle.screens:get() or {}, function(item) return item.name == M.pointer_output:get() end)
+    M.panel_output:set(screen and screen.name or "")
     local was_open = M.panel_open:get()
     if was_open and M.panel_kind:get() == kind then
         M.popup_anchor:set(rect)

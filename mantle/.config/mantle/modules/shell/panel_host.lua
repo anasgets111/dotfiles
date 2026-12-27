@@ -65,17 +65,19 @@ local CORNER = math.min(theme.radius.md * 3, theme.bar_height)
 
 -- `popup_anchor` is the indicator's rect in this surface's coordinates, so centring needs no
 -- translation. The hand-written clamp matters near the clock and tray, where a centred card would
--- otherwise run off the edge. `screens[1]` guesses the head, and follows
--- the signal so a resolution change moves the clamp; an empty list clamps only at zero.
-local card_x_margin = computed({ ui_state.popup_anchor, mantle.screens, card_width }, function(anchor, screens, width)
-    local x = ((anchor and anchor.x) or 0) + ((anchor and anchor.width) or 0) / 2 - width / 2
-    local screen = screens[1]
-    if screen and screen.width then
-        x = math.min(x, screen.width - width - theme.spacing.sm - CORNER)
-        x = math.max(x, theme.spacing.sm + CORNER)
-    end
-    return { left = math.floor(math.max(0, x)) - CORNER }
-end)
+-- otherwise run off the edge. It follows the screen list, so a resolution change moves the clamp; a
+-- screen not listed yet clamps only at zero.
+local function card_x_margin(output)
+    return computed({ ui_state.popup_anchor, mantle.screens, card_width }, function(anchor, screens, width)
+        local x = ((anchor and anchor.x) or 0) + ((anchor and anchor.width) or 0) / 2 - width / 2
+        local screen = util.find(screens, function(item) return item.name == output end)
+        if screen and screen.width then
+            x = math.min(x, screen.width - width - theme.spacing.sm - CORNER)
+            x = math.max(x, theme.spacing.sm + CORNER)
+        end
+        return { left = math.floor(math.max(0, x)) - CORNER }
+    end)
+end
 
 -- The card drops from behind the bar and retracts the same way, `linger` keeping it for the exit.
 -- Travel is the shown section's measured height plus chrome, so a switch while closed retracts to
@@ -132,14 +134,16 @@ local card_animate = computed({ hidden_top, shown }, function(hidden, visible)
 end)
 
 -- `close_panel`, not a local handler: an outside click and a second indicator click are the same edge.
-local panel_catcher = rect {
-    width = "fill",
-    height = "fill",
-    cursor = "default",
-    -- Not lingering: clicks reach windows while the card retracts.
-    visible = ui_state.panel_open,
-    on_click = ui_state.close_panel,
-}
+local function panel_catcher(here)
+    return rect {
+        width = "fill",
+        height = "fill",
+        cursor = "default",
+        -- Not lingering: clicks reach windows while the card retracts.
+        visible = here,
+        on_click = ui_state.close_panel,
+    }
+end
 
 local panel_body = row {
     margin = card_margin,
@@ -203,47 +207,60 @@ local host = panel {
         end
     ),
     -- Input follows drawn nodes, so a closed panel leaves only the bar and its corners clickable.
-    child = rect {
-        width = "fill",
-        height = "fill",
-        children = {
-            -- Screen-edge corners, under the catcher so a click on one closes.
-            row {
-                width = "fill",
-                margin = { top = theme.bar_height },
-                children = {
-                    inverted_corner(theme.radius.md, false),
-                    rect { width = "fill" },
-                    inverted_corner(theme.radius.md, true),
+    child = function(output)
+        local here = computed({ ui_state.panel_open, ui_state.panel_output }, function(open, on)
+            return open and (on == "" or on == output)
+        end)
+        -- From `shown`: a `linger` made in here would rerun this function on each close and skip the exit.
+        local shown_here = computed({ shown, ui_state.panel_output }, function(up, on)
+            return up and (on == "" or on == output)
+        end)
+        local x_margin = card_x_margin(output)
+        return rect {
+            width = "fill",
+            height = "fill",
+            hover = hover("bar-screen-" .. output),
+            on_hover = function(inside) if inside then ui_state.pointer_output:set(output) end end,
+            children = {
+                -- Screen-edge corners, under the catcher so a click on one closes.
+                row {
+                    width = "fill",
+                    margin = { top = theme.bar_height },
+                    children = {
+                        inverted_corner(theme.radius.md, false),
+                        rect { width = "fill" },
+                        inverted_corner(theme.radius.md, true),
+                    },
                 },
+                -- Starts at the bar's bottom edge, which cuts the card while it slides. Hit-testing
+                -- stops at the first child holding the point, so the catcher lives in here.
+                rect {
+                    width = "fill",
+                    height = "fill",
+                    margin = { top = theme.bar_height },
+                    clip = "box",
+                    children = ui_state.panel_instance:map(function(instance)
+                        return {
+                            panel_catcher(here),
+                            -- The column's margin is the horizontal placement, the row's the vertical: a
+                            -- tween carries a whole edge table, so one node holding both would slide the
+                            -- card sideways from the last indicator.
+                            column {
+                                id = "panel-" .. tostring(instance),
+                                visible = shown_here,
+                                margin = x_margin,
+                                animate = { margin = { duration = theme.animation_ms, easing = "out_cubic" } },
+                                children = { panel_body },
+                            },
+                        }
+                    end),
+                },
+                -- Last, so it paints over the catcher and hit-testing reaches its indicators first.
+                bar,
+                drag_ghost,
             },
-            -- Starts at the bar's bottom edge, which cuts the card while it slides. Hit-testing
-            -- stops at the first child holding the point, so the catcher lives in here.
-            rect {
-                width = "fill",
-                height = "fill",
-                margin = { top = theme.bar_height },
-                clip = "box",
-                children = ui_state.panel_instance:map(function(instance)
-                    return {
-                        panel_catcher,
-                        -- The column's margin is the horizontal placement, the row's the vertical: a
-                        -- tween carries a whole edge table, so one node holding both would slide the
-                        -- card sideways from the last indicator.
-                        column {
-                            id = "panel-" .. tostring(instance),
-                            margin = card_x_margin,
-                            animate = { margin = { duration = theme.animation_ms, easing = "out_cubic" } },
-                            children = { panel_body },
-                        },
-                    }
-                end),
-            },
-            -- Last, so it paints over the catcher and hit-testing reaches its indicators first.
-            bar,
-            drag_ghost,
-        },
-    },
+        }
+    end,
 }
 
 return {
