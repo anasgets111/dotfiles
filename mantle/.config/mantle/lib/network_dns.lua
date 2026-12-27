@@ -46,14 +46,19 @@ function M.summary(profile, live)
     return profile and profile.ipv4 and profile.ipv4.ignore_auto_dns and "None" or "From router"
 end
 
--- A preset only when the IPv4 servers are exactly its own, so a mixed list reads as Custom.
+-- NetworkManager refuses servers for a family with one of these methods.
+local UNUSED = { disabled = true, ignore = true, ["link-local"] = true }
+
+-- A preset only when the IPv4 servers are exactly its own, so a mixed list reads as Custom; the IPv6
+-- ones on a profile without IPv4.
 function M.choice(profile)
-    local saved = servers(profile, "ipv4")
     if #M.servers(profile) == 0 then
         return profile and profile.ipv4 and profile.ipv4.ignore_auto_dns and "Custom" or "Auto"
     end
+    local family = profile.ipv4 and UNUSED[profile.ipv4.method] and "ipv6" or "ipv4"
+    local saved = servers(profile, family)
     for name, preset in pairs(PRESETS) do
-        if table.concat(preset.ipv4, " ") == table.concat(saved, " ") then
+        if table.concat(preset[family], " ") == table.concat(saved, " ") then
             return name
         end
     end
@@ -89,14 +94,16 @@ end
 
 -- `update_profile`'s edit. A fixed choice ignores the router's servers on both families, so none
 -- leak in beside it.
----@param lists? { ipv4: string[], ipv6: string[] } Custom's servers, from `parse`.
-function M.edit(choice, lists)
+---@param lists? { ipv4: string[], ipv6: string[] } Custom's servers, from `parse`. Typed ones go as they
+--- are, so a refusal shows.
+function M.edit(profile, choice, lists)
     local auto = choice == "Auto"
-    local chosen = auto and { ipv4 = {}, ipv6 = {} } or PRESETS[choice] or lists
-    return {
-        ipv4 = { dns = chosen.ipv4, ignore_auto_dns = not auto },
-        ipv6 = { dns = chosen.ipv6, ignore_auto_dns = not auto },
-    }
+    local preset = PRESETS[choice]
+    local function family(name)
+        local skip = auto or preset and UNUSED[profile[name].method]
+        return { dns = skip and {} or (preset or lists)[name], ignore_auto_dns = not auto }
+    end
+    return { ipv4 = family("ipv4"), ipv6 = family("ipv6") }
 end
 
 return M

@@ -238,7 +238,7 @@ local function dns(which, profile, live)
     local function apply(choice, lists)
         local target = profile:get()
         if target then
-            mantle.network:update_profile(target.uuid, network_dns.edit(choice, lists))
+            mantle.network:update_profile(target.uuid, network_dns.edit(target, choice, lists))
             mantle.network:reapply_profile(target.uuid)
         end
     end
