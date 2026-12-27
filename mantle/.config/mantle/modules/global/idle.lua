@@ -12,6 +12,9 @@ local store = require("lib.store")
 local outputs = mantle.outputs
 outputs:get()
 
+-- The keyboard light before the screens went dark, for the wake; `state`, so a reload in between keeps it.
+local backlight = state("idle_keyboard_backlight", 100)
+
 -- Display power and keyboard backlight move together: a lit keyboard under a dark screen means
 -- blanking stopped halfway.
 local function set_displays_powered(powered)
@@ -26,7 +29,11 @@ local function set_displays_powered(powered)
     end
     outputs:power_all(powered)
     idle.blanked:set(not powered)
-    mantle.keyboard:set_backlight(powered and 100 or 0)
+    if not powered then
+        local keyboard = mantle.keyboard:get()
+        backlight:set(keyboard and keyboard.backlight_percent or 100)
+    end
+    mantle.keyboard:set_backlight(powered and backlight:get() or 0)
 end
 
 local ACTIONS = {
