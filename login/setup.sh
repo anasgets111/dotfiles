@@ -28,7 +28,7 @@ install -d -m755 -o "$owner" -g "$(id -gn "$owner")" /var/lib/mantle-login
 new=$etc/mantle.new
 rm -rf "$new"
 mkdir "$new"
-cp -rL "$here"/{shell.lua,synced.lua,wallpaper.svg,config,components,lib,shaders} "$new"
+cp -RL "$here"/{shell.lua,synced.lua,wallpaper.svg,config,components,lib,shaders} "$new"
 echo 'return require("synced").colours' > "$new/config/wallpaper_colours.lua"
 chmod -R u=rwX,go=rX "$new"
 runuser -u greeter -- env -i HOME=/var/lib/greeter PATH=/usr/bin GREETD_SOCK=none "$engine.new/mantle" check -c "$new"
