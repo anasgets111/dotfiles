@@ -237,10 +237,12 @@ local function dns(which, profile, live)
             mantle.network:reapply_profile(target.uuid)
         end
     end
+    local field = focus_target("network-dns-" .. which)
     local function submit(text)
         local lists, bad = network_dns.parse(text)
         if not lists then
             dns_error:set(bad == "" and "Enter at least one server" or string.format("“%s” is not an IP address", bad))
+            field:set_text(text)
             return
         end
         dns_editing:set("")
@@ -284,7 +286,9 @@ local function dns(which, profile, live)
                                 font_size = theme.font.xs,
                                 placeholder = "Servers, such as 9.9.9.9, 2620:fe::fe",
                                 initial_text = table.concat(network_dns.servers(profile:get()), ", "),
-                                on_change = function() dns_error:set("") end,
+                                focus_target = field,
+                                -- Enter empties the field after `on_submit`; that change must not clear the error.
+                                on_change = function(text) if text ~= "" then dns_error:set("") end end,
                                 on_submit = submit,
                                 on_cancel = function() dns_editing:set("") end,
                             },
