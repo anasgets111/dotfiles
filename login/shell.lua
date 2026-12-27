@@ -328,7 +328,6 @@ return {
         layer = "top",
         anchor = { top = true, bottom = true, left = true, right = true },
         keyboard_interactivity = "exclusive",
-        background = theme.BG,
         child = content,
     },
 }

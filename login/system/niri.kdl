@@ -3,7 +3,7 @@ spawn-sh-at-startup "$MANTLE_LOGIN; niri msg action quit --skip-confirmation"
 hotkey-overlay { skip-at-startup; }
 input {
     keyboard { numlock; }
-    touchpad { tap; natural-scroll; }
+    touchpad { tap; }
 }
 cursor {
     xcursor-theme "Bibata-Modern-Ice"
