@@ -7,5 +7,4 @@ input {
 }
 cursor {
     xcursor-theme "Bibata-Modern-Ice"
-    xcursor-size 24
 }

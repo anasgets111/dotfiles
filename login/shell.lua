@@ -74,10 +74,7 @@ end)
 
 -- The remembered session while it is still installed, else the first.
 local function chosen(sessions)
-    for index, session in ipairs(sessions) do
-        if session.id == saved.session:get() then return session, index end
-    end
-    return sessions[1], 1
+    return util.find(sessions, function(session) return session.id == saved.session:get() end) or sessions[1]
 end
 
 greeter:on_change(function(login)
@@ -91,7 +88,6 @@ end)
 
 -- What PAM said, such as a lockout or a fingerprint hint, stays beside any error.
 local function login_status(login)
-    if login == nil then return nil end
     if login.starting then return "Starting…" end
     if #login.sessions == 0 then return "No desktop is installed." end
     if #login.messages == 0 then return nil end
@@ -173,7 +169,7 @@ local sessions = greeter:map(function(login) return login.sessions end, {})
 local choice = sessions:map(function(all) return #all > 1 end)
 local NONE = { id = "", name = "No desktop" }
 local current = computed({ greeter, saved.session }, function(login)
-    return login and chosen(login.sessions) or NONE
+    return chosen(login.sessions) or NONE
 end, NONE)
 
 local function pill(slot, props)
@@ -253,7 +249,6 @@ local function desktop_list(slot)
             glass = true,
             padding = theme.spacing.sm,
             background = theme.GLASS,
-            radius = theme.radius.lg,
             effect = { backdrop = { blur = theme.blur.card } },
         }) },
         padding = { bottom = theme.spacing.xl * 2 + theme.control.md + theme.spacing.md },
