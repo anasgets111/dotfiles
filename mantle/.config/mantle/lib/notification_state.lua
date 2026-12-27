@@ -6,6 +6,7 @@ local util = require("lib.util")
 local store = require("lib.store")
 local idle = require("lib.idle")
 local disclosure = require("lib.disclosure")
+local ui_state = require("lib.ui_state")
 local theme = require("config.theme")
 
 -- The Supervisor is silent until a tier is set.
@@ -19,10 +20,14 @@ mantle.notifications:set_app_muted("vesktop", true)
 -- Key by id + timestamp so replaced content pops again. Dismiss also removes history.
 M.popup_seen = state("notification_popup_seen", {})
 
-function M.mark_popups_seen()
+---@param waiting? table[] Arrivals the history held back, which still pop up once it closes.
+function M.mark_popups_seen(waiting)
     local seen = {}
     for _, notification in ipairs((mantle.notifications:get() or {}).feed or {}) do
         seen[notifications.notification_key(notification)] = true
+    end
+    for _, notification in ipairs(waiting or {}) do
+        seen[notifications.notification_key(notification)] = nil
     end
     M.popup_seen:set(seen)
 end
@@ -51,6 +56,10 @@ function M.open_history()
     for _, notification in ipairs((mantle.notifications:get() or {}).feed or {}) do
         if notifications.stale(notification, now) then
             mantle.notifications:dismiss(notification.id)
+        end
+        -- A popup's draft goes with its field; one typed in the panel is still in the panel's.
+        if not M.popup_seen:get()[notifications.notification_key(notification)] then
+            M.clear_reply(notification.id)
         end
     end
     M.mark_popups_seen()
@@ -113,9 +122,15 @@ mantle.notifications:on_change(function(inbox)
     prune(M.group_animating, groups)
 end)
 
+-- Typed since the panel last opened or closed. A draft kept from before that holds nothing.
+M.composing = state("notification_composing", false)
+
 function M.set_reply_draft(id, text)
+    M.composing:set(true)
     reply_draft_id:set(id)
     reply_draft:set(text or "")
+    -- Each keystroke renews the capped hold.
+    mantle.notifications:hold_expiry(300)
 end
 
 function M.clear_reply(id)
@@ -125,11 +140,23 @@ function M.clear_reply(id)
     end
 end
 
--- Keep keyboard focus while a live notification has a draft, even after the pointer leaves.
-M.reply_pending = computed({ M.reply_active_id, mantle.notifications }, function(id, inbox)
-    return id ~= 0 and inbox ~= nil and inbox.feed ~= nil
-        and util.find(inbox.feed, function(notification) return notification.id == id end) ~= nil
-end, false)
+-- A draft being typed in the panel or on a popup keeps the keyboard and holds the lists after the
+-- pointer leaves. An expired popup takes its field along, so it holds nothing.
+M.reply_pending = computed({ M.composing, M.reply_active_id, mantle.notifications, ui_state.panel_open },
+    function(composing, id, inbox, panel_open)
+        return composing and id ~= 0 and inbox ~= nil and inbox.feed ~= nil
+            and util.find(inbox.feed, function(notification)
+                return notification.id == id and (panel_open or not notification.expired)
+            end) ~= nil
+    end, false)
+
+-- Whether the pointer is on the popups or the history; the two never overlap.
+M.reading = state("notification_reading", false)
+-- Being read or answered: nothing expires and the popups keep their order.
+M.held = computed({ M.reading, M.reply_pending }, function(reading, pending) return reading or pending end, false)
+M.held:on_change(function(held)
+    mantle.notifications:hold_expiry(held and 300 or 0)
+end)
 
 -- Blank is a no-op: `reply` removes the notification either way.
 function M.send_reply(id)
@@ -140,7 +167,8 @@ function M.send_reply(id)
     M.clear_reply(id)
 end
 
-function M.toggle_group(key)
+---@param settled? fun() Runs once the group has finished moving.
+function M.toggle_group(key, settled)
     if group_timers[key] then
         group_timers[key]:cancel()
     end
@@ -150,6 +178,7 @@ function M.toggle_group(key)
         if M.group_animating:get()[key] then
             M.group_animating:set(util.with(M.group_animating:get(), key, nil))
         end
+        if settled then settled() end
     end)
     toggle_key(M.expanded_groups, key)
 end

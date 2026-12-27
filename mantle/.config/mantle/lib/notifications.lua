@@ -101,10 +101,11 @@ function notifications.age(now, timestamp)
 end
 
 -- The card a notification joins: `desktop_entry` (stable, and looks up the installed name and icon),
--- else `app_name`.
+-- else `app_name`. Critical ones keep their own card, so later chatter cannot bury an alarm.
 function notifications.group_key(notification)
     local entry_id = notification.desktop_entry
-    return entry_id and string.lower(entry_id) or (notification.app_name or "?")
+    return (entry_id and string.lower(entry_id) or (notification.app_name or "?"))
+        .. (notification.urgency == "critical" and ":urgent" or "")
 end
 
 -- One card per sending app. Critical first, then newest; the key breaks equal-second ties.
@@ -142,6 +143,42 @@ function notifications.group_notifications(feed, applications)
     return groups
 end
 
+-- Notification id to its place in groups as shown and the time that filed it, for `group_held`.
+function notifications.places(groups)
+    local places, count = {}, 0
+    for _, group in ipairs(groups) do
+        for _, notification in ipairs(group.items or {}) do
+            count = count + 1
+            places[tostring(notification.id)] = { at = count, latest = group.latest }
+        end
+    end
+    return places
+end
+
+-- `group_notifications`, but in the held places while there are any, so an update that renews a
+-- timestamp moves nothing. Returns the groups, then what arrived since, newest first.
+function notifications.group_held(feed, applications, places)
+    if next(places) == nil then
+        return notifications.group_notifications(feed, applications), {}
+    end
+    local kept, fresh = {}, {}
+    for _, notification in ipairs(feed) do
+        table.insert(places[tostring(notification.id)] and kept or fresh, notification)
+    end
+    -- Everything held is gone, so there is nothing left to hold still.
+    if #kept == 0 then
+        return notifications.group_notifications(feed, applications), {}
+    end
+    local function before(left, right) return places[tostring(left.id)].at < places[tostring(right.id)].at end
+    table.sort(kept, before)
+    local groups = notifications.group_notifications(kept, applications)
+    table.sort(groups, function(left, right) return before(left.items[1], right.items[1]) end)
+    for _, group in ipairs(groups) do
+        group.latest = places[tostring(group.items[1].id)].latest
+    end
+    return groups, fresh
+end
+
 -- History sections flattened for `list`, with `kind = "header"` rows. Colon keys cannot collide with
 -- desktop ids.
 function notifications.notification_sections(groups, now)
@@ -170,9 +207,11 @@ function notifications.notification_sections(groups, now)
     return sections
 end
 
--- History arrival as "Wed 02:32 PM"; `%a` is enough because sections already name the day.
+-- History arrival: "02:32 PM" today, else "Wed 02:32 PM". Sections name the day, but a group listed
+-- under today can hold older messages.
 function notifications.absolute_time(timestamp)
-    return os.date("%a %I:%M %p", timestamp or 0)
+    local today = os.date("%x", timestamp or 0) == os.date("%x")
+    return os.date(today and "%I:%M %p" or "%a %I:%M %p", timestamp or 0)
 end
 
 return notifications

@@ -7,9 +7,11 @@ local notification_state = require("lib.notification_state")
 local navigation = require("lib.ui_state")
 local util = require("lib.util")
 local notification_card = require("components.notification_card")
+local cell = require("components.cell")
+local glyph = require("components.glyph")
+local icons = require("config.icons")
 
--- The feed carries twenty, too many for a screen; the rest belong one click away in history. The
--- count is the only bound: a height cap would clip the last card mid-way.
+-- The feed carries twenty, too many for a screen; the rest belong one click away in history.
 local MAX_CARDS = 4
 
 -- The engine never expires a critical card. After this long unread it retires to history's urgent
@@ -17,17 +19,26 @@ local MAX_CARDS = 4
 local CRITICAL_POPUP_SECONDS = 60
 
 local HOVER = hover("notification_stack_region")
+local FEED = "notification_popups"
+local ALARM = "notification_alarm"
 
 -- The lock capability may never push before a first lock; `computed` would hold every card back.
 local lock_active = mantle.lock:map(function(lock)
     return lock.active
 end, false)
 
+-- Notification id to its place when the pointer or a draft took hold of the stack. By id, so a
+-- progress update that replaces its content keeps its place.
+local held_places = state("notification_popup_held", {})
+
+-- Keys of the last cards shown, so one filling a freed place enters at once.
+local on_screen = {}
+
 -- The newest unseen cards. One signal, so `visible` and the list cannot disagree.
 local visible_groups = computed(
     { mantle.notifications, notification_state.popup_seen, navigation.panel_open, lock_active, mantle.applications,
-        notification_state.sharing },
-    function(service, seen, panel_open, locked, applications, is_sharing)
+        notification_state.sharing, held_places },
+    function(service, seen, panel_open, locked, applications, is_sharing, places)
         -- A panel shares this corner, and a popup over the lock screen is readable without a
         -- password. Neither marks the card seen, so it returns unless its countdown expires first.
         if panel_open or locked then
@@ -44,26 +55,105 @@ local visible_groups = computed(
                 unseen[#unseen + 1] = notification
             end
         end
-        local all = notifications.group_notifications(unseen, applications)
-        for index = 1, math.min(#all, MAX_CARDS) do
-            -- Entry delay follows rank; `all` is fresh, not capability data.
-            all[index].rank = index
+        -- Arrivals wait on cards of their own below what is held, the latest last, so nothing changes
+        -- under the pointer. They come on top of the limit: a full stack must not hide an alarm.
+        local all, fresh = notifications.group_held(unseen, applications, places)
+        local shown, count = {}, math.min(#all, MAX_CARDS)
+        for _, group in ipairs(all) do shown[group.key] = true end
+        local arrived = notifications.group_notifications(fresh, applications)
+        local age = {}
+        for index, notification in ipairs(fresh) do age[notification.id] = index end
+        table.sort(arrived, function(left, right)
+            return age[left.items[#left.items].id] > age[right.items[#right.items].id]
+        end)
+        for index, group in ipairs(arrived) do
+            if shown[group.key] then group.key = group.key .. ":new" end
+            table.insert(all, count + index, group)
         end
+        -- The lowest one stands for them all: once it shows, so did the others on the way down.
+        local alarms, alarm = 0, nil
+        for _, group in ipairs(arrived) do
+            if group.urgency == "critical" then alarms, alarm = alarms + #group.items, group end
+        end
+        if alarm then alarm.alarms = alarms end
+        local keys, turn = {}, 0
+        for index = 1, count + #arrived do
+            local group = all[index]
+            keys[group.key] = true
+            if not on_screen[group.key] then turn = turn + 1 end
+            -- Only ranked groups show. `turn` staggers those that enter together.
+            group.rank, group.turn = index, math.max(turn, 1)
+        end
+        on_screen = keys
         return all
     end,
     {}
 )
 
--- Once a second. A hovered stack is being read, so it waits like the expiry hold does.
+notification_state.held:on_change(function(held)
+    held_places:set(held and notifications.places(visible_groups:get()) or {})
+    if not held then
+        scroll(FEED):scroll_to(0)
+    end
+end)
+
+-- A critical arrival waiting past the bottom edge of a tall held stack, where nobody would see it.
+local buried_alarm = computed({ visible_groups, geometry(ALARM), geometry(FEED) }, function(groups, box, view)
+    local alarm = util.find(groups, function(group) return group.alarms end)
+    -- Zero height: too far down for the list to have built it.
+    return alarm and (box.height == 0 or box.y + box.height > view.y + view.height + 1) and alarm or nil
+end)
+local alarm_hover = hover("notification-alarm-bar")
+local alarm_bar = row {
+    width = "fill",
+    align_v = "end",
+    spacing = theme.spacing.sm,
+    padding = theme.spacing.md,
+    radius = theme.radius.md,
+    hover = alarm_hover,
+    background = util.choose(alarm_hover, theme.mix(theme.BG, theme.RED, theme.opacity.subtle), theme.BG),
+    animate = { background = theme.animation_ms },
+    border_width = theme.border_width,
+    border_color = theme.RED,
+    visible = buried_alarm:map(function(alarm) return alarm ~= nil end),
+    on_click = function(_, mouse_button)
+        local alarm = buried_alarm:get()
+        if mouse_button == "left" and alarm then
+            local function show() scroll(FEED):reveal(alarm.rank) end
+            show()
+            -- Several from one app open too, and are shown again at their full height.
+            if #alarm.items > 1 and not notification_state.expanded_groups:get()[alarm.key] then
+                notification_state.toggle_group(alarm.key, show)
+            end
+        end
+    end,
+    children = {
+        glyph(icons.warning, theme.RED, theme.icon.sm, { align_v = "center" }),
+        cell(buried_alarm:map(function(alarm)
+                return util.bold(not alarm and "" or alarm.alarms > 1 and string.format("%d urgent alerts", alarm.alarms)
+                    or alarm.items[1].summary or "")
+            end), theme.FG,
+            theme.font.md, { width = "fill", align_v = "center", max_lines = 1 }),
+        glyph(icons.chevron_down, theme.FG, theme.icon.sm, { align_v = "center" }),
+    },
+}
+
+-- When each critical one first showed: one that waited behind a panel or a held stack gets its full time.
+local shown_since = {}
+
+-- Once a second. A held stack is being read or answered, so it waits like the expiry hold does.
 mantle.clock:on_change(function(system)
-    if HOVER:get() then
+    if notification_state.held:get() then
         return
     end
-    local seen = notification_state.popup_seen:get()
-    for _, notification in ipairs((mantle.notifications:get() or {}).feed or {}) do
-        if notification.urgency == "critical" and not seen[notifications.notification_key(notification)]
-            and system.time - notification.timestamp >= CRITICAL_POPUP_SECONDS then
-            notification_state.hide_popup(notification)
+    for _, group in ipairs(visible_groups:get()) do
+        for _, notification in ipairs(group.rank and group.urgency == "critical" and group.items or {}) do
+            local key = notifications.notification_key(notification)
+            shown_since[key] = shown_since[key] or system.time
+            if system.time - shown_since[key] >= CRITICAL_POPUP_SECONDS then
+                shown_since[key] = nil
+                notification_state.hide_popup(notification)
+            end
         end
     end
 end)
@@ -89,28 +179,37 @@ return panel {
     keyboard_interactivity = computed({ HOVER, notification_state.reply_pending }, function(hovered, pending)
         return (hovered or pending) and "on_demand" or "none"
     end),
-    child = column {
+    child = rect {
         width = "fill",
-        -- The stack sizes to content inside the fixed surface; empty space takes no input.
+        height = "fill",
+        -- Only the cards take input; clicks beside them reach the desktop.
         -- One region for the stack: per-card regions would order enter/leave against each other and
         -- release a hold just acquired.
         hover = HOVER,
         on_hover = function(hovered)
-            mantle.notifications:hold_expiry(hovered and 300 or 0)
+            notification_state.reading:set(hovered)
         end,
         children = {
             list {
                 width = "fill",
                 spacing = theme.spacing.sm,
-                items = visible_groups,
-                limit = MAX_CARDS,
+                -- The whole surface, not the cards' height: a viewport cuts cards still moving past it.
+                height = "fill",
+                scroll = scroll(FEED),
+                geometry = geometry(FEED),
+                animate = { scroll = theme.scroll_ease },
+                items = visible_groups:map(function(groups)
+                    return util.filter(groups, function(group) return group.rank ~= nil end)
+                end),
                 each = function(group)
-                    return notification_card(group, notification_state)
+                    return notification_card(group, notification_state,
+                        { feed = FEED, box = group.alarms and ALARM or nil })
                 end,
                 key = function(group)
                     return group.key
                 end,
             },
+            alarm_bar,
         },
     },
 }

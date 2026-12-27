@@ -38,7 +38,7 @@ local GROUND = {
 ---@param label string|Bound
 ---@param on_activate? fun() Absent on a `submits_secure` button, whose click is the field's Enter.
 ---@param slot string A `hover` slot unique to this button; two buttons sharing one light up together.
----@param opts? { icon?: string, glyph?: string|Bound, tone?: "accent"|"quiet"|"subtle"|"solid"|"danger"|"text"|"text_danger", width?: integer|"fill", height?: integer, max_lines?: integer, visible?: boolean|Bound, disabled?: Signal, spinning?: boolean|Signal, submits_secure?: boolean|Bound }
+---@param opts? { icon?: string, glyph?: string|Bound, tone?: "accent"|"quiet"|"subtle"|"solid"|"danger"|"text"|"text_danger", width?: integer|"fill", height?: integer, font_size?: integer, max_lines?: integer, visible?: boolean|Bound, disabled?: Signal, spinning?: boolean|Signal, submits_secure?: boolean|Bound }
 return function(label, on_activate, slot, opts)
     opts = opts or {}
     local ground = GROUND[opts.tone or "accent"]
@@ -75,7 +75,7 @@ return function(label, on_activate, slot, opts)
         local label_content = util.lift(label, function(shown)
             return type(shown) == "string" and { { text = shown, bold = true } } or shown
         end)
-        children[#children + 1] = cell(label_content, foreground, ground.size or theme.font.sm, {
+        children[#children + 1] = cell(label_content, foreground, opts.font_size or ground.size or theme.font.sm, {
             -- Only wrapping needs the width; otherwise the row centres glyph and label together.
             width = opts.width and opts.max_lines and "fill" or nil,
             align = "center",
