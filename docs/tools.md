@@ -5,7 +5,7 @@
 | Command | Use |
 | --- | --- |
 | `just` | Gate before done: `lua` (parse + format), `types` (LuaLS on the root `.luarc.json`), `mantle`. `just fmt` formats |
-| `mantle check -c mantle/.config/mantle` | Run after every edit (`just mantle`). Evaluates the config with no Wayland and no subprocesses, then lays it out twice: every capability `nil`, then one sample push each (one-entry lists). Writes no state |
+| `mantle check -c mantle/.config/mantle` | Run after every edit (`just mantle`). Evaluates the config with no Wayland and no subprocesses, then lays it out four times: every capability `nil`, one sample push each (one-entry lists, booleans `true`), the same with booleans `false` and each enum's last variant, and the first push with empty lists. Writes no state |
 | `mantle log [-f]` | Running shell output. Debug from Lua with `log.debug(...)`, `log.info(...)`, `log.warn(...)`: stamped with time and level, unlike a bare `print()` |
 | `luac -p file.lua` | Syntax check (Lua 5.5) |
 | `hyprctl repl '<lua>'` | Evaluate `hl.*` in the running Hyprland without a reload |
@@ -33,7 +33,7 @@ The default terminal resolves through `xdg-terminal-exec`.
 | A running LuaLS ignores `runtime.*` changes | Restart the language server |
 | Hyprland 0.56 parses its socket as Lua, so `hyprctl dispatch exit` fails | `hyprctl dispatch 'hl.dsp.exit()'` |
 | Hyprland 0.56.1 fades mapped `Top` surfaces when fullscreen starts, but not ones mapped after | Handle both on Hyprland; Niri does neither |
-| A niri workspace switch hands an `OnDemand` layer's keyboard to a window | `Exclusive` on niri (`modules/global/modal_host.lua`) |
+| A niri workspace switch hands an `OnDemand` layer's keyboard to a window | `exclusive` while shown, on every compositor (`modules/global/modal_host.lua`) |
 | Hyprland's auto HDR exit rebuilds the monitor's colour description a frame after fullscreen ends, dropping an ICC profile restored before it; an `hl.monitor` change waits for a rendered frame | Restore with a config reload from a delayed recheck (`hl.timer`, `config/monitors.lua`) |
 | Hyprland writes `hyprland.log` with a delay, so a read right after an event can miss it | Follow `hyprctl rollinglog -f` |
 | `niri msg action spawn` passes an activation token that overrides `open-focused false` | Spawn through `env -u XDG_ACTIVATION_TOKEN`, then focus explicitly |

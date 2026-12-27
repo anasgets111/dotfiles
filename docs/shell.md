@@ -19,11 +19,11 @@ After a breaking engine change lands (a general Lua form replacing a special cas
 ```
 mantle/.config/mantle/
   shell.lua     Entry: font chain, requires modules, returns the surface list
-  config/       Tokens: theme.lua (wallpaper Material roles or a preset), colour_presets.lua, icons.lua, dev_tools.lua
-  components/   Reusable widgets with no state of their own
+  config/       Tokens: theme.lua (wallpaper Material roles or a preset), colour_presets.lua, icons.lua, dev_tools.lua; audio.lua (device labels, virtual devices), cava (the visualizer's cava config)
+  components/   Reusable widgets with no domain state; hover, press and drag state is keyed by `slot` or `name`, so keep those unique
   lib/          Node-free domain logic and state; ui_state owns navigation, disclosure owns panel resets
   modules/      bar/{indicators,panels}, global/, notification/, osd/, shell/panel_host.lua
-  shaders/      `.frag` sources compiled by the engine at runtime: wallpaper transitions, the launcher rail, the clock panel's sky
+  shaders/      `.frag` sources compiled by the engine at runtime: wallpaper transitions, the launcher rail and glass cards, the media visualizer, the clock panel's sky
   templates/    App colour files `lib/app_colours.lua` fills from the wallpaper
 ```
 
@@ -32,10 +32,10 @@ mantle/.config/mantle/
 | Topic | Rule |
 | --- | --- |
 | Signals | Pass the signal itself to keep a property live; `:get()` is a snapshot. Derive with `:map`, `computed`, `delay`, `pulse` |
-| Hydration | Capabilities read `nil` until the first push. Every map handles `nil` |
-| Actions | `mantle.audio:set_volume(0.5)` returns nothing. Observe state for the outcome |
+| Hydration | `:get()` and `on_change`'s `previous` read `nil` until a capability's first push. `:map(fn, before)` and `computed(deps, fn, before)` skip `fn` and hold `before` until every capability they list has pushed, so pass `before` instead of guarding. A map over a derived signal still gets that signal's `nil` |
+| Actions | `mantle.audio:set_volume(id, 50)` returns nothing. Observe state for the outcome |
 | Keybinds | Navigation state lives in `lib/ui_state.lua`; domain state stays with its owning `lib/` module; `action(name, fn)` backs `mantle call`. A rename also updates `hypr/.config/hypr/config/keybinds.lua` and `niri/.config/niri/config.kdl` |
-| Transient UI | Bar panels share the always-shown `bar` surface, so `reset_on_close` never fires there: declare a disclosure with `disclosure.state` from `lib/disclosure.lua`, which resets on every panel open. A modal resets its state in `ui_state.on_modal_close` and lists its scrolls in `modal { reset_on_close }` |
+| Transient UI | Bar panels share the always-shown `bar` surface, so `reset_on_close` never fires there: declare a disclosure with `disclosure.state` from `lib/disclosure.lua`, which resets on every panel open. A modal resets its state in `ui_state.on_modal_close`, or on open where the fade-out would show it (the launcher), and lists its scrolls in `modal { reset_on_close }` |
 | Persistence | One `persistent_table` in `lib/store.lua` (`~/.local/state/mantle/state.json`). Add keys to its `defaults` |
 | Processes | `process.run` dies with the generation, `process.detach` outlives the shell, `session_process` survives reloads |
 | Compositor | Per-compositor commands go in `lib/compositor.lua`; behavior reads `mantle.workspaces:get().compositor` |
@@ -72,11 +72,11 @@ fails at boot: Ctrl+Alt+F3, log in, `sudo systemctl disable greetd`, reboot to a
 | The VM has no `io`, `debug` or FFI; `os` has only `time`, `date`, `clock`, `getenv` | Shell out with `process.run` |
 | `require` returns a second value, the path, so as the last item of a table constructor it adds a string entry | Bind modules to locals first, or wrap the call: `(require(...))` |
 | `:map`, `computed`, `on_change`, `action` and `timer` bodies log a warning past 2.5 ms of CPU and raise an error past 50 ms (`exceeded the 50ms CPU limit`) | Keep them cheap; build nodes once and let a map only pick between them |
-| A node keeps its properties until a signal it read is written. `os.time()`, `os.date()` with no time, or a local read in a map stays at its last answer | Derive time from `mantle.system`; keep changing values in a `state` |
-| A signal nested in `children`, a `list`'s `source`, a structural field (a panel's `anchor`) or a table a signal returns does not resolve; elsewhere in a property table it does | Derive the whole value there |
+| A node keeps its properties until a signal it read is written. `os.time()`, `os.date()` with no time, or a local read in a map stays at its last answer | Derive time from `mantle.clock`; keep changing values in a `state` |
+| A signal nested in `children`, a `list`'s `items`, a structural field (a panel's `anchor`) or a table a signal returns does not resolve; elsewhere in a property table it does | Derive the whole value there |
 | A node rejects unknown fields (`node.expanded = x`) only when its subtree resolves, so `mantle check` misses ones under a closed panel | Export signals from a `lib/` module, never on a node; check `mantle log` after opening the panel |
 | `visible = false` keeps a frozen subtree | Switch views through `children` |
-| `clip` defaults to `"none"`: children, shadows and transforms paint past a box | Set `clip = "box"` where a box must cut: a fill hiding its label copy, a slide-in, an animated width |
+| `clip` defaults to `"none"`, except `"box"` on a surface or a `scroll` viewport: elsewhere children, shadows and transforms paint past a box | Set `clip = "box"` where a box must cut: a fill hiding its label copy, a slide-in, an animated width |
 | A `row`'s `align_h` packs its children and also places the row in a stacking parent, so a fixed-width row centres itself | Wrap it in a `rect` (or `width = "fill"`) to centre only the children |
 | Named state resets when its scalar seed changes; a table seed's new keys stay `nil` in the kept value | Keep the seed stable; read an added key as maybe `nil` |
 | A `state` table with sparse integer keys (notification ids) works in Lua but is missing from `mantle set` | Key it by `tostring(id)` |
