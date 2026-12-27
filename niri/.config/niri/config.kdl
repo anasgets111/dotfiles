@@ -388,7 +388,7 @@ layer-rule {
 
 // Mantle asks for blur per region over ext-background-effect-v1; `blur true` blurs whole surfaces.
 layer-rule {
-    match namespace=r#"^(mantle-|polkit-dialog$)"#
+    match namespace="^mantle-"
     background-effect {
         xray false
     }
