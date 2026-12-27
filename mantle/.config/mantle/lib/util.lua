@@ -354,6 +354,13 @@ function util.trim(text)
     return (tostring(text or ""):gsub("^%s+", ""):gsub("%s+$", ""))
 end
 
+-- Drops only commas that group thousands: `1,50` is a decimal elsewhere, so its comma stays.
+function util.ungroup(text)
+    return (text:gsub("%f[%d.][1-9]%d?%d?,[%d,.]+", function(number)
+        return (number:gsub(",(%d%d%d)%f[%D]", "%1"))
+    end))
+end
+
 function util.thousands(formatted)
     local sign, digits, rest = formatted:match("^(%-?)(%d+)(.*)$")
     if not digits then

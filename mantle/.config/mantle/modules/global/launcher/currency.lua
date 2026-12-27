@@ -146,10 +146,8 @@ end)
 -- `allow_bare` lets a code with no amount and no separator claim the row.
 ---@return LauncherRow|nil
 function M.claims(query, rates, updated_at, allow_bare, today)
-    -- Only a comma that groups thousands goes: `1,50` is a decimal elsewhere, so it is left to a web search.
-    local text = util.trim(query):lower():gsub("%f[%d.][1-9]%d?%d?,[%d,.]+", function(number)
-        return (number:gsub(",(%d%d%d)%f[%D]", "%1"))
-    end)
+    -- A comma left over is a decimal elsewhere, so `1,50` goes to a web search.
+    local text = util.ungroup(util.trim(query):lower())
     local source, target = split(text)
     local amount, from = parse_source(source or text, source ~= nil or allow_bare)
     if not (amount and from) then

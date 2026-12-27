@@ -20,8 +20,11 @@ function M.claims(input)
     if input:find("--", 1, true) or input:find("//", 1, true) then
         return nil
     end
-    local expression = input
-        :gsub(",", "")
+    local plain = util.ungroup(input)
+    if plain:find(",", 1, true) then
+        return nil
+    end
+    local expression = plain
         :gsub("%*%*", "^")
         :gsub("^%s*%+", "")
         :gsub("([%d%.]+)%%", "(%1/100)")
