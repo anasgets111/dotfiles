@@ -19,5 +19,5 @@ return {
         contrast = type(given.contrast) == "number" and given.contrast or nil,
     },
     wallpaper = picture and "/var/lib/mantle-login/" .. picture or mantle.config_dir .. "/wallpaper.svg",
-    fit = text(found.fit, "^cover$") or text(found.fit, "^contain$") or "stretch",
+    fit = text(found.fit, "^contain$") or text(found.fit, "^stretch$") or "cover",
 }
