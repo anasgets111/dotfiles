@@ -35,7 +35,8 @@ local device = computed({ mantle.network, picked }, function(network, id)
     end) or devices[1]
 end)
 
--- Payload order is connected, saved, then descending raw signal. The list re-sorts by tier.
+-- Payload order is connected, saved, then descending raw signal. The list re-sorts by tier. A hidden
+-- network is scanned under an empty name, which only the joined one may keep.
 local function access_points(target)
     return (target and target.available_networks) or {}
 end
@@ -128,7 +129,7 @@ local rows = computed({ mantle.network, device }, function(network, target)
     local joining = target and util.wifi_joining(target)
     local sections = { saved = {}, available = {} }
     -- The joined network has the Wi-Fi card above the list.
-    for _, ap in ipairs(util.filter(access_points(target), function(ap) return not ap.active end)) do
+    for _, ap in ipairs(util.filter(access_points(target), function(ap) return not ap.active and ap.ssid ~= "" end)) do
         local group = ap.saved and sections.saved or sections.available
         group[#group + 1] = {
             kind = "ap",
@@ -183,7 +184,7 @@ local function access_point_row(entry)
     return panel_row {
         slot = slot,
         leading = fan(tier, theme.FG),
-        title = ap.ssid or "?",
+        title = ap.ssid,
         subtitle = subtitle,
         opacity = entry.blocked and theme.opacity.disabled or nil,
         trailing = ap.saved and panel_action_icon(icons.trash, function()
@@ -558,8 +559,8 @@ local body = {
     },
     -- The sheet replaces the list during a hidden join rather than stacking above it.
     section_list(rows, "network_aps", access_point_row, radio_up_and_idle),
-    -- A network broadcasting no SSID is dropped from `available_networks`, so this row stands in for
-    -- it and asks for the name. It leaves with the list while the sheet is asking.
+    -- The list skips networks broadcasting no SSID, so this row stands in for them and asks for the
+    -- name. It leaves with the list while the sheet is asking.
     panel_row {
         slot = "network-hidden",
         leading = connection_card.leading(icons.plus, theme.DIM),
@@ -588,7 +589,8 @@ local body = {
             if network ~= nil and not network.wifi_present and network.ethernet_enabled then
                 return false
             end
-            return not radio_on(network) or (not joining and #access_points(target) == 0)
+            return not radio_on(network) or (not joining
+                and not util.find(access_points(target), function(ap) return ap.active or ap.ssid ~= "" end))
         end, true)
     ),
 }
