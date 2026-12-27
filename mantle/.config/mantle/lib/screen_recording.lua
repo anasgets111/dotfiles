@@ -312,14 +312,16 @@ local function announce_saved(exit_code)
     end
     local name = path:match("[^/]+$")
 
-    if exit_code ~= nil and exit_code ~= 0 then
-        failure:set(string.format("The recorder exited with code %d; mantle log has its error", exit_code))
+    -- `nil` is a signal: killed or crashed, so the file has no index.
+    if exit_code ~= 0 then
+        local ending = exit_code and "exited with code " .. exit_code or "stopped unexpectedly"
+        failure:set(string.format("The recorder %s; mantle log has its error", ending))
         process.detach("notify-send", {
             "-a", "Screen Recorder",
             "-i", "media-record",
             "-u", "critical",
             "Recording failed",
-            string.format("gpu-screen-recorder exited %d; see the shell's log", exit_code),
+            string.format("gpu-screen-recorder %s; see the shell's log", ending),
         })
         return
     end
@@ -355,6 +357,8 @@ mantle.processes:on_change(function(current, previous)
         -- The press arrived before there was a process to signal; this is the first moment there is.
         if cancelled:get() then
             cancelled:set(false)
+            -- Nothing to announce: this early the signal can also kill it before it writes a file.
+            output_path:set("")
             recorder:signal("INT")
         end
         return
