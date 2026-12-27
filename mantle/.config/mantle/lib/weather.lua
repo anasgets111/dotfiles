@@ -251,6 +251,14 @@ mantle.clock:on_change(function(system)
     end
 end)
 
+-- Offline outlasts the short retries, which then wait an hour.
+mantle.network:on_change(function(network, before)
+    if before and network.connected and not before.connected and weather.failed:get() then
+        retries:set(0)
+        schedule(0)
+    end
+end)
+
 ---The weekday an ISO `YYYY-MM-DD` from `daily.time` names.
 ---@param iso string|nil
 ---@return string
