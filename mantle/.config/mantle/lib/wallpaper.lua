@@ -192,14 +192,6 @@ function wallpaper.randomize_all()
     end, wallpaper.path_in)
 end
 
--- `mantle call wallpaper.set [PATH]` sets PATH on every screen, or a random wallpaper per screen.
-action("wallpaper.set", function(path)
-    if not path then
-        return wallpaper.randomize_all()
-    end
-    wallpaper.set(wallpaper.outputs(), path)
-end)
-
 -- `gif` animates (ADR-0233); one too long for the engine's frame budget draws as a still.
 mantle.folders:watch(wallpaper.FOLDER, { "jpg", "jpeg", "png", "webp", "gif" })
 mantle.folders:watch(wallpaper.SHADER_FOLDER, { "frag" })

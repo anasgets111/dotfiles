@@ -19,8 +19,6 @@ local function next_layout()
     mantle.keyboard:switch_layout(((keyboard.active_layout_index or 0) + 1) % keyboard.layout_count)
 end
 
-action("keyboard.next_layout", next_layout)
-
 local indicator = icon_button(mantle.keyboard:map(layout_short, layout_short()), next_layout, {
     slot = SLOT,
     accessible_name = "Keyboard layout",
