@@ -390,6 +390,16 @@ local error_message = util.label(mantle.network, function(network)
     return network.connect_error and network.connect_error.message or ""
 end)
 
+-- On the picked adapter; without one the flat action reports the missing hardware.
+local function join_hidden(name)
+    local target = device:get()
+    if target then
+        mantle.network:connect_device(name, true, target.id)
+    else
+        mantle.network:connect(name, true)
+    end
+end
+
 -- Enter, or Next. `hidden = true` makes the Supervisor write `802-11-wireless.hidden` and treat the
 -- target as secured, since a network it cannot see is one it cannot ask about: either a saved
 -- profile answers or `password_ssid` comes back and this sheet asks for the rest. The name is kept
@@ -400,7 +410,7 @@ local function submit_hidden_name()
         return
     end
     join.hidden_ssid:set(name)
-    mantle.network:connect(name, true)
+    join_hidden(name)
 end
 
 -- An open scans now and every 10 s after; a close cancels. Cancelling first keeps a quick close and
@@ -549,9 +559,9 @@ local body = {
                     -- has out of the Renderer.
                     action_button("Connect", nil, "network-sheet-connect",
                         { tone = "accent", submits_secure = true, visible = during("password") }),
-                    -- A failed attempt leaves no pending intent, so Retry is a fresh `connect`.
+                    -- A failed attempt leaves no pending intent, so Retry is a fresh join.
                     action_button("Retry", function()
-                        mantle.network:connect(join.hidden_ssid:get(), true)
+                        join_hidden(join.hidden_ssid:get())
                     end, "network-sheet-retry", { tone = "accent", glyph = icons.warning, visible = during("failed") }),
                 },
             },
