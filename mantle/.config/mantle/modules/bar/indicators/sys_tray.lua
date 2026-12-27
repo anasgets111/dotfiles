@@ -126,7 +126,10 @@ local items = list {
                 local total = (rest * notches < 0 and 0 or rest) + notches
                 local whole = math.modf(total + (total < 0 and -1e-4 or 1e-4))
                 rest = total - whole
-                if whole ~= 0 then
+                -- Past six the icons fill the row, so only their wheel can move it.
+                if whole ~= 0 and #visible_items:get() > 6 then
+                    scroll("sys_tray"):scroll_by(-whole * ITEM_WIDTH)
+                elseif whole ~= 0 then
                     mantle.tray:scroll(item.id, math.floor(whole), "vertical")
                 end
             end,
