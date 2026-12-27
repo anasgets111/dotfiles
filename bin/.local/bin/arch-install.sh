@@ -58,7 +58,7 @@ COMMON_PACKAGES=(
     # Audio
     espeak-ng pipewire-alsa pipewire-jack pipewire-pulse playerctl rtkit speech-dispatcher wireplumber sound-theme-freedesktop
     # System
-    gnome-keyring kvantum ly mkcert mold nautilus pacman-contrib pkgstats slurp wl-clipboard wl-clip-persist wtype
+    gnome-keyring kvantum mkcert mold nautilus pacman-contrib pkgstats slurp wl-clipboard wl-clip-persist wtype
     xdg-desktop-portal-gnome xdg-terminal-exec xdg-user-dirs showmethekey cloudflared sshfs tailscale unixodbc
     # Shell
     bash-completion bat btop dysk expac eza fastfetch fd fish fnm fzf kitty starship tealdeer zoxide xsel
@@ -567,13 +567,8 @@ EOF
 
 enable_system_services() {
     log_step "Enabling services"
-    systemctl enable NetworkManager systemd-timesyncd fstrim.timer bluetooth ly@tty2 fwupd-refresh.timer paccache.timer tailscaled "${SERVICES[@]}"
+    systemctl enable NetworkManager systemd-timesyncd fstrim.timer bluetooth fwupd-refresh.timer paccache.timer tailscaled "${SERVICES[@]}"
     install -Dm644 /dev/stdin /etc/systemd/system/paccache.timer.d/daily.conf <<<$'[Timer]\nOnCalendar=\nOnCalendar=daily'
-    sed -i \
-        -e 's/^animation = none/animation = matrix/' \
-        -e 's/^bigclock = none/bigclock = en/' \
-        -e 's/^clock = .*/clock = %c/' \
-        /etc/ly/config.ini
     ((IS_LAPTOP)) || return 0
     install -d /etc/systemd/logind.conf.d
     printf '%s\n' "[Login]" HandleLidSwitch=ignore HandleLidSwitchExternalPower=ignore HandleLidSwitchDocked=ignore \
@@ -652,6 +647,10 @@ SCRIPT
         "$DOTS_DIR/bin/.local/bin/setup-cpu-power-limit" || log_warning "Failed to install CPU power limit service; continuing."
     fi
     "$DOTS_DIR/bin/.local/bin/setup-reboot-required" || log_warning "Failed to install reboot-required hook; continuing."
+    # Last, so it sees every service the steps above enabled for all users.
+    local login_setup="$DOTS_DIR/login/setup.sh"
+    { SUDO_USER=$USERNAME "$login_setup" install /usr/bin/mantle && "$login_setup" on; } ||
+        log_warning "Failed to set up the login screen; log in on the text console and run 'just login && just login on' in $DOTS_DIR."
 }
 
 live_main() {

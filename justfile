@@ -49,6 +49,6 @@ mantle:
     mantle check -c mantle/.config/mantle/demo
     mantle check -c login
 
-[doc('Install or update the login screen (asks for sudo); `just login on` and `just login off` switch it with Ly at the next boot.')]
+[doc('Install or update the login screen (asks for sudo); `just login on` and `just login off` switch it at the next boot; off leaves the text console.')]
 login action="install":
     sudo login/setup.sh {{action}} "$(command -v mantle)"
