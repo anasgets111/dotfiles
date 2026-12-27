@@ -116,6 +116,7 @@ end
 util.battery_thresholds = { low = 20, critical = 10, suspend = 8 }
 
 -- Red at critical, yellow at low, else `normal`.
+---@param normal? Color
 function util.battery_tint(level, normal)
     return level <= util.battery_thresholds.critical and theme.RED
         or level <= util.battery_thresholds.low and theme.YELLOW or normal

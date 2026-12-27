@@ -22,17 +22,9 @@ local BATTERY_PHRASES = {
 
 -- Colour marks low charge while draining; the glyph shows cable state. Plain ink otherwise, since a
 -- normal charge is nothing to look at.
-local function battery_color(battery)
-    if battery == nil then
-        return theme.FG
-    elseif util.battery_at_most(battery, util.battery_thresholds.critical) then
-        return theme.RED
-    elseif util.battery_at_most(battery, util.battery_thresholds.low) then
-        return theme.PEACH
-    end
-    return theme.FG
-end
-local ink = mantle.battery:map(battery_color, battery_color())
+local ink = mantle.battery:map(function(battery)
+    return util.battery_at_most(battery, util.battery_thresholds.low) and util.battery_tint(battery.percent) or theme.FG
+end, theme.FG)
 
 -- `pulse` marks a change and `computed` keeps only the rising edge, so unplugging does not flash.
 -- The two-cycle flash lasts four `animation_fast_ms` in all.
