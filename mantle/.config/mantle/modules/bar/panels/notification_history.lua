@@ -14,8 +14,8 @@ local action_button = require("components.action_button")
 local notification_card = require("components.notification_card")
 local weather = require("lib.weather")
 local identity = require("lib.identity")
-local system_info = require("modules.bar.indicators.system_info")
-local weather_widget = require("modules.bar.indicators.weather")
+local system_info = require("modules.bar.panels.system_info")
+local weather_widget = require("modules.bar.panels.weather")
 local ui_state = require("lib.ui_state")
 
 local KIND = "notifications"

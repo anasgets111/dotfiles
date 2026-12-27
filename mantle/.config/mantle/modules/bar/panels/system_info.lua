@@ -1,6 +1,5 @@
 -- The clock panel's system section. Its subtitle is the verdict; collapsed, four tiles glance at it;
 -- expanded, activity draws the last minute as lines and capacity draws how full things are as bars.
--- It lives under `indicators/` but only `modules/bar/panels/notification_history.lua` uses it.
 local theme = require("config.theme")
 local util = require("lib.util")
 local ui_state = require("lib.ui_state")

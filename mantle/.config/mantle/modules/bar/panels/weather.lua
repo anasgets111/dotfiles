@@ -1,5 +1,4 @@
--- The clock panel's weather row, opening on ten days of temperature ranges. Like
--- `indicators/system_info.lua` it lives under `indicators/` but only `panels/notification_history.lua` uses it.
+-- The clock panel's weather row, opening on ten days of temperature ranges.
 local theme = require("config.theme")
 local icons = require("config.icons")
 local util = require("lib.util")
