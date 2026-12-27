@@ -1,7 +1,6 @@
 -- Card profiles and ports turned into the choices the audio panel offers. No nodes.
 -- Profiles are read from `profile.name`, which PipeWire leaves untranslated, not `description`.
 local icons = require("config.icons")
-local audio_config = require("config.audio")
 local util = require("lib.util")
 
 local audio = {}
@@ -25,7 +24,7 @@ local ANALOG_PORTS = {
     input = { mic = "Built-in mic", headset = "Headset mic", line = "Line in" },
 }
 
--- What a person calls an `AudioDevice`: the `config/audio.lua` label, a Bluetooth device's own
+-- What a person calls an `AudioDevice`: a Bluetooth device's own
 -- name, "TV / Monitor" for HDMI, "Speakers" or "Headphones" for an analog jack, else its name
 -- without redundant ALSA words.
 -- ponytail: HDMI never names its display. PipeWire's routes here carry only `port.type`, the
@@ -36,10 +35,7 @@ function audio.device_name(device)
         return nil
     end
     local node = device.node_name or ""
-    local label = audio_config.names[node]
-    if label then
-        return label
-    elseif device.bus == "bluetooth" then
+    if device.bus == "bluetooth" then
         return device.name
     elseif is_hdmi(device, node) then
         local extra = node:match("%-extra(%d+)$")

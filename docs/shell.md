@@ -19,7 +19,7 @@ After a breaking engine change lands (a general Lua form replacing a special cas
 ```
 mantle/.config/mantle/
   shell.lua     Entry: font chain, requires modules, returns the surface list
-  config/       Tokens: theme.lua (wallpaper Material roles or a preset), colour_presets.lua, icons.lua, dev_tools.lua; audio.lua (device labels, virtual devices), cava (the visualizer's cava config)
+  config/       Tokens: theme.lua (wallpaper Material roles or a preset), colour_presets.lua, icons.lua, dev_tools.lua, cava (the visualizer's cava config)
   components/   Reusable widgets with no domain state; hover, press and drag state is keyed by `slot` or `name`, so keep those unique
   lib/          Node-free domain logic and state; ui_state owns navigation, disclosure owns panel resets
   modules/      bar/{indicators,panels}, global/, notification/, osd/, shell/panel_host.lua
