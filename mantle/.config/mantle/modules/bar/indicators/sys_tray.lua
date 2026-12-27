@@ -98,6 +98,7 @@ local items = list {
                 visible = has_icon:map(function(found) return not found end),
             })
         end
+        local rest = 0
         -- Right opens a menu, left activates, middle is secondary activation. `item_is_menu` makes
         -- a left click open the menu instead of becoming a no-op.
         return rect {
@@ -129,7 +130,13 @@ local items = list {
             -- The item decides what a notch means; ours uses the vertical axis, the only one
             -- `on_wheel` reports.
             on_wheel = function(_, notches)
-                mantle.tray:scroll(item.id, math.floor(notches), "vertical")
+                -- Touchpad fractions add up, as in `components/slider.lua`.
+                local total = (rest * notches < 0 and 0 or rest) + notches
+                local whole = math.modf(total + (total < 0 and -1e-4 or 1e-4))
+                rest = total - whole
+                if whole ~= 0 then
+                    mantle.tray:scroll(item.id, math.floor(whole), "vertical")
+                end
             end,
             children = faces,
         }
