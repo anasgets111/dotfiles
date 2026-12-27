@@ -166,20 +166,14 @@ end
 --- clock's epoch survive a reload together, and a Supervisor restart rebuilds both.
 idle.since = state("idle_since", 0)
 
---- Arming time in `mantle.clock:now()`, keyed by `stage.key`. Missing means not armed; the
---- stamp makes delay relative, and clearing it makes unlock undo the sequence.
-idle.armed_at = state("idle_armed_at", {})
-
---- Which profile [`idle.armed_at`]'s stamp was taken under, so `modules/global/idle.lua` can
---- re-stamp on a switch instead of measuring one profile's timeout against the other's stamp.
-idle.armed_profile = state("idle_armed_profile", "")
+--- The armed stage as `{ key, profile, at, fired }`, `at` in `mantle.clock:now()`; empty while none
+--- is. The stamp makes delay relative, and clearing it makes unlock undo the sequence. `dpms` and
+--- `lock` report `done` and the walk moves past them; terminal `suspend` observes nothing, and
+--- without `fired` re-ran every tick.
+idle.stamp = state("idle_stamp", {})
 
 --- Whether the displays are off because `modules/global/idle.lua` turned them off.
 idle.blanked = state("idle_blanked", false)
-
---- The arming stamp each stage has fired for. `dpms` and `lock` report `done` and the walk moves
---- past them; terminal `suspend` observes nothing, and without this re-ran every tick.
-idle.fired_at = state("idle_fired_at", {})
 
 --- The bar button's own hold.
 idle.manual = state("idle_manual", false)
@@ -391,12 +385,12 @@ idle.schedule = computed({ idle.settings, idle.active_profile }, idle.plan)
 
 --- Armed stage and elapsed time from the stamp `modules/global/idle.lua` writes. No stage is
 --- `{ key = "", elapsed = 0 }`.
-idle.arming = computed({ mantle.clock, idle.armed_at }, function(system, stamps)
-    local now = system.monotonic
-    for key, at in pairs(stamps or {}) do
-        return { key = key, elapsed = math.max(0, now - at) }
-    end
-    return { key = "", elapsed = 0 }
+idle.arming = computed({ mantle.clock, idle.stamp }, function(system, stamp)
+    return {
+        key = stamp.key or "",
+        elapsed = stamp.key and math.max(0, system.monotonic - stamp.at) or 0,
+        fired = stamp.fired,
+    }
 end, { key = "", elapsed = 0 })
 
 --- Seat idle duration in seconds, or `0` while awake.

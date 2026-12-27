@@ -7,6 +7,7 @@
 -- `idle.sleep_held` is true.
 local idle = require("lib.idle")
 local store = require("lib.store")
+local util = require("lib.util")
 
 -- The engine starts a capability at its first read; one in the blanking stage itself would find `nil`.
 local outputs = mantle.outputs
@@ -60,8 +61,7 @@ end, function(cause)
         set_displays_powered(true)
     end
     idle.since:set(0)
-    idle.armed_at:set({})
-    idle.fired_at:set({})
+    idle.stamp:set({})
 end)
 
 -- Once a second, on the tick the bar clock already uses. Not a scheduler: find the stage armed
@@ -76,10 +76,7 @@ mantle.clock:on_change(function(system)
     if not settings.enabled or idle.sleep_held(settings, mantle.idle:get()) then
         -- Clear on the way out: disabling automation or a sleep hold mid-countdown must not leave
         -- a stamp that makes resuming pick up from where it stopped rather than from now.
-        if next(idle.armed_at:get()) ~= nil or next(idle.fired_at:get()) ~= nil then
-            idle.armed_at:set({})
-            idle.fired_at:set({})
-        end
+        idle.stamp:set({})
         return
     end
     local profile = idle.profile_of(mantle.power:get())
@@ -89,24 +86,19 @@ mantle.clock:on_change(function(system)
     -- Re-stamp the armed stage when the profile changes. Its stamp was taken against the other
     -- profile's timeout, so unplugging at 250s idle with a 180s battery lock fired in the same
     -- tick, with no countdown and nothing on screen first.
-    local switched = idle.armed_profile:get() ~= profile
-    idle.armed_profile:set(profile)
-
-    -- Rebuild without mutating a value under an unfinished resolve. At most one key survives.
-    local stamps = (not switched and idle.armed_at:get()) or {}
-    local next_stamps = {}
-    if armed then
-        next_stamps[armed.key] = stamps[armed.key] or system.monotonic
+    local stamp = idle.stamp:get()
+    if not armed then
+        stamp = {}
+    elseif stamp.key ~= armed.key or stamp.profile ~= profile then
+        stamp = { key = armed.key, profile = profile, at = system.monotonic }
     end
-    idle.armed_at:set(next_stamps)
 
-    if armed and system.monotonic - next_stamps[armed.key] >= armed.delay then
-        -- Fire once per arming. A stage with `done` is walked past next tick; a terminal stage
-        -- stays armed after acting and would otherwise fire every second.
-        if idle.fired_at:get()[armed.key] ~= next_stamps[armed.key] then
-            idle.fired_at:set({ [armed.key] = next_stamps[armed.key] })
-            ACTIONS[armed.key]()
-        end
+    -- Fire once per arming. A stage with `done` is walked past next tick; a terminal stage stays
+    -- armed after acting and would otherwise fire every second.
+    local due = armed and not stamp.fired and system.monotonic - stamp.at >= armed.delay
+    idle.stamp:set(due and util.with(stamp, "fired", true) or stamp)
+    if armed and due then
+        ACTIONS[armed.key]()
     end
 end)
 

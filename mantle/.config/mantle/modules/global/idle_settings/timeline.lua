@@ -8,8 +8,8 @@ return function()
     local counting_down = computed({ idle.settings, idle.schedule, idle.inhibited }, function(resolved, plan, held)
         return resolved.enabled and plan.total > 0 and not held
     end)
-    local progress = computed({ idle.arming, idle.schedule, idle.armed_at, idle.fired_at },
-        function(arming, plan, stamps, fired)
+    local progress = computed({ idle.arming, idle.schedule },
+        function(arming, plan)
             local position = 1
             for index, entry in ipairs(plan.list) do
                 if entry.key == arming.key then
@@ -18,8 +18,8 @@ return function()
             end
             local entry = plan.list[position]
             if not entry then return { title = "", time = "", completed = 0, total = 0 } end
-            local done = position == #plan.list and stamps[entry.key] ~= nil and fired[entry.key] == stamps[entry.key]
             local running = arming.key == entry.key
+            local done = position == #plan.list and running and arming.fired
             local elapsed = running and math.max(0, math.min(entry.delay, arming.elapsed)) or 0
             local completed = done and plan.total or entry.at - entry.delay
             return {
