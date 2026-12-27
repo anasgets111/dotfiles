@@ -14,7 +14,7 @@ function util.label(signal, read)
     return signal:map(function(value)
         local ok, text = try(read, value)
         return ok == false and "!" or (ok and text) or "--"
-    end)
+    end, "--")
 end
 
 --- `fn` mapped over a signal, or applied once to a plain value.
