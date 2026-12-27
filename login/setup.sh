@@ -19,6 +19,11 @@ install_files() {
     install -d -m755 /var/lib/greeter
     install -d -o greeter -g greeter /var/lib/greeter/state
     [ "$(getent passwd greeter | cut -d: -f6)" = /var/lib/greeter ] || usermod -d /var/lib/greeter greeter
+    # Services every account's session starts, which only fail in this one.
+    local masks=/var/lib/greeter/.config/systemd/user
+    install -d -m755 "$masks"
+    ln -sfn /dev/null "$masks/xdg-desktop-portal.service"
+    ln -sfn /dev/null "$masks/podman-restart.service"
     install -d -m755 -o "$owner" -g "$(id -gn "$owner")" /var/lib/mantle-login
 
     # Checked beside the old one, then swapped, so a broken edit never replaces a working screen.
