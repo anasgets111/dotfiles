@@ -503,6 +503,10 @@ local function set_hover(region, inside)
     end
     media_close_timer = timer(theme.animation_slow_ms, function()
         media_close_timer = nil
+        -- A slider dragged past the edge keeps the panel until it is released.
+        if state("media_seek_dragging", false):get() or state("media_volume_dragging", false):get() then
+            return set_hover(region, false)
+        end
         local hovered = media_hover:get()
         if not hovered.trigger and not hovered.panel and ui_state.panel_is(KIND) then
             ui_state.close_panel()
