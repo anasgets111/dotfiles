@@ -164,9 +164,6 @@ local function close()
 end
 
 local function apply(path)
-    if path == nil or path == "" then
-        return
-    end
     wallpaper.set(targets_now(), path)
 end
 
@@ -361,7 +358,7 @@ local monitor_row = segmented {
     slot = "wallpaper-monitor",
     options = mantle.screens:map(function(screens)
         local options = { ALL }
-        for _, screen in ipairs(screens or {}) do
+        for _, screen in ipairs(screens) do
             if screen.name and screen.name ~= "" then
                 options[#options + 1] = screen.name
             end

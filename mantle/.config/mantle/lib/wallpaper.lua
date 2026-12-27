@@ -7,7 +7,7 @@ local util = require("lib.util")
 local wallpaper = {}
 
 wallpaper.FOLDER = "/mnt/Work/1Wallpapers/Main"
--- `image.fit` values; the engine draws neither `center` nor `tile`.
+-- `image.fit` values the picker offers; the engine also has `tile`, and no `center`.
 wallpaper.FITS = {
     { value = "cover",   label = "Fill" },
     { value = "contain", label = "Fit" },
@@ -42,7 +42,7 @@ local RANDOM_PARAMS = {
 wallpaper.effects = mantle.folders:map(function(files)
     local names = { NO_SHADER }
     ---@type Folder?
-    local folder = files and files.watched and files.watched[wallpaper.SHADER_FOLDER]
+    local folder = files.watched[wallpaper.SHADER_FOLDER]
     for _, entry in ipairs(folder and folder.entries or {}) do
         names[#names + 1] = entry.name:match("^" .. SHADER_PREFIX .. "(.+)%.frag$")
     end
@@ -89,12 +89,12 @@ local function missing_in(files, path)
 end
 
 ---Path for `output` from one stored `wallpapers` table. Pure for one `computed` over every screen.
----@param wallpapers table|nil The `wallpapers` table, or `nil` before the first push.
+---@param wallpapers table
 ---@param output string
 ---@param files FoldersState|nil
 ---@return string
 function wallpaper.path_in(wallpapers, output, files)
-    local stored = wallpapers and wallpapers[output] and wallpapers[output].path
+    local stored = wallpapers[output] and wallpapers[output].path
     if type(stored) == "string" and stored ~= "" and not missing_in(files, stored) then
         return stored
     end
@@ -103,11 +103,8 @@ function wallpaper.path_in(wallpapers, output, files)
 end
 
 function wallpaper.fit_in(wallpapers, output)
-    local stored = wallpapers and wallpapers[output] and wallpapers[output].fit
-    if type(stored) == "string" and is_fit(stored) then
-        return stored
-    end
-    return "cover"
+    local fit = (wallpapers[output] or {}).fit
+    return is_fit(fit) and fit or "cover"
 end
 
 function wallpaper.path_of(output)
@@ -162,10 +159,8 @@ end
 ---@return string[]
 function wallpaper.outputs()
     local names = {}
-    for _, screen in ipairs(mantle.screens:get() or {}) do
-        if screen.name and screen.name ~= "" then
-            names[#names + 1] = screen.name
-        end
+    for _, screen in ipairs(mantle.screens:get()) do
+        names[#names + 1] = screen.name
     end
     return names
 end

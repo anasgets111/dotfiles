@@ -155,12 +155,10 @@ function M.claims(query, rates, updated_at, allow_bare, today)
     if not (amount and from) then
         return nil
     end
-    -- No target is `parsed.f === "egp" ? "usd" : "egp"`.
     local to = (target or "") == "" and (from == "egp" and "usd" or "egp") or currency(target or "")
     if not to or from == to then
         return nil
     end
-    rates = rates or {}
     local from_rate, to_rate = tonumber(rates[from]), tonumber(rates[to])
     if not from_rate or not to_rate or from_rate <= 0 or to_rate <= 0 then
         return nil

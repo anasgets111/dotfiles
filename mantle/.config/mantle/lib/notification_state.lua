@@ -33,14 +33,13 @@ function M.mark_popups_seen(waiting)
 end
 
 local function screencast(privacy, wanted)
-    -- `~= false`: the store reads nil before its first push, and the default is on.
-    return wanted ~= false and privacy ~= nil and #privacy.screencast_users > 0
+    return wanted and #privacy.screencast_users > 0
 end
 
 M.sharing = computed({ mantle.privacy, store.notifications_dnd_while_sharing }, screencast, false)
 
 computed({ M.sharing, idle.blanked, mantle.lock }, function(sharing, blanked, lock)
-    return sharing or blanked or (lock ~= nil and lock.active)
+    return sharing or blanked or lock.active
 end, false):on_change(function(quiet)
     mantle.notifications:set_quiet(quiet)
 end)
@@ -144,7 +143,7 @@ end
 -- pointer leaves. An expired popup takes its field along, so it holds nothing.
 M.reply_pending = computed({ M.composing, M.reply_active_id, mantle.notifications, ui_state.panel_open },
     function(composing, id, inbox, panel_open)
-        return composing and id ~= 0 and inbox ~= nil and inbox.feed ~= nil
+        return composing and id ~= 0
             and util.find(inbox.feed, function(notification)
                 return notification.id == id and (panel_open or not notification.expired)
             end) ~= nil

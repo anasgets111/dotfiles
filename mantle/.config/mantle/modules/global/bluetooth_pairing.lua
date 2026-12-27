@@ -10,9 +10,7 @@ local panel_card = require("components.panel_card")
 local action_button = require("components.action_button")
 local card_motion = require("components.card_motion")
 
-local request = mantle.bluetooth:map(function(bluetooth)
-    return bluetooth and bluetooth.pairing_request
-end)
+local request = mantle.bluetooth:map(function(bluetooth) return bluetooth.pairing_request end)
 
 -- The last request, so the card keeps its words and buttons while it fades out after the answer.
 local held = util.hold(request, false)

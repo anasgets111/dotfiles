@@ -3,6 +3,7 @@
 local cava = {}
 
 local idle = require("lib.idle")
+local util = require("lib.util")
 
 -- `config/cava` sets the same count; both `shaders/cava_*.frag` pack it four to a `vec4`.
 cava.BARS = 256
@@ -19,15 +20,9 @@ end
 -- A table seed never re-seeds, so a reload keeps the last frame until `sync` writes.
 cava.levels = state("cava_levels", ZERO)
 
-local function playing(mpris)
-    for _, player in ipairs((mpris and mpris.players) or {}) do
-        if player.play_state == "playing" then
-            return true
-        end
-    end
-    return false
-end
-cava.playing = mantle.mpris:map(playing, false)
+cava.playing = mantle.mpris:map(function(mpris)
+    return util.find(mpris.players, function(player) return player.play_state == "playing" end) ~= nil
+end, false)
 local lock_active = mantle.lock:map(function(lock) return lock.active end, true)
 
 -- Nothing shows the spectrum behind the lock or a blanked screen.

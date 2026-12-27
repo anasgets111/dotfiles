@@ -3,7 +3,7 @@ local M = {}
 
 local disclosure = require("lib.disclosure")
 
--- The bar host uses only x to clamp its card to the output.
+-- The bar host centres its card on x and width, then clamps it to the output.
 M.popup_anchor = state("popup_anchor", { x = 0, y = 0, width = 70, height = 24 })
 
 M.panel_open = state("panel_open", false)

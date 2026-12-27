@@ -217,7 +217,7 @@ local special = computed(
             return web_provider.claims(text)
         end
         -- A bare currency code yields to a good app match; a subsequence is weak.
-        local weak = #found.apps == 0 or found.best < 2000
+        local weak = found.best < 2000
         return currency.claims(text, rates, updated_at, weak, today) or calc.claims(text) or web_provider.claims(text)
     end
 )
@@ -685,16 +685,14 @@ local search_layers = {
             - (theme.control.sm + theme.launcher_tooltip_width) / 2
     end)),
 }
-for _, node in ipairs(mode_rail.buttons({
+search_layers = util.concat(search_layers, mode_rail.buttons({
     open = rail,
     focus = rail_focus,
     mode = mode,
     modes = MODES,
     choose = choose_mode,
     bind = on_rail,
-})) do
-    search_layers[#search_layers + 1] = node
-end
+}))
 
 return modal({
     kind = KIND,

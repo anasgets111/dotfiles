@@ -283,7 +283,7 @@ local automatic = panel_row {
 local body_scroll = scroll("idle_settings_body")
 local body = panel_card(util.concat({
     automatic,
-    timeline_section(settings),
+    timeline_section(),
     row {
         width = "fill",
         align_v = "center",

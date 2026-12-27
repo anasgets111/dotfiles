@@ -28,7 +28,7 @@ mantle.power:on_change(function(power, previous)
         glyph = power.on_battery and icons.battery_levels[2] or icons.battery_ac,
         text = power.on_battery and "Charger disconnected" or "Charger connected",
     })
-    -- Two brightness levels, not dimming. Keyboard backlight has no capability for it.
+    -- Two brightness levels, not dimming.
     mantle.brightness:set(power.on_battery and 10 or 100)
 end)
 

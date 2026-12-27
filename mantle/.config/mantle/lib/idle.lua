@@ -230,7 +230,7 @@ end
 
 --- The compositor's last hold has not been confirmed since input resumed.
 idle.stale = mantle.idle:map(function(foreign)
-    return foreign ~= nil and foreign.compositor_hold_stale == true
+    return foreign.compositor_hold_stale
 end, false)
 
 --- Whether a foreign logind `sleep` block hold is keeping the session awake under `settings`.
@@ -261,7 +261,7 @@ idle.reasons = computed({ mantle.privacy, idle.settings, idle.manual, mantle.idl
         local reasons = own_reasons(privacy, settings, manual)
         local seen = {}
         local function add_foreign(list)
-            for _, inhibitor in ipairs(list or {}) do
+            for _, inhibitor in ipairs(list) do
                 local label = inhibitor_label(inhibitor, applications)
                 if not seen[label] then
                     seen[label] = true
@@ -269,9 +269,9 @@ idle.reasons = computed({ mantle.privacy, idle.settings, idle.manual, mantle.idl
                 end
             end
         end
-        add_foreign(foreign and foreign.inhibitors)
+        add_foreign(foreign.inhibitors)
         if settings.sleep_holds_keep_awake then
-            add_foreign(foreign and foreign.sleep_inhibitors)
+            add_foreign(foreign.sleep_inhibitors)
         end
         return reasons
     end, {})
@@ -302,7 +302,7 @@ end
 --- are the authoritative `BlockInhibited` gates, so an unreadable `who` still stops the countdown.
 idle.inhibited = computed({ idle.reasons, idle.settings, mantle.idle }, function(reasons, settings, foreign)
     return #reasons > 0
-        or (foreign ~= nil and foreign.inhibited == true)
+        or foreign.inhibited
         or idle.sleep_held(settings, foreign)
 end, false)
 
@@ -392,7 +392,7 @@ idle.schedule = computed({ idle.settings, idle.active_profile }, idle.plan)
 --- Armed stage and elapsed time from the stamp `modules/global/idle.lua` writes. No stage is
 --- `{ key = "", elapsed = 0 }`.
 idle.arming = computed({ mantle.clock, idle.armed_at }, function(system, stamps)
-    local now = (system and system.monotonic) or 0
+    local now = system.monotonic
     for key, at in pairs(stamps or {}) do
         return { key = key, elapsed = math.max(0, now - at) }
     end
@@ -404,7 +404,7 @@ idle.elapsed = computed({ mantle.clock, idle.since }, function(system, since)
     if since == 0 then
         return 0
     end
-    local now = (system and system.monotonic) or 0
+    local now = system.monotonic
     return math.max(0, now - since)
 end, 0)
 

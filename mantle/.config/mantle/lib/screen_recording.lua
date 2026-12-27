@@ -63,14 +63,8 @@ end)
 
 -- The default output: only the focused monitor carries `focused_workspace`.
 local monitor = mantle.workspaces:map(function(workspaces)
-    if workspaces and workspaces.outputs then
-        for _, out in ipairs(workspaces.outputs) do
-            if out.focused_workspace ~= nil then
-                return out.name
-            end
-        end
-    end
-    return ""
+    local focused = util.find(workspaces.outputs, function(output) return output.focused_workspace ~= nil end)
+    return focused and focused.name or ""
 end, "")
 
 -- A config has no XDG lookup, so ask the tool, once per session. Watching the folder lets a new
@@ -175,8 +169,7 @@ end
 local elapsed_text = computed(
     { mantle.clock, began_at, paused_total, paused_at, recording },
     function(system, began, banked, open_since, up)
-        return up and system and system.monotonic and
-            format_elapsed(elapsed_of(system.monotonic, began, banked, open_since)) or ""
+        return up and format_elapsed(elapsed_of(system.monotonic, began, banked, open_since)) or ""
     end,
     ""
 )
@@ -185,7 +178,6 @@ local elapsed_text = computed(
 -- The label defaults to the output.
 local function launch(target, output, label)
     local settings = store.screen_recorder:get()
-    settings = type(settings) == "table" and settings or {}
     local container = settings.container or "mp4"
     local dir = directory:get() ~= "" and directory:get() or FALLBACK_DIRECTORY
     local path = string.format("%s/%s.%s", dir, file_stem(dir, output), container)
@@ -243,7 +235,7 @@ local function start(mode)
             return
         end
         -- A click is exactly an output's logical box; capture that output by name.
-        for _, screen in ipairs(mantle.screens:get() or {}) do
+        for _, screen in ipairs(mantle.screens:get()) do
             if box == string.format("%dx%d+%d+%d", screen.width, screen.height, screen.x, screen.y) then
                 launch(output, output)
                 return

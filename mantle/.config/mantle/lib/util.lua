@@ -87,13 +87,13 @@ function util.concat(first, second)
     return table.move(second, 1, #second, #first + 1, table.move(first, 1, #first, 1, {}))
 end
 
---- Copy-on-write triggers a push without mutating a value under an unfinished resolve.
 -- "low-power" as "Low power": dashes and underscores read as spaces, the first letter a capital.
 function util.humanize(name)
     local words = tostring(name):gsub("[-_]", " ")
     return words:sub(1, 1):upper() .. words:sub(2)
 end
 
+--- Copy-on-write triggers a push without mutating a value under an unfinished resolve.
 function util.with(source, key, value)
     local copy = {}
     for name, held in pairs(type(source) == "table" and source or {}) do
@@ -152,11 +152,10 @@ function util.battery_glyph(battery)
     end
     if battery.state == "charging" or battery.state == "fully_charged" then
         for index, step in ipairs(CHARGING_STEPS) do
-            if (battery.percent or 0) <= step then return icons.battery_charging[index] end
+            if battery.percent <= step then return icons.battery_charging[index] end
         end
-        return icons.battery_charging[#CHARGING_STEPS]
     end
-    local bucket = math.floor((battery.percent or 0) / 20) + 1
+    local bucket = math.floor(battery.percent / 20) + 1
     return icons.battery_levels[math.max(1, math.min(5, bucket))]
 end
 

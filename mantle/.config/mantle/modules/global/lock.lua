@@ -46,7 +46,7 @@ end
 
 -- Outranks the prompt's own feedback while the lock is coming up or going away.
 local function lock_status(lock)
-    if lock == nil or not lock.active then
+    if not lock.active then
         return "Locking…"
     end
     return lock.unlocking and "Unlocking…" or nil
@@ -164,7 +164,7 @@ local function content(output)
             -- Thaw halfway on exit to avoid a sharp flash under the fading card.
             scrim(nil, {
                 effect = util.lift(mantle.lock, function(lock)
-                    if lock == nil or not lock.active then
+                    if not lock.active then
                         return { backdrop = { blur = 0 } }
                     end
                     return { backdrop = { blur = lock.unlocking and theme.blur.wallpaper / 2 or theme.blur.wallpaper } }

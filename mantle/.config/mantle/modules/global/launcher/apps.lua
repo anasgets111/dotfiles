@@ -42,10 +42,10 @@ function M.index(applications)
         if not app.no_display then
             index[#index + 1] = {
                 app = app,
-                name = (app.name or ""):lower(),
+                name = app.name:lower(),
                 generic_name = (app.generic_name or ""):lower(),
-                keywords = table.concat(app.keywords or {}, " "):lower(),
-                id = (app.id or ""):lower(),
+                keywords = table.concat(app.keywords, " "):lower(),
+                id = app.id:lower(),
             }
         end
     end
@@ -57,7 +57,6 @@ end
 -- `used` counts matches ever launched, which lead an empty query.
 ---@return { apps: AppSummary[], best: integer, used: integer }
 function M.rank(index, needle, usage)
-    usage = usage or {}
     -- ponytail: recency can lag while the launcher sits idle. Feed an hourly clock if it matters.
     local now = os.time()
     local scored = {}

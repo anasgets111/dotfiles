@@ -217,10 +217,7 @@ local function begin(kind, names)
     if updates == nil or is_busy(updates, run:get()) or (kind == "tools" and #names == 0) then
         return
     end
-    if tool_flush_timer then
-        tool_flush_timer:cancel()
-        tool_flush_timer = nil
-    end
+    flush_tool_log()
     tool_buf = {}
     tool_log:set({})
     dismiss_toasts()
@@ -346,11 +343,8 @@ mantle.updates:on_change(function(updates, previous)
     end
 end)
 
--- A reload killed the last evaluation's tool, if one ran; pacman lives in the Supervisor.
 probe_tools()
 scan_pacnew()
-local current = run:get()
-advance(model.tool_exit(current, current.started_at, current.tool, nil, nil, os.time()))
 reconcile()
 
 return {

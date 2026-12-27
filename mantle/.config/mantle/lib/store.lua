@@ -1,5 +1,5 @@
--- Restart-persistent config in one file. Mantle's hardcoded location keeps existing `state.json`
--- readable. Only runtime user changes live here; `config/` hot-reloads through `require`.
+-- Restart-persistent config in one file. This file sets the path; the engine has no default.
+-- Only runtime user changes live here; `config/` hot-reloads through `require`.
 local state_home = os.getenv("XDG_STATE_HOME")
 if not state_home or state_home == "" then
     state_home = (os.getenv("HOME") or "") .. "/.local/state"

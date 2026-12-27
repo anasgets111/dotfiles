@@ -18,7 +18,7 @@ find "$1" -maxdepth 1 -name 'wallpaper.*' ! -name "$3" -delete
 local found, colours = pcall(require, "config.wallpaper_colours")
 
 local picture = computed({ mantle.folders, mantle.screens, store.wallpapers }, function(files, screens, wallpapers)
-    local first = screens and screens[1]
+    local first = screens[1]
     return first and {
         path = wallpaper.path_in(wallpapers, first.name, files),
         fit = wallpaper.fit_in(wallpapers, first.name),

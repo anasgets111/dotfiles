@@ -4,9 +4,8 @@ local cell = require("components.cell")
 local meter = require("components.meter")
 local idle = require("lib.idle")
 
----@param settings Signal<table> `store.idle` resolved through `idle.read`
-return function(settings)
-    local counting_down = computed({ settings, idle.schedule, idle.inhibited }, function(resolved, plan, held)
+return function()
+    local counting_down = computed({ idle.settings, idle.schedule, idle.inhibited }, function(resolved, plan, held)
         return resolved.enabled and plan.total > 0 and not held
     end)
     local progress = computed({ idle.arming, idle.schedule, idle.armed_at, idle.fired_at },

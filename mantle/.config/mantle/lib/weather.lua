@@ -274,15 +274,9 @@ end
 ---@param iso string|nil
 ---@return string
 function weather.weekday(iso)
-    local year, month, day = tostring(iso or ""):match("^(%d%d%d%d)-(%d%d)-(%d%d)$")
-    if not year then
-        return ""
-    end
     -- Noon, so a timezone shift cannot move the date across midnight and name the wrong weekday.
-    local named = os.date("%a",
-        os.time({ year = tonumber(year), month = tonumber(month), day = tonumber(day), hour = 12 }))
-    ---@cast named string
-    return named
+    local noon = epoch((iso or "") .. "T12:00")
+    return noon and tostring(os.date("%a", noon)) or ""
 end
 
 return weather

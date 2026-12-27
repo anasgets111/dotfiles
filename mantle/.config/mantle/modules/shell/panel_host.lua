@@ -26,8 +26,7 @@ local panels = { network_panel, bluetooth_panel, notification_history, update_pa
     media_panel, tray_menu, screen_recorder_panel, phone_panel, battery_panel }
 
 local by_kind = {}
-local tooltips = {}
-table.move(bar_mod.tooltips, 1, #bar_mod.tooltips, 1, tooltips)
+local tooltips = bar_mod.tooltips
 local sections = {}
 local section_rects = {}
 local dynamic_kinds = {}
@@ -35,9 +34,7 @@ local dynamic_keyboards = {}
 
 for _, panel_item in ipairs(panels) do
     by_kind[panel_item.kind] = panel_item
-    for _, tip in ipairs(panel_item.tooltips or {}) do
-        tooltips[#tooltips + 1] = tip
-    end
+    tooltips = util.concat(tooltips, panel_item.tooltips)
     if type(panel_item.keyboard) ~= "string" and panel_item.keyboard ~= nil then
         dynamic_kinds[#dynamic_kinds + 1] = panel_item.kind
         dynamic_keyboards[#dynamic_keyboards + 1] = panel_item.keyboard
@@ -72,7 +69,7 @@ local CORNER = math.min(theme.radius.md * 3, theme.bar_height)
 -- the signal so a resolution change moves the clamp; an empty list clamps only at zero.
 local card_x_margin = computed({ ui_state.popup_anchor, mantle.screens, card_width }, function(anchor, screens, width)
     local x = ((anchor and anchor.x) or 0) + ((anchor and anchor.width) or 0) / 2 - width / 2
-    local screen = screens and screens[1]
+    local screen = screens[1]
     if screen and screen.width then
         x = math.min(x, screen.width - width - theme.spacing.sm - CORNER)
         x = math.max(x, theme.spacing.sm + CORNER)

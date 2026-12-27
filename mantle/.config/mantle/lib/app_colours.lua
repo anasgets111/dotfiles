@@ -11,7 +11,8 @@ local util = require("lib.util")
 local presets = require("config.colour_presets")
 
 local app_colours = {
-    -- Up to four seeds Score found in the first screen's wallpaper, best first, for the picker's swatches.
+    -- Up to four seeds Score found in the first screen's wallpaper, best first, or the preset's accents,
+    -- up to eight; the picker's swatches.
     candidates = state("colour_candidates", {}),
     -- The seed in use: a chosen candidate, else the best.
     seed = state("colour_seed", ""),
@@ -296,7 +297,7 @@ end
 
 -- The colour source, its preset if it is one, and that preset's flavour for the current mode.
 local function current_source()
-    local source = store.colour_source:get() or "wallpaper"
+    local source = store.colour_source:get()
     local preset = presets[source]
     return source, preset, preset and preset[store.colour_scheme:get() == "light" and "light" or "dark"]
 end
@@ -307,14 +308,13 @@ function sync()
         return
     end
     local screens, workspaces = mantle.screens:get(), mantle.workspaces:get()
-    if mantle.storage:get() == nil or screens == nil or screens[1] == nil then
+    if mantle.storage:get() == nil or screens[1] == nil then
         return
     end
     local path, dark, variant = first_path(screens), store.colour_scheme:get() ~= "light", store.colour_style:get()
-    local contrast = store.colour_contrast:get() or 0
+    local contrast = store.colour_contrast:get()
     local source, preset, flavour = current_source()
-    local chosen = (store[preset and "colour_preset_accents" or "colour_accents"]:get() or {})
-        [preset and source or path]
+    local chosen = store[preset and "colour_preset_accents" or "colour_accents"]:get()[preset and source or path]
     -- The compositor is part of the key: its border file waits until `workspaces` names it.
     local compositor = workspaces and workspaces.compositor
     -- A preset ignores the style and contrast, so changing them there is no new key.
@@ -371,11 +371,11 @@ local storage_ready = mantle.storage:map(function()
     return true
 end, false)
 local compositor_name = mantle.workspaces:map(function(workspaces)
-    return workspaces and workspaces.compositor or nil
+    return workspaces.compositor
 end)
 local wallpaper_path = computed({ mantle.folders, mantle.screens, store.wallpapers },
     function(files, screens, wallpapers)
-        local first = screens and screens[1]
+        local first = screens[1]
         return first and wallpaper.path_in(wallpapers, first.name, files) or ""
     end, "")
 
@@ -400,10 +400,10 @@ function app_colours.set_accent(seed)
     if preset then
         local name = util.find(PRESET_ACCENTS, function(accent) return flavour[accent] == seed end)
         if name then
-            store:set("colour_preset_accents", util.with(store.colour_preset_accents:get() or {}, source, name))
+            store:set("colour_preset_accents", util.with(store.colour_preset_accents:get(), source, name))
         end
-    elseif screens and screens[1] then
-        store:set("colour_accents", util.with(store.colour_accents:get() or {}, first_path(screens), seed))
+    elseif screens[1] then
+        store:set("colour_accents", util.with(store.colour_accents:get(), first_path(screens), seed))
     end
 end
 
