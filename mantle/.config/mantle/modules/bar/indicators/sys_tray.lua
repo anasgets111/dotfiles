@@ -93,7 +93,7 @@ local items = list {
         }
         if has_icon then
             -- Two 9px `DIM` letters beside 22px glyphs read as a rendering fault, so match the icon weight.
-            faces[2] = cell((lookup_key or "?"):sub(1, 2), theme.FG, theme.font.sm, {
+            faces[2] = cell(util.first_letters(lookup_key or "?", 2), theme.FG, theme.font.sm, {
                 align = "center",
                 align_v = "center",
                 visible = has_icon:map(function(found) return not found end),

@@ -160,6 +160,12 @@ function util.battery_glyph(battery)
     return icons.battery_levels[math.max(1, math.min(5, bucket))]
 end
 
+-- The first `count` characters; `sub` cuts bytes and would split a non-ASCII letter.
+function util.first_letters(text, count)
+    local stop = utf8.offset(text, count + 1)
+    return text:sub(1, stop and stop - 1 or #text)
+end
+
 -- Desktop IDs, toplevel app IDs and tray IDs vary in case; the index keys are folded.
 function util.app_entry(applications, app_id)
     local by_app_id = applications and applications.by_app_id

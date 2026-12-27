@@ -52,7 +52,7 @@ local function workspaces_of(workspaces)
 end
 
 local function glyph_of(workspace)
-    return workspace.number and tostring(workspace.number) or (workspace.name or ""):sub(1, 2)
+    return workspace.number and tostring(workspace.number) or util.first_letters(workspace.name or "", 2)
 end
 
 local dragging_from = state("workspace_drag_from", nil)

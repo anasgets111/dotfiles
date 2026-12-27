@@ -20,7 +20,7 @@ local function special_button(special)
         return is_hovered and theme.GLASS_CONTROL_HOVER or theme.GLASS_CONTROL
     end)
     -- `ground` already folds the pointer in, so it is both states.
-    return icon_button(short_name(name):sub(1, 2):upper(), function()
+    return icon_button(util.first_letters(short_name(name), 2):upper(), function()
         preview.dismiss()
         mantle.workspaces:toggle_special(name)
     end, {
