@@ -100,6 +100,30 @@ local function submit_command()
     end
 end
 
+-- Enter empties a field and then reports "", so a form not ready to send gets its text back, that
+-- one report is skipped, and typing moves to the empty field.
+local name_field, line_field = focus_target("phone-command-name"), focus_target("phone-command-line")
+local restored = false
+local function draft_change(draft)
+    return function(typed)
+        if restored then
+            restored = false
+            return
+        end
+        draft:set(typed or "")
+    end
+end
+local function enter(field, other)
+    return function(text)
+        submit_command()
+        if adding:get() then
+            restored = true
+            field:set_text(text)
+            if util.trim(text) ~= "" then other:request() end
+        end
+    end
+end
+
 local GROUPS = {
     { key = "request",   label = "Pairing requests" },
     { key = "paired",    label = "Paired" },
@@ -429,13 +453,16 @@ local function command_rows(item)
             input { field = textfield {
                 autofocus = true,
                 placeholder = "Name on the phone",
-                on_change = function(typed) command_name:set(typed or "") end,
+                focus_target = name_field,
+                on_change = draft_change(command_name),
+                on_submit = enter(name_field, line_field),
                 on_cancel = close_form,
             } },
             input { field = textfield {
                 placeholder = "Command, run with sh -c",
-                on_change = function(typed) command_line:set(typed or "") end,
-                on_submit = submit_command,
+                focus_target = line_field,
+                on_change = draft_change(command_line),
+                on_submit = enter(line_field, name_field),
                 on_cancel = close_form,
             } },
             row {
