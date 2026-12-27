@@ -486,7 +486,7 @@ local body = {
             mantle.network:cancel_connect()
         end, { slot = "network-error-dismiss", tint = theme.RED }),
     }),
-    -- Typed passwords never reach this VM: `mask_character` plus `secure_submit` keeps keystrokes in
+    -- Typed passwords never reach this VM: `secure_submit` keeps keystrokes in
     -- a native buffer and sends a `("network", "connect")` envelope, so `submits_secure = true` is the only
     -- password path. The engine focuses a surface's *sole* secure field and refuses to guess between
     -- two, so the name field is plain; only shown fields are armed, letting each step take the
@@ -518,7 +518,6 @@ local body = {
                 visible = during("password"),
                 field = textfield {
                     placeholder = "Password",
-                    mask_character = "•",
                     secure_submit = { capability = "network", action = "connect" },
                     on_cancel = join.cancel_network_join,
                 },

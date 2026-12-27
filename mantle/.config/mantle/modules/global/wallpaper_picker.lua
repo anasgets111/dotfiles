@@ -392,7 +392,6 @@ end)
 
 local effect_grid = list {
     width = "fill",
-    direction = "vertical",
     spacing = theme.spacing.xs,
     items = effect_rows,
     each = function(names)
@@ -461,7 +460,6 @@ local accent_row = segmented {
 -- Escape and a click outside close the picker, as they do the launcher, so the sidebar has no ×.
 local sidebar = column {
     width = theme.wallpaper_sidebar_width,
-    align_v = "start",
     spacing = theme.spacing.md,
     children = {
         cell(util.bold("Wallpaper settings"), theme.FG, theme.font.lg, { width = "fill" }),

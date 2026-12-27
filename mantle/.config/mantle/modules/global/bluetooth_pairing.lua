@@ -75,7 +75,6 @@ return panel {
     -- `height` the surface is the card.
     anchor = { top = true },
     margin = { top = theme.dialog_top_margin },
-    exclusive_zone = false,
     visible = util.linger(showing, theme.animation_ms),
     -- Exclusive while asking for a secret: the sole `secure_submit` field arms on keyboard focus.
     keyboard_interactivity = request:map(function(asked)
@@ -106,7 +105,6 @@ return panel {
                     placeholder = text(function(asked)
                         return asked.kind == "passkey_entry" and "Passkey" or "PIN"
                     end),
-                    mask_character = "•",
                     accessible_name = "Bluetooth PIN or passkey",
                     secure_submit = request:map(function(asked)
                         if asked ~= nil and is_entry(asked) then

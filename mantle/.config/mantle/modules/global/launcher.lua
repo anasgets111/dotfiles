@@ -90,14 +90,13 @@ local function web_ms(fraction)
 end
 
 local function press(rest, pressed, entering)
-    local ease = "in_out_quad"
     return {
         duration = WEB_MS,
         keyframes = {
             rest,
             { value = rest,    duration = entering and 0 or web_ms(0.38) },
-            { value = pressed, duration = web_ms(entering and 0.25 or 0.37), easing = ease },
-            { value = rest,    duration = web_ms(entering and 0.37 or 0.25), easing = ease },
+            { value = pressed, duration = web_ms(entering and 0.25 or 0.37) },
+            { value = rest,    duration = web_ms(entering and 0.37 or 0.25) },
         },
     }
 end
@@ -116,7 +115,7 @@ end
 
 -- The pill's reveal runs over 36-80% of the web transition, mirrored on exit.
 local pill_motion = web:map(function(on)
-    local window = { duration = web_ms(0.44), delay = web_ms(on and 0.36 or 0.2), easing = "in_out_quad" }
+    local window = { duration = web_ms(0.44), delay = web_ms(on and 0.36 or 0.2) }
     return { width = window, opacity = window, scale = window }
 end)
 
@@ -543,7 +542,6 @@ for index in ipairs(MODES) do mode_hovers[index] = hover("launcher-mode-" .. ind
 
 local search = on_rail(row {
     height = SIZE,
-    clip = "none",
     align_v = "center",
     spacing = theme.spacing.sm,
     padding = { left = SEARCH_PADDING, right = SEARCH_PADDING },
@@ -700,7 +698,6 @@ return modal({
     card = column {
         width = theme.launcher_width,
         height = card_height,
-        clip = "none",
         align_h = "center",
         align_v = "start",
         margin = { top = theme.launcher_top_margin },
@@ -709,7 +706,6 @@ return modal({
             rect {
                 width = "fill",
                 height = SIZE,
-                clip = "none",
                 animate = computed({ web_moving, web }, function(moving, on)
                     return moving and { scale = press_runs[on].scale } or {}
                 end),

@@ -96,9 +96,7 @@ mantle.clock:on_change(function(system)
     local stamps = (not switched and idle.armed_at:get()) or {}
     local next_stamps = {}
     if armed then
-        -- Use the later of "when this armed" and "when the seat went idle"; active time must not
-        -- count toward the stage.
-        next_stamps[armed.key] = stamps[armed.key] or math.max(system.monotonic, since)
+        next_stamps[armed.key] = stamps[armed.key] or system.monotonic
     end
     idle.armed_at:set(next_stamps)
 

@@ -118,7 +118,6 @@ function M.buttons(opts)
             width = SIZE,
             height = SIZE,
             margin = { left = OPEN_WIDTH + GAP + (index - 1) * SLOT },
-            clip = "none",
             visible = shown,
             children = {
                 bind(rect { width = SIZE, height = SIZE, radius = SIZE / 2, compositor_blur = true }, {

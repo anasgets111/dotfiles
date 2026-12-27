@@ -29,7 +29,6 @@ return panel {
     namespace = "mantle-polkit",
     layer = "overlay",
     anchor = { top = true, bottom = true, left = true, right = true },
-    exclusive_zone = false,
     width = "fill",
     height = "fill",
     visible = shown,

@@ -53,7 +53,6 @@ return panel {
     namespace = "mantle-modal-host",
     layer = "top",
     anchor = { top = true, bottom = true, left = true, right = true },
-    exclusive_zone = false,
     width = "fill",
     height = "fill",
     visible = shown,

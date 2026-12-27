@@ -220,48 +220,28 @@ end)
 local sleep_hold = settings:map(function(resolved)
     return resolved.sleep_holds_keep_awake
 end)
+local function behaviour_row(icon, on, title, subtitle, set, slot)
+    return panel_row {
+        icon = icon,
+        title = util.bold_when(on, title),
+        subtitle = subtitle,
+        title_size = theme.font.md,
+        subtitle_size = theme.font.sm,
+        height = theme.idle_row_height,
+        icon_color = util.choose(on, theme.ACCENT, theme.DIM),
+        trailing = toggle(on, function(held) return held end, set, slot),
+    }
+end
 local behaviour_rows = {
-    panel_row {
-        icon = icons.camera,
-        title = util.bold_when(capture_hold, "Keep awake while capturing"),
+    behaviour_row(icons.camera, capture_hold, "Keep awake while capturing",
         -- Not video: a player asks for that itself and the engine honours it either way.
-        subtitle = "Camera, microphone, screen capture",
-        title_size = theme.font.md,
-        subtitle_size = theme.font.sm,
-        height = theme.idle_row_height,
-        icon_color = util.choose(capture_hold, theme.ACCENT, theme.DIM),
-        trailing = toggle(settings, function(resolved)
-            return resolved.privacy_auto_inhibit
-        end, function(on)
-            idle.write({ privacy_auto_inhibit = on })
-        end, "idle-capture-hold"),
-    },
-    panel_row {
-        icon = icons.sleep,
-        title = util.bold_when(sleep_hold, "Apps blocking sleep keep the screen on"),
-        subtitle = "Skip blanking and locking while a sleep hold is active",
-        title_size = theme.font.md,
-        subtitle_size = theme.font.sm,
-        height = theme.idle_row_height,
-        icon_color = util.choose(sleep_hold, theme.ACCENT, theme.DIM),
-        trailing = toggle(settings, function(resolved)
-            return resolved.sleep_holds_keep_awake
-        end, function(on)
-            idle.write({ sleep_holds_keep_awake = on })
-        end, "idle-sleep-hold"),
-    },
-    panel_row {
-        icon = icons.awake,
-        title = util.bold_when(idle.manual, "Keep awake now"),
-        subtitle = "Same as clicking the idle button in the bar",
-        title_size = theme.font.md,
-        subtitle_size = theme.font.sm,
-        height = theme.idle_row_height,
-        icon_color = util.choose(idle.manual, theme.ACCENT, theme.DIM),
-        trailing = toggle(idle.manual, function(manual)
-            return manual
-        end, idle.set_manual, "idle-manual"),
-    },
+        "Camera, microphone, screen capture",
+        function(on) idle.write({ privacy_auto_inhibit = on }) end, "idle-capture-hold"),
+    behaviour_row(icons.sleep, sleep_hold, "Apps blocking sleep keep the screen on",
+        "Skip blanking and locking while a sleep hold is active",
+        function(on) idle.write({ sleep_holds_keep_awake = on }) end, "idle-sleep-hold"),
+    behaviour_row(icons.awake, idle.manual, "Keep awake now", "Same as clicking the idle button in the bar",
+        idle.set_manual, "idle-manual"),
 }
 
 local automatic = panel_row {
