@@ -48,6 +48,23 @@ mantle/.config/mantle/
 `config/`, `components/` and `lib/` through symlinks. Not required by `shell.lua`, but its edits
 still reload the main shell.
 
+## Login screen
+
+`login/` is a greetd login screen drawn like the lock screen. It is not a stow package: `just login`
+copies it to `/etc/greetd`, owned by root, so an edit here or to a shared component shows only after
+running it again. Nothing under it reloads the main shell.
+
+| Part | Role |
+| --- | --- |
+| `shell.lua`, `synced.lua` | The screen, and the picture and colours `lib/login_theme.lua` copies to `/var/lib/mantle-login` |
+| `config`, `components`, `lib`, `shaders` | Links to the desktop shell's. The greeter's account has no home of yours: nothing it draws may read `$HOME` or `lib/store.lua` |
+| `system/start` | Starts the first compositor installed, niri then Hyprland. `system/config.toml` can name one |
+| `system/niri.kdl`, `system/hyprland.lua` | The login's own compositor configs; the desktop's are not read |
+| `setup.sh` | `install`, `on` and `off`. It installs the engine build it is given, beside the pacman one |
+
+`systemctl restart greetd` closes the desktop of whoever logged in through it. If the login screen
+fails at boot: Ctrl+Alt+F3, log in, `just login off`, reboot. Its log: `journalctl -b -t greeter`.
+
 ## Mantle Lua traps
 
 | Trap | Fix |

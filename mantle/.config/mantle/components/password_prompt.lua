@@ -1,4 +1,4 @@
--- The lock and polkit cards' body: a round badge beside a title and its dim line, then a secure
+-- The lock, login and polkit cards' body: a round badge beside a title and its dim line, then a secure
 -- field in a pill with a spinning submit, a border that turns accent while checking and red on failure, a shake per
 -- failure, then the layout, Caps Lock and one feedback line reserved so nothing moves the input,
 -- or with a `footer`, one line of Caps Lock, feedback and that footer. A `submit_label` turns the
@@ -65,7 +65,7 @@ local ERROR_TEXT = {
 }
 
 ---@class PasswordPromptOpts
----@field capability "lock"|"polkit" Takes the secure submit; its state drives busy and failure.
+---@field capability "lock"|"polkit"|"greeter" Takes the secure submit; its state drives busy and failure.
 ---@field slot string Unique per output.
 ---@field idle? string Feedback while waiting for input.
 ---@field status? fun(state: table?): string? A message that outranks the default feedback.
@@ -82,10 +82,11 @@ local ERROR_TEXT = {
 return function(opts)
     local source = mantle[opts.capability]
     local busy = source:map(function(state)
-        return state ~= nil and (state.authenticating or state.unlocking == true)
+        return state ~= nil and (state.authenticating or (opts.capability == "lock" and state.unlocking))
     end, false)
     local failed = source:map(function(state)
-        return state ~= nil and state.active and not state.authenticating and not state.unlocking and
+        return state ~= nil and (opts.capability == "greeter" or state.active) and not state.authenticating and
+            not (opts.capability == "lock" and state.unlocking) and
             (state.error or "") ~= ""
     end, false)
     -- Each failure ends an attempt, so the falling edge of `authenticating` replays the shake.

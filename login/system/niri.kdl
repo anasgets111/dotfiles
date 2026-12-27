@@ -1,0 +1,11 @@
+// The login screen's niri; `start` picks it. Not the desktop's config.
+spawn-sh-at-startup "$MANTLE_LOGIN; niri msg action quit --skip-confirmation"
+hotkey-overlay { skip-at-startup; }
+input {
+    keyboard { numlock; }
+    touchpad { tap; natural-scroll; }
+}
+cursor {
+    xcursor-theme "Bibata-Modern-Ice"
+    xcursor-size 24
+}

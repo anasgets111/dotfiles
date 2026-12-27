@@ -9,7 +9,10 @@
     "ignoreDir": [
       "mantle/.config/mantle/demo/config",
       "mantle/.config/mantle/demo/components",
-      "mantle/.config/mantle/demo/lib"
+      "mantle/.config/mantle/demo/lib",
+      "login/config",
+      "login/components",
+      "login/lib"
     ],
     "library": [
       "/usr/share/hypr/stubs",

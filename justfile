@@ -3,7 +3,7 @@
 default: check
 
 # Every Lua this repo owns; `NixConfig/` is inactive.
-lua_dirs := "mantle hypr nvim mpv wezterm"
+lua_dirs := "mantle login hypr nvim mpv wezterm"
 
 # The engine checkout, for its LSP-driven formatter (`tools/luafmt.py` says why it isn't stylua).
 engine := "/mnt/Work/0Coding/1Rust/mantle"
@@ -47,3 +47,8 @@ types:
 mantle:
     mantle check -c mantle/.config/mantle
     mantle check -c mantle/.config/mantle/demo
+    mantle check -c login
+
+[doc('Install or update the login screen (asks for sudo); `just login on` and `just login off` switch it with Ly at the next boot.')]
+login action="install":
+    sudo login/setup.sh {{action}} "$(command -v mantle)"

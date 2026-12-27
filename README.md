@@ -101,6 +101,7 @@ Core shortcuts. Full mappings live in [`keybinds.lua`](hypr/.config/hypr/config/
 | Path | Contents |
 | --- | --- |
 | `mantle/` | `components/`, `config/`, `lib/`, `modules/`, and transition `shaders/` |
+| `login/` | Login screen for greetd, installed with `just login`. Not a stow package |
 | `hypr/`, `niri/` | Compositor configurations for Hyprland and Niri |
 | `home/`, `config/` | Shell profile, `.stowrc`, XDG, Fastfetch, uv |
 | `fish/`, `nushell/`, `nvim/` | Shells and editor |
