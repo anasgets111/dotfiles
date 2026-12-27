@@ -4,8 +4,7 @@
 -- `applications` knows its `app_id`, else its `number`, the keybind's target. A named workspace has
 -- none, so it shows its name's first two letters; a whole name elides to three dots.
 --
--- It collapses to the first output's `active_workspace`, not the focused one: every output has an
--- active workspace but only one has focus, so another monitor would collapse to nothing.
+-- It collapses to the focused output's `active_workspace`, else the first's, on every bar alike.
 --
 -- Hyprland lists no empty workspaces and creates a numbered one on focus, so this pads to ten dimmed
 -- slots, then lists named workspaces after them; Niri keeps a trailing empty workspace and needs none.
@@ -20,17 +19,22 @@ local PADDED_SLOTS = 10
 local HOLD_MS = 200
 
 local function output_of(workspaces)
-    return workspaces.outputs[1]
+    return util.find(workspaces.outputs, function(output) return output.focused_workspace ~= nil end)
+        or workspaces.outputs[1]
 end
 
 -- Pad up to `PADDED_SLOTS` or the highest number in use. On Hyprland a numbered workspace's `id` is
 -- its number as a string, and focusing a missing one creates it, so a padded entry carries the `id` a
 -- real one would. Named workspaces have no number and follow the padded range.
 local function workspaces_of(workspaces)
-    local out = output_of(workspaces)
-    local listed = out and out.workspaces or {}
     if workspaces.compositor ~= "hyprland" then
-        return listed
+        local out = output_of(workspaces)
+        return out and out.workspaces or {}
+    end
+    -- Ids are global on Hyprland, so one strip holds every screen's.
+    local listed = {}
+    for _, output in ipairs(workspaces.outputs) do
+        listed = util.concat(listed, output.workspaces)
     end
     local by_number, named, highest = {}, {}, PADDED_SLOTS
     for _, workspace in ipairs(listed) do
