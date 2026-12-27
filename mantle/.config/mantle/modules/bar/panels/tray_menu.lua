@@ -162,6 +162,13 @@ local body = item_id:map(function(id)
     } }
 end)
 
+-- An app that quits takes its menu along.
+mantle.tray:on_change(function(tray)
+    if ui_state.panel_is(KIND) and not menu_of(tray, item_id:get()) then
+        ui_state.close_panel()
+    end
+end)
+
 -- `item`'s menu, anchored under its icon. The same icon again closes it, like every other panel.
 local function open(item, anchor)
     if ui_state.panel_is(KIND) and item_id:get() == item.id then
