@@ -427,36 +427,4 @@ function util.fetch_json(url, on_done)
     end)
 end
 
--- A table seed survives reloads. Nested auth prompts restore the saved layout on the last close.
-local layout_restore = state("layout_restore", { saved = -1, count = 0 })
-
-function util.auto_english_layout(capability)
-    capability:on_change(function(current, previous)
-        local now = current ~= nil and current.active
-        local was = previous ~= nil and previous.active
-        local held = layout_restore:get()
-        local saved, count = held.saved, held.count
-        if now and not was then
-            if count == 0 then
-                local keyboard = mantle.keyboard:get()
-                local index = keyboard and keyboard.active_layout_index or 0
-                saved = index > 0 and index or -1
-                if index > 0 then
-                    mantle.keyboard:switch_layout(0)
-                end
-            end
-            count = count + 1
-        elseif was and not now then
-            count = math.max(0, count - 1)
-            if count == 0 and saved >= 0 then
-                mantle.keyboard:switch_layout(saved)
-                saved = -1
-            end
-        else
-            return
-        end
-        layout_restore:set({ saved = saved, count = count })
-    end)
-end
-
 return util
