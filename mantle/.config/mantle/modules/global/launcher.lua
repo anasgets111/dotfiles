@@ -328,7 +328,7 @@ local function activate()
         else
             -- A Wayland selection lives as long as its owner, and a `process.run` child is
             -- reaped with its Renderer, taking the clipboard with it.
-            process.detach("wl-copy", { row.payload })
+            process.detach("wl-copy", { "--", row.payload })
         end
     else
         mantle.applications:launch(id)
