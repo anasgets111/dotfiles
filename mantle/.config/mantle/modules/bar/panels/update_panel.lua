@@ -55,6 +55,9 @@ end
 local REBOOT = { systemd = true, glibc = true, ["amd-ucode"] = true, ["intel-ucode"] = true }
 
 local function needs_reboot(name)
+    if name:find("%-headers$") or name:find("%-docs$") then
+        return false
+    end
     return REBOOT[name] == true or name:find("^linux") ~= nil or name:find("^nvidia") ~= nil
 end
 
