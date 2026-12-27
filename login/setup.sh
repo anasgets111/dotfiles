@@ -11,7 +11,7 @@ built=$(dirname "$(readlink -f "${1:?the path of the mantle binary to install}")
 grep -q 'not starting as a greeter' "$built/mantle" || { echo "$built/mantle has no login screen support" >&2; exit 1; }
 command -v niri Hyprland >/dev/null || { echo "install niri or hyprland first: the login screen runs in one" >&2; exit 1; }
 pacman -S --needed --noconfirm greetd
-install -Dm755 -t "$engine" "$built/mantle" "$built/mantle-renderer"
+install -Dm755 -t "$engine.new" "$built/mantle" "$built/mantle-renderer"
 install -d -m755 /var/lib/greeter
 install -d -o greeter -g greeter /var/lib/greeter/state
 [ "$(getent passwd greeter | cut -d: -f6)" = /var/lib/greeter ] || usermod -d /var/lib/greeter greeter
@@ -32,7 +32,10 @@ cp -rL "$here"/{shell.lua,synced.lua,wallpaper.svg,config,components,lib,shaders
 echo 'return require("synced").colours' > "$new/config/wallpaper_colours.lua"
 chown -R root:root "$new"
 chmod -R u=rwX,go=rX "$new"
-runuser -u greeter -- env -i HOME=/var/lib/greeter PATH=/usr/bin GREETD_SOCK=none "$engine/mantle" check -c "$new"
+runuser -u greeter -- env -i HOME=/var/lib/greeter PATH=/usr/bin GREETD_SOCK=none "$engine.new/mantle" check -c "$new"
+install -d -m755 "$engine"
+mv -f "$engine.new"/* "$engine"
+rmdir "$engine.new"
 rm -rf "$etc/mantle"
 mv "$new" "$etc/mantle"
 install -m644 -t "$etc" "$here"/system/{niri.kdl,hyprland.lua,config.toml}
