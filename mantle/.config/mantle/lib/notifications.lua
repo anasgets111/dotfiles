@@ -129,6 +129,8 @@ function notifications.group_notifications(feed, applications)
             groups[#groups + 1] = group
         end
         group.items[#group.items + 1] = notification
+        -- An update renews an entry's time without moving it, so the first is not always the newest.
+        group.latest = math.max(group.latest, notification.timestamp or 0)
     end
     table.sort(groups, function(left, right)
         local left_critical, right_critical = left.urgency == "critical", right.urgency == "critical"
