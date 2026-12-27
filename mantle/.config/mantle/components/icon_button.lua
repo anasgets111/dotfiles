@@ -100,9 +100,9 @@ return function(glyph, on_activate, opts)
 
     local badge_node = opts.badge and text {
         content = opts.badge,
-        font_weight = theme.band_font_weight,
         foreground = foreground,
-        font = theme.condensed_font,
+        font = theme.symbol_font,
+        font_variations = theme.symbol_axes.outline,
         font_size = theme.band_font_size,
         align_h = "end",
         align_v = "end",

@@ -272,10 +272,6 @@ theme.symbol_axes              = {
     outline = { FILL = 0, wght = 500, opsz = 20 },
     filled = { FILL = 1, wght = 500, opsz = 20 },
 }
--- Badges beside a glyph (the keyboard layout's index) take a condensed face.
-theme.condensed_font           = "Roboto Condensed"
--- Roboto Condensed ships no Bold face here; Medium is the heaviest real one.
-theme.band_font_weight         = 500
 
 theme.font                     = {
     xs  = s(10, 8),
