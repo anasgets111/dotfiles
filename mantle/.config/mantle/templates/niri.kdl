@@ -6,9 +6,4 @@ layout {
         inactive-color "{{outline_variant}}"
         urgent-color "{{red}}"
     }
-    border {
-        active-color "{{tertiary}}"
-        inactive-color "{{outline_variant}}"
-        urgent-color "{{red}}"
-    }
 }

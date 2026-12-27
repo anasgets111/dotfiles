@@ -18,7 +18,7 @@ void main() {
     // Smoothstepped progress, so the collapse eases at both ends without the config choosing a
     // curve for it -- the `easing` on the transition still shapes the whole run.
     float eased = u_progress * u_progress * (3.0 - 2.0 * u_progress);
-    // Starting a band beyond the furthest corner for the same reason `disc.frag` starts behind
+    // Starting two bands beyond the furthest corner for the same reason `wallpaper_disc.frag` starts behind
     // zero: at the exact corner distance the corner is already halfway across.
     float radius = mix(-band, furthest + 2.0 * band, 1.0 - eased);
     fragColor = mix(from, to, smoothstep(radius - band, radius + band, distance));

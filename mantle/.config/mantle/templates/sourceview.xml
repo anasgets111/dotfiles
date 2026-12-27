@@ -5,32 +5,20 @@
 
   <!-- Palette colors -->
   <color name="rosewater" value="{{primary}}"/>
-  <color name="flamingo"  value="{{tertiary}}"/>
   <color name="pink"      value="{{tertiary}}"/>
   <color name="mauve"     value="{{primary}}"/>
   <color name="red"       value="{{red}}"/>
-  <color name="maroon"    value="{{red}}"/>
   <color name="peach"     value="{{peach}}"/>
   <color name="yellow"    value="{{yellow}}"/>
   <color name="green"     value="{{green}}"/>
-  <color name="teal"      value="{{teal}}"/>
   <color name="sky"       value="{{teal}}"/>
-  <color name="sapphire"  value="{{blue}}"/>
   <color name="blue"      value="{{blue}}"/>
-  <color name="lavender"  value="{{secondary}}"/>
   <color name="text"      value="{{on_surface}}"/>
-  <color name="subtext1"  value="{{on_surface_variant}}"/>
-  <color name="subtext0"  value="{{on_surface_variant}}"/>
-  <color name="overlay2"  value="{{on_surface_variant}}"/>
-  <color name="overlay1"  value="{{outline}}"/>
   <color name="overlay0"  value="{{outline}}"/>
-  <color name="surface2"  value="{{outline_variant}}"/>
   <color name="surface1"  value="{{surface_container_highest}}"/>
   <color name="surface0"  value="{{surface_container_high}}"/>
   <color name="base"      value="{{surface}}"/>
-  <color name="mantle"    value="{{surface_container_low}}"/>
   <color name="selection" value="{{tint_primary}}"/>
-  <color name="crust"     value="{{chrome}}"/>
 
   <!-- Base editor colors -->
   <style name="text"                     foreground="text" background="base"/>

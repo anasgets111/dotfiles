@@ -1,8 +1,5 @@
 // A straight edge sweeping across.
 //
-// The engine has already fitted both pictures and hands them back through `mantle_from`/
-// `mantle_to`, so no fill-mode sampling is needed here.
-//
 // params: direction 0 = new enters from the right, 1 = from the left, 2 = from the bottom,
 // 3 = from the top; softness widens the blended band at the edge.
 uniform float direction;

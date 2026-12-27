@@ -59,14 +59,10 @@ style_root = "bold base_dark bg:red_error"
 [hostname]
 ssh_only = false
 format = "[ $hostname ](base_dark bg:overlay_grey)[](fg:overlay_grey bg:text_light)"
-ssh_symbol = ""
 
 [directory]
 style = "base_dark bg:text_light"
-truncation_length = 3
-truncate_to_repo = true
 truncation_symbol = "…/"
-home_symbol = "~"
 read_only = " "
 format = "[  $path]($style)[$read_only]($style)"
 
@@ -74,7 +70,6 @@ format = "[  $path]($style)[$read_only]($style)"
 style = "base_dark bg:text_light"
 symbol = " "
 truncation_length = 24
-truncation_symbol = "…"
 format = "[ $symbol$branch]($style)"
 
 [git_status]
@@ -93,7 +88,6 @@ deleted = "[ $count](git_purple bg:text_light)"
 renamed = "[ $count](git_purple bg:text_light)"
 
 [cmd_duration]
-min_time = 2000
 format = "[](mauve)[ $duration](base_dark bg:mauve)[](mauve) "
 
 [status]

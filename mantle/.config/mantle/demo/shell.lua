@@ -28,14 +28,13 @@ local TINT = theme.with_opacity("#ffffff", 0.15)
 
 -- The first output, and its wallpaper as it changes.
 local first_output = mantle.screens:map(function(screens)
-    return screens and screens[1] and screens[1].name or ""
+    return screens[1] and screens[1].name or ""
 end)
 local picture = computed({ store.wallpapers, mantle.folders, mantle.screens }, function(wallpapers, files, screens)
     local first = screens[1]
     return first and wallpaper.path_in(wallpapers, first.name, files) or ""
 end, "")
 
----------------------------------------------------------------------------------------------------
 -- Building blocks
 
 local function label(content, color, size)
@@ -137,7 +136,6 @@ local function island(title, width, scene, controls, ground)
     }
 end
 
----------------------------------------------------------------------------------------------------
 -- Shader and blur: the goo shader's `progress` rides `animate`, and three pills over it show no
 -- blur, effect.blur (the pill itself blurs) and effect.backdrop (what is under it blurs). Each
 -- caption sits under its pill, so a blurred pill still says what it is.
@@ -191,7 +189,6 @@ local shader_island = island("Shader & blur", WIDE_W, {
     }),
 }, { shader_mode_node, softness_node, sigma_node })
 
----------------------------------------------------------------------------------------------------
 -- Shadow: hover lifts the shape, and every shadow property tweens on the way.
 
 local shape_node, shape = choice("shadow_shape", { "Card", "Pill", "Glass" }, "Card")
@@ -217,7 +214,6 @@ local shadow_island = island("Shadow", SIDE_W, {
     }),
 }, { shape_node, shadow_mode_node }, theme.GLASS)
 
----------------------------------------------------------------------------------------------------
 -- Gradient and mask: a gradient square that turns, and a list whose alpha a gradient or an image
 -- multiplies, like Qt's OpacityMask.
 
@@ -264,7 +260,6 @@ local gradient_island = island("Gradient & mask", SIDE_W, {
     },
 }, { kind_node, mask_node }, theme.GLASS)
 
----------------------------------------------------------------------------------------------------
 -- Live capture: the first output's contents, which on its own output shows itself inside itself.
 
 local live_node, live = choice("cap_live", { "60 fps", "Uncapped", "Still" }, "60 fps")
@@ -282,7 +277,6 @@ local capture_island = island("Live capture", WIDE_W, {
     },
 }, { live_node, badge(first_output) }, "#000000")
 
----------------------------------------------------------------------------------------------------
 -- Palette: the wallpaper's dominant colours, off the Lua thread. The stage is a gradient through them.
 
 local swatches = state("fx_swatches", {})
@@ -334,14 +328,13 @@ local palette_island = island("Palette", SIDE_W, {
     return { gradient = "linear", angle = 90, stops = stops }
 end))
 
----------------------------------------------------------------------------------------------------
 -- Windows and screens: chips that fade in, follow focus and shrink away when a window closes.
 
 local window_list = mantle.windows:map(function(payload)
     return payload.windows
 end, {})
 local screen_line = mantle.screens:map(function(screens)
-    local s = screens and screens[1]
+    local s = screens[1]
     return s and string.format("%s %s  %dx%d @ %.0f Hz  scale %.2f", s.name, s.model or "", s.width, s.height,
         s.refresh or 0, s.fractional_scale or s.scale) or ""
 end)
@@ -376,7 +369,6 @@ local windows_island = island("Windows", SIDE_W, {
     },
 }, { label(screen_line, INK_DIM, theme.font.xs) }, theme.GLASS)
 
----------------------------------------------------------------------------------------------------
 -- The frosted pane drags over every island, so the backdrop blur is tried against each of them.
 
 local PANE_W, PANE_H = 240, 120
@@ -419,7 +411,6 @@ local pane = rect {
     },
 }
 
----------------------------------------------------------------------------------------------------
 -- Once a second: the renderer's CPU, and a new palette when the wallpaper changed.
 
 local cpu = state("fx_cpu", "renderer CPU …")
@@ -448,7 +439,6 @@ local function sample()
 end
 timer(1000, sample)
 
----------------------------------------------------------------------------------------------------
 -- Window: a compositor-moved toplevel (Super+drag); Hyprland floats it by its app_id.
 
 return { window {

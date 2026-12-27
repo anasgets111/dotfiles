@@ -1,5 +1,4 @@
-// Interleaved bands sweeping in opposite directions. The band motion is what reads, so there is no
-// per-stripe delay, edge shadow or vignette.
+// Interleaved bands sweeping in opposite directions.
 //
 // params: count is how many stripes; angle turns them, in degrees; softness widens each edge.
 uniform float count;
