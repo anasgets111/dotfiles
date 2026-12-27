@@ -56,7 +56,7 @@ return function(label, on_activate, slot, opts)
             foreground = foreground,
         }
     end
-    -- A Nerd Font glyph in the same slot, a `text` node, so it takes the button's ink.
+    -- A config/icons.lua glyph in the same slot, a `text` node, so it takes the button's ink.
     if opts.glyph then
         local glyph_visible
         if opts.spinning ~= nil then

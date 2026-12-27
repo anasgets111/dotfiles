@@ -82,28 +82,28 @@ local ERROR_TEXT = {
 return function(opts)
     local source = mantle[opts.capability]
     local busy = source:map(function(state)
-        return state ~= nil and (state.authenticating or (opts.capability == "lock" and state.unlocking))
+        return state.authenticating or (opts.capability == "lock" and state.unlocking)
     end, false)
     local failed = source:map(function(state)
-        return state ~= nil and (opts.capability == "greeter" or state.active) and not state.authenticating and
+        return (opts.capability == "greeter" or state.active) and not state.authenticating and
             not (opts.capability == "lock" and state.unlocking) and
-            (state.error or "") ~= ""
+            state.error ~= ""
     end, false)
     -- Each failure ends an attempt, so the falling edge of `authenticating` replays the shake.
-    local shaking = computed({ pulse(source:map(function(state)
-        return state ~= nil and state.authenticating
-    end, false), SHAKE.duration * #SHAKE.keyframes), failed }, function(fresh, error_shown)
-        return fresh and error_shown
-    end)
+    local authenticating = source:map(function(state) return state.authenticating end, false)
+    local shaking = computed({ pulse(authenticating, SHAKE.duration * #SHAKE.keyframes), failed },
+        function(fresh, error_shown)
+            return fresh and error_shown
+        end)
     local feedback = source:map(function(state)
         local status = opts.status and opts.status(state)
         if status then
             return status
         end
-        if state and state.authenticating then
+        if state.authenticating then
             return "Checking…"
         end
-        local error = state and state.error or ""
+        local error = state.error
         return ERROR_TEXT[error] or (error ~= "" and error) or opts.idle or ""
     end)
     local font_size = opts.font_size or theme.font.lg
@@ -113,7 +113,7 @@ return function(opts)
         height = theme.control.xs,
         align_v = "center",
         visible = mantle.keyboard:map(function(keyboard)
-            return keyboard ~= nil and keyboard.caps_lock == true
+            return keyboard.caps_lock
         end, false),
         padding = { left = theme.spacing.sm, right = theme.spacing.sm },
         radius = theme.control.xs / 2,

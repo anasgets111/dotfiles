@@ -1,11 +1,8 @@
 local theme = require("config.theme")
-local util = require("lib.util")
 
 local GROUND = {
     standard = theme.GLASS_CONTENT,
     active = theme.ACCENT_SUBTLE,
-    warning = theme.with_opacity(theme.PEACH, theme.opacity.subtle),
-    error = theme.with_opacity(theme.RED, theme.opacity.subtle),
     dialog = theme.GLASS,
 }
 
@@ -17,7 +14,7 @@ return function(children, opts)
     local glass = opts.glass or dialog
     local padding = opts.padding or (dialog and theme.spacing.lg or theme.spacing.md)
     local spacing = opts.spacing or (dialog and theme.spacing.md or theme.spacing.xs)
-    local ground = opts.background or util.lift(tone, function(name) return GROUND[name] or GROUND.standard end)
+    local ground = opts.background or GROUND[tone]
     local card = {
         width = opts.width,
         height = opts.height,

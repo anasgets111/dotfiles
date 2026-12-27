@@ -12,7 +12,7 @@ local theme = {}
 --
 -- ponytail: hotplug is not followed, since tokens are numbers baked into node maps at evaluation.
 -- Upgrade `s()` to return a signal, which consumers already accept, when a second monitor matters.
-local SCREEN = (mantle and mantle.screens and mantle.screens:get() or {})[1] or {}
+local SCREEN = mantle.screens:get()[1] or {}
 
 -- 1080p is this config's design height, so an evaluation with no screens measures the live bar.
 local MAIN_WIDTH = SCREEN.width or 1920
@@ -103,7 +103,6 @@ theme.opacity = {
     medium   = 0.35,
     disabled = 0.5,
     muted    = 0.7,
-    strong   = 0.8,
 }
 
 -- Both role sources end the same way: the hover tint is the accent at a middle tone.

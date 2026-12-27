@@ -12,7 +12,7 @@ return function(signal, read, color, height, opts)
     local indeterminate = opts and opts.indeterminate
     local width = signal:map(function(value)
         local ok, pct = pcall(read, value)
-        pct = value ~= nil and ok and pct or 0
+        pct = ok and pct or 0
         -- Keep small increments visible on long countdowns.
         return string.format("%.3f%%", math.max(0, math.min(100, pct)))
     end)

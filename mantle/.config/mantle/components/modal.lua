@@ -1,5 +1,4 @@
 -- One modal card and its motion, for `modules/global/modal_host.lua` to stack under one scrim.
--- Fades, scales from 0.97 and drops in by `spacing.md`, OutCubic in and InCubic out.
 local theme = require("config.theme")
 local ui_state = require("lib.ui_state")
 local card_motion = require("components.card_motion")

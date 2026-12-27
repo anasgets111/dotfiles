@@ -8,8 +8,6 @@ local util = require("lib.util")
 ---@field radius? number
 ---@field rest? Color
 ---@field border? boolean
----@field disabled? Signal<boolean>
----@field animate? RectAnimations
 
 ---@param on Signal<boolean>
 ---@param slot string
@@ -30,13 +28,12 @@ return function(on, slot, activate, opts)
         border_width = bordered and theme.border_width or nil,
         border_color = bordered and tint(theme.ACCENT_MEDIUM, theme.ACCENT_MEDIUM,
             theme.GLASS_BORDER_HOVER, theme.GLASS_BORDER) or nil,
-        opacity = opts.disabled and util.choose(opts.disabled, theme.opacity.disabled, 1),
-        animate = opts.animate or {
+        animate = {
             background = theme.animation_ms,
             border_color = bordered and theme.animation_ms or nil,
         },
         on_click = function(_, button)
-            if button == "left" and not (opts.disabled and opts.disabled:get()) then
+            if button == "left" then
                 activate()
             end
         end,

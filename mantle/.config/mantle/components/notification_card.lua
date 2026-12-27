@@ -130,7 +130,7 @@ local function app_icon(group, critical)
             align_h = "center",
             align_v = "center",
             background = theme.GLASS_CONTROL,
-            children = { cell(util.bold(((group.app_name or ""):match(utf8.charpattern) or "?"):upper()), theme.FG, theme.font.lg, {
+            children = { cell(util.bold((group.app_name:match(utf8.charpattern) or "?"):upper()), theme.FG, theme.font.lg, {
                 align = "center",
                 align_v = "center",
             }) },
@@ -163,7 +163,7 @@ local function foot(notification, ui)
     local rows = {}
     -- Sender order, sharing each line evenly; four or more split into even pairs so the last
     -- never stretches alone.
-    local actions = notification.actions or {}
+    local actions = notification.actions
     local inline = notification.has_reply and #actions == 1
         and (utf8.len(actions[1].label or "") or math.huge) <= INLINE_LABEL
     local per_line = #actions > 3 and 2 or math.max(#actions, 1)
@@ -250,7 +250,7 @@ local function member(notification, ui, above, scope, age_of)
     slot.margin = { top = -theme.spacing.xs, bottom = -theme.spacing.xs }
     local body, images = notifications.notification_body(notification.body, theme.ACCENT)
     local thumbnail = notification.image_path or images[1]
-    if notification.summary and notification.summary ~= "" and notification.summary ~= above then
+    if notification.summary ~= "" and notification.summary ~= above then
         body = util.concat({ { text = notification.summary, bold = true, color = theme.FG }, { text = " · " } }, body)
     end
     local text_cell = cell(body, theme.DIM, theme.font.md, {
@@ -320,7 +320,7 @@ return function(group, ui, opts)
             return notifications.absolute_time(notification.timestamp)
         end
         return mantle.clock:map(function(system)
-            local age = system and system.time and notifications.age(system.time, notification.timestamp) or ""
+            local age = notifications.age(system.time, notification.timestamp)
             return age == "" and "now" or age
         end, "now")
     end
@@ -328,7 +328,7 @@ return function(group, ui, opts)
     -- A critical card is never clamped: its deadline is the point.
     local expanded = critical or ui.expanded_messages:map(function(messages) return messages[id_key] == true end)
     local clipped = elided("notification-text-" .. scope .. "-" .. id_key)
-    local summary = lead.summary or ""
+    local summary = lead.summary
     local function dismiss_all() notifications.dismiss(items) end
 
     local title_row = {
@@ -482,7 +482,7 @@ return function(group, ui, opts)
         padding = theme.spacing.md,
         hover = hovered,
         geometry = card_box,
-        accessible_name = (group.app_name or "") .. ": " .. summary,
+        accessible_name = group.app_name .. ": " .. summary,
         -- Resting pose: an exit eases from what the node holds.
         translate = { x = 0 },
         opacity = 1,

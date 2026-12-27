@@ -69,9 +69,7 @@ local function clear_hold(entry, active, name, pending)
         entry.timer:cancel()
         entry.timer = nil
     end
-    if active then
-        active[name] = nil
-    end
+    active[name] = nil
     pending:set(-1)
 end
 
@@ -114,7 +112,7 @@ return function(opts)
     local steps = opts.steps or (20 * max)
     -- Continuous: half a displayed percent.
     local tolerance = (steps > 0 and 0.5 / steps or 0.005) * max
-    local active = opts.signal.on_change and signal_active(opts.signal) or nil
+    local active = signal_active(opts.signal)
 
     local entry = per_name[opts.name]
     if not entry then
@@ -140,10 +138,6 @@ return function(opts)
     end
 
     local function hold(value)
-        if not active then
-            clear_hold(entry, nil, opts.name, pending)
-            return
-        end
         pending:set(value)
         active[opts.name] = {
             entry = entry,

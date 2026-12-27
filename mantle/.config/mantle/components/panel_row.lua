@@ -30,7 +30,6 @@ local reveal = require("components.reveal")
 ---@field expanded? StateSignal<boolean> A disclosure row: a chevron after `trailing`, and a click toggles it. Required when `details` is set.
 ---@field details? Node Under the row while `expanded` is true, outside the button.
 ---@field animate_details? boolean Reveals details through an animated clipped height; the parent must size to content.
----@field details_spacing? integer Gap above `details`. Default `theme.spacing.xs`.
 ---@field on_activate? fun()
 
 ---@param opts PanelRowOpts
@@ -145,7 +144,7 @@ return function(opts)
         opts.details.visible = expanded
         return column {
             width = "fill",
-            spacing = opts.details_spacing or theme.spacing.xs,
+            spacing = theme.spacing.xs,
             visible = opts.visible,
             children = { control, opts.details },
         }
@@ -153,7 +152,6 @@ return function(opts)
     assert(opts.slot, "panel_row details require a slot")
     return reveal(control, opts.details, expanded, {
         slot = opts.slot,
-        spacing = opts.details_spacing,
         visible = opts.visible,
     })
 end

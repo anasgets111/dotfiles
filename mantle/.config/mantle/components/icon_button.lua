@@ -154,7 +154,6 @@ return function(glyph, on_activate, opts)
         accessible_name = opts.accessible_name,
         cursor = opts.cursor,
         hover = hovered,
-        on_hover = opts.on_hover,
         on_drag = opts.on_drag,
         visible = not opts.reveal and opts.visible or nil,
         children = { face_node },
