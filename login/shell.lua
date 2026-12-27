@@ -63,14 +63,7 @@ local full_name = computed({ people, shown }, function(all, user)
     local person = util.find(all, function(one) return one.user == user end)
     return person and person.name or user
 end)
-local initials = full_name:map(function(name)
-    local letters = ""
-    for word in name:gmatch("%S+") do
-        local stop = utf8.offset(word, 2)
-        letters = #letters < 2 and letters .. word:sub(1, stop and stop - 1 or #word):upper() or letters
-    end
-    return letters ~= "" and letters or "U"
-end)
+local initials = full_name:map(util.initials)
 
 -- The remembered session while it is still installed, else the first.
 local function chosen(sessions)

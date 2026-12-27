@@ -171,6 +171,17 @@ function util.first_letters(text, count)
     return text:sub(1, stop and stop - 1 or #text)
 end
 
+-- First letters of a name's first two words: "Ada Lovelace" is "AL". `upper` is byte-oriented, so a non-ASCII
+-- initial keeps its case.
+function util.initials(name)
+    local letters, taken = "", 0
+    for word in name:gmatch("%S+") do
+        letters, taken = letters .. util.first_letters(word, 1):upper(), taken + 1
+        if taken == 2 then break end
+    end
+    return letters ~= "" and letters or "U"
+end
+
 -- Desktop IDs, toplevel app IDs and tray IDs vary in case; the index keys are folded.
 function util.app_entry(applications, app_id)
     local by_app_id = applications and applications.by_app_id

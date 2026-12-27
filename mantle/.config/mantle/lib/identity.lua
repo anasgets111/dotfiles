@@ -36,19 +36,5 @@ return {
     account = identity:map(function(who)
         return string.format("%s@%s", USER, who.host ~= "" and who.host or "localhost")
     end),
-    -- First letters of the first two words: "Anas Khalifa" is "AK".
-    initials = full_name:map(function(name)
-        local letters = ""
-        local taken = 0
-        for word in name:gmatch("%S+") do
-            -- One codepoint, not one byte. `upper` is byte-oriented, so a non-ASCII initial keeps its case.
-            local stop = utf8.offset(word, 2)
-            letters = letters .. word:sub(1, stop and stop - 1 or #word):upper()
-            taken = taken + 1
-            if taken == 2 then
-                break
-            end
-        end
-        return letters ~= "" and letters or "U"
-    end),
+    initials = full_name:map(util.initials),
 }
