@@ -1,6 +1,7 @@
 -- Shared switch paint and clicks. Callers own the payload read and the control's contents.
 local theme = require("config.theme")
 local util = require("lib.util")
+local cell = require("components.cell")
 
 ---@class SwitchOpts
 ---@field width? Length
@@ -13,7 +14,7 @@ local util = require("lib.util")
 ---@param slot string
 ---@param activate fun()
 ---@param opts SwitchOpts
----@return table, fun(on_hot: Color, on_rest: Color, hot: Color, rest: Color): Signal
+---@return table, fun(content: string|Bound, size: integer): Node # The control, and its label in the control's ink.
 return function(on, slot, activate, opts)
     local hovered = hover(slot)
     local tint = util.tint(on, hovered)
@@ -37,5 +38,9 @@ return function(on, slot, activate, opts)
                 activate()
             end
         end,
-    }, tint
+    }, function(content, size)
+        return cell(content, tint(theme.ACCENT, theme.ACCENT, theme.FG, theme.DIM), size, {
+            bold = on, width = "fill", align = "center", align_v = "center", animate = { foreground = theme.animation_ms },
+        })
+    end
 end

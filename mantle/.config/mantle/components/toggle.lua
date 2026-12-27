@@ -5,26 +5,18 @@
 -- track said nothing about what it switched. Fixed width, so "On" and "Off" do not shift the row.
 local theme = require("config.theme")
 local util = require("lib.util")
-local cell = require("components.cell")
 local switch = require("components.switch")
 
 ---@param slot string A `hover` slot unique to this switch.
 return function(signal, read, on_change, slot)
     local on = util.shown_when(signal, read)
-    local node, tint = switch(on, slot, function()
+    local node, label = switch(on, slot, function()
         on_change(not util.read_bool(signal:get(), read))
     end, {
         width = theme.control_width_lg,
         height = theme.control.sm,
         radius = theme.control.sm / 2,
     })
-    node.children = { cell(util.choose(on, "On", "Off"),
-        tint(theme.ACCENT, theme.ACCENT, theme.FG, theme.DIM), theme.font.xs, {
-            bold = on,
-            width = "fill",
-            align = "center",
-            align_v = "center",
-            animate = { foreground = theme.animation_ms },
-        }) }
+    node.children = { label(util.choose(on, "On", "Off"), theme.font.xs) }
     return rect(node)
 end

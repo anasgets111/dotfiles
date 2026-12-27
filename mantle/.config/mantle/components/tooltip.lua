@@ -66,7 +66,6 @@ return function(opts)
         grab = false,
         anchor = "bottom",
         gravity = "bottom",
-        constraint_adjustment = { "flip_y", "slide_x" },
         offset = { x = 0, y = theme.spacing.xs },
         child = panel_card(children_for(opts), {
             opacity = util.choose(shown, 1, 0),

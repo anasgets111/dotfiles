@@ -14,9 +14,7 @@ return function(glyph, on_activate, opts)
     local side = opts.size or flat and theme.control.sm or theme.item_height
     local rest = flat and theme.CLEAR or theme.GLASS_CONTROL
     local icon_size = opts.icon_size or theme.icon.md
-    local idle_visible = opts.spinning and opts.spinning:map(function(on)
-        return not on
-    end)
+    local idle_visible = util.choose(opts.spinning, false, true)
     -- `state` is the bar's one language for a glyph: "off" dims its outline, "on" fills it, "override"
     -- fills it too, on the `background` its caller colours for a control that changed what the system
     -- does. Without it a glyph stays outlined.

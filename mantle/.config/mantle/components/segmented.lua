@@ -2,7 +2,6 @@
 -- filled. Eight loose tiles read as eight buttons; one bar reads as one setting with eight positions.
 -- The bar's rounded clip cuts the end segments, so segments themselves are square.
 local theme = require("config.theme")
-local cell = require("components.cell")
 local util = require("lib.util")
 local switch = require("components.switch")
 
@@ -26,7 +25,7 @@ return function(opts)
         local chosen = opts.value:map(function(current)
             return current == value
         end)
-        local node, tint = switch(chosen, opts.slot .. "-" .. tostring(value), function()
+        local node, label = switch(chosen, opts.slot .. "-" .. tostring(value), function()
             opts.on_select(value)
         end, {
             width = "fill",
@@ -46,14 +45,7 @@ return function(opts)
                 background = value,
             } }
         else
-            node.children = { cell(format(value), tint(theme.ACCENT, theme.ACCENT, theme.FG, theme.DIM),
-                opts.font_size or theme.font.xs, {
-                    bold = chosen,
-                    width = "fill",
-                    align = "center",
-                    align_v = "center",
-                    animate = { foreground = theme.animation_ms },
-                }) }
+            node.children = { label(format(value), opts.font_size or theme.font.xs) }
         end
         return rect(node)
     end

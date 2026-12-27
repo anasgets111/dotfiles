@@ -58,13 +58,9 @@ return function(label, on_activate, slot, opts)
     end
     -- A config/icons.lua glyph in the same slot, a `text` node, so it takes the button's ink.
     if opts.glyph then
-        local glyph_visible
-        if opts.spinning ~= nil then
-            glyph_visible = util.lift(opts.spinning, function(on) return not on end)
-        end
         children[#children + 1] = glyph(opts.glyph, foreground, glyph_size, {
             align_v = "center",
-            visible = glyph_visible,
+            visible = util.choose(opts.spinning, false, true),
         })
     end
     if opts.spinning then

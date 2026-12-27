@@ -19,7 +19,7 @@ local reveal = require("components.reveal")
 ---@field leading? Node A composed leading slot in place of `icon`, such as a glyph with a badge beside it.
 ---@field color? Color|Bound
 ---@field icon_color? Color|Bound
----@field selected? boolean|Signal<boolean>
+---@field selected? Signal<boolean>
 ---@field opacity? number|Bound
 ---@field height? integer
 ---@field title_size? integer Default `theme.font.sm`, a bar panel's row. A modal's rows take `md`.
@@ -46,13 +46,10 @@ return function(opts)
         end
     end
     local selected = opts.selected
-    local selected_signal = type(selected) == "userdata"
     local base_color = opts.color or theme.FG
-    local title_color = selected_signal
-        and computed({ selected, base_color }, function(is_selected, color)
-            return is_selected and theme.ACCENT or color
-        end)
-        or (selected and theme.ACCENT or base_color)
+    local title_color = selected and computed({ selected, base_color }, function(is_selected, color)
+        return is_selected and theme.ACCENT or color
+    end) or base_color
     ---@type string|TextRun[]|Bound
     local title = opts.title
     local title_lines = { cell(title, title_color, opts.title_size or theme.font.sm, {
@@ -90,23 +87,8 @@ return function(opts)
     }
 
     local hovered = (opts.on_activate and opts.slot) and hover(opts.slot) or nil
-    ---@type Color|Signal|nil
-    local ground
-    if selected_signal then
-        if hovered then
-            ground = computed({ selected, hovered }, function(is_selected, is_hovered)
-                return is_selected and theme.ACCENT_SUBTLE or (is_hovered and theme.GLASS_HOVER or theme.CLEAR)
-            end)
-        else
-            ground = util.choose(selected, theme.ACCENT_SUBTLE, theme.CLEAR)
-        end
-    else
-        ground = selected and theme.ACCENT_SUBTLE or nil
-        -- Selection outranks the pointer, so a selected row keeps one ground and never lifts on hover.
-        if hovered and not selected then
-            ground = util.choose(hovered, theme.GLASS_HOVER, nil)
-        end
-    end
+    local ground = selected and util.choose(selected, theme.ACCENT_SUBTLE, theme.CLEAR)
+        or hovered and util.choose(hovered, theme.GLASS_HOVER, nil) or nil
 
     local shell = {
         hover = hovered,
@@ -117,10 +99,8 @@ return function(opts)
         visible = opts.details == nil and opts.visible or nil,
         opacity = opts.opacity,
         background = ground,
-        border_width = selected_signal and util.choose(selected, theme.border_width, 0)
-            or (selected and theme.border_width or nil),
-        border_color = selected_signal and util.choose(selected, theme.ACCENT, theme.CLEAR)
-            or (selected and theme.ACCENT or nil),
+        border_width = selected and util.choose(selected, theme.border_width, 0) or nil,
+        border_color = selected and util.choose(selected, theme.ACCENT, theme.CLEAR) or nil,
         animate = {
             background = theme.animation_ms,
             border_color = theme.animation_ms,
