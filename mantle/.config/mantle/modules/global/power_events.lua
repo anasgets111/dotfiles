@@ -43,7 +43,8 @@ mantle.battery:on_change(function(battery, previous)
         pause_shown:set(true)
         osd.show("battery", { glyph = icons.battery_pending, text = "Charging paused" })
     elseif previous.state == "charging" and battery.state ~= "charging"
-        and (battery.state == "fully_charged" or battery.percent >= 100) then
+        and (battery.state == "fully_charged"
+            or battery.percent >= 100 and not util.battery_is_draining(battery.state)) then
         osd.show("battery", { glyph = icons.battery_charging[#icons.battery_charging], text = "Fully charged" })
     end
     -- Downward crossings; unplugging again at 15% reports `low` again.
