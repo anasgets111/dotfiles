@@ -313,4 +313,4 @@ local body = {
     },
 }
 
-return { kind = KIND, body = body }
+return { kind = KIND, body = body, charge_end = charge_end }

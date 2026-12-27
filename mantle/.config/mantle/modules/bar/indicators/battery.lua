@@ -88,11 +88,11 @@ local battery_module = icon_button(nil, nil, {
 
 local battery_tooltip = tooltip({
     slot = SLOT,
-    text = mantle.battery:map(function(battery)
+    text = computed({ mantle.battery, battery_panel.charge_end }, function(battery, limit)
         if battery.state == "fully_charged" then
             return "Fully charged"
         end
-        local eta = util.battery_eta(battery)
+        local eta = util.battery_eta(battery, limit)
         if eta ~= "" then
             return eta
         end
