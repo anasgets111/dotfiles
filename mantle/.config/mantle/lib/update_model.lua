@@ -77,14 +77,10 @@ function M.ago(at, now)
     return M.plural(seconds // 86400, "day") .. " ago"
 end
 
-local function manager(u)
-    return capital((u and u.aur_helper) or "pacman")
-end
-
 -- Why the install failed, in plain words. Exit codes never reach the user.
 function M.failure_reason(u)
     if u.install_error ~= nil then
-        return "Couldn't start " .. manager(u):lower() .. ": " .. M.plain(u.install_error)
+        return "Couldn't start the update: " .. M.plain(u.install_error)
     elseif EXIT_REASONS[u.install_exit_code] then
         return EXIT_REASONS[u.install_exit_code]
     end
@@ -93,7 +89,7 @@ function M.failure_reason(u)
         error_line = line:match("^error: (.+)") or error_line
     end
     return phrase(lines) or (error_line and capital(error_line))
-        or manager(u) .. (u.install_exit_code == nil and " was stopped before it finished" or " stopped with an error")
+        or "The update " .. (u.install_exit_code == nil and "was stopped before it finished" or "stopped with an error")
 end
 
 -- A failed tool's reason from its own output, read back to its `▶` marker.
@@ -154,7 +150,7 @@ function M.on_push(run, u, now)
         return #run.plan > 0 and copy(run, copy(counted, { stage = "tools", tool = 1 })) or finish(run, counted, now)
     end
     -- A half-upgraded system is the wrong place to rebuild a toolchain against, so no tools run.
-    local reason = (ended or u.install_error) and M.failure_reason(u) or (manager(u) .. " did not start")
+    local reason = (ended or u.install_error) and M.failure_reason(u) or "The update did not start"
     return finish(run, { reason = reason }, now)
 end
 
