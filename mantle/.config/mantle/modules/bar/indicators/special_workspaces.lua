@@ -13,13 +13,8 @@ end
 
 local function special_button(special)
     local name = special.name
-    local ground = hover("special-" .. name):map(function(is_hovered)
-        if special.shown_on ~= nil then
-            return theme.ACCENT
-        end
-        return is_hovered and theme.GLASS_CONTROL_HOVER or theme.GLASS_CONTROL
-    end)
-    -- `ground` already folds the pointer in, so it is both states.
+    local ground = special.shown_on ~= nil and theme.ACCENT or nil
+    -- Both states while shown, so the pointer does not lighten it.
     return icon_button(util.first_letters(short_name(name), 2):upper(), function()
         preview.dismiss()
         mantle.workspaces:toggle_special(name)

@@ -182,8 +182,6 @@ local function output_name(profile)
     local base, number = split_extra(output or "")
     if base:match("^hdmi") then
         return numbered("TV / Monitor", number)
-    elseif base == "analog-stereo" then
-        return "Speakers"
     end
     return profile_label(profile)
 end

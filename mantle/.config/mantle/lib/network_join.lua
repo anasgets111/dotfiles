@@ -33,7 +33,7 @@ M.hidden_join = computed({ hidden_prompt, M.credential_step }, function(active, 
     return active and step ~= ""
 end)
 
--- cancel_connect is a no-op without a parked prompt, so every closing path can call this.
+-- `cancel_connect` drops a parked prompt or the last error and is a no-op without either, so every closing path can call this.
 function M.clear_network_prompts()
     hidden_prompt:set(false)
     M.hidden_draft:set("")

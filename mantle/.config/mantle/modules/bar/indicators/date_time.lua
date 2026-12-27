@@ -113,9 +113,7 @@ local bell = row {
     },
 }
 
-local function open(rect)
-    ui_state.toggle_panel(notification_history.kind, rect)
-end
+local open = ui_state.panel_toggler(notification_history.kind)
 
 -- Bell and clock share one click target; calendar detail stays in the clock tooltip.
 local clock_pill = icon_button(nil, nil, {

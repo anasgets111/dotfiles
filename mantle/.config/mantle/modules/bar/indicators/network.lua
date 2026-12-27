@@ -8,9 +8,7 @@ local network_panel = require("modules.bar.panels.network_panel")
 
 local SLOT = "network"
 
-local function open(rect)
-    ui_state.toggle_panel(network_panel.kind, rect)
-end
+local open = ui_state.panel_toggler(network_panel.kind)
 
 local network_module = icon_button(mantle.network:map(util.network_glyph, util.network_glyph()), nil, {
     slot = SLOT,

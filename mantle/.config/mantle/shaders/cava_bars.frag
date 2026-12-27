@@ -6,10 +6,6 @@ uniform float min_height; // px, the flat row at rest
 uniform vec4 color; // premultiplied, from `theme.rgba`
 
 void main() {
-    if (count < 1.0) {
-        fragColor = vec4(0.0);
-        return;
-    }
     float slot = v_uv.x * count;
     int index = min(int(slot), int(count) - 1);
     float level = max(min_height / u_size.y, levels[index / 4][index % 4]);

@@ -100,16 +100,11 @@ local radio_up_and_idle = computed({ mantle.network, join.hidden_join }, functio
     return radio_on(network) and not joining
 end, false)
 
--- `connect_error` stays until the next attempt, so the dismissal is view state.
-local error_dismissed = disclosure.state("network_error_dismissed", false)
-
 mantle.network:on_change(function(network, previous)
     if previous == nil then
         return
     end
-    if network.connecting_ssid ~= nil and previous.connecting_ssid == nil then
-        error_dismissed:set(false)
-    elseif previous.connecting_ssid ~= nil and network.connecting_ssid == nil and network.connect_error == nil then
+    if previous.connecting_ssid ~= nil and network.connecting_ssid == nil and network.connect_error == nil then
         -- An aborted join also clears `connecting_ssid` with no error, so success is the joining radio
         -- now holding that network, not the spinner stopping.
         local radio = util.find(previous.wifi_devices, function(candidate) return candidate.connecting_ssid ~= nil end)
@@ -482,14 +477,13 @@ local body = {
             return network.networking_enabled and #network.wifi_devices > 1
         end, false),
     },
-    -- Dismissed until the next open or attempt; yields to the sheet so a failure never shows twice.
+    -- The cross clears the error in the engine. Yields to the sheet so a failure never shows twice.
     callout(icons.warning, error_message, {
-        visible = computed({ mantle.network, step, error_dismissed }, function(network, current, dismissed)
-            return current == "" and not dismissed
-                and network.connect_error ~= nil and network.connecting_ssid == nil
+        visible = computed({ mantle.network, step }, function(network, current)
+            return current == "" and network.connect_error ~= nil and network.connecting_ssid == nil
         end, false),
         trailing = panel_action_icon(icons.close, function()
-            error_dismissed:set(true)
+            mantle.network:cancel_connect()
         end, { slot = "network-error-dismiss", tint = theme.RED }),
     }),
     -- Typed passwords never reach this VM: `mask_character` plus `secure_submit` keeps keystrokes in

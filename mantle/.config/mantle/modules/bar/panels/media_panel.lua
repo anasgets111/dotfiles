@@ -151,6 +151,8 @@ local volume = media.streams:map(function(streams)
     return stream and { level = stream.volume, muted = stream.muted } or false
 end)
 
+local has_volume = volume:map(function(level) return level ~= false end)
+
 local queue_open = disclosure.state("media_queue_open", false)
 local QUEUE_ROW_HEIGHT = theme.control.lg
 
@@ -314,16 +316,9 @@ local body = {
                 end,
                 on_commit = function(fraction)
                     local player = selected:get()
-                    if not player or not player.can_seek then
-                        return
-                    end
-                    local length = player.length
-                    if not length or length <= 0 then
-                        return
-                    end
-                    -- Clamps as `clamp_seek_target` does, so the Supervisor never moves a target the
-                    -- config allowed.
-                    local target = math.floor(math.min(math.max(0, fraction * length), length))
+                    -- `read` answered just before, so there is a player and a length.
+                    ---@cast player -false
+                    local target = math.floor(fraction * player.length)
                     -- A `SetPosition` briefly costs this browser its length metadata, so skip a no-op drag.
                     if math.abs(target - position_us:get()) < 5000 then
                         return
@@ -419,9 +414,7 @@ local body = {
                         end
                     end, {
                         slot = "media-mute",
-                        visible = volume:map(function(level)
-                            return level ~= false
-                        end),
+                        visible = has_volume,
                     }),
                     slider {
                         name = "media_volume",
@@ -440,9 +433,7 @@ local body = {
                         height = theme.spacing.xs,
                         align_v = "center",
                         background = theme.GLASS_CONTROL,
-                        visible = volume:map(function(level)
-                            return level ~= false
-                        end),
+                        visible = has_volume,
                         color = volume:map(function(level)
                             return level and level.muted and theme.INACTIVE or theme.ACCENT_MEDIUM
                         end),

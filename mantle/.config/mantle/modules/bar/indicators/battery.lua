@@ -43,9 +43,7 @@ local plug_flash = computed({ pulse(plugged, theme.animation_fast_ms * 4), plugg
     return fired and on
 end)
 
-local function open(rect)
-    ui_state.toggle_panel(battery_panel.kind, rect)
-end
+local open = ui_state.panel_toggler(battery_panel.kind)
 
 local battery_module = icon_button(nil, nil, {
     slot = SLOT,

@@ -414,7 +414,6 @@ local function audio_control(opts)
         animate = { opacity = theme.animation_ms },
         children = { slider {
             name = "audio_pending_" .. opts.name,
-            pending = held,
             accessible_name = opts.label .. " volume",
             signal = mantle.audio,
             read = function(audio)

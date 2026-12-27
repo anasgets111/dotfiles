@@ -14,9 +14,7 @@ local function requested(state)
     return util.find(state.devices, function(device) return device.pairing_requested end) ~= nil
 end
 
-local function open(rect)
-    ui_state.toggle_panel(phone_panel.kind, rect)
-end
+local open = ui_state.panel_toggler(phone_panel.kind)
 
 local first = android:map(function(state) return phone_panel.linked(state)[1] or false end, false)
 local linked = first:map(function(device) return device ~= false end)

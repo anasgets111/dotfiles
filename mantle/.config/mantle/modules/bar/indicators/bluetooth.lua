@@ -16,9 +16,7 @@ local function by_state(off, connected, on)
     end, off)
 end
 
-local function open(rect)
-    ui_state.toggle_panel(bluetooth_panel.kind, rect)
-end
+local open = ui_state.panel_toggler(bluetooth_panel.kind)
 
 local bluetooth_module = icon_button(by_state(icons.bt_off, icons.bt_conn, icons.bt_on), nil, {
     slot = SLOT,

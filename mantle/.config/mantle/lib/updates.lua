@@ -235,7 +235,6 @@ local function install()
     local system = updates and (#updates.packages > 0 or model.phase(updates, run:get()) == "failed")
     begin(system and "system" or "tools", names)
 end
-action("updates.install", install)
 
 local function retry_tools()
     local only = {}

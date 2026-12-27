@@ -98,7 +98,6 @@ end
 local function picture(source)
     return image {
         source = source,
-        fit = "cover",
         async = true,
         radius = theme.radius.sm,
         width = theme.notification_app_icon,

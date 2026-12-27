@@ -76,23 +76,17 @@ local function cancel_hold()
     end
 end
 
-local function arm_drag(ws, cx, cy)
-    if drag_armed then return end
+local function arm_drag(ws)
     drag_armed = true
     dragging_from:set(ws.id)
-    drag_target:set(ws.id)
-    drag_pos:set({ x = cx - theme.item_width / 2, y = cy - theme.item_height / 2 })
     local app = util.app_entry(mantle.applications:get(), ws.app_id)
     drag_icon:set((app and app.icon) or "")
     drag_glyph:set(glyph_of(ws))
 end
 
 local function reset_drag()
+    -- Hides the ghost too; the next drag sets the rest before it shows.
     dragging_from:set(nil)
-    drag_target:set(nil)
-    drag_icon:set("")
-    drag_glyph:set("")
-    drag_pos:set({ x = -200, y = -200 })
     drag_armed = false
 end
 
@@ -162,7 +156,7 @@ local function workspace_button(workspace)
                 end)
             elseif phase == "move" then
                 if hold_ready and not drag_armed and (math.abs(cx - start_cx) > theme.spacing.sm or math.abs(cy - start_cy) > theme.spacing.sm) then
-                    arm_drag(workspace, cx, cy)
+                    arm_drag(workspace)
                 end
                 if drag_armed then
                     drag_pos:set({ x = cx - theme.item_width / 2, y = cy - theme.item_height / 2 })

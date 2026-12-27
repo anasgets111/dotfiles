@@ -48,6 +48,11 @@ function M.toggle_panel(kind, rect)
     M.open_panel(kind, rect)
 end
 
+-- A bar button's `on_buttons` handler for its panel.
+function M.panel_toggler(kind)
+    return function(rect) M.toggle_panel(kind, rect) end
+end
+
 function M.panel_showing(kind)
     return computed({ M.panel_open, M.panel_kind }, function(open, current)
         return open and current == kind
