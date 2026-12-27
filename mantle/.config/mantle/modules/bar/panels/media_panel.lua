@@ -460,7 +460,7 @@ local body = {
                     return QUEUE_ROW_HEIGHT
                 end)
             end),
-            scroll = scroll("media_queue"),
+            scroll = disclosure.scroll("media_queue"),
             animate = { scroll = theme.scroll_ease },
             spacing = theme.spacing.xs,
             items = tracks,

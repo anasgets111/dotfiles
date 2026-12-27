@@ -176,6 +176,7 @@ local function open(item, anchor)
     end
     item_id:set(item.id)
     expanded:set({})
+    scroll("tray_menu"):scroll_to(0)
     ui_state.open_panel(KIND, anchor)
 end
 

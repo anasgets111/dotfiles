@@ -1,6 +1,7 @@
 -- Section headers and rows share a scroll area whose height ends between whole rows.
 local theme = require("config.theme")
 local util = require("lib.util")
+local disclosure = require("lib.disclosure")
 
 ---@param source Signal<table[]>
 ---@param name string Scroll state name.
@@ -11,7 +12,7 @@ return function(source, name, each, visible)
     return list {
         width = "fill",
         spacing = theme.spacing.xs,
-        scroll = scroll(name),
+        scroll = disclosure.scroll(name),
         animate = { scroll = theme.scroll_ease },
         visible = visible,
         max_height = source:map(function(items)

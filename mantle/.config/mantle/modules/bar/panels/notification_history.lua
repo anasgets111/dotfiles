@@ -2,6 +2,7 @@
 -- disturb, system, then the sectioned history feed and its Clear all.
 local theme = require("config.theme")
 local util = require("lib.util")
+local disclosure = require("lib.disclosure")
 local icons = require("config.icons")
 local notifications = require("lib.notifications")
 local ui = require("lib.notification_state")
@@ -183,7 +184,7 @@ local feed_list = list {
         return math.max(0, theme.notification_list_height - (forecast and forecast_box and forecast_box.height or 0)
             - (detail and detail_box and detail_box.height or 0))
     end),
-    scroll = scroll(FEED),
+    scroll = disclosure.scroll(FEED),
     geometry = geometry(FEED),
     animate = { scroll = theme.scroll_ease },
     spacing = theme.spacing.sm,

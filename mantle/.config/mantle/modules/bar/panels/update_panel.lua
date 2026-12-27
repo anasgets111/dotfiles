@@ -123,7 +123,7 @@ local package_card = panel_card({
             return util.fit_height(list, theme.update_list_height, theme.spacing.xs,
                 function() return theme.control.sm end)
         end),
-        scroll = scroll("update_packages"),
+        scroll = disclosure.scroll("update_packages"),
         animate = { scroll = theme.scroll_ease },
         spacing = theme.spacing.xs,
         items = sorted_packages,
