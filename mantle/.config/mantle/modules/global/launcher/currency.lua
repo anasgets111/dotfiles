@@ -58,7 +58,7 @@ end
 ---@return number|nil amount, string|nil code
 local function parse_source(text, allow_implicit_amount)
     text = util.trim(text)
-    local amount, token = text:match("^(%d+%.?%d*)%s*(.+)$")
+    local amount, token = text:match("^([%d%.]+)%s*(.+)$")
     if amount then
         local code = currency(token)
         return code and tonumber(amount) or nil, code
@@ -69,7 +69,7 @@ local function parse_source(text, allow_implicit_amount)
             if rest == "" then
                 return 1, code
             end
-            return rest:match("^%d+%.?%d*$") and tonumber(rest) or nil, code
+            return rest:match("^[%d%.]+$") and tonumber(rest) or nil, code
         end
     end
     if allow_implicit_amount then
@@ -146,7 +146,10 @@ end)
 -- `allow_bare` lets a code with no amount and no separator claim the row.
 ---@return LauncherRow|nil
 function M.claims(query, rates, updated_at, allow_bare, today)
-    local text = util.trim(query):lower()
+    -- Only a comma that groups thousands goes: `1,50` is a decimal elsewhere, so it is left to a web search.
+    local text = util.trim(query):lower():gsub("%f[%d.][1-9]%d?%d?,[%d,.]+", function(number)
+        return (number:gsub(",(%d%d%d)%f[%D]", "%1"))
+    end)
     local source, target = split(text)
     local amount, from = parse_source(source or text, source ~= nil or allow_bare)
     if not (amount and from) then
