@@ -282,8 +282,11 @@ local function move(key)
     end
 end
 
--- Every close, by Escape, click or keybind, reopens a blank search.
-ui_state.on_modal_close(KIND, function()
+-- Every open starts a blank search. On close it would refill the grid while the card fades out.
+ui_state.active_modal:on_change(function(kind)
+    if kind ~= KIND then
+        return
+    end
     mode:set("search")
     rail:set(false)
     query:set("")
