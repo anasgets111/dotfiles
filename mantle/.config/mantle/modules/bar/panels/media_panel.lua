@@ -34,7 +34,7 @@ local seek = state("media_seek_target", { id = "", position = 0, at = 0 })
 local ART_DIR = (os.getenv("XDG_CACHE_HOME") or ((os.getenv("HOME") or "") .. "/.cache")) .. "/mantle/art"
 local FETCH = 'curl -fsSL --max-time 10 --create-dirs -o "$1.part" "$2" && mv "$1.part" "$1"'
 local held = state("media_remote_art", {}) -- player id -> the `art_url` its file holds
-local downloads = {}                       -- player id -> { url, handle } of its latest download
+local downloads = {}                       -- player id -> { url, handle } of its latest download, no `url` once it may be retried
 
 mantle.mpris:on_change(function(mpris)
     for _, player in ipairs((mpris and mpris.players) or {}) do
@@ -45,15 +45,16 @@ mantle.mpris:on_change(function(mpris)
                 current.handle:kill()
             end
             local path = ART_DIR .. "/" .. id
-            downloads[id] = {
-                url = url,
-                handle = process.run("sh", { "-c", FETCH, "sh", path, url }, function() end,
-                    function(code)
-                        if code == 0 then
-                            held:set(util.with(held:get(), id, url))
-                        end
-                    end)
-            }
+            local download = { url = url }
+            downloads[id] = download
+            download.handle = process.run("sh", { "-c", FETCH, "sh", path, url }, function() end, function(code)
+                if code == 0 then
+                    held:set(util.with(held:get(), id, url))
+                elseif code ~= 22 then
+                    -- Not the server's refusal: the next push tries again.
+                    download.url = nil
+                end
+            end)
         end
     end
 end)
