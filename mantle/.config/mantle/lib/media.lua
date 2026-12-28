@@ -40,43 +40,33 @@ end)
 
 local STREAM_FIELDS = { "binary", "process_name", "name", "icon" }
 
+-- Whether any of a stream's own names is in `names`.
+local function named(app, names)
+    return util.find(STREAM_FIELDS, function(field) return app[field] and names[app[field]:lower()] end) ~= nil
+end
+
 -- A player's own process owns its streams. Name matching is the fallback: Chromium plays from a
 -- utility process, and a sandboxed app's streams report a pid from inside its sandbox.
 media.streams = computed({ media.selected, mantle.audio }, function(player, audio)
     if not player then
         return {}
     end
-    local names = {}
-    for _, name in ipairs({ player.desktop_entry, player.id:match("^[^.]+"), player.identity }) do
-        if name ~= "" then
-            names[name:lower()] = true
-        end
-    end
-    local by_pid, by_name = {}, {}
-    for _, app in ipairs(audio.apps) do
-        if not app.recording then
-            if app.pid == player.pid then
-                by_pid[#by_pid + 1] = app
-            else
-                for _, field in ipairs(STREAM_FIELDS) do
-                    local value = app[field]
-                    if value and names[value:lower()] then
-                        by_name[#by_name + 1] = app
-                        break
-                    end
-                end
+    local playback = util.filter(audio.apps, function(app) return not app.recording end)
+    local own = util.filter(playback, function(app) return app.pid == player.pid end)
+    if #own == 0 then
+        local names = {}
+        for _, name in ipairs({ player.desktop_entry, player.id:match("^[^.]+"), player.identity }) do
+            if name ~= "" then
+                names[name:lower()] = true
             end
         end
+        own = util.filter(playback, function(app) return named(app, names) end)
     end
-    local matched = #by_pid > 0 and by_pid or by_name
     -- A browser publishes one player for every tab; the playing tab's stream names its title.
-    local playing = {}
-    for _, app in ipairs(matched) do
-        if player.title ~= "" and app.media_name and app.media_name:find(player.title, 1, true) then
-            playing[#playing + 1] = app
-        end
-    end
-    return #playing > 0 and playing or matched
+    local playing = util.filter(own, function(app)
+        return player.title ~= "" and app.media_name and app.media_name:find(player.title, 1, true)
+    end)
+    return #playing > 0 and playing or own
 end, {})
 
 action("media.control", function(command)
