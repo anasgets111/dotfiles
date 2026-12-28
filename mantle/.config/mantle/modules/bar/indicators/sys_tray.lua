@@ -13,7 +13,7 @@ local hovered_id = state("sys_tray_tooltip", "")
 local function item_label(item, applications)
     local base = (item.name or ""):gsub("[_%-]?status[_%-]?icon[_%-]?%d*$", "")
     local entry = util.app_entry(applications, base) or util.app_entry(applications, item.name)
-    return (entry and entry.name) or (base ~= "" and base) or item.id or "Tray item"
+    return (entry and entry.name) or (base ~= "" and base) or "Tray item"
 end
 
 -- The hovered item's two lines. `said` is the sender's own `ToolTip`, without a first line that
@@ -22,7 +22,7 @@ local hovered = computed({ util.hold(hovered_id), mantle.tray, mantle.applicatio
     local found = util.find(tray.items, function(item)
         return item.id == id
     end)
-    local label = found and item_label(found, applications) or (id ~= "" and id or "Tray item")
+    local label = found and item_label(found, applications) or "Tray item"
     local said = (found and found.tooltip) or ""
     local first, others = said:match("^([^\n]*)\n?(.*)$")
     return { label = label, said = first:lower() == label:lower() and others or said }
