@@ -65,32 +65,10 @@ local items = list {
     visible = has_items,
     items = visible_items,
     each = function(item)
-        local direct = artwork(item)
-        local lookup_key = not direct and (item.name or item.id) or nil
-        -- Bind fallback icon lookup reactively instead of calling `mantle.applications:get()`
-        -- in `each`, so LauncherEntry badge updates do not rebuild every tray icon.
-        local icon_name = direct or util.app_icon({ app_id = lookup_key })
-        local has_icon = not direct and icon_name:map(function(name) return name ~= "" end) or nil
-        -- Without `align_h`, artwork sits at the square's left edge and the first icon lands
-        -- under the pill's corner radius.
-        local faces = {
-            icon {
-                name = icon_name,
-                size = theme.icon.md,
-                align_h = "center",
-                align_v = "center",
-                foreground = theme.FG,
-                visible = has_icon,
-            },
-        }
-        if has_icon then
-            -- Two 9px `DIM` letters beside 22px glyphs read as a rendering fault, so match the icon weight.
-            faces[2] = cell(util.first_letters(lookup_key or "?", 2), theme.FG, theme.font.sm, {
-                align = "center",
-                align_v = "center",
-                visible = has_icon:map(function(found) return not found end),
-            })
-        end
+        -- The sender's artwork, else the installed app's icon, else two letters. The app icon is a signal, not
+        -- `mantle.applications:get()`, so LauncherEntry badge updates do not rebuild every tray icon.
+        local icon_name = artwork(item) or util.app_icon({ app_id = item.name })
+        local has_icon = util.lift(icon_name, function(name) return name ~= "" end)
         local rest = 0
         -- Right opens a menu, left activates, middle is secondary activation. `item_is_menu` makes
         -- a left click open the menu instead of becoming a no-op.
@@ -134,7 +112,24 @@ local items = list {
                     mantle.tray:scroll(item.id, math.floor(whole), "vertical")
                 end
             end,
-            children = faces,
+            children = {
+                -- Without `align_h`, artwork sits at the square's left edge and the first icon lands
+                -- under the pill's corner radius.
+                icon {
+                    name = icon_name,
+                    size = theme.icon.md,
+                    align_h = "center",
+                    align_v = "center",
+                    foreground = theme.FG,
+                    visible = has_icon,
+                },
+                -- Two 9px `DIM` letters beside 22px glyphs read as a rendering fault, so match the icon weight.
+                cell(util.first_letters(item.name, 2), theme.FG, theme.font.sm, {
+                    align = "center",
+                    align_v = "center",
+                    visible = util.choose(has_icon, false, true),
+                }),
+            },
         }
     end,
     key = function(item)
