@@ -47,6 +47,14 @@ local function flash_for(key, ms)
         flash:set("")
     end)
 end
+-- A mount answers its Files button, whichever way it went.
+android:on_change(function(state)
+    for _, device in ipairs(state.devices) do
+        if (device.mounted or device.browse_error) and flash:get() == device.id .. ":browse" then
+            flash:set("")
+        end
+    end
+end)
 
 local DEVICE_ICONS = {
     phone = icons.device.phone,
@@ -545,65 +553,6 @@ local body = {
         end, false),
     }),
 }
-
--- A downward crossing while draining, as `modules/global/power_events.lua` warns for the laptop.
-local function crossed(device, was, percent)
-    return was ~= nil and was.battery ~= nil and device.battery ~= nil and not device.charging
-        and device.battery <= percent and (was.battery > percent or was.charging == true)
-end
-
--- The daemon posts nothing for an incoming request, which lapses in 30 s, so the shell does. `-p`
--- prints the popup's id before the chosen action, so an answer given elsewhere withdraws it.
-local popups = {}
-android:on_change(function(state, previous)
-    local before = {}
-    for _, device in ipairs(previous and previous.devices or {}) do
-        before[device.id] = device
-    end
-    local requested = {}
-    for _, device in ipairs(state.devices) do
-        local was = before[device.id]
-        local critical = crossed(device, was, battery_lib.thresholds.critical)
-        if critical or crossed(device, was, battery_lib.thresholds.low) then
-            process.detach("notify-send", {
-                "-a", "KDE Connect", "-i", "phone", "-u", critical and "critical" or "normal", "-t", "5000", "-e",
-                device.name .. (critical and " battery critical" or " battery low"),
-                string.format("%d%% left", device.battery),
-            })
-        end
-        if (device.mounted or device.browse_error) and flash:get() == device.id .. ":browse" then
-            flash:set("")
-        end
-        if device.pairing_requested then
-            requested[device.id] = true
-            if popups[device.id] == nil then
-                local id = device.id
-                popups[id] = true
-                process.run("notify-send", {
-                    "-a", "KDE Connect", "-i", "phone", "-e", "-t", "30000", "-p",
-                    "-A", "accept=Accept", "-A", "reject=Reject",
-                    device.name .. " wants to pair", "Accept only a device you are pairing right now",
-                }, function(line)
-                    if tonumber(line) then
-                        popups[id] = tonumber(line)
-                    elseif line == "accept" then
-                        android:accept_pairing(id)
-                    elseif line == "reject" then
-                        android:reject_pairing(id)
-                    end
-                end, function() end)
-            end
-        end
-    end
-    for id, popup in pairs(popups) do
-        if not requested[id] then
-            popups[id] = nil
-            if popup ~= true then
-                mantle.notifications:dismiss(popup)
-            end
-        end
-    end
-end)
 
 return {
     kind = KIND,

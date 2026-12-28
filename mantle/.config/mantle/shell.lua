@@ -24,9 +24,10 @@ local modal_host = require("modules.global.modal_host")
 local lock_screen = require("modules.global.lock")
 local polkit_dialog = require("modules.global.polkit")
 local bluetooth_pairing = require("modules.global.bluetooth_pairing")
--- Not surfaces: these run the battery effects, the idle clock's actions, the keyboard layout for passwords,
--- the wallpaper colours and the login screen's copy of them.
+-- Not surfaces: these run the battery and phone effects, the idle clock's actions, the keyboard layout for
+-- passwords, the wallpaper colours and the login screen's copy of them.
 require("modules.global.power_events")
+require("modules.global.phone_events")
 require("modules.global.idle")
 require("modules.global.prompt_layout")
 require("lib.colour_choice")
