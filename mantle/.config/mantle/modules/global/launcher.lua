@@ -9,7 +9,7 @@
 -- calculator, then web.
 -- Windows mode shows live pictures of the open windows and focuses one.
 -- Apps mode is the whole grid, A-Z until a query ranks it.
--- Ranking, the providers and the mode rail live in `launcher/`.
+-- Ranking, the providers, the search box and the mode rail live in `launcher/`.
 local theme = require("config.theme")
 local icons = require("config.icons")
 local cell = require("components.cell")
@@ -23,6 +23,7 @@ local app_provider = require("modules.global.launcher.apps")
 local calc = require("modules.global.launcher.calc")
 local currency = require("modules.global.launcher.currency")
 local rail = require("modules.global.launcher.rail")
+local search_box = require("modules.global.launcher.search_box")
 local web_provider = require("modules.global.launcher.web")
 local window_tile = require("components.window_tile")
 
@@ -48,11 +49,8 @@ local PROMPTS = {
 -- Special-row id in `selected_id`, not a desktop-file id; desktop-file ids never start with a space.
 local SPECIAL = " special"
 
-local WEB_MS = 340
 local PANEL_MS = 210
 
-local SIZE = theme.launcher_search_height
-local SEARCH_PADDING = theme.spacing.xl
 local RESULTS_PADDING = theme.spacing.sm
 -- Selections nest in the results card's corners.
 local SELECTION_RADIUS = theme.launcher_radius - RESULTS_PADDING
@@ -67,45 +65,6 @@ local query = state("launcher_query", "")
 local selected_id = state("launcher_selected", "")
 local mode = state("launcher_mode", "search")
 local search_focus = focus_target("launcher_search")
-local web = util.is(mode, "web")
-
--- The web pill's press: a dip over 25% of the run and a rise over the next 37%, mirrored on exit.
-local web_moving = pulse(web, WEB_MS)
-
--- Durations are whole milliseconds.
-local function web_ms(fraction)
-    return math.floor(fraction * WEB_MS + 0.5)
-end
-
-local function press(rest, pressed, entering)
-    return {
-        duration = WEB_MS,
-        keyframes = {
-            rest,
-            { value = rest,    duration = entering and 0 or web_ms(0.38) },
-            { value = pressed, duration = web_ms(entering and 0.25 or 0.37) },
-            { value = rest,    duration = web_ms(entering and 0.37 or 0.25) },
-        },
-    }
-end
-local function shadows(blur, y)
-    return { { color = theme.LAUNCHER_SHADOW, blur = blur, offset = { x = 0, y = y } } }
-end
-local SHADOWS = shadows(theme.launcher_shadow_blur, theme.launcher_shadow_y)
-local press_runs = {}
-for _, entering in ipairs({ true, false }) do
-    local lift = theme.launcher_shadow_y * 0.43
-    press_runs[entering] = {
-        scale = press({ x = 1, y = 1 }, { x = 0.985, y = 0.945 }, entering),
-        shadows = press(SHADOWS, shadows(theme.launcher_shadow_blur * 0.72, theme.launcher_shadow_y - lift), entering),
-    }
-end
-
--- The pill's reveal runs over 36-80% of the web transition, mirrored on exit.
-local pill_motion = web:map(function(on)
-    local window = { duration = web_ms(0.44), delay = web_ms(on and 0.36 or 0.2) }
-    return { width = window, opacity = window, scale = window }
-end)
 
 local EMPTY_MATCHES = { apps = {}, best = 0, used = 0 }
 local trimmed = query:map(util.trim)
@@ -209,8 +168,8 @@ local special = computed(
     end
 )
 -- Web mode draws no panel, as the reference; Enter still opens its row.
-local special_shown = computed({ special, web }, function(row, on)
-    return row ~= nil and not on
+local special_shown = computed({ special, mode }, function(row, current)
+    return row ~= nil and current ~= "web"
 end)
 
 -- `selected_id` when its row shows, else the first. Calculator and currency answers lead; a web
@@ -495,180 +454,71 @@ local expanded = body_height:map(function(height)
     return height > 0
 end)
 local card_height = body_height:map(function(height)
-    return SIZE + (height > 0 and theme.spacing.md + height or 0)
+    return theme.launcher_search_height + (height > 0 and theme.spacing.md + height or 0)
 end)
-
-local function tip(label, hovered, x)
-    return rect {
-        width = theme.launcher_tooltip_width,
-        height = theme.control.xs,
-        translate = util.lift(x, function(left)
-            return { x = left, y = -theme.control.xs - theme.spacing.sm }
-        end),
-        opacity = util.choose(hovered, 1, 0),
-        animate = { opacity = theme.animation_fast_ms },
-        radius = theme.radius.md,
-        background = theme.ELEVATED,
-        children = { cell(label, theme.FG, theme.font.sm, { align = "center", align_v = "center" }) },
-    }
-end
-
-local engine_label = geometry("launcher_engine_label")
-local pill_width = engine_label:map(function(box)
-    return box.width + theme.spacing.md + theme.control.sm
-end)
-local return_hover = hover("launcher-return")
-local pill_close_hover = hover("launcher-pill-close")
 
 -- Enter empties the field after `on_submit`; this puts the text back, and the next open blanks it.
 local kept
-local search = rail.bind(row {
-    height = SIZE,
-    align_v = "center",
-    spacing = theme.spacing.sm,
-    padding = { left = SEARCH_PADDING, right = SEARCH_PADDING },
-    children = {
-        rect {
-            hover = return_hover,
-            width = theme.icon.lg,
-            height = theme.icon.lg,
-            align_v = "center",
-            radius = theme.icon.lg / 2,
-            background = util.choose(return_hover, theme.ACCENT_SUBTLE, theme.CLEAR),
-            animate = { background = theme.animation_fast_ms },
-            on_click = function()
-                choose_mode("search")
-            end,
-            children = { glyph(icons.search, theme.DIM, theme.icon.lg, { align = "center", align_v = "center" }) },
-        },
-        rect {
-            width = computed({ web, pill_width }, function(on, width)
-                return on and width or 0
-            end),
-            height = theme.control.md,
-            align_v = "center",
-            radius = theme.control.md / 2,
-            background = theme.ACCENT_LIGHT,
-            clip = "rounded",
-            opacity = util.choose(web, 1, 0),
-            scale = util.choose(web, 1, 0.92),
-            animate = pill_motion,
-            children = { row {
-                width = "fill",
-                height = "fill",
-                align_v = "center",
-                padding = { left = theme.spacing.md },
-                children = {
-                    cell(web_provider.ENGINE, theme.FG, theme.font.md, { width = "fill", align_v = "center" }),
-                    rect {
-                        hover = pill_close_hover,
-                        width = theme.control.sm,
-                        height = "fill",
-                        on_click = function()
-                            choose_mode("search")
-                        end,
-                        children = { glyph(icons.close, theme.DIM, theme.icon.sm, { align = "center", align_v = "center" }) },
-                    },
-                },
-            } },
-        },
-        textfield {
-            id = "launcher_input",
-            focus_target = search_focus,
-            -- Above the longest link that opens, so a longer one is refused, not cut.
-            max_length = 4096,
-            width = "fill",
-            height = "fill",
-            autofocus = true,
-            focus_ring = false,
-            font_size = theme.font.xl,
-            foreground = theme.FG,
-            placeholder = computed({ mode, rail.pointed }, function(current, label)
-                return label or PROMPTS[current]
-            end),
-            on_change = function(text)
-                text, kept = kept or text, nil
-                -- Enter reports its emptied field after it closed the launcher.
-                if ui_state.active_modal:get() ~= KIND then
-                    return
-                end
-                query:set(text)
-                selected_id:set("")
-                SCROLL:scroll_to(0)
-                if text ~= "" then
-                    rail.open:set(false)
-                end
-            end,
-            on_submit = function(text)
-                kept = text ~= "" and text or nil
-                if rail.open:get() then
-                    choose_mode(rail.focused())
-                else
-                    activate()
-                end
-                search_focus:set_text(text)
-            end,
-            -- Escape closes the rail, leaves a mode, then closes; the engine clears text first and
-            -- drops focus on every Escape, so each stage that stays takes it back.
-            on_cancel = function(cleared)
-                if rail.open:get() then
-                    rail.open:set(false)
-                elseif not cleared and mode:get() ~= "search" then
-                    choose_mode("search")
-                elseif not cleared then
-                    return close()
-                end
-                search_focus:request()
-            end,
-            on_key = function(press)
-                local key = press.name
-                if rail.on_key(key, mode:get()) then
-                    return true
-                elseif STEPS[key] then
-                    move(key)
-                else
-                    return false
-                end
-                return true
-            end,
-        },
-    },
-}, { width = rail.width })
-
-local search_layers = {
-    rail.bind(rect {
-        width = "fill",
-        height = "fill",
-        compositor_blur = true,
-        -- As the glass is translucent, the shadow shows through it.
-        shadow_mode = "content",
-        background = theme.LAUNCHER_FILL,
-        shadows = SHADOWS,
-        effect = { shader = {
-            source = mantle.config_dir .. "/shaders/launcher_sheen.frag",
-            -- Room for the last circle's spring overshoot.
-            padding = theme.spacing.md,
-            params = {
-                fill = theme.rgba(theme.LAUNCHER_FILL),
-                sheen = theme.rgba(theme.GLASS_BORDER_HOVER),
-                shade = theme.rgba(theme.LAUNCHER_SHADOW),
-                edge_width = theme.border_width,
-                diameter = SIZE,
-            },
-        } },
-    }, { shape = rail.shape }, computed({ web_moving, web }, function(moving, on)
-        return { shadows = moving and press_runs[on].shadows or nil }
-    end)),
-    search,
-    -- Measures the engine name for the pill, which animates a number, not a content size.
-    text { content = web_provider.ENGINE, font_size = theme.font.md, geometry = engine_label, opacity = 0 },
-    tip("Search", return_hover, SEARCH_PADDING + (theme.icon.lg - theme.launcher_tooltip_width) / 2),
-    tip("Return to search", pill_close_hover, pill_width:map(function(width)
-        return SEARCH_PADDING + theme.icon.lg + theme.spacing.sm + width
-            - (theme.control.sm + theme.launcher_tooltip_width) / 2
-    end)),
+local field = textfield {
+    id = "launcher_input",
+    focus_target = search_focus,
+    -- Above the longest link that opens, so a longer one is refused, not cut.
+    max_length = 4096,
+    width = "fill",
+    height = "fill",
+    autofocus = true,
+    focus_ring = false,
+    font_size = theme.font.xl,
+    foreground = theme.FG,
+    placeholder = computed({ mode, rail.pointed }, function(current, label)
+        return label or PROMPTS[current]
+    end),
+    on_change = function(text)
+        text, kept = kept or text, nil
+        -- Enter reports its emptied field after it closed the launcher.
+        if ui_state.active_modal:get() ~= KIND then
+            return
+        end
+        query:set(text)
+        selected_id:set("")
+        SCROLL:scroll_to(0)
+        if text ~= "" then
+            rail.open:set(false)
+        end
+    end,
+    on_submit = function(text)
+        kept = text ~= "" and text or nil
+        if rail.open:get() then
+            choose_mode(rail.focused())
+        else
+            activate()
+        end
+        search_focus:set_text(text)
+    end,
+    -- Escape closes the rail, leaves a mode, then closes; the engine clears text first and
+    -- drops focus on every Escape, so each stage that stays takes it back.
+    on_cancel = function(cleared)
+        if rail.open:get() then
+            rail.open:set(false)
+        elseif not cleared and mode:get() ~= "search" then
+            choose_mode("search")
+        elseif not cleared then
+            return close()
+        end
+        search_focus:request()
+    end,
+    on_key = function(press)
+        local key = press.name
+        if rail.on_key(key, mode:get()) then
+            return true
+        elseif STEPS[key] then
+            move(key)
+        else
+            return false
+        end
+        return true
+    end,
 }
-search_layers = util.concat(search_layers, rail.buttons(mode, choose_mode))
 
 return modal({
     kind = KIND,
@@ -681,14 +531,7 @@ return modal({
         margin = { top = theme.launcher_top_margin },
         spacing = theme.spacing.md,
         children = {
-            rect {
-                width = "fill",
-                height = SIZE,
-                animate = computed({ web_moving, web }, function(moving, on)
-                    return moving and { scale = press_runs[on].scale } or {}
-                end),
-                children = search_layers,
-            },
+            search_box.new(field, mode, choose_mode),
             column {
                 width = "fill",
                 height = body_height,
@@ -706,7 +549,7 @@ return modal({
                 clip = "rounded",
                 border_width = theme.border_width,
                 border_color = theme.GLASS_BORDER,
-                shadows = SHADOWS,
+                shadows = search_box.SHADOWS,
                 children = { grid, special_row },
             },
         },
