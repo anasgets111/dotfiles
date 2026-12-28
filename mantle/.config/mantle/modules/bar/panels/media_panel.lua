@@ -15,6 +15,7 @@ local panel_action_icon = require("components.panel_action_icon")
 local panel_empty_state = require("components.panel_empty_state")
 local ui_state = require("lib.ui_state")
 local panel_row = require("components.panel_row")
+local section_list = require("components.section_list")
 local icon_button = require("components.icon_button")
 local disclosure = require("lib.disclosure")
 local media = require("lib.media")
@@ -151,7 +152,6 @@ end)
 local has_volume = volume:map(function(level) return level ~= false end)
 
 local queue_open = disclosure.state("media_queue_open", false)
-local QUEUE_ROW_HEIGHT = theme.control.lg
 
 local current_track_id = selected:map(function(player)
     return player and player.track_list.current_track or ""
@@ -168,7 +168,7 @@ local tracks = selected:map(function(player)
         seen[id] = count
         out[index] = {
             id = id,
-            n = count > 1 and count or nil,
+            key = count > 1 and id .. "#" .. count or id,
             title = track.title,
             artist = track.artist,
         }
@@ -450,33 +450,17 @@ local body = {
         visible = tracks:map(function(list)
             return #list > 0
         end),
-        details = list {
-            width = "fill",
-            max_height = tracks:map(function(list)
-                return util.fit_height(list, theme.panel_list_height, theme.spacing.xs, function()
-                    return QUEUE_ROW_HEIGHT
-                end)
-            end),
-            scroll = disclosure.scroll("media_queue"),
-            animate = { scroll = theme.scroll_ease },
-            spacing = theme.spacing.xs,
-            items = tracks,
-            each = function(track)
-                local track_id = track.id
-                return panel_row {
-                    title = first_nonempty(track.title, "Unknown track"),
-                    subtitle = track.artist ~= "" and track.artist or nil,
-                    height = QUEUE_ROW_HEIGHT,
-                    selected = current_track_id:map(function(id) return id == track_id end),
-                    on_activate = with_player(function(player)
-                        mantle.mpris:track_list_go_to(player.id, track_id)
-                    end),
-                }
-            end,
-            key = function(track)
-                return track.n and (track.id .. "#" .. tostring(track.n)) or track.id
-            end,
-        },
+        details = section_list(tracks, "media_queue", function(track)
+            local track_id = track.id
+            return panel_row {
+                title = first_nonempty(track.title, "Unknown track"),
+                subtitle = track.artist ~= "" and track.artist or nil,
+                selected = current_track_id:map(function(id) return id == track_id end),
+                on_activate = with_player(function(player)
+                    mantle.mpris:track_list_go_to(player.id, track_id)
+                end),
+            }
+        end),
     },
     panel_empty_state("Play something to control it here", has_player:map(function(on)
         return not on

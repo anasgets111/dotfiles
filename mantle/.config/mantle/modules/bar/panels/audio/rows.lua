@@ -148,13 +148,13 @@ function rows.level_row(opts)
     return column {
         width = "fill",
         spacing = G.track_gap,
+        opacity = dimmed,
         children = {
             row {
                 width = "fill",
                 min_height = G.row_height,
                 spacing = G.gap,
                 align_v = "center",
-                opacity = dimmed,
                 padding = { left = G.inset },
                 children = {
                     icon_column(opts.leading),
@@ -186,25 +186,21 @@ function rows.level_row(opts)
                         }) } },
                 },
             },
-            column {
-                width = "fill",
-                opacity = dimmed,
-                children = { slider {
-                    name = "audio_pending_" .. opts.key,
-                    accessible_name = util.lift(opts.title, function(title) return tostring(title) .. " volume" end),
-                    signal = mantle.audio,
-                    read = function(audio)
-                        local entry = find(audio)
-                        return entry and entry.volume
-                    end,
-                    on_commit = opts.set_volume,
-                    max = max,
-                    steps = max / 5,
-                    split_at = opts.headroom and 100 or nil,
-                    marker = opts.headroom,
-                    headroom_color = util.choose(muted, theme.INACTIVE, theme.RED),
-                    color = util.choose(muted, theme.INACTIVE, theme.ACCENT),
-                } },
+            slider {
+                name = "audio_pending_" .. opts.key,
+                accessible_name = util.lift(opts.title, function(title) return tostring(title) .. " volume" end),
+                signal = mantle.audio,
+                read = function(audio)
+                    local entry = find(audio)
+                    return entry and entry.volume
+                end,
+                on_commit = opts.set_volume,
+                max = max,
+                steps = max / 5,
+                split_at = opts.headroom and 100 or nil,
+                marker = opts.headroom,
+                headroom_color = util.choose(muted, theme.INACTIVE, theme.RED),
+                color = util.choose(muted, theme.INACTIVE, theme.ACCENT),
             },
         },
     }

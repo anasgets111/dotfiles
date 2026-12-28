@@ -29,24 +29,19 @@ local function special_button(special)
     })
 end
 
-local indicator = row {
+local indicator = list {
+    direction = "horizontal",
     height = theme.item_height,
     align_v = "center",
+    spacing = theme.spacing.sm,
     visible = mantle.workspaces:map(function(workspaces)
         return #specials_of(workspaces) > 0
     end, false),
-    children = {
-        list {
-            direction = "horizontal",
-            spacing = theme.spacing.sm,
-            align_v = "center",
-            items = mantle.workspaces:map(specials_of, {}),
-            each = special_button,
-            key = function(special)
-                return special.name
-            end,
-        },
-    },
+    items = mantle.workspaces:map(specials_of, {}),
+    each = special_button,
+    key = function(special)
+        return special.name
+    end,
 }
 
 return { indicator = indicator }

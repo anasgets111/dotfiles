@@ -47,8 +47,6 @@ return panel {
     namespace = "mantle-polkit",
     layer = "overlay",
     anchor = { top = true, bottom = true, left = true, right = true },
-    width = "fill",
-    height = "fill",
     visible = shown,
     -- Exclusive while open: the sole `secure_submit` field is armed on keyboard focus, so no click
     -- is needed (see `modules/global/lock.lua`).

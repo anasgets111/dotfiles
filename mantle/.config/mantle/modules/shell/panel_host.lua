@@ -150,28 +150,23 @@ local panel_body = row {
     margin = card_margin,
     animate = card_animate,
     children = {
-        row {
-            visible = shown,
-            children = {
-                inverted_corner(CORNER, true, { top = theme.radius.md }),
-                panel_card(shown_section, {
-                    width = card_width,
-                    -- Content-sized, never `card_height`: a set height squeezes the
-                    -- scrolling feed, whose geometry then feeds back the cut height.
-                    animate = {
-                        width = { duration = theme.animation_ms, easing = "out_cubic" },
-                        height = { duration = theme.animation_ms, easing = "out_cubic" },
-                    },
-                    -- Cuts the content while `height` eases, else the bottom rows paint past the glass.
-                    clip = "box",
-                    background = theme.GLASS_SURFACE,
-                    compositor_blur = true,
-                    padding = { top = CARD_PADDING + theme.radius.md, right = CARD_PADDING,
-                        bottom = CARD_PADDING, left = CARD_PADDING },
-                }),
-                inverted_corner(CORNER, false, { top = theme.radius.md }),
+        inverted_corner(CORNER, true, { top = theme.radius.md }),
+        panel_card(shown_section, {
+            width = card_width,
+            -- Content-sized, never `card_height`: a set height squeezes the
+            -- scrolling feed, whose geometry then feeds back the cut height.
+            animate = {
+                width = { duration = theme.animation_ms, easing = "out_cubic" },
+                height = { duration = theme.animation_ms, easing = "out_cubic" },
             },
-        },
+            -- Cuts the content while `height` eases, else the bottom rows paint past the glass.
+            clip = "box",
+            background = theme.GLASS_SURFACE,
+            compositor_blur = true,
+            padding = { top = CARD_PADDING + theme.radius.md, right = CARD_PADDING,
+                bottom = CARD_PADDING, left = CARD_PADDING },
+        }),
+        inverted_corner(CORNER, false, { top = theme.radius.md }),
     },
 }
 
@@ -182,7 +177,6 @@ local host = panel {
     -- Three edges and a pixel zone: anchored to all four, a surface reserves nothing.
     anchor = { top = true, left = true, right = true },
     exclusive_zone = theme.bar_height,
-    width = "fill",
     -- Screen-tall: Hyprland animates a layer resize by stretching the old buffer.
     height = "100%",
     -- The credential sheet asks for a name, then a password, and `network_join.credential_step` covers

@@ -53,8 +53,6 @@ return panel {
     namespace = "mantle-modal-host",
     layer = "top",
     anchor = { top = true, bottom = true, left = true, right = true },
-    width = "fill",
-    height = "fill",
     visible = shown,
     reset_on_close = reset,
     -- Released by the unmap, costing `theme.animation_ms` of swallowed typing; a stray workspace

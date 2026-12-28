@@ -13,8 +13,6 @@ local function wallpaper_panel(id, transition, visible, blur)
         layer = "background",
         anchor = { top = true, bottom = true, left = true, right = true },
         exclusive_zone = "ignore",
-        width = "fill",
-        height = "fill",
         -- A failed decode shows dark rather than looking like an unmapped surface.
         background = theme.CRUST,
         child = function(output)
