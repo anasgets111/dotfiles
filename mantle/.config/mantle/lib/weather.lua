@@ -251,9 +251,11 @@ mantle.clock:on_change(function(system)
     end
 end)
 
--- Offline outlasts the short retries, which then wait an hour.
+-- Offline or a login page outlasts the short retries, which then wait an hour.
 mantle.network:on_change(function(network, before)
-    if before and network.connected and not before.connected and weather.failed:get() then
+    local back = before and network.connected
+        and (not before.connected or network.connectivity == "full" and before.connectivity ~= "full")
+    if back and weather.failed:get() then
         retries:set(0)
         schedule(0)
     end
