@@ -139,26 +139,31 @@ function notifications.places(groups)
     return places
 end
 
+-- `list` as what `places` holds, in that order, and what arrived since, in the list's own.
+function notifications.split_held(list, places)
+    local kept, fresh = {}, {}
+    for _, notification in ipairs(list) do
+        table.insert(places[tostring(notification.id)] and kept or fresh, notification)
+    end
+    table.sort(kept, function(left, right)
+        return places[tostring(left.id)].at < places[tostring(right.id)].at
+    end)
+    return kept, fresh
+end
+
 -- `group_notifications`, but in the held places while there are any, so an update that renews a
 -- timestamp moves nothing. Returns the groups, then what arrived since, newest first.
 function notifications.group_held(feed, applications, places)
-    if next(places) == nil then
-        return notifications.group_notifications(feed, applications), {}
-    end
-    local kept, fresh = {}, {}
-    for _, notification in ipairs(feed) do
-        table.insert(places[tostring(notification.id)] and kept or fresh, notification)
-    end
-    -- Everything held is gone, so there is nothing left to hold still.
+    local kept, fresh = notifications.split_held(feed, places)
+    -- Nothing is held, or everything held is gone.
     if #kept == 0 then
         return notifications.group_notifications(feed, applications), {}
     end
-    local function before(left, right) return places[tostring(left.id)].at < places[tostring(right.id)].at end
-    table.sort(kept, before)
     local groups = notifications.group_notifications(kept, applications)
-    table.sort(groups, function(left, right) return before(left.items[1], right.items[1]) end)
+    local function place(group) return places[tostring(group.items[1].id)] end
+    table.sort(groups, function(left, right) return place(left).at < place(right).at end)
     for _, group in ipairs(groups) do
-        group.latest = places[tostring(group.items[1].id)].latest
+        group.latest = place(group).latest
     end
     return groups, fresh
 end

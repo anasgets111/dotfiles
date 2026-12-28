@@ -81,13 +81,19 @@ local function corner(content, colour, hovered, slot, on_close)
     }
 end
 
--- With nothing to open, a click shows the text its clamp cut. Only the X dismisses.
+-- A message's click. With nothing to open, it shows the text its clamp cut. Inert while the message
+-- has a draft; only the X dismisses.
 local function activate(notification, ui, clipped)
-    if notification.has_default_action then
-        mantle.notifications:invoke_action(notification.id, "default")
-    elseif clipped:get() or ui.expanded_messages:get()[tostring(notification.id)] then
-        ui.toggle_message(notification.id)
-    end
+    local id = notification.id
+    return util.on_left(function()
+        if ui.reply_active_id:get() == id then
+            return
+        elseif notification.has_default_action then
+            mantle.notifications:invoke_action(id, "default")
+        elseif clipped:get() or ui.expanded_messages:get()[tostring(id)] then
+            ui.toggle_message(id)
+        end
+    end)
 end
 
 local function open_link(href)
@@ -275,10 +281,7 @@ local function member(notification, ui, above, scope, age_of)
         background = util.choose(hovered, theme.GLASS_HOVER, theme.CLEAR),
         opacity = 1,
         animate = { background = theme.animation_ms, opacity = { duration = theme.animation_ms, from = 0 }, exit = FADE_EXIT },
-        on_click = function(_, mouse_button)
-            -- Inert while it has a draft; the X still works.
-            if mouse_button == "left" and ui.reply_active_id:get() ~= id then activate(notification, ui, clipped) end
-        end,
+        on_click = activate(notification, ui, clipped),
         children = {
             row {
                 width = "fill",
@@ -496,12 +499,7 @@ return function(group, ui, opts)
         border_width = theme.border_width,
         border_color = critical and (in_history and CRITICAL_EDGE or theme.RED)
             or (in_history and theme.CLEAR or theme.GLASS_BORDER),
-        on_click = function(_, mouse_button)
-            -- Inert while the newest message has a draft; the X still works.
-            if mouse_button == "left" and ui.reply_active_id:get() ~= lead.id then
-                activate(lead, ui, clipped)
-            end
-        end,
+        on_click = activate(lead, ui, clipped),
         children = util.concat({ head }, below),
     }
     -- A collapsed popup group shows its depth as sheets under the card.

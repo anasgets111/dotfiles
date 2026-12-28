@@ -77,18 +77,13 @@ local function show_new()
     local places, draft = held_places:get(), ui.reply_active_id:get()
     local groups = notifications.group_notifications(notifications.history(mantle.notifications:get()),
         mantle.applications:get())
-    for _, group in ipairs(groups) do
-        if util.find(group.items, function(notification) return notification.id == draft end) then
-            local kept, joined = {}, {}
-            for _, notification in ipairs(group.items) do
-                table.insert(places[tostring(notification.id)] and kept or joined, notification)
-            end
-            table.sort(kept, function(left, right)
-                return places[tostring(left.id)].at < places[tostring(right.id)].at
-            end)
-            group.items = util.concat(util.concat({ kept[1] }, joined), { table.unpack(kept, 2) })
-            if #joined > 0 then ui.expanded_groups:set(util.with(ui.expanded_groups:get(), group.key, true)) end
-        end
+    local answered = util.find(groups, function(group)
+        return util.find(group.items, function(notification) return notification.id == draft end)
+    end)
+    if answered then
+        local kept, joined = notifications.split_held(answered.items, places)
+        answered.items = util.concat(util.concat({ kept[1] }, joined), { table.unpack(kept, 2) })
+        if #joined > 0 then ui.expanded_groups:set(util.with(ui.expanded_groups:get(), answered.key, true)) end
     end
     held_places:set(notifications.places(groups))
     scroll(FEED):scroll_to(0)
