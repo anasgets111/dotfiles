@@ -53,31 +53,22 @@ local function split(text)
 end
 
 -- Accepts "50 usd", "$50", "50$", a bare "$", and a bare "usd" when `allow_implicit_amount` says
--- so. That needs a separator before it, or no application answering the query.
+-- so. That needs a separator before it, or no application answering the query. The caller needs both values.
 ---@return number|nil amount, string|nil code
 local function parse_source(text, allow_implicit_amount)
     text = util.trim(text)
     local amount, token = text:match("^([%d%.]+)%s*(.+)$")
     if amount then
-        local code = currency(token)
-        return code and tonumber(amount) or nil, code
+        return tonumber(amount), currency(token)
     end
-    for symbol, code in pairs(SYMBOLS) do
-        if text:sub(1, #symbol) == symbol then
-            local rest = util.trim(text:sub(#symbol + 1))
-            if rest == "" then
-                return 1, code
-            end
-            return rest:match("^[%d%.]+$") and tonumber(rest) or nil, code
-        end
+    -- A sign leads its amount, or stands alone for one unit.
+    local sign, rest = text:match("^([^%w%s%.]+)%s*([%d%.]*)$")
+    if SYMBOLS[sign] then
+        return rest == "" and 1 or tonumber(rest), SYMBOLS[sign]
     end
     if allow_implicit_amount then
-        local code = currency(text)
-        if code then
-            return 1, code
-        end
+        return 1, currency(text)
     end
-    return nil, nil
 end
 
 -- Unicode regional indicators start 127397 code points after ASCII letters.
