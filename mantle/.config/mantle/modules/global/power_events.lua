@@ -1,5 +1,6 @@
 -- Battery side effects with no surface: charger OSD, low-battery toasts, brightness and suspend.
--- Each acts on a crossing; the first push (`previous == nil`) is not one.
+-- Each acts on a crossing; the first push (`previous == nil`) is not one, nor is UPower coming back
+-- from a restart, which first reads as no battery and no mains state.
 local icons = require("config.icons")
 local notifications = require("lib.notifications")
 local util = require("lib.util")
@@ -60,7 +61,8 @@ end
 
 -- Mains state is `mantle.power` (UPower manager `OnBattery`), not the battery capability.
 mantle.power:on_change(function(power, previous)
-    if previous == nil or power.on_battery == nil or power.on_battery == previous.on_battery then
+    if previous == nil or previous.on_battery == nil or power.on_battery == nil
+        or power.on_battery == previous.on_battery then
         return
     end
     local battery = mantle.battery:get()
@@ -86,7 +88,7 @@ mantle.power:on_change(function(power, previous)
 end)
 
 mantle.battery:on_change(function(battery, previous)
-    if previous == nil or not battery.present then
+    if previous == nil or not previous.present or not battery.present then
         return
     end
     -- `charging` to `pending_charge` proves only that charging stopped (limit, weak charger or thermal
