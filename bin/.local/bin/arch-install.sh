@@ -700,6 +700,10 @@ EOF
 [zram0]
 zram-size = ram / 2
 EOF
+    # Btrfs keeps half-empty data blocks reserved, until metadata has no room to grow. This gives them back.
+    install -d /etc/tmpfiles.d
+    printf 'w /sys/fs/btrfs/*/allocation/data/%s - - - - 1\n' dynamic_reclaim periodic_reclaim >/etc/tmpfiles.d/btrfs-reclaim.conf
+
     cat >/etc/sysctl.d/99-zram.conf <<'EOF'
 vm.swappiness = 180
 vm.watermark_boost_factor = 0
