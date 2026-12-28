@@ -42,12 +42,7 @@
   <style name="def:identifier"           foreground="text"/>
   <style name="def:preprocessor"         foreground="pink"/>
   <style name="def:statement"            foreground="mauve"/>
-  <style name="def:boolean"              foreground="peach"/>
-  <style name="def:number"               foreground="peach"/>
-  <style name="def:decimal"              foreground="peach"/>
-  <style name="def:floating-point"       foreground="peach"/>
   <style name="def:constant"             foreground="peach"/>
-  <style name="def:special-constant"     foreground="peach"/>
   <style name="def:error"                foreground="red" bold="true"/>
   <style name="def:note"                 foreground="yellow" bold="true"/>
   <style name="def:underlined"           underline="true"/>

@@ -37,12 +37,6 @@ format = "[](surface_dark)[$symbol ](text_light bg:surface_dark)"
 disabled = false
 [os.symbols]
 Arch = ""
-Fedora = ""
-Debian = ""
-Ubuntu = ""
-NixOS = ""
-Macos = ""
-Windows = ""
 
 [shell]
 format = "[$indicator](text_light bg:surface_dark)[](fg:surface_dark bg:overlay_grey)"
