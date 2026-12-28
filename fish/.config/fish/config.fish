@@ -15,8 +15,6 @@ function fish_should_add_to_history
     not string match -qr '^\s|mnt/Work/Downloads|SDL_VIDEODRIVER=wayland' -- $argv
 end
 
-set -gx SCCACHE_CACHE_SIZE 5G
-
 if status is-interactive
     if set -q XDG_RUNTIME_DIR; and test -S "$XDG_RUNTIME_DIR/podman/podman.sock"
         set -gx DOCKER_HOST "unix://$XDG_RUNTIME_DIR/podman/podman.sock"

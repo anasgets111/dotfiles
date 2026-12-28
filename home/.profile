@@ -12,6 +12,8 @@ export MYSQL_HOST=127.0.0.1
 export BIN="$HOME/.local/bin"
 # uv tool executables live outside ~/.local/bin
 export UV_TOOL_BIN_DIR="$HOME/.local/share/uv/bin"
+export SCCACHE_CACHE_SIZE=5G
+export PLAYWRIGHT_MCP_BROWSER=chromium
 
 # NVIDIA
 if command -v nvidia-smi >/dev/null 2>&1; then

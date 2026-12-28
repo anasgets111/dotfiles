@@ -1,3 +1,2 @@
 # This file contains fish universal variable definitions.
 # VERSION: 3.0
-SETUVAR --export PLAYWRIGHT_MCP_BROWSER:chromium

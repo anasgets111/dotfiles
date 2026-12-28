@@ -56,6 +56,9 @@ running it again. Nothing under it reloads the main shell.
 | `system/niri.kdl`, `system/hyprland.lua` | The login's own compositor configs; the desktop's are not read |
 | `setup.sh` | Installs all of it and enables greetd, with the engine build it is given beside the pacman one |
 
+Log in to "Hyprland (uwsm-managed)": it hands the whole login environment to user services, while plain
+Hyprland passes on a short fixed list. Variables that apps need go in `~/.profile`, since greetd runs no fish.
+
 `systemctl restart greetd` closes the desktop of whoever logged in through it. If the login screen
 fails at boot: Ctrl+Alt+F3, log in, `sudo systemctl disable greetd`, reboot to a text login. Its log: `journalctl -b -t greeter`.
 
