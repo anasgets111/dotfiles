@@ -5,6 +5,7 @@ local theme = require("config.theme")
 local notifications = require("lib.notifications")
 local notification_state = require("lib.notification_state")
 local navigation = require("lib.ui_state")
+local idle = require("lib.idle")
 local util = require("lib.util")
 local notification_card = require("components.notification_card")
 local cell = require("components.cell")
@@ -138,20 +139,20 @@ local alarm_bar = row {
     },
 }
 
--- When each critical one first showed: one that waited behind a panel or a held stack gets its full time.
-local shown_since = {}
+-- Seconds each critical one has been on show: a panel, the lock, a dark screen and a held stack do not count.
+local shown_for = {}
 
 -- Once a second. A held stack is being read or answered, so it waits like the expiry hold does.
-mantle.clock:on_change(function(system)
-    if notification_state.held:get() then
+mantle.clock:on_change(function()
+    if notification_state.held:get() or idle.blanked:get() then
         return
     end
     for _, group in ipairs(visible_groups:get()) do
         for _, notification in ipairs(group.rank and group.urgency == "critical" and group.items or {}) do
             local key = notifications.notification_key(notification)
-            shown_since[key] = shown_since[key] or system.time
-            if system.time - shown_since[key] >= CRITICAL_POPUP_SECONDS then
-                shown_since[key] = nil
+            shown_for[key] = (shown_for[key] or 0) + 1
+            if shown_for[key] > CRITICAL_POPUP_SECONDS then
+                shown_for[key] = nil
                 notification_state.hide_popup(notification)
             end
         end
