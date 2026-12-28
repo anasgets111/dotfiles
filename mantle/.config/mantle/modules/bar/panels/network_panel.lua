@@ -34,12 +34,6 @@ local device = computed({ mantle.network, picked }, function(network, id)
     end) or devices[1]
 end)
 
--- Payload order is connected, saved, then descending raw signal. The list re-sorts by tier. A hidden
--- network is scanned under an empty name, which only the joined one may keep.
-local function access_points(target)
-    return (target and target.available_networks) or {}
-end
-
 local function detail_line(first, second)
     return first and second and (first .. " · " .. second) or first or second or ""
 end
@@ -125,8 +119,10 @@ local rows = computed({ mantle.network, device }, function(network, target)
     local connecting = network.connecting_ssid
     local joining = target and network_lib.wifi_joining(target)
     local sections = { saved = {}, available = {} }
-    -- The joined network has the Wi-Fi card above the list.
-    for _, ap in ipairs(util.filter(access_points(target), function(ap) return not ap.active and ap.ssid ~= "" end)) do
+    -- The joined network has the Wi-Fi card above the list. A hidden one is scanned under an empty name.
+    for _, ap in ipairs(util.filter(target and target.available_networks, function(ap)
+        return not ap.active and ap.ssid ~= ""
+    end)) do
         local group = ap.saved and sections.saved or sections.available
         group[#group + 1] = {
             kind = "ap",
@@ -380,12 +376,11 @@ local body = {
             return "No networks found"
         end, "NetworkManager is not responding"),
         -- A wired desktop with no Wi-Fi has nothing to report.
-        computed({ mantle.network, device, join.hidden_join }, function(network, target, joining)
+        computed({ mantle.network, rows, joined, join.hidden_join }, function(network, listed, ap, joining)
             if not network.wifi_present and network.ethernet_enabled then
                 return false
             end
-            return not radio_on(network) or (not joining
-                and not util.find(access_points(target), function(ap) return ap.active or ap.ssid ~= "" end))
+            return not radio_on(network) or (not joining and #listed == 0 and not ap)
         end, true)
     ),
 }
