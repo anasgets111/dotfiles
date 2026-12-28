@@ -77,7 +77,7 @@ fails at boot: Ctrl+Alt+F3, log in, `sudo systemctl disable greetd`, reboot to a
 | A `row`'s `align_h` packs its children and also places the row in a stacking parent, so a fixed-width row centres itself | Wrap it in a `rect` (or `width = "fill"`) to centre only the children |
 | Named state resets when its scalar seed changes; a table seed's new keys stay `nil` in the kept value | Keep the seed stable; read an added key as maybe `nil` |
 | A `state` table with sparse integer keys (notification ids) works in Lua but is missing from `mantle set` | Key it by `tostring(id)` |
-| `process.run` reports a command missing from `PATH` as `on_exit(nil)`, the same as a reload's kill | Run it through `env --`, which exits 127 and says why (`lib/updates.lua`) |
+| `process.run` reports a command missing from `PATH` as `on_exit(nil)`, the same as a reload's kill | Run it through `env --`, which exits 127 and says why (`lib/dev_tools.lua`) |
 | `timer`, `action` and `on_change` last one evaluation | Expect them to re-register on every reload |
 | UPower's `PendingCharge` also follows `Discharging` | Only `Charging` to `PendingCharge` means charging stopped (`modules/global/power_events.lua`) |
 | `delay` and `pulse` (so `util.linger`) read their source when made: inside a `child` or `:map` function, each change rebuilds them and the exit animation is lost | Make them at the top level and derive a `computed` from them inside |

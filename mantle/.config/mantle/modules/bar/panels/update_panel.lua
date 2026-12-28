@@ -18,6 +18,7 @@ local store = require("lib.store")
 local ui = require("lib.ui_state")
 local disclosure = require("lib.disclosure")
 local service = require("lib.updates")
+local tools = require("lib.dev_tools")
 local model = require("lib.update_model")
 local dev_tools = require("config.dev_tools")
 
@@ -45,7 +46,7 @@ local log_entries = log_lines:map(function(lines)
     return out
 end)
 local warning = look:map(function(current) return current.warning end)
-local tools_runnable = computed({ store.updates_dev_tools, service.tools_present }, service.runnable_names)
+local tools_runnable = computed({ store.updates_dev_tools, tools.present }, tools.runnable)
 
 local function check()
     mantle.updates:check()
@@ -226,7 +227,7 @@ local function settings_row()
         -- A tool's inclusion is read when a run starts, so only a run locks it.
         rows[#rows + 1] = include_row(included, installing, {
             title = tool.name,
-            visible = service.tools_present:map(function(present) return present[tool.requires] == true end),
+            visible = tools.present:map(function(present) return present[tool.requires] == true end),
             on_activate = function()
                 store:set("updates_dev_tools", util.with(store.updates_dev_tools:get(), tool.name, not included:get()))
             end,

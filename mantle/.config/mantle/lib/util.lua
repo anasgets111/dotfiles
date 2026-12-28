@@ -434,6 +434,20 @@ function util.stamp(at, now)
     return os.date(same_day and "%I:%M %p" or "%b %d, %I:%M %p", at)
 end
 
+-- A command's non-empty output lines, whatever its exit; no call when a signal ended it or it could not start.
+function util.lines(command, args, on_done)
+    process.capture(command, args, function(body, code)
+        if code == nil then
+            return
+        end
+        local found = {}
+        for line in body:gmatch("[^\n]+") do
+            found[#found + 1] = line
+        end
+        on_done(found)
+    end)
+end
+
 -- No log, no retry. Decode the complete body only after a successful exit.
 function util.fetch_json(url, on_done)
     process.capture("curl", { "-fsS", "--max-time", "5", url }, function(body, code)
