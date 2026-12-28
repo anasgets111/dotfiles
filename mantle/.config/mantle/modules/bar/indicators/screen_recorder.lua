@@ -8,34 +8,28 @@ local screen_recorder_panel = require("modules.bar.panels.screen_recorder_panel"
 
 local SLOT = "screen_recorder"
 
-local state_of = computed({ recorder.recording, recorder.paused }, function(up, held)
-    if not up then
-        return "idle"
-    end
-    return held and "paused" or "recording"
-end)
+local function live(icon, ground, label)
+    return { icon = icon, state = "override", ink = theme.text_contrast(ground), ground = ground, label = label }
+end
+local LOOKS = {
+    recording = live(icons.stop, theme.RED, "Recording"),
+    paused = live(icons.record_paused, theme.PEACH, "Paused at"),
+}
+-- Filled but dim: a solid dot is the record mark, a ring would read as a radio. A capture still
+-- starting shows it too.
+local IDLE = { icon = icons.record_start, state = "on", ink = theme.DIM, ground = theme.CLEAR }
+local look = recorder.mode:map(function(mode) return LOOKS[mode] or IDLE end)
 
-local screen_recorder_module = icon_button(state_of:map(function(current)
-    if current == "recording" then
-        return icons.stop
-    end
-    return current == "paused" and icons.record_paused or icons.record_start
-end), nil, {
+local screen_recorder_module = icon_button(look:map(function(now) return now.icon end), nil, {
     slot = SLOT,
     accessible_name = "Screen recorder",
     flat = true,
-    -- The idle dot stays filled but dim: a solid dot is the record mark, a ring would read as a radio.
-    state = state_of:map(function(current) return current == "idle" and "on" or "override" end),
-    foreground = state_of:map(function(current)
-        return current == "idle" and theme.DIM
-            or theme.text_contrast(current == "recording" and theme.RED or theme.PEACH)
-    end),
+    state = look:map(function(now) return now.state end),
+    foreground = look:map(function(now) return now.ink end),
+    background = look:map(function(now) return now.ground end),
     selected = ui_state.panel_showing(screen_recorder_panel.kind),
-    background = state_of:map(function(current)
-        return current == "recording" and theme.RED or current == "paused" and theme.PEACH or theme.CLEAR
-    end),
     on_buttons = {
-        right = function(rect) ui_state.toggle_panel(screen_recorder_panel.kind, rect) end,
+        right = ui_state.panel_toggler(screen_recorder_panel.kind),
         left = recorder.toggle,
         middle = function() recorder.start() end,
     },
@@ -44,11 +38,8 @@ end), nil, {
 -- Two lines, state then actions: three buttons on one `font.xs` line is 400px wide.
 local screen_recorder_tooltip = tooltip({
     slot = SLOT,
-    text = computed({ state_of, recorder.elapsed_text }, function(current, elapsed)
-        if current == "idle" then
-            return "Not recording"
-        end
-        return string.format("%s %s", current == "paused" and "Paused at" or "Recording", elapsed)
+    text = computed({ look, recorder.elapsed_text }, function(now, elapsed)
+        return now.label and now.label .. " " .. elapsed or "Not recording"
     end),
     actions = recorder.recording:map(function(up)
         if up then

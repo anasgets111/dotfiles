@@ -80,14 +80,9 @@ local settings_summary = store.screen_recorder:map(function(settings)
     return table.concat(words, " · ")
 end)
 
-local mode = computed({ recorder.recording, recorder.paused, recorder.starting }, function(up, held, starting)
-    return up and (held and "paused" or "recording") or starting and "starting" or "idle"
-end)
-local function during(...)
-    local modes = { ... }
-    return mode:map(function(current) return util.find(modes, function(m) return m == current end) ~= nil end)
-end
-local idle = during("idle")
+local mode = recorder.mode
+local idle = util.is(mode, "idle")
+local paused = util.is(mode, "paused")
 local failed = computed({ mode, recorder.failure }, function(current, failure)
     return current == "idle" and failure ~= ""
 end)
@@ -209,14 +204,14 @@ local body = {
         },
     },
     wide_button("Cancel", recorder.stop, "recorder-cancel", icons.close,
-        { tone = "quiet", visible = during("starting") }),
+        { tone = "quiet", visible = util.is(mode, "starting") }),
     row {
         width = "fill",
         spacing = theme.spacing.sm,
-        visible = during("recording", "paused"),
+        visible = recorder.recording,
         children = {
-            wide_button(util.choose(recorder.paused, "Resume", "Pause"), recorder.toggle_pause, "recorder-pause",
-                util.choose(recorder.paused, icons.play, icons.pause)),
+            wide_button(util.choose(paused, "Resume", "Pause"), recorder.toggle_pause, "recorder-pause",
+                util.choose(paused, icons.play, icons.pause)),
             wide_button("Stop", recorder.stop, "recorder-stop", icons.stop, { tone = "danger" }),
         },
     },

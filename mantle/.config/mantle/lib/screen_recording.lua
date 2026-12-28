@@ -29,22 +29,17 @@ local capture_label = state("recorder_label", "")
 local output_path = state("recorder_path", "")
 local saved_path = state("recorder_saved_path", "")
 
--- Between asking for a capture and the recorder answering; `slurp` alone is a whole subprocess of
--- user interaction.
-local starting = state("recorder_starting", false)
+-- The capture being asked for: `"starting"` from the press until the recorder answers, `slurp` included;
+-- `"cancelled"` once a stop is asked for in that time, obeyed as soon as there is something to stop; else
+-- `""`. `state`, because a reload can fall between the press and the answer.
+local attempt = state("recorder_attempt", "")
 
 -- Why the last attempt produced no recording: a refused launch or a recorder that died. Kept until
 -- the next attempt or a dismissal, so the panel can say it after the notification is gone.
 local failure = state("recorder_failure", "")
 
--- The `slurp` in flight, so `stop` has something to cancel. Not `state`: a handle is this
--- generation's, and an in-place reload re-requires this module and loses it.
+-- The `slurp` in flight, so `stop` has something to cancel. A reload kills it and runs its callback.
 local selecting = nil
-
--- A stop asked for while `starting`. `state`, because the press and the moment it can be obeyed are
--- not the same evaluation: `slurp` may exit with a good region after the kill, the Supervisor may not
--- have reported `running` yet, and a reload drops `selecting` while the child lives on.
-local cancelled = state("recorder_cancelled", false)
 
 -- Pause arithmetic, which no process reports: `paused_at` stamps an open pause, and ending it moves
 -- `began_at` forward by its length. Every stamp is `mantle.clock:now()`,
@@ -56,8 +51,9 @@ local began_at = state("recorder_began_at", 0)
 local recording = recorder.running:map(function(up)
     return up == true
 end)
-local paused = paused_at:map(function(at)
-    return at > 0
+-- What the panel and the bar button draw.
+local mode = computed({ recording, paused_at, attempt }, function(up, open_since, trying)
+    return up and (open_since > 0 and "paused" or "recording") or trying ~= "" and "starting" or "idle"
 end)
 
 -- The default output: only the focused monitor carries `focused_workspace`.
@@ -112,29 +108,25 @@ local start_check = nil
 local function answered(error)
     if start_check then
         start_check:cancel()
-        start_check = nil
     end
-    starting:set(false)
+    attempt:set("")
     if error then
         failure:set(error)
-        -- It never came up, so there is nothing left for a pending cancel to stop.
-        cancelled:set(false)
     end
 end
 
 -- The same start error twice running is no change, so nothing is pushed for the second.
 local function check_start()
     start_check = timer(2000, function()
-        start_check = nil
         local session = session_of(mantle.processes:get())
-        if starting:get() and not (session and session.running) then
+        if attempt:get() ~= "" and not (session and session.running) then
             local error = session and session.start_error or ""
             answered(error ~= "" and error or "The recorder did not start")
         end
     end)
 end
--- A reload drops the timer, and a `slurp` with its callback, but keeps `starting`.
-if starting:get() then
+-- A reload drops the timer but keeps `attempt`.
+if attempt:get() ~= "" then
     check_start()
 end
 
@@ -179,19 +171,23 @@ local function launch(target, output, label)
     output_path:set(path)
     paused_at:set(0)
     began_at:set(mantle.clock:now())
-    starting:set(true)
+    attempt:set("starting")
     recorder:start("gpu-screen-recorder", args)
     check_start()
 end
 
+local function busy()
+    return recording:get() or attempt:get() ~= ""
+end
+
 -- `"selection"` puts `slurp` on screen first; `-o` makes a click take the whole output. Its stdout
 -- is the output and region, and a non-zero exit is Escape, a cancel rather than a failure.
-local function start(mode)
-    if recording:get() or starting:get() then
+local function start(target)
+    if busy() then
         return
     end
     failure:set("")
-    if mode ~= "selection" then
+    if target ~= "selection" then
         local output = monitor:get()
         if output == "" then
             return
@@ -200,17 +196,14 @@ local function start(mode)
         return
     end
 
-    starting:set(true)
+    attempt:set("starting")
     selecting = process.capture("slurp", { "-o", "-f", "%o %wx%h+%x+%y" }, function(region, code)
         selecting = nil
-        starting:set(false)
+        -- A killed `slurp` may still have exited cleanly with a region.
+        local cancelled = attempt:get() == "cancelled"
+        attempt:set("")
         local output, box = util.trim(region or ""):match("^(%S+) (%S+)$")
-        -- Before the exit status: a killed `slurp` may still have exited cleanly with a region.
-        if cancelled:get() then
-            cancelled:set(false)
-            return
-        end
-        if code ~= 0 or box == nil then
+        if cancelled or code ~= 0 or box == nil then
             return
         end
         -- A click is exactly an output's logical box; capture that output by name.
@@ -231,24 +224,22 @@ local function stop()
         return
     end
     -- Nothing is up yet, so record the refusal: the selection callback and the `running` edge read it.
-    if starting:get() then
-        cancelled:set(true)
+    if attempt:get() ~= "" then
+        attempt:set("cancelled")
         if selecting then
             selecting:kill()
         end
     end
 end
 
--- One press, whatever is in flight; the indicator cannot see `starting`. Returns what the press did,
+-- One press, whatever is in flight. Returns what the press did,
 -- not the state after it, which still reads "starting" until `slurp`'s exit callback runs.
 local function toggle()
-    if recording:get() or starting:get() then
+    if busy() then
         local did = recording:get() and "stopped" or "cancelled"
         stop()
         return did
     end
-    -- Clear a cancel nothing consumed, so a stale flag cannot eat this capture.
-    cancelled:set(false)
     start("selection")
     return "starting"
 end
@@ -326,10 +317,10 @@ mantle.processes:on_change(function(current, previous)
         return
     end
     if now.running then
+        local cancelled = attempt:get() == "cancelled"
         answered()
         -- The press arrived before there was a process to signal; this is the first moment there is.
-        if cancelled:get() then
-            cancelled:set(false)
+        if cancelled then
             -- Nothing to announce: this early the signal can also kill it before it writes a file.
             output_path:set("")
             recorder:signal("INT")
@@ -349,10 +340,9 @@ end)
 
 return {
     recording = recording,
-    paused = paused,
+    mode = mode,
     elapsed_text = elapsed_text,
     capture_label = capture_label,
-    starting = starting,
     failure = failure,
     saved_path = saved_path,
     dismiss_failure = function() failure:set("") end,
