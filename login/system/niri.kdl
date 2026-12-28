@@ -5,6 +5,10 @@ input {
     keyboard { numlock; }
     touchpad { tap; }
 }
+// logind leaves the lid to the desktop, and nothing else here would sleep.
+switch-events {
+    lid-close { spawn "systemctl" "suspend"; }
+}
 cursor {
     xcursor-theme "Bibata-Modern-Ice"
 }

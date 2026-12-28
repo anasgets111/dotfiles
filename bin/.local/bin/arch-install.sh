@@ -7,6 +7,8 @@
 # -E: without it the trap stays silent for failures inside functions.
 set -Eeuo pipefail
 trap 'printf "%b\n" "${RED:-}[ERROR]${COLOR_RESET:-} Command failed at line ${LINENO}: ${BASH_COMMAND:-unknown}"; exit 1' ERR
+# pacman stops half-way on Ctrl+C but still reports success, which would mark the step as done.
+trap 'exit 130' INT
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -16,7 +18,11 @@ COLOR_RESET='\033[0m'
 
 log_info() { printf '%b%s\n' "${BLUE}[INFO]${COLOR_RESET} " "$1"; }
 log_success() { printf '%b%s\n' "${GREEN}[SUCCESS]${COLOR_RESET} " "$1"; }
-log_warning() { printf '%b%s\n' "${YELLOW}[WARNING]${COLOR_RESET} " "$1"; }
+WARNINGS=()
+log_warning() {
+    WARNINGS+=("$1")
+    printf '%b%s\n' "${YELLOW}[WARNING]${COLOR_RESET} " "$1"
+}
 log_error() { printf '%b%s\n' "${RED}[ERROR]${COLOR_RESET} " "$1"; }
 # Numbered by the step that runs; anything outside the lists goes without.
 log_step() {
@@ -29,6 +35,15 @@ log_step() {
 die() {
     log_error "$1"
     exit 1
+}
+# For a dropped connection. Real commands only: set -e is off inside a function called this way.
+retry() {
+    for _ in 1 2 3; do
+        "$@" && return
+        log_warning "${1##*/} stopped; trying again in 30 seconds."
+        sleep 30
+    done
+    "$@"
 }
 
 TIMEZONE="Africa/Cairo"
@@ -84,17 +99,17 @@ PAPER_GROUPS=(
 
 # Official repos (pacstrap), for both desktops
 BASE_PACKAGES=(
-    base base-devel linux-firmware btrfs-progs networkmanager efibootmgr
-    bluez bluez-utils plymouth wireless-regdb zram-generator
+    base base-devel linux-firmware linux-firmware-marvell btrfs-progs networkmanager efibootmgr
+    bluez bluez-utils plymouth wireless-regdb zram-generator dosfstools
     pipewire-alsa pipewire-jack pipewire-pulse playerctl rtkit wireplumber sound-theme-freedesktop
-    gnome-keyring pacman-contrib fish git
+    gnome-keyring pacman-contrib fish git xdg-desktop-portal-gnome
 )
 DOTS_PACKAGES=(
     # Hardware / audio
     dnsmasq mandoc man-pages gnome-firmware i2c-tools lshw espeak-ng speech-dispatcher
     # System
     kvantum mkcert mold nautilus pkgstats slurp wl-clipboard wl-clip-persist wtype
-    xdg-desktop-portal-gnome xdg-terminal-exec xdg-user-dirs showmethekey cloudflared sshfs tailscale unixodbc
+    greetd xdg-terminal-exec xdg-user-dirs showmethekey cloudflared sshfs tailscale unixodbc
     # Shell
     bash-completion bat btop dysk expac eza fastfetch fd fnm fzf kitty starship tealdeer zoxide xsel
     # CLI
@@ -129,12 +144,12 @@ DOTS_EXTRA_PACKAGES=(
     omarchy-keyring shellcheck-bin bibata-cursor-theme fish-autopair qt6ct-kde
     nautilus-code-git
     vesktop
-    piper-tts-git hex-bin t3code-bin
+    piper-tts-git piper-voices-en-us-lessac hex-bin t3code-bin
     zen-browser-bin subliminal-git
     ttf-material-icons-git ttf-ms-fonts
 )
 WOLVERINE_EXTRA_PACKAGES=(heroic-games-launcher-bin ardia-bin cadcraft gridcraft wordcraft)
-MENTALIST_EXTRA_PACKAGES=(asusctl)
+MENTALIST_EXTRA_PACKAGES=(asusctl photocraft deckcraft aws-cli-v2)
 AUXILIARY_PARTITION_LABELS=(Work Media Games)
 
 LIVE_STEPS=(
@@ -218,8 +233,10 @@ run_as_user() { sudo -u "$USERNAME" -H -- bash -s -- "$@"; }
 detect_hardware() {
     local dev
     CPU_VENDOR=$(awk -F: '/vendor_id/{print tolower($2); exit}' /proc/cpuinfo | xargs)
-    GPU_VENDORS="" NVIDIA_ID=0
+    GPU_VENDORS="" NVIDIA_ID=0 BROADCOM_WL=0
     for dev in /sys/bus/pci/devices/*; do
+        # BCM43142, BCM4360 and BCM4352: only Broadcom's own driver runs them.
+        [[ "$(<"$dev/vendor"):$(<"$dev/device")" =~ ^0x14e4:0x(4365|43a0|43b1)$ ]] && BROADCOM_WL=1
         [[ "$(<"$dev/class")" == 0x03* ]] || continue
         GPU_VENDORS+=" $(<"$dev/vendor")"
         [[ "$(<"$dev/vendor")" == 0x10de ]] && NVIDIA_ID=$(($(<"$dev/device")))
@@ -258,9 +275,15 @@ resolve_profile() {
         SERVICES+=(nvidia-persistenced)
         INITRAMFS_MODULES=(nvidia nvidia_modeset nvidia_uvm nvidia_drm)
     fi
+    # Zed and Steam need a Vulkan driver; left to choose, pacman takes nvidia-utils, which blocks nouveau and the 580 driver.
+    ((NVIDIA_ID >= 0x1e00)) || [[ "$GPU_VENDORS" =~ 0x8086|0x1002 ]] || PACKAGES+=(vulkan-nouveau)
     [[ "$GPU_VENDORS" == *0x8086* ]] && PACKAGES+=("${INTEL_GPU_PACKAGES[@]}")
     [[ "$GPU_VENDORS" == *0x1002* ]] && PACKAGES+=("${AMD_GPU_PACKAGES[@]}")
     ((IS_LAPTOP)) && PACKAGES+=("${LAPTOP_PACKAGES[@]}")
+    # Mentalist has asusctl for this.
+    ((IS_LAPTOP)) && [[ "$DESKTOP" == dots && "$HOSTNAME" != Mentalist ]] &&
+        PACKAGES+=(power-profiles-daemon) SERVICES+=(power-profiles-daemon)
+    ((BROADCOM_WL)) && EXTRA_PACKAGES+=("$KERNEL-headers" broadcom-wl-dkms)
     if [[ "$COMPOSITOR" == hyprland ]]; then
         PACKAGES+=("${HYPRLAND_PACKAGES[@]}") STOW_PACKAGES=(hypr)
     else
@@ -273,7 +296,7 @@ resolve_profile() {
         ;;
     Mentalist)
         PACKAGES+=("${MENTALIST_PACKAGES[@]}") EXTRA_PACKAGES+=("${MENTALIST_EXTRA_PACKAGES[@]}")
-        SERVICES+=(asusd)
+        AUR_PACKAGES+=(aws-session-manager-plugin) SERVICES+=(sshd)
         ;;
     esac
 }
@@ -315,22 +338,15 @@ load_install_state() {
 }
 
 run_resumable_steps() {
-    local step_functions=("$@") step_index=0
-    [[ "$NEXT_CHECKPOINT" == "$INSTALL_COMPLETE_MARKER" ]] && return 0
-    if [[ -n "$NEXT_CHECKPOINT" ]]; then
-        for step_index in "${!step_functions[@]}"; do
-            [[ "${step_functions[step_index]}" == "$NEXT_CHECKPOINT" ]] && break
-        done
-        [[ "${step_functions[step_index]}" == "$NEXT_CHECKPOINT" ]] || {
-            log_error "Unknown resume checkpoint: $NEXT_CHECKPOINT"
-            return 1
-        }
-    fi
-    while ((step_index < ${#step_functions[@]})); do
-        NEXT_CHECKPOINT="${step_functions[step_index]}"
+    local resume=$NEXT_CHECKPOINT step
+    [[ "$resume" == "$INSTALL_COMPLETE_MARKER" ]] && return 0
+    [[ -z "$resume" ]] || contains "$resume" "$@" || die "Unknown resume checkpoint: $resume"
+    for step in "$@"; do
+        [[ -z "$resume" || "$step" == "$resume" ]] || continue
+        resume=""
+        NEXT_CHECKPOINT=$step
         save_install_state
-        "${step_functions[step_index]}"
-        ((++step_index))
+        "$step"
     done
     NEXT_CHECKPOINT="$INSTALL_COMPLETE_MARKER"
     save_install_state
@@ -348,21 +364,23 @@ find_previous_install() {
 }
 
 import_iwd_wifi_into_nm() {
-    local dest_dir="$1" iwd_dir="${2:-/var/lib/iwd}" psk_file ssid passphrase
-    local -a psk_files=()
-    shopt -s nullglob
-    psk_files=("$iwd_dir"/*.psk)
-    shopt -u nullglob
-    ((${#psk_files[@]})) || return 0
-    install -d -m 0700 "$dest_dir"
-    for psk_file in "${psk_files[@]}"; do
-        ssid=$(basename "$psk_file" .psk)
-        [[ "$ssid" == =* ]] && continue
+    local dest_dir="$1" iwd_dir="${2:-/var/lib/iwd}" psk_file name ssid passphrase hidden
+    for psk_file in "$iwd_dir"/*.psk; do
+        [[ -e "$psk_file" ]] || continue
+        name=$(basename "$psk_file" .psk) ssid=$name hidden=false
+        # iwd writes a name with anything but letters, digits, space, - and _ as =<hex>.
+        if [[ "$name" == =* ]]; then
+            ssid=${name#=}
+            printf -v ssid '%b' "${ssid//??/\\x&}"
+        fi
+        ssid=${ssid//\\/\\\\}
+        ssid=${ssid/# /\\s}
+        ! grep -qx 'Hidden=true' "$psk_file" || hidden=true
         passphrase=$(awk -F= '/^(Passphrase|PreSharedKey)=/{print substr($0, index($0, "=") + 1); exit}' "$psk_file")
         [[ -n "$passphrase" ]] || continue
-        printf '%s\n' "[connection]" "id=$ssid" "type=wifi" "" "[wifi]" "ssid=$ssid" "hidden=true" "" \
-            "[wifi-security]" "key-mgmt=wpa-psk" "psk=$passphrase" >"$dest_dir/${ssid}.nmconnection"
-        chmod 600 "$dest_dir/${ssid}.nmconnection"
+        printf '%s\n' "[connection]" "id=$ssid" "type=wifi" "" "[wifi]" "ssid=$ssid" "hidden=$hidden" "" \
+            "[wifi-security]" "key-mgmt=wpa-psk" "psk=$passphrase" |
+            install -Dm600 /dev/stdin "$dest_dir/$name.nmconnection"
     done
 }
 
@@ -388,6 +406,7 @@ ask() {
         read -rp "$prompt${default:+ [$default]}: " reply </dev/tty
         reply=${reply:-$default}
         "$valid" "$reply" && break
+        log_warning "Can't use '$reply'." >/dev/tty
     done
     printf '%s\n' "$reply"
 }
@@ -396,13 +415,13 @@ ask() {
 ask_password() {
     local first second
     while true; do
-        read -rsp "$2: " first </dev/tty
+        IFS= read -rsp "$2: " first </dev/tty
         printf '\n'
         if [[ -z "$first" && -n "${3:-}" ]]; then
             printf -v "$1" '%s' "$3"
             return
         fi
-        read -rsp "Again: " second </dev/tty
+        IFS= read -rsp "Again: " second </dev/tty
         printf '\n'
         [[ -n "$first" && "$first" == "$second" ]] && break
         log_warning "Empty, or not the same twice."
@@ -419,9 +438,9 @@ select_app_groups() {
     while true; do
         read -rp "Numbers separated by spaces, 0 for none [1 2 3 4]: " reply </dev/tty
         reply=${reply:-1 2 3 4}
-        [[ "$reply" =~ ^[0-${#PAPER_GROUPS[@]}](\ [0-${#PAPER_GROUPS[@]}])*$ ]] && break
+        [[ "$reply" =~ ^[0-${#PAPER_GROUPS[@]}]([\ ,]+[0-${#PAPER_GROUPS[@]}])*$ ]] && break
     done
-    for number in $reply; do
+    for number in ${reply//,/ }; do
         ((number)) && names+=("${PAPER_GROUPS[number - 1]%% *}")
     done
     printf '%s\n' "${names[*]}"
@@ -438,7 +457,7 @@ choose_system() {
         printf '%-10s %s\n' "System" "$HOSTNAME, $DESKTOP desktop, $COMPOSITOR" "Person" "$USER_FULLNAME ($USERNAME)" "Timezone" "$TIMEZONE"
         [[ "$DESKTOP" != paper ]] || printf '%-10s %s\n' "Keyboard" "$languages" "Apps" "${APP_GROUPS:-none}"
         read -rp "Enter to go on, r to answer again: " reply </dev/tty
-        [[ "$reply" =~ ^[Rr] ]] || break
+        [[ "$reply" =~ ^[RrNn] ]] || break
     done
     resolve_profile
     log_success "$HOSTNAME | $DESKTOP | $COMPOSITOR | CPU:$CPU_VENDOR | GPU:${GPU_VENDORS:- none} | laptop:$IS_LAPTOP"
@@ -459,14 +478,14 @@ ask_system() {
     if [[ "$DESKTOP" == paper ]]; then
         COMPOSITOR=niri
         KEYBOARD=${keyboards[$(select_from_menu "Keyboard" 0 "English and Arabic" "English")]}
-        TIMEZONE=$(ask "Timezone" "$TIMEZONE" valid_timezone)
+        TIMEZONE=$(ask "Timezone (like Africa/Cairo)" "$TIMEZONE" valid_timezone)
         APP_GROUPS=$(select_app_groups)
     else
         default=0
         [[ "$HOSTNAME" == Wolverine ]] && default=1
         COMPOSITOR=${compositors[$(select_from_menu "Select compositor" "$default" "${compositors[@]}")]}
     fi
-    USER_FULLNAME=$(ask "Full name" "$USER_FULLNAME" valid_name)
+    USER_FULLNAME=$(ask "Full name (no commas or colons)" "$USER_FULLNAME" valid_name)
     [[ "$DESKTOP" == paper ]] || USERNAME=${USERNAME:-$MY_USERNAME}
     USERNAME=$(ask "Username (lowercase)" "$USERNAME" valid_username)
     ask_password USER_HASH "Password for $USERNAME"
@@ -474,20 +493,16 @@ ask_system() {
 }
 
 # Not ping: some networks block it.
-online() { curl -fsI -m 5 https://archlinux.org >/dev/null 2>&1; }
+online() { { curl -fsI -m 5 https://archlinux.org || curl -fsI -m 5 https://geo.mirror.pkgbuild.com; } >/dev/null 2>&1; }
 
 ensure_network_connection() {
     log_step "Checking connectivity"
     online && return 0
-    local wifi_interface="" interface_path attempt ssid wifi_passphrase
+    local interfaces wifi_interface attempt ssid wifi_passphrase
     log_warning "No internet connection detected"
-    for interface_path in /sys/class/net/wl*; do
-        [[ -e "$interface_path" ]] && {
-            wifi_interface=$(basename "$interface_path")
-            break
-        }
-    done
-    [[ -n "$wifi_interface" ]] || die "No Wi-Fi interface detected."
+    interfaces=(/sys/class/net/wl*)
+    wifi_interface=${interfaces[0]##*/}
+    [[ -e "${interfaces[0]}" ]] || die "No internet connection, and no Wi-Fi to join. Check the cable and run this again."
     while true; do
         iwctl station "$wifi_interface" scan || true
         sleep 3
@@ -510,13 +525,15 @@ ensure_network_connection() {
 # Fresh system: GPT with BOOT (1 GiB) and Archlinux. My desktop also gets Work, after a root of the chosen size, unless another disk has it.
 wipe_disk() {
     local -a disks=() options=() parts=()
-    local disk size model disk_gib root_gib reply layout=(-n1:0:+1G -t1:ef00)
+    local disk size model tran disk_gib root_gib reply layout=(-n1:0:+1G -t1:ef00)
     while read -r disk size model; do
         [[ "$disk" == /dev/zram* ]] || disk_in_use "$disk" && continue
         has_windows "$disk" && model+="  (Windows is on this disk)"
         disks+=("$disk") options+=("$disk  $size  $model")
-    done < <(lsblk -dnpo NAME,SIZE,MODEL -Q 'TYPE=="disk"')
-    ((${#disks[@]})) || die "No disk free of mounted or protected partitions."
+    done < <(for tran in 'TRAN!="usb" && TRAN!="mmc"' 'TRAN=="mmc"' 'TRAN=="usb"'; do
+        lsblk -dnpo NAME,SIZE,TRAN,MODEL -Q "TYPE==\"disk\" && $tran"
+    done)
+    ((${#disks[@]})) || die "No disk to offer. Disks in use, or with a partition called ${AUXILIARY_PARTITION_LABELS[*]}, Ventoy, VTOYEFI or ARCH*, are left out. If lsblk does not show the disk at all, change RAID/RST to AHCI in the BIOS."
     disk=${disks[$(select_from_menu "Select disk to WIPE" 0 "${options[@]}")]}
     if [[ "$DESKTOP" == paper ]] || blkid -L Work >/dev/null; then
         layout+=(-n2:0:0 -t2:8300)
@@ -531,7 +548,7 @@ wipe_disk() {
         done
         layout+=("-n2:0:+${reply}G" -t2:8300 -n3:0:0 -t3:8300)
     fi
-    lsblk -o NAME,SIZE,FSTYPE,LABEL "$disk"
+    lsblk -o NAME,SIZE,FSTYPE,LABEL,TRAN "$disk"
     log_warning "This ERASES every partition on $disk!"
     has_windows "$disk" && log_warning "Windows and all the files in it will be gone for good."
     read -rp "Type ${disk##*/} to confirm: " reply </dev/tty
@@ -572,17 +589,28 @@ select_partitions() {
         [[ "$BOOT_PARTITION" != "$ROOT_PARTITION" ]] && break
         log_warning "BOOT and ROOT cannot be the same partition. Please choose again."
     done
-    (($(blockdev --getsize64 "$BOOT_PARTITION") >= 512 << 20)) ||
-        die "$BOOT_PARTITION is under 512 MiB, too small for the boot files. Pick a bigger one or wipe the whole disk."
-    local response has_home=0 kept="" keep_default=1 choice boot_disk root_disk
+    (($(blockdev --getsize64 "$BOOT_PARTITION") >= 1 << 30)) ||
+        die "$BOOT_PARTITION is under 1 GiB, too small for the boot files. Pick a bigger one or wipe the whole disk."
+    [[ "$(lsblk -ndo PARTTYPE "$BOOT_PARTITION")" == c12a7328-f81f-11d2-ba4b-00a0c93ec93b ]] ||
+        die "$BOOT_PARTITION is not an EFI System partition, so the computer could not start from it. Pick another one or wipe the whole disk."
+    local response homes="" kept="" keep_default=1 choice boot_disk root_disk
     if mount -t btrfs -o subvolid=5 "$ROOT_PARTITION" "$TARGET_ROOT" 2>/dev/null; then
-        [[ -d "$TARGET_ROOT/@home" ]] && has_home=1
+        homes=$(find "$TARGET_ROOT/@home" -mindepth 1 -maxdepth 1 -type d -printf '%f ' 2>/dev/null || true)
         umount "$TARGET_ROOT"
     fi
-    if ((has_home)); then
+    if [[ -n "$homes" ]]; then
         [[ "$DESKTOP" == paper ]] && keep_default=0
-        choice=$(select_from_menu "Files from the previous install" "$keep_default" "Keep everyone's files" "Erase them")
-        ((choice == 0)) && KEEP_HOME=1 kept=", except the files in /home"
+        choice=$(select_from_menu "Files from the previous install: ${homes% }" "$keep_default" "Keep everyone's files (only $USERNAME gets a login)" "Erase them")
+        if ((choice == 0)); then
+            KEEP_HOME=1 kept=", except the files in /home"
+            if contains "$USERNAME" "$homes"; then
+                log_warning "Use the same password as before for $USERNAME, or their saved passwords stay locked until they type the old one."
+            else
+                log_warning "None of these folders is called $USERNAME, so $USERNAME starts with no files: ${homes% }. To use one of those names, answer N and start again."
+            fi
+        fi
+    else
+        log_warning "Found no files that can be kept on $ROOT_PARTITION, or it cannot be read. Everything on it will be erased."
     fi
     boot_disk=/dev/$(lsblk -ndo PKNAME "$BOOT_PARTITION") root_disk=/dev/$(lsblk -ndo PKNAME "$ROOT_PARTITION")
     [[ "$boot_disk" == "$root_disk" ]] || log_warning "BOOT and ROOT are on different disks: $boot_disk and $root_disk."
@@ -628,10 +656,11 @@ install_base_system() {
     log_step "Installing base system"
     reflector --country Germany,Austria,Italy,Netherlands,France \
         --latest 20 --protocol https --sort rate \
-        --save /etc/pacman.d/mirrorlist --number 12
+        --save /etc/pacman.d/mirrorlist --number 12 ||
+        log_warning "Could not rank the mirrors; using the list on the ISO."
     apply_pacman_defaults /etc/pacman.conf
-    pacman -Sy --noconfirm archlinux-keyring
-    pacstrap -K "$TARGET_ROOT" "${PACKAGES[@]}"
+    retry pacman -Sy --noconfirm archlinux-keyring
+    retry pacstrap -K "$TARGET_ROOT" "${PACKAGES[@]}"
 }
 
 # The auxiliary partitions are never mounted into the target, so genfstab leaves them to us.
@@ -641,7 +670,7 @@ generate_fstab() {
     local label device
     for label in "${AUXILIARY_PARTITION_LABELS[@]}"; do
         device=$(blkid -L "$label" 2>/dev/null) || continue
-        printf 'LABEL=%s  /mnt/%s  %s  nosuid,nodev,nofail,x-gvfs-show,x-systemd.makedir,noatime  0 0\n' \
+        printf 'LABEL=%s  /mnt/%s  %s  nosuid,nodev,nofail,x-gvfs-show,noatime  0 0\n' \
             "$label" "$label" "$(blkid -s TYPE -o value "$device")" >>"$TARGET_ROOT/etc/fstab"
     done
 }
@@ -656,10 +685,10 @@ install_boot_manager() {
 run_target_configuration() {
     log_step "Preparing chroot"
     install -m 0755 "$SCRIPT_PATH" "$TARGET_ROOT/root/install.sh"
-    cp /etc/pacman.d/mirrorlist "$TARGET_ROOT/etc/pacman.d/mirrorlist"
     apply_pacman_defaults "$TARGET_ROOT/etc/pacman.conf"
     import_iwd_wifi_into_nm "$TARGET_ROOT/etc/NetworkManager/system-connections"
-    arch-chroot "$TARGET_ROOT" /root/install.sh chroot
+    # Each try goes on from the step that stopped.
+    retry arch-chroot "$TARGET_ROOT" /root/install.sh chroot
 }
 
 configure_system_basics() {
@@ -701,8 +730,9 @@ EOF
 zram-size = ram / 2
 EOF
     # Btrfs keeps half-empty data blocks reserved, until metadata has no room to grow. This gives them back.
-    install -d /etc/tmpfiles.d
     printf 'w /sys/fs/btrfs/*/allocation/data/%s - - - - 1\n' dynamic_reclaim periodic_reclaim >/etc/tmpfiles.d/btrfs-reclaim.conf
+    # A shutdown during an update leaves pacman's lock behind, and every later update waits for it. r!: only at boot.
+    echo 'r! /var/lib/pacman/db.lck' >/etc/tmpfiles.d/pacman-lock.conf
 
     cat >/etc/sysctl.d/99-zram.conf <<'EOF'
 vm.swappiness = 180
@@ -744,7 +774,6 @@ configure_package_repositories() {
 
 configure_initramfs() {
     log_step "Configuring initramfs"
-    install -d /etc/mkinitcpio.conf.d
     cat >/etc/mkinitcpio.conf.d/99-mantle.conf <<EOF
 MODULES=(${INITRAMFS_MODULES[*]})
 HOOKS=(systemd plymouth autodetect microcode modconf kms keyboard sd-vconsole block filesystems)
@@ -759,6 +788,8 @@ enable_system_services() {
     log_step "Enabling services"
     systemctl enable "${SERVICES[@]}"
     install -Dm644 /dev/stdin /etc/systemd/system/paccache.timer.d/daily.conf <<<$'[Timer]\nOnCalendar=\nOnCalendar=daily'
+    # Arch spreads this over a week, counted again from every boot, so a laptop that is shut down daily hardly ever runs it.
+    install -Dm644 /dev/stdin /etc/systemd/system/archlinux-keyring-wkd-sync.timer.d/soon.conf <<<$'[Timer]\nRandomizedDelaySec=10min'
     # My desktop handles the lid itself; Paper leaves it to logind, which suspends.
     ((IS_LAPTOP)) && [[ "$DESKTOP" == dots ]] || return 0
     install -d /etc/systemd/logind.conf.d
@@ -783,7 +814,6 @@ create_user_account() {
         useradd -m -u "$(pick_uid /home "$USERNAME")" -c "$USER_FULLNAME" -G "$USER_GROUPS" -s /usr/bin/fish "$USERNAME"
     fi
     chpasswd -e <<<"$USERNAME:$USER_HASH"
-    install -d -m 0750 /etc/sudoers.d
     printf '%s\n' '%wheel ALL=(ALL:ALL) ALL' >/etc/sudoers.d/10-wheel
     chmod 440 /etc/sudoers.d/10-wheel
 }
@@ -801,6 +831,8 @@ install_aur_packages() {
 
 bootstrap_user_environment() {
     log_step "Setting up the $DESKTOP desktop"
+    # A resume can come days later, when mirrors no longer have the versions in the old lists.
+    pacman -Syu --noconfirm
     "bootstrap_$DESKTOP"
 }
 
@@ -839,12 +871,20 @@ bootstrap_dots() {
     install -d /var/lib/systemd/linger
     touch "/var/lib/systemd/linger/$USERNAME"
     systemctl --global enable podman.socket podman-restart.service hex.service
+    # The docker command prints a notice about podman without it.
+    touch /etc/containers/nodocker
+    # Defaults only: a restored or changed setting wins. Without the first, kitty opens folders.
+    printf '%s\n' '[Default Applications]' inode/directory=org.gnome.Nautilus.desktop text/plain=org.gnome.TextEditor.desktop >/etc/xdg/mimeapps.list
+    install -Dm644 /dev/stdin /etc/dconf/db/local.d/00-dots <<<$'[org/gnome/desktop/interface]\nicon-theme=\'Tela-circle-dracula\'\ncursor-theme=\'Bibata-Modern-Ice\''
+    install -Dm644 /dev/stdin /etc/dconf/profile/user <<<$'user-db:user\nsystem-db:local'
+    dconf update
 
     run_as_user "$DOTS_DIR" home config bin xdg-desktop-portal btop kitty mantle fish nvim mpv containers zed \
         "${STOW_PACKAGES[@]}" <<'SCRIPT'
 		rm -f "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.bash_logout"
 		# Without a real ~/.local, ~/.config/containers, ~/.config/systemd/user or ~/.config/uv, stow folds the whole dir into the repo and apps write their data there.
-		mkdir -p "$HOME/.local" "$HOME/.config/containers/containers.conf.d" "$HOME/.config/systemd/user/timers.target.wants" "$HOME/.config/uv"
+		mkdir -p "$HOME/.local" "$HOME/.config/containers/containers.conf.d" "$HOME/.config/systemd/user/timers.target.wants" "$HOME/.config/uv" /mnt/Work/Downloads
+		install -d -m700 "$HOME/.local/share/gnupg"
 		xdg-user-dirs-update --set DOWNLOAD /mnt/Work/Downloads
 		xdg-user-dirs-update --set PROJECTS "$HOME"
 		xdg-user-dirs-update
@@ -876,6 +916,8 @@ SCRIPT
     # Last, so it sees every service the steps above enabled for all users.
     SUDO_USER=$USERNAME "$DOTS_DIR/login/setup.sh" /usr/bin/mantle ||
         log_warning "Failed to set up the login screen; log in on the text console and run 'just login' in $DOTS_DIR."
+    [[ -x "/home/$USERNAME/.local/share/cargo/bin/kdeconnect-service" ]] ||
+        log_warning "Phone link and per-window keyboard layout are not installed; follow step 4 of the README's Installation."
 }
 
 live_main() {
@@ -907,6 +949,8 @@ live_main() {
     log_success "Installation complete"
     rm -f "$INSTALL_STATE_FILE"
     printf '\n'
+    # Keys pressed during the install would answer this one.
+    while read -rsn1 -t 0.1; do :; done </dev/tty
     read -rsn1 -p "Press any key to unmount and reboot (Ctrl+C to cancel)..." </dev/tty
     printf '\n'
     umount -R "$TARGET_ROOT" 2>/dev/null || true
@@ -921,6 +965,7 @@ target_main() {
     run_resumable_steps "${TARGET_STEPS[@]}"
     rm -f /root/install.sh
     log_success "Target configuration complete"
+    ((${#WARNINGS[@]} == 0)) || printf 'Not done: %s\n' "${WARNINGS[@]}"
 }
 
 self_check() {
@@ -928,7 +973,7 @@ self_check() {
     dir=$(mktemp -d)
 
     detect_hardware() { :; }
-    CPU_VENDOR=authenticamd GPU_VENDORS=" 0x10de" NVIDIA_ID=$((0x2206)) IS_LAPTOP=0 HOSTNAME=Wolverine COMPOSITOR=hyprland
+    CPU_VENDOR=authenticamd GPU_VENDORS=" 0x10de" NVIDIA_ID=$((0x2206)) BROADCOM_WL=0 IS_LAPTOP=0 HOSTNAME=Wolverine COMPOSITOR=hyprland
     resolve_profile
     [[ " ${PACKAGES[*]} " == *" linux amd-ucode nvidia-open "*" steam "* && "${STOW_PACKAGES[*]}" == hypr ]]
     [[ "${SERVICES[*]}" == *"tailscaled nvidia-persistenced" && ${#INITRAMFS_MODULES[@]} == 4 && "$USER_GROUPS" == wheel,input,gamemode ]]

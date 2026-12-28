@@ -67,6 +67,8 @@ EXCLUDES=(
     '.bun/install/cache'
     '.local/share/cargo/registry'
     '.local/share/cargo/git'
+    # mantle-bin is installed instead; an old build here would win over it on PATH
+    '.local/share/cargo/bin/mantle*'
     '.local/share/containers'
     '.local/share/fnm'
     '.local/share/nvim'

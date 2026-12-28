@@ -2,7 +2,7 @@
 set -euo pipefail
 umask 077
 
-MODEL="${HOME}/.local/share/piper-voices/en_US-lessac-medium.onnx"
+MODEL=/usr/share/piper-voices/en/en_US/lessac/medium/en_US-lessac-medium.onnx
 DIR="${XDG_RUNTIME_DIR:-/run/user/$UID}/say"
 mkdir -p "$DIR"
 
