@@ -306,6 +306,10 @@ local function choose_mode(target)
 end
 
 local function activate()
+    -- The card still takes clicks and Enter while it fades out.
+    if ui_state.active_modal:get() ~= KIND then
+        return
+    end
     local id = effective_selected:get()
     if id == "" then
         return
