@@ -4,11 +4,12 @@ set -euo pipefail
 
 quiet=${1:-15}
 balanced=${2:-25}
-performance=${3:-35}
+performance=${3:-40}
 
 rapl_dir=/sys/class/powercap/intel-rapl-mmio:0
 profile=/sys/firmware/acpi/platform_profile
-[[ -w $rapl_dir/constraint_0_power_limit_uw && -r $rapl_dir/constraint_0_max_power_uw && -r $profile ]] || {
+# -e, not -w: /sys is read-only in the installer's chroot.
+[[ -e $rapl_dir/constraint_0_power_limit_uw && -r $rapl_dir/constraint_0_max_power_uw && -r $profile ]] || {
     echo "CPU power limit or platform profile unavailable" >&2
     exit 1
 }
