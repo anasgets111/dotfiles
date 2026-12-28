@@ -193,37 +193,56 @@ idle.active_profile = mantle.power:map(idle.profile_of, "ac")
 local PRIVACY_REASONS = { { "camera_users", "camera" }, { "microphone_users", "microphone" },
     { "screencast_users", "screen capture" } }
 
---- Reasons *this config* would take a logind hold for. Pure and payload-based, so
---- `modules/global/idle.lua` can pass `on_change`'s value rather than read a stale `computed`.
+-- Its own signal with a `before`, so a manual hold does not wait for the first privacy push.
+local capturing = mantle.privacy:map(function(privacy)
+    local names = {}
+    for _, source in ipairs(PRIVACY_REASONS) do
+        if #(privacy[source[1]] or {}) > 0 then
+            names[#names + 1] = source[2]
+        end
+    end
+    return names
+end, {})
+
+--- Reasons *this config* takes a logind hold for.
 ---
 --- Foreign holders (idle or sleep) are absent on purpose: holding because someone else holds is a
 --- second block for one reason that nothing releases. [`idle.reasons`] adds them back. Playback is
 --- not read here. A player that wants the screen up says so itself, and the engine honours it.
---- @param privacy table? `mantle.privacy`'s payload
---- @param settings table the result of [`idle.read`]
---- @param manual boolean
---- @param recording boolean our own recorder, which captures without PipeWire, so `privacy` misses it
---- @return string[]
-local function own_reasons(privacy, settings, manual, recording)
-    local reasons = {}
-    if manual then
-        reasons[#reasons + 1] = "manual"
-    end
-    -- Named separately, so "why is my laptop not sleeping" gets the real reason. No application
-    -- declares these, which is why they are ours. Gated on the master switch, unlike the explicit
-    -- `manual` press: with automatic actions off there are no stages to hold off.
-    if settings.enabled and settings.privacy_auto_inhibit then
-        for _, source in ipairs(PRIVACY_REASONS) do
-            if #((privacy or {})[source[1]] or {}) > 0 then
-                reasons[#reasons + 1] = source[2]
+local own_reasons = computed({ capturing, idle.settings, idle.manual, recorder.recording },
+    function(captures, settings, manual, recording)
+        local reasons = manual and { "manual" } or {}
+        -- Named separately, so "why is my laptop not sleeping" gets the real reason. No application
+        -- declares these, which is why they are ours. Gated on the master switch, unlike the explicit
+        -- `manual` press: with automatic actions off there are no stages to hold off.
+        if settings.enabled and settings.privacy_auto_inhibit then
+            reasons = util.concat(reasons, captures)
+            -- Our own recorder captures without PipeWire, so `mantle.privacy` misses it.
+            if recording then
+                reasons[#reasons + 1] = "screen recording"
             end
         end
-        if recording then
-            reasons[#reasons + 1] = "screen recording"
-        end
+        return reasons
+    end)
+
+-- Make the logind hold match the reasons. Our hold is excluded from `mantle.idle.inhibitors`, so
+-- readback cannot mistake it for a foreign one and skip acquiring.
+local function sync_inhibit(reasons)
+    local want = #reasons > 0
+    if want == holding:get() then
+        return
     end
-    return reasons
+    holding:set(want)
+    if want then
+        mantle.idle:inhibit(table.concat(reasons, " + "))
+    else
+        mantle.idle:release_inhibit()
+    end
 end
+own_reasons:on_change(sync_inhibit)
+-- Registering fires nothing, and a reload drops queued changes while a failed one leaves no handler:
+-- without this call such a change would leave the hold wrong.
+sync_inhibit(own_reasons:get())
 
 --- The compositor's last hold has not been confirmed since input resumed.
 idle.stale = mantle.idle:map(function(foreign)
@@ -253,10 +272,9 @@ local function inhibitor_label(inhibitor, applications)
 end
 
 --- Everything currently named as holding the session awake, ours and foreign.
-idle.reasons = computed({ mantle.privacy, idle.settings, idle.manual, recorder.recording, mantle.idle,
-        mantle.applications },
-    function(privacy, settings, manual, recording, foreign, applications)
-        local reasons = own_reasons(privacy, settings, manual, recording)
+idle.reasons = computed({ own_reasons, idle.settings, mantle.idle, mantle.applications },
+    function(own, settings, foreign, applications)
+        local reasons = util.concat(own)
         local seen = {}
         local function add_foreign(list)
             for _, inhibitor in ipairs(list) do
@@ -303,38 +321,6 @@ idle.inhibited = computed({ idle.reasons, idle.settings, mantle.idle }, function
         or foreign.inhibited
         or idle.sleep_held(settings, foreign)
 end, false)
-
---- Make the logind hold match the reasons. One writer, called by everything that can change the
---- answer; three callers counting take/drop themselves would disagree.
-local function sync_inhibit()
-    -- Our hold is excluded from `mantle.idle.inhibitors`, so readback cannot mistake it for a foreign
-    -- one and skip acquiring.
-    local reasons = own_reasons(mantle.privacy:get(), idle.read(store.idle:get()), idle.manual:get(),
-        recorder.recording:get())
-    local want = #reasons > 0
-    if want == holding:get() then
-        return
-    end
-    holding:set(want)
-    if want then
-        mantle.idle:inhibit(table.concat(reasons, " + "))
-    else
-        mantle.idle:release_inhibit()
-    end
-end
-
--- Non-button changes to "is something holding this awake". The button uses `idle.set_manual`;
--- a settings change drops the capture hold mid-call.
-mantle.privacy:on_change(sync_inhibit)
-store.idle:on_change(sync_inhibit)
-recorder.recording:on_change(sync_inhibit)
-
---- Flip the bar button's hold and settle its inhibitor.
---- @param on boolean
-function idle.set_manual(on)
-    idle.manual:set(on)
-    sync_inhibit()
-end
 
 --- Runnable stages in order with their post-arming delays. `at` is a display total; a stage's clock
 --- starts when it arms.

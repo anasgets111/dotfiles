@@ -241,7 +241,7 @@ local behaviour_rows = {
         "Skip blanking and locking while a sleep hold is active",
         function(on) idle.write({ sleep_holds_keep_awake = on }) end, "idle-sleep-hold"),
     behaviour_row(icons.awake, idle.manual, "Keep awake now", "Same as clicking the idle button in the bar",
-        idle.set_manual, "idle-manual"),
+        function(on) idle.manual:set(on) end, "idle-manual"),
 }
 
 local automatic = panel_row {

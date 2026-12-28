@@ -27,7 +27,7 @@ local indicator = icon_button(mode:map(function(current) return GLYPH[current] e
     end),
     on_buttons = {
         right = function() ui_state.toggle_modal("idle_settings") end,
-        left = function() idle.set_manual(not idle.manual:get()) end,
+        left = function() idle.manual:set(not idle.manual:get()) end,
     },
 })
 
