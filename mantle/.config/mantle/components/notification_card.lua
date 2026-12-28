@@ -390,7 +390,7 @@ return function(group, ui, opts)
             ui.toggle_group(group.key, function()
                 local view, box = geometry(feed):get(), card_box:get()
                 local below = box.y + box.height - view.y - view.height
-                if ui.expanded_groups:get()[group.key] and below > 0 and scroll(feed):get() == offset then
+                if ui.expanded_groups:get()[group.key] == true and below > 0 and scroll(feed):get() == offset then
                     scroll(feed):scroll_by(math.max(0, math.min(below, box.y - view.y)))
                 end
             end)
@@ -401,7 +401,7 @@ return function(group, ui, opts)
         if not in_history and #items - 1 - POPUP_MEMBERS > 1 then
             limit = 1 + POPUP_MEMBERS
         end
-        local moving = ui.group_animating:map(function(groups) return groups[group.key] == true end)
+        local shown = ui.expanded_groups:map(function(groups) return not not groups[group.key] end)
         local tail_nodes
         local function tail()
             if not tail_nodes then
@@ -445,13 +445,11 @@ return function(group, ui, opts)
                 spacing = theme.spacing.xs,
                 padding = { top = theme.spacing.xs },
                 hover = over_members,
-                children = computed({ open, moving }, function(is_open, is_moving)
-                    return (is_open or is_moving) and tail() or {}
-                end),
+                children = shown:map(function(on) return on and tail() or {} end),
             }, open, {
                 slot = "notification-members-" .. scope .. "-" .. group.key,
                 spacing = 0,
-                moving = moving,
+                shown = shown,
             })
         members.margin = { left = -theme.spacing.sm, right = -theme.spacing.sm }
         below[#below + 1] = members

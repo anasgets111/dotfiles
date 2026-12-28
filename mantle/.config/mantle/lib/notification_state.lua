@@ -71,29 +71,19 @@ M.forecast = {
 M.system = { expanded = disclosure.state("sysinfo_expanded_notifications", false), slot = "sysinfo-notifications" }
 
 -- Tables keep dynamic notification IDs from growing the signal registry.
+-- By group key: `true` open, "closing" while its members fold away, else absent.
 M.expanded_groups = disclosure.state("notification_expanded_groups", {})
--- Per-group collapse hold, keyed by group key so toggling one group never wakes closed siblings.
-M.group_animating = disclosure.state("notification_group_animating", {})
 M.expanded_messages = disclosure.state("notification_expanded_messages", {})
 local group_timers = {}
 
 -- One native field buffer; the ID keeps Send on A from sending B's draft.
-local reply_draft_id = state("notification_reply_draft_id", 0)
-local reply_draft = state("notification_reply_draft", "")
-M.reply_active_id = computed({ reply_draft_id, reply_draft }, function(id, text)
-    return text ~= "" and id or 0
-end)
-M.reply_ready_id = computed({ reply_draft_id, reply_draft }, function(id, text)
-    return text:find("%S") and id or 0
-end)
+local draft = state("notification_reply", { id = 0, text = "" })
+M.reply_active_id = draft:map(function(held) return held.text ~= "" and held.id or 0 end)
+M.reply_ready_id = draft:map(function(held) return held.text:find("%S") and held.id or 0 end)
 
 -- What a new reply field starts with: a closed panel or a folded group drops its fields, not the draft.
 function M.reply_text(id)
-    return computed({ reply_draft_id, reply_draft }, function(held, text) return held == id and text or "" end)
-end
-
-local function toggle_key(signal, key)
-    signal:set(util.with(signal:get(), key, not signal:get()[key]))
+    return draft:map(function(held) return held.id == id and held.text or "" end)
 end
 
 -- Prune departed notifications without writing unchanged maps.
@@ -122,14 +112,13 @@ mantle.notifications:on_change(function(inbox)
         groups[group .. ":new"] = true
     end
     -- An app that quits takes its reply field along, and no callback reports the lost text.
-    local drafted = reply_draft_id:get()
+    local drafted = draft:get().id
     if not util.find(inbox and inbox.feed, function(item) return item.id == drafted and item.has_reply end) then
         M.clear_reply(drafted)
     end
     prune(M.expanded_messages, ids)
     prune(M.popup_seen, keys)
     prune(M.expanded_groups, groups)
-    prune(M.group_animating, groups)
 end)
 
 -- Typed since the panel last opened or closed. A draft kept from before that holds nothing.
@@ -137,16 +126,14 @@ M.composing = state("notification_composing", false)
 
 function M.set_reply_draft(id, text)
     M.composing:set(true)
-    reply_draft_id:set(id)
-    reply_draft:set(text or "")
+    draft:set({ id = id, text = text or "" })
     -- Each keystroke renews the capped hold.
     mantle.notifications:hold_expiry(300)
 end
 
 function M.clear_reply(id)
-    if reply_draft_id:get() == id then
-        reply_draft_id:set(0)
-        reply_draft:set("")
+    if draft:get().id == id then
+        draft:set({ id = 0, text = "" })
     end
 end
 
@@ -173,7 +160,7 @@ function M.send_reply(id)
     if id == 0 or M.reply_ready_id:get() ~= id then
         return
     end
-    mantle.notifications:reply(id, reply_draft:get())
+    mantle.notifications:reply(id, draft:get().text)
     M.clear_reply(id)
 end
 
@@ -182,19 +169,20 @@ function M.toggle_group(key, settled)
     if group_timers[key] then
         group_timers[key]:cancel()
     end
-    M.group_animating:set(util.with(M.group_animating:get(), key, true))
+    local groups = M.expanded_groups:get()
+    M.expanded_groups:set(util.with(groups, key, groups[key] == true and "closing" or true))
     group_timers[key] = timer(theme.animation_ms + 32, function()
         group_timers[key] = nil
-        if M.group_animating:get()[key] then
-            M.group_animating:set(util.with(M.group_animating:get(), key, nil))
+        if M.expanded_groups:get()[key] == "closing" then
+            M.expanded_groups:set(util.with(M.expanded_groups:get(), key, nil))
         end
         if settled then settled() end
     end)
-    toggle_key(M.expanded_groups, key)
 end
 
 function M.toggle_message(id)
-    toggle_key(M.expanded_messages, tostring(id))
+    local messages, key = M.expanded_messages:get(), tostring(id)
+    M.expanded_messages:set(util.with(messages, key, not messages[key]))
 end
 
 return M

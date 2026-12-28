@@ -119,7 +119,7 @@ local alarm_bar = row {
             local function show() scroll(FEED):reveal(alarm.rank) end
             show()
             -- Several from one app open too, and are shown again at their full height.
-            if #alarm.items > 1 and not notification_state.expanded_groups:get()[alarm.key] then
+            if #alarm.items > 1 and notification_state.expanded_groups:get()[alarm.key] ~= true then
                 notification_state.toggle_group(alarm.key, show)
             end
         end

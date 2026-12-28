@@ -5,14 +5,12 @@ local util = require("lib.util")
 ---@param heading Node
 ---@param details Node
 ---@param expanded Signal<boolean>
----@param opts { slot: string, spacing?: integer, visible?: boolean|Bound, moving?: Signal<boolean> }
+---@param opts { slot: string, spacing?: integer, visible?: boolean|Bound, shown?: Signal<boolean> }
 return function(heading, details, expanded, opts)
     local bounds = geometry(opts.slot .. "-details")
     details.geometry = bounds
-    -- Lists pass persistent motion: a delay recreated during collapse would forget the open state.
-    details.visible = opts.moving and computed({ expanded, opts.moving }, function(open, moving)
-        return open or moving
-    end) or util.linger(expanded, theme.animation_ms)
+    -- Lists pass a persistent `shown`: a delay recreated during collapse would forget the open state.
+    details.visible = opts.shown or util.linger(expanded, theme.animation_ms)
     return column {
         width = "fill",
         spacing = util.choose(expanded, opts.spacing or theme.spacing.xs, 0),
