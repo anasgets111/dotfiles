@@ -1,6 +1,6 @@
 -- The update service around `mantle.updates`: the run record and its effects, toasts and persistence.
 -- `lib/update_model.lua` holds the rules and `lib/dev_tools.lua` runs the developer tools; the panel and
--- the bar glyph draw `view` and `look`.
+-- the bar glyph draw `phase` and `look`.
 local util = require("lib.util")
 local store = require("lib.store")
 local ui = require("lib.ui_state")
@@ -271,7 +271,6 @@ return {
     pacnew = pacnew,
     restart_asked = restart_asked,
     phase = phase,
-    view = phase:map(function(name) return model.VIEW[name] or "idle" end),
     look = look,
     busy = busy,
     progress = computed({ mantle.updates, run }, model.progress, model.progress(nil, {})),

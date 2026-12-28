@@ -205,9 +205,6 @@ function M.phase(u, run)
     return u.check_error and "check_failed" or "idle"
 end
 
--- The panel view of each phase; the rest share `idle`.
-M.VIEW = { running = "running", done = "result", issues = "result", failed = "result" }
-
 -- One meter across packages and tools, indeterminate while pacman reports no steps.
 function M.progress(u, run)
     local tools, packages = #(run.plan or {}), run.expected or 0

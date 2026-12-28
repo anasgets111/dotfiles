@@ -1,4 +1,4 @@
--- The update panel: one prebuilt view per `service.view`, switched through `children`.
+-- The update panel: one prebuilt view for each phase in `VIEWS`, switched through `children`; the rest share `idle`.
 -- `lib/update_model.lua` words the state; `lib/updates.lua` runs it.
 local theme = require("config.theme")
 local icons = require("config.icons")
@@ -259,19 +259,17 @@ local function pacnew_row()
     }
 end
 
--- A failure's line is its reason; a finished run's body states its detail, so its line is the title.
-local function header(trailing, result)
+local function look_line(current)
+    return current.detail == "" and current.title or (current.title .. " · " .. current.detail)
+end
+
+---@param line? fun(current: table): string What of `look` the header says. Default its title and detail.
+local function header(trailing, line)
     return panel_header {
         title = "Updates",
         icon = look:map(function(current) return current.icon end),
         accent = look:map(function(current) return current.color end),
-        subtitle = computed({ look, service.phase }, function(current, phase)
-            if result and phase == "failed" then
-                return current.detail
-            end
-            return (current.detail == "" or result and phase == "done") and current.title
-                or (current.title .. " · " .. current.detail)
-        end),
+        subtitle = look:map(line or look_line),
         trailing = trailing,
     }
 end
@@ -312,8 +310,12 @@ local function followups(extra, extra_shown)
             if more then list[#list + 1] = extra end
             return list
         end)
-    local shown = nodes:map(function(list) return #list > 0 end)
-    return row { width = "fill", spacing = theme.spacing.sm, visible = shown, children = nodes }, shown
+    return row {
+        width = "fill",
+        spacing = theme.spacing.sm,
+        visible = nodes:map(function(list) return #list > 0 end),
+        children = nodes,
+    }
 end
 
 local function view(name, children)
@@ -339,11 +341,11 @@ local idle = view("idle", {
     package_card,
     pacnew_row(),
     settings_row(),
-    (followups(quiet(tools_runnable:map(function(names) return "Update " .. model.plural(#names, "developer tool") end),
+    followups(quiet(tools_runnable:map(function(names) return "Update " .. model.plural(#names, "developer tool") end),
         function() service.update_tools(tools_runnable:get()) end, "updates-tools-only", icons.download,
         { disabled = service.busy }), computed({ tools_runnable, has_packages }, function(names, pending)
         return #names > 0 and not pending
-    end))),
+    end)),
 })
 
 local running = view("running", {
@@ -358,22 +360,71 @@ local running = view("running", {
     output(theme.update_log_height),
 })
 
-local outcome = run:map(model.outcome)
-local done_actions, done_shown = followups()
-local ACTIONS = {
-    failed = primary("Retry update", service.install, "updates-retry", { glyph = icons.refresh, disabled = service.busy }),
-    issues = row { width = "fill", spacing = theme.spacing.sm, children = {
+-- What a finished run's three views share. They keep one `id`: a run separates any two of them.
+local summary = run:map(function(current) return model.summary(current) or "" end)
+local summary_row = panel_row {
+    icon = icons.check,
+    icon_color = theme.GREEN,
+    title = summary,
+    subtitle = run:map(function(current) return current.finished_at and ("Took " .. model.took(current)) or "" end),
+    visible = summary:map(function(text) return text ~= "" end),
+}
+local pending_row = panel_row {
+    icon = icons.updates,
+    icon_color = theme.ACCENT,
+    title = mantle.updates:map(function(updates) return model.plural(#updates.packages, "update") .. " available" end, ""),
+    visible = has_packages,
+}
+
+local function conclude(label, on_activate, visible)
+    return row {
+        width = "fill",
+        align_h = "end",
+        visible = visible,
+        children = { action_button(label, on_activate, "updates-conclude", { tone = "quiet" }) },
+    }
+end
+
+-- The header gives the reason, and the open output holds the rest of it.
+local failed = view("result", {
+    header(nil, function(current) return current.detail end),
+    primary("Retry update", service.install, "updates-retry", { glyph = icons.refresh, disabled = service.busy }),
+    pending_row,
+    pacnew_row(),
+    output(),
+    conclude("Dismiss", service.dismiss),
+})
+
+local issues = view("result", {
+    header(),
+    row { width = "fill", spacing = theme.spacing.sm, children = {
         primary(run:map(function(current) return "Retry " .. model.plural(#(current.failures or {}), "tool") end),
             service.retry_tools, "updates-retry-tools", { glyph = icons.refresh, disabled = service.busy }),
         primary("Update all", service.install, "updates-install-pending",
             { glyph = icons.download, disabled = service.busy, visible = has_packages }),
     } },
-    done = done_actions,
-}
--- A clean run's output is history; a failed one's holds the reason.
-local OUTPUTS = {
-    failed = output(),
-    done = panel_row {
+    list {
+        width = "fill",
+        items = run:map(function(current) return current.failures or {} end),
+        key = function(failure) return failure.name end,
+        each = function(failure)
+            return panel_row { icon = icons.warning, icon_color = theme.PEACH, title = failure.name, subtitle = failure.reason }
+        end,
+    },
+    summary_row,
+    pending_row,
+    pacnew_row(),
+    output(),
+    conclude("Dismiss", service.dismiss),
+})
+
+-- A clean run's output is history, so it is folded. The restart confirmation is its own conclusion.
+local done = view("result", {
+    header(nil, function(current) return current.title end),
+    followups(),
+    summary_row,
+    pacnew_row(),
+    panel_row {
         icon = icons.command,
         title = "Output",
         visible = has_log,
@@ -381,61 +432,16 @@ local OUTPUTS = {
         expanded = output_open,
         details = log_card(),
     },
-}
-OUTPUTS.issues = OUTPUTS.failed
-local summary = run:map(function(current) return model.summary(current) or "" end)
-
-local result = view("result", {
-    header(nil, true),
-    column {
-        width = "fill",
-        -- Merge configs and Restart… are a clean run's only actions, and either may not apply.
-        visible = computed({ outcome, done_shown }, function(name, any) return name ~= "done" or any end),
-        children = outcome:map(function(name) return { ACTIONS[name] } end),
-    },
-    list {
-        width = "fill",
-        visible = run:map(function(current) return #(current.failures or {}) > 0 end),
-        items = run:map(function(current) return current.failures or {} end),
-        key = function(failure) return failure.name end,
-        each = function(failure)
-            return panel_row { icon = icons.warning, icon_color = theme.PEACH, title = failure.name, subtitle = failure.reason }
-        end,
-    },
-    panel_row {
-        icon = icons.check,
-        icon_color = theme.GREEN,
-        title = summary,
-        subtitle = run:map(function(current) return current.finished_at and ("Took " .. model.took(current)) or "" end),
-        visible = summary:map(function(text) return text ~= "" end),
-    },
-    panel_row {
-        icon = icons.updates,
-        icon_color = theme.ACCENT,
-        title = mantle.updates:map(function(updates) return model.plural(#updates.packages, "update") .. " available" end, ""),
-        visible = has_packages,
-    },
-    pacnew_row(),
-    column { width = "fill", children = outcome:map(function(name) return { OUTPUTS[name] } end) },
-    row {
-        width = "fill",
-        align_h = "end",
-        -- The restart confirmation is its own conclusion.
-        visible = computed({ outcome, reboot, service.restart_asked }, function(name, restart_on, asked)
-            return not (name == "done" and restart_on and asked)
-        end),
-        children = {
-            action_button(outcome:map(function(name) return name == "done" and "Done" or "Dismiss" end), function()
-                if outcome:get() == "done" then ui.close_panel() else service.dismiss() end
-            end, "updates-conclude", { tone = "quiet" }),
-        },
-    },
+    conclude("Done", ui.close_panel, computed({ reboot, service.restart_asked }, function(restart_on, asked)
+        return not (restart_on and asked)
+    end)),
 })
 
-local VIEWS = { idle = idle, running = running, result = result }
+local VIEWS = { idle = idle, running = running, failed = failed, issues = issues, done = done }
+local shown = service.phase:map(function(phase) return VIEWS[phase] and phase or "idle" end)
 
 return {
     kind = service.KIND,
     width = theme.update_panel_width,
-    body = service.view:map(function(name) return { VIEWS[name] } end),
+    body = shown:map(function(name) return { VIEWS[name] } end),
 }
