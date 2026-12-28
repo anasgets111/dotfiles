@@ -181,14 +181,11 @@ idle.manual = state("idle_manual", false)
 --- counted, and a wrong count leaks one.
 local holding = state("idle_holding", false)
 
---- `"ac"` or `"battery"` for a `mantle.power` payload.
-function idle.profile_of(power)
-    return (power ~= nil and power.on_battery == true) and "battery" or "ac"
-end
-
 --- Which profile's numbers are in force. No UPower means AC: a machine that cannot say it is on
 --- battery is plugged in.
-idle.active_profile = mantle.power:map(idle.profile_of, "ac")
+idle.active_profile = mantle.power:map(function(power)
+    return power.on_battery and "battery" or "ac"
+end, "ac")
 
 local PRIVACY_REASONS = { { "camera_users", "camera" }, { "microphone_users", "microphone" },
     { "screencast_users", "screen capture" } }
@@ -249,13 +246,10 @@ idle.stale = mantle.idle:map(function(foreign)
     return foreign.compositor_hold_stale
 end, false)
 
---- Whether a foreign logind `sleep` block hold is keeping the session awake under `settings`.
---- @param settings table the result of [`idle.read`]
---- @param foreign IdleState? `mantle.idle`'s payload
---- @return boolean
-function idle.sleep_held(settings, foreign)
-    return settings.sleep_holds_keep_awake and foreign ~= nil and foreign.sleep_inhibited == true
-end
+--- Whether a foreign logind `sleep` block hold is keeping the session awake.
+idle.sleep_held = computed({ idle.settings, mantle.idle }, function(settings, foreign)
+    return settings.sleep_holds_keep_awake and foreign.sleep_inhibited
+end, false)
 
 --- Display label for one foreign inhibitor. `who` is empty through xdg-desktop-portal, so `why`
 --- ("Playing video") is the only label; Electron apps send their executable path.
@@ -316,10 +310,8 @@ end
 
 --- Anything holding the session awake, unnamed holders included: `inhibited` and `sleep_inhibited`
 --- are the authoritative `BlockInhibited` gates, so an unreadable `who` still stops the countdown.
-idle.inhibited = computed({ idle.reasons, idle.settings, mantle.idle }, function(reasons, settings, foreign)
-    return #reasons > 0
-        or foreign.inhibited
-        or idle.sleep_held(settings, foreign)
+idle.inhibited = computed({ idle.reasons, idle.sleep_held, mantle.idle }, function(reasons, sleep_held, foreign)
+    return #reasons > 0 or foreign.inhibited or sleep_held
 end, false)
 
 --- Runnable stages in order with their post-arming delays. `at` is a display total; a stage's clock
@@ -327,7 +319,7 @@ end, false)
 --- @param settings table the result of [`idle.read`]
 --- @param profile string `"ac"` or `"battery"`
 --- @return { list: table[], total: integer }
-function idle.plan(settings, profile)
+local function plan_of(settings, profile)
     local numbers = settings[profile]
     local list = {}
     local from = 0
@@ -344,7 +336,7 @@ end
 
 --- Currently armed stage from `plan`, or `nil`: the first one not yet `done`. A stage
 --- without `done` ends the chain. Recomputed every tick, so an unlock disarms the rest by itself.
---- @param plan table the result of [`idle.plan`]
+--- @param plan table [`idle.schedule`]'s value
 --- @return table? one entry of `plan.list`
 function idle.armed(plan)
     for _, entry in ipairs(plan.list) do
@@ -378,7 +370,7 @@ idle.enabled = idle.settings:map(function(settings)
     return settings.enabled
 end)
 
-idle.schedule = computed({ idle.settings, idle.active_profile }, idle.plan)
+idle.schedule = computed({ idle.settings, idle.active_profile }, plan_of)
 
 --- Armed stage and elapsed time from the stamp `modules/global/idle.lua` writes. No stage is
 --- `{ key = "", elapsed = 0 }`.

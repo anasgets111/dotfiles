@@ -1,6 +1,5 @@
 -- Runs the stages of `lib/idle.lua`, whose header explains holds, on one threshold and the `mantle.clock` tick.
 local idle = require("lib.idle")
-local store = require("lib.store")
 local util = require("lib.util")
 
 -- The engine starts a capability at its first read; one in the blanking stage itself would find `nil`.
@@ -66,16 +65,14 @@ mantle.clock:on_change(function(system)
     if since == 0 then
         return
     end
-    local settings = idle.read(store.idle:get())
-    if not settings.enabled or idle.sleep_held(settings, mantle.idle:get()) then
+    if not idle.enabled:get() or idle.sleep_held:get() then
         -- Clear on the way out: disabling automation or a sleep hold mid-countdown must not leave
         -- a stamp that makes resuming pick up from where it stopped rather than from now.
         idle.stamp:set({})
         return
     end
-    local profile = idle.profile_of(mantle.power:get())
-    local plan = idle.plan(settings, profile)
-    local armed = idle.armed(plan)
+    local profile = idle.active_profile:get()
+    local armed = idle.armed(idle.schedule:get())
 
     -- Re-stamp the armed stage when the profile changes. Its stamp was taken against the other
     -- profile's timeout, so unplugging at 250s idle with a 180s battery lock fired in the same
