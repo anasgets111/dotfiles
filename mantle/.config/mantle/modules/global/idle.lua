@@ -66,7 +66,7 @@ end, function(cause)
 end)
 
 -- Once a second, on the tick the bar clock already uses. Not a scheduler: find the stage armed
--- *now*, stamp it once, fire after its delay, and clear every other stamp. Recomputing each second
+-- *now*, stamp it, fire after its delay, and clear every other stamp. Recomputing each second
 -- is also what makes unlock re-arm the lock stage with no unlock watcher.
 mantle.clock:on_change(function(system)
     local since = idle.since:get()
@@ -94,10 +94,10 @@ mantle.clock:on_change(function(system)
         stamp = { key = armed.key, profile = profile, at = system.monotonic }
     end
 
-    -- Fire once per arming. A stage with `done` is walked past next tick; a terminal stage stays
-    -- armed after acting and would otherwise fire every second.
-    local due = armed and not stamp.fired and system.monotonic - stamp.at >= armed.delay
-    idle.stamp:set(due and util.with(stamp, "fired", true) or stamp)
+    -- Firing starts the delay over. A stage with `done` is walked past next tick; `suspend` stays armed,
+    -- so a machine that woke without input, or was refused sleep, tries again. `monotonic` stops asleep.
+    local due = armed and system.monotonic - stamp.at >= armed.delay
+    idle.stamp:set(due and util.with(stamp, "at", system.monotonic) or stamp)
     if armed and due then
         ACTIONS[armed.key]()
     end

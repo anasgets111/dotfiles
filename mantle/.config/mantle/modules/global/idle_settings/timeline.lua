@@ -19,15 +19,14 @@ return function()
             local entry = plan.list[position]
             if not entry then return { title = "", time = "", completed = 0, total = 0 } end
             local running = arming.key == entry.key
-            local done = position == #plan.list and running and arming.fired
             local elapsed = running and math.max(0, math.min(entry.delay, arming.elapsed)) or 0
-            local completed = done and plan.total or entry.at - entry.delay
+            local completed = entry.at - entry.delay
             return {
-                title = done and "Actions complete" or entry.title,
-                time = done and "Done" or running and "in " .. idle.clock(entry.delay - elapsed)
+                title = entry.title,
+                time = running and "in " .. idle.clock(entry.delay - elapsed)
                     or "after " .. idle.format(entry.delay),
                 completed = completed / plan.total * 100,
-                total = (completed + (done and 0 or elapsed)) / plan.total * 100,
+                total = (completed + elapsed) / plan.total * 100,
             }
         end)
 

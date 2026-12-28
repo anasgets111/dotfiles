@@ -167,10 +167,8 @@ end
 --- clock's epoch survive a reload together, and a Supervisor restart rebuilds both.
 idle.since = state("idle_since", 0)
 
---- The armed stage as `{ key, profile, at, fired }`, `at` in `mantle.clock:now()`; empty while none
---- is. The stamp makes delay relative, and clearing it makes unlock undo the sequence. `dpms` and
---- `lock` report `done` and the walk moves past them; terminal `suspend` observes nothing, and
---- without `fired` re-ran every tick.
+--- The armed stage as `{ key, profile, at }`, `at` in `mantle.clock:now()`; empty while none is. The
+--- stamp makes delay relative, and clearing it makes unlock undo the sequence.
 idle.stamp = state("idle_stamp", {})
 
 --- Whether the displays are off because `modules/global/idle.lua` turned them off.
@@ -396,7 +394,6 @@ idle.arming = computed({ mantle.clock, idle.stamp }, function(system, stamp)
     return {
         key = stamp.key or "",
         elapsed = stamp.key and math.max(0, system.monotonic - stamp.at) or 0,
-        fired = stamp.fired,
     }
 end, { key = "", elapsed = 0 })
 
