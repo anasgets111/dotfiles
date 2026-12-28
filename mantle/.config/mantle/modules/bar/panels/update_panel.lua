@@ -294,7 +294,7 @@ end
 -- Merge configs and Restart… when they apply, then `extra` while `extra_shown`; Restart… asks first.
 local function followups(extra, extra_shown)
     local merge = quiet("Merge configs", function()
-        process.detach("xdg-terminal-exec", { "pacdiff", "--sudo" })
+        process.detach("xdg-terminal-exec", { "sh", "-c", "pacdiff --sudo; mantle call updates.scan_pacnew" })
         ui.close_panel()
     end, "updates-merge", icons.command)
     local restart = primary("Restart…", function() service.restart_asked:set(true) end, "updates-restart",

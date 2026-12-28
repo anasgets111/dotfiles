@@ -136,6 +136,9 @@ local function scan_pacnew()
     end)
 end
 
+-- Merge configs calls it when `pacdiff` ends.
+action("updates.scan_pacnew", scan_pacnew)
+
 local function probe_tools()
     local args = { "-c", 'for n; do command -v "$n" >/dev/null && echo "$n"; done', "sh" }
     for _, tool in ipairs(dev_tools) do
@@ -260,8 +263,9 @@ local function notification_action(notification, key)
     return true
 end
 
--- Opening rescans `.pacnew`, since a merge runs in a terminal the shell does not watch. Closing reads
--- a done or issues result after the exit tween, unless the panel opened again meanwhile.
+-- Opening rescans `.pacnew`, since a merge outside the panel, or in a terminal closed early, reports
+-- nothing. Closing reads a done or issues result after the exit tween, unless the panel opened again
+-- meanwhile.
 panel_showing:on_change(function(showing)
     if showing then
         dismiss_toasts()
