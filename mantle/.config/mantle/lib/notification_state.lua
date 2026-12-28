@@ -56,10 +56,6 @@ function M.open_history()
         if notifications.stale(notification, now) then
             mantle.notifications:dismiss(notification.id)
         end
-        -- A popup's draft goes with its field; one typed in the panel is still in the panel's.
-        if not M.popup_seen:get()[notifications.notification_key(notification)] then
-            M.clear_reply(notification.id)
-        end
     end
     M.mark_popups_seen()
 end
@@ -88,6 +84,11 @@ end)
 M.reply_ready_id = computed({ reply_draft_id, reply_draft }, function(id, text)
     return text:find("%S") and id or 0
 end)
+
+-- What a new reply field starts with: a closed panel or a folded group drops its fields, not the draft.
+function M.reply_text(id)
+    return computed({ reply_draft_id, reply_draft }, function(held, text) return held == id and text or "" end)
+end
 
 local function toggle_key(signal, key)
     signal:set(util.with(signal:get(), key, not signal:get()[key]))

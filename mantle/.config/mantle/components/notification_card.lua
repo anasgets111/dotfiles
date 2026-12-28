@@ -207,6 +207,7 @@ local function foot(notification, ui)
                     focused = reply_focused,
                     -- The sender's wording, such as "Reply to Alice", or ours if absent.
                     placeholder = notification.reply_placeholder or "Reply",
+                    initial_text = ui.reply_text(id),
                     on_change = function(text)
                         ui.set_reply_draft(id, text)
                     end,
