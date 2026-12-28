@@ -7,6 +7,10 @@ local function PRESS(run)
     return { duration = theme.animation_fast_ms, easing = "out_quad", run = run, keyframes = { 1, 0.88, 1 } }
 end
 
+-- Open while a press plays. By slot, not per call: a click that rebuilds its own row would start a
+-- fresh, closed one.
+local pulses = {}
+
 return function(glyph, on_activate, opts)
     -- `flat` is an item inside a bar capsule: no ground of its own until hovered, and no ring unless
     -- selected, since the capsule draws both.
@@ -24,6 +28,7 @@ return function(glyph, on_activate, opts)
     local base_hover = opts.background_hover or util.lift(base, theme.hover)
     local hovered = hover(opts.slot)
     local presses = state(opts.slot .. "-presses", 0)
+    pulses[opts.slot] = pulses[opts.slot] or pulse(presses, theme.animation_fast_ms * 2)
 
     local ground = computed({ hovered, base, base_hover }, function(is_hovered, plain, lit)
         return is_hovered and lit or plain
@@ -126,12 +131,13 @@ return function(glyph, on_activate, opts)
         border_color = opts.border ~= false and border_color or nil,
         -- The ground and ring ease under the pointer and on selection. A constant `opacity` never
         -- moves, so easing it costs a button that never dims nothing.
-        animate = presses:map(function(count)
+        -- `presses` outlives the node, and a new node plays any keyframes it is given.
+        animate = computed({ presses, pulses[opts.slot] }, function(count, playing)
             return {
                 background = theme.animation_ms,
                 border_color = theme.animation_ms,
                 opacity = theme.animation_ms,
-                scale = count > 0 and PRESS(count) or nil,
+                scale = playing and PRESS(count) or nil,
             }
         end),
         -- Through `children`, not two `visible` siblings: a hidden subtree stays resolved
