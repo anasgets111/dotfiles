@@ -1,8 +1,8 @@
 [Unit]
-Description=Weekly disk-janitor run
+Description=Nightly disk-janitor run
 
 [Timer]
-OnCalendar=weekly
+OnCalendar=daily
 Persistent=true
 RandomizedDelaySec=30m
 

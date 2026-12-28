@@ -1,17 +1,28 @@
 #!/usr/bin/env bash
-# Weekly cleanup of what can be downloaded or rebuilt. Run by disk-janitor.timer.
+# Nightly cleanup of what can be downloaded or rebuilt. Run by disk-janitor.timer.
 # Containers and volumes hold data, so they are never touched.
 # No `set -e`: one failing step must not skip the rest; the unit fails if any did.
 set -u
 rc=0
 
-# Untagged and built over a week ago: newer ones are build cache. -a would take the images of stopped stacks.
-podman image prune -f --filter until=168h || rc=1
+# Untagged and built over a day ago: newer ones are build cache. -a would take the images of stopped stacks.
+podman image prune -f --filter until=24h || rc=1
 
-# pnpm keeps one store per disk and prunes only the one it is told about.
-for store in ~/.local/share/pnpm/store /mnt/Work/.pnpm-store; do
-	[[ ! -d $store ]] || pnpm store prune --store-dir "$store" || rc=1
+# Rust's incremental files past 4 GiB: agents write that much in a day, and the next build only takes longer.
+# Cargo holds .cargo-lock while it builds, so a running build is skipped.
+for dir in /mnt/Work/0Coding/*/target/*/incremental /mnt/Work/0Coding/*/*/target/*/incremental; do
+	if [[ -d $dir && -f ${dir%/*}/.cargo-lock ]] && (($(du -sm "$dir" | cut -f1) > 4096)); then
+		flock -n -E 0 "${dir%/*}/.cargo-lock" rm -rf "$dir" || rc=1
+	fi
 done
+
+# Sundays only: it also drops about 1 GB of package data that pnpm downloads again the next day.
+# pnpm keeps one store per disk and prunes only the one it is told about.
+if (($(date +%u) == 7)); then
+	for store in ~/.local/share/pnpm/store /mnt/Work/.pnpm-store; do
+		[[ ! -d $store ]] || pnpm store prune --store-dir "$store" || rc=1
+	done
+fi
 
 # yay never removes old downloads and built packages.
 [[ ! -d ~/.cache/yay ]] || find ~/.cache/yay -mindepth 2 -maxdepth 2 -type f \( -name '*.pkg.tar.zst' -o -name '*.tar.gz' \) -mtime +14 -delete || rc=1
