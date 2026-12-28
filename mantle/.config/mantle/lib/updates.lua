@@ -163,6 +163,8 @@ local function finished(current)
 end
 
 local advance
+-- The engine drops a check asked for during another, whose list may predate the install.
+local recheck = false
 
 -- Stops at the first non-zero exit. `env` turns a command missing from `PATH` into exit 127, so
 -- `nil` is a signal or a reload's kill.
@@ -202,6 +204,7 @@ function advance(new)
     run:set(new)
     -- `packages` is stale after any install, failed or not; the capability does not recheck.
     if old.stage == "packages" and new.stage ~= "packages" then
+        recheck = mantle.updates:get().checking
         mantle.updates:check()
     end
     if new.finished_at and not old.finished_at then
@@ -338,6 +341,10 @@ mantle.updates:on_change(function(updates, previous)
             .. model.plural(failures, "failed check") .. " in a row", { "details" })
     end
     if previous and previous.checking and not updates.checking then
+        if recheck then
+            recheck = false
+            return mantle.updates:check()
+        end
         if updates.check_error == nil then
             dismiss_toasts(CHECK_FAILED)
         end
