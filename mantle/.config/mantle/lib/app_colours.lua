@@ -293,10 +293,6 @@ local function apply(choice, compositor)
     end
 end
 
-local function first_path(screens)
-    return wallpaper.path_in(store.wallpapers:get(), screens[1].name, mantle.folders:get())
-end
-
 -- The colour source, its preset if it is one, and that preset's flavour for the current mode.
 local function current_source()
     local source = store.colour_source:get()
@@ -309,11 +305,11 @@ function sync()
     if running then
         return
     end
-    local screens, workspaces = mantle.screens:get(), mantle.workspaces:get()
-    if mantle.storage:get() == nil or screens[1] == nil then
+    local path, workspaces = wallpaper.first:get().path, mantle.workspaces:get()
+    if mantle.storage:get() == nil or not path then
         return
     end
-    local path, dark, variant = first_path(screens), store.colour_scheme:get() ~= "light", store.colour_style:get()
+    local dark, variant = store.colour_scheme:get() ~= "light", store.colour_style:get()
     local contrast = store.colour_contrast:get()
     local source, preset, flavour = current_source()
     local chosen = store[preset and "colour_preset_accents" or "colour_accents"]:get()[preset and source or path]
@@ -375,8 +371,7 @@ end)
 local wallpaper_path = wallpaper.first:map(function(first) return first.path or "" end)
 
 for _, signal in ipairs({ storage_ready, store.colour_source, store.colour_style, store.colour_contrast,
-    store.colour_scheme, store.colour_accents, store.colour_preset_accents, mantle.screens, wallpaper_path,
-    compositor_name }) do
+    store.colour_scheme, store.colour_accents, store.colour_preset_accents, wallpaper_path, compositor_name }) do
     signal:on_change(sync)
 end
 sync()
@@ -391,14 +386,14 @@ end)
 ---@param seed string
 function app_colours.set_accent(seed)
     local source, preset, flavour = current_source()
-    local screens = mantle.screens:get()
+    local path = wallpaper.first:get().path
     if preset then
         local name = util.find(PRESET_ACCENTS, function(accent) return flavour[accent] == seed end)
         if name then
             store:set("colour_preset_accents", util.with(store.colour_preset_accents:get(), source, name))
         end
-    elseif screens[1] then
-        store:set("colour_accents", util.with(store.colour_accents:get(), first_path(screens), seed))
+    elseif path then
+        store:set("colour_accents", util.with(store.colour_accents:get(), path, seed))
     end
 end
 
