@@ -136,12 +136,12 @@ local function schedule(seconds)
     next_attempt:set(mantle.clock:now() + seconds)
 end
 
-local function retry_soon()
+-- Ends a fetch without a reading. A `nil` code, as from a reload's kill, is not a failure: try again soon.
+local function gave_up(code)
     in_flight:set(false)
-    schedule(KILLED_RETRY_SECONDS)
-end
-
-local function failed()
+    if code == nil then
+        return schedule(KILLED_RETRY_SECONDS)
+    end
     weather.failed:set(true)
     local attempt = retries:get() + 1
     local backoff = RETRY_SECONDS[attempt]
@@ -151,15 +151,10 @@ local function failed()
 end
 
 local function http_get(url, apply)
-    in_flight:set(true)
     util.fetch_json(url, function(data, code)
-        if code == nil then
-            return retry_soon()
-        end
-        in_flight:set(false)
         if data == nil or not pcall(apply, data) then
-            log.warn(("weather: fetch failed (curl exited %s), retrying"):format(tostring(code)))
-            failed()
+            if code then log.warn(("weather: fetch failed (curl exited %s), retrying"):format(code)) end
+            gave_up(code)
         end
     end)
 end
@@ -176,10 +171,11 @@ local function fetch_weather(latitude, longitude)
         store:set("weather_temperature", math.floor((current.temperature or 0) + 0.5))
         store:set("weather_daily", data.daily)
         store:set("weather_updated_at", os.time())
+        in_flight:set(false)
         weather.failed:set(false)
         retries:set(0)
-        log.debug("weather:", current.temperature, "C, code", current.weathercode)
         next_attempt:set(0)
+        log.debug("weather:", current.temperature, "C, code", current.weathercode)
     end)
 end
 
@@ -207,14 +203,9 @@ end
 local function fetch()
     in_flight:set(true)
     process.capture("timedatectl", { "show", "-p", "Timezone", "--value" }, function(out, code)
-        if code == nil then
-            return retry_soon()
-        end
         local zone = util.trim(out)
         if code ~= 0 or zone == "" then
-            in_flight:set(false)
-            failed()
-            return
+            return gave_up(code)
         end
         local known = store.weather_location:get()
         if known and known.timezone == zone and known.latitude and known.longitude then
@@ -238,23 +229,28 @@ end
 local WAKE_GAP_SECONDS = 60
 local clock_gap = nil
 
-mantle.clock:on_change(function(system)
-    if system then
-        local gap = system.time - system.monotonic
-        if clock_gap and gap - clock_gap > WAKE_GAP_SECONDS then
-            retries:set(0)
-            next_attempt:set(0)
-        end
-        clock_gap = gap
+-- A parked retry waits out its delay; otherwise the stored reading's age decides.
+local function due(system)
+    local retry_at = next_attempt:get()
+    if retry_at ~= 0 then
+        return system.monotonic >= retry_at
     end
-    if not system or in_flight:get() or mantle.storage:get() == nil then
-        return
-    end
-    local due = next_attempt:get()
     -- A reading from the future means the clock was set back; fetch rather than wait it out.
     local age = system.time - store.weather_updated_at:get()
-    local waiting = due == 0 and age >= 0 and age < REFRESH_SECONDS or due ~= 0 and system.monotonic < due
-    if not waiting then
+    return age < 0 or age >= REFRESH_SECONDS
+end
+
+mantle.clock:on_change(function(system)
+    if not system then
+        return
+    end
+    local gap = system.time - system.monotonic
+    if clock_gap and gap - clock_gap > WAKE_GAP_SECONDS then
+        retries:set(0)
+        next_attempt:set(0)
+    end
+    clock_gap = gap
+    if not in_flight:get() and mantle.storage:get() ~= nil and due(system) then
         fetch()
     end
 end)
