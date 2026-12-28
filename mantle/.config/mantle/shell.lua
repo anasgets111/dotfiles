@@ -28,7 +28,7 @@ local bluetooth_pairing = require("modules.global.bluetooth_pairing")
 -- login screen's copy of them.
 require("modules.global.power_events")
 require("modules.global.idle")
-require("lib.app_colours")
+require("lib.colour_choice")
 require("lib.login_theme")
 
 local surfaces = {

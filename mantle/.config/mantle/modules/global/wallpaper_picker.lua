@@ -19,7 +19,7 @@ local segmented = require("components.segmented")
 local section_header = require("components.section_header")
 local spinner = require("components.spinner")
 local store = require("lib.store")
-local app_colours = require("lib.app_colours")
+local colour_choice = require("lib.colour_choice")
 local presets = require("config.colour_presets")
 
 local KIND = "wallpaper_picker"
@@ -418,10 +418,10 @@ local mode_row = segmented {
 }
 local accent_row = segmented {
     slot = "wallpaper-colour-accent",
-    options = app_colours.candidates,
-    value = app_colours.seed,
+    options = colour_choice.candidates,
+    value = colour_choice.seed,
     swatch = true,
-    on_select = app_colours.set_accent,
+    on_select = colour_choice.set_accent,
 }
 
 -- Escape and a click outside close the picker, as they do the launcher, so the sidebar has no ×.

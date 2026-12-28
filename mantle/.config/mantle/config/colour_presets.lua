@@ -1,4 +1,4 @@
--- Colour scheme presets for `lib/app_colours.lua`, each on Catppuccin's slot names so one mapping
+-- Colour scheme presets for `lib/colour_choice.lua`, each on Catppuccin's slot names so one mapping
 -- (`theme.preset_roles`) serves all: eight surfaces and text tones, then eight accents. A scheme
 -- without a slot repeats its nearest official colour there.
 return {
