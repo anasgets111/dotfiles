@@ -17,8 +17,6 @@ local recorder = require("lib.screen_recording")
 
 local KIND = "screen_recorder"
 
-local AUDIO_LABELS = { off = "No audio", desktop = "Desktop", mic = "Desktop + mic" }
-
 -- `fallback` repeats `lib/store.lua`'s default, because an older `state.json` can lack a key and
 -- leave a bar with no selected segment.
 local AUDIO = {
@@ -26,7 +24,7 @@ local AUDIO = {
     title = "audio",
     fallback = "desktop",
     options = { "off", "desktop", "mic" },
-    format = function(source) return AUDIO_LABELS[source] end,
+    labels = { off = "No audio", desktop = "Desktop", mic = "Desktop + mic" },
 }
 local VIDEO = {
     {
@@ -110,6 +108,7 @@ local function option_group(group, visible)
         tone = "subtle",
         options = group.options,
         value = store.screen_recorder:map(function(settings) return chosen(group, settings) end),
+        labels = group.labels,
         format = group.format,
         on_select = function(value)
             recorder.set_setting(group.key, value)

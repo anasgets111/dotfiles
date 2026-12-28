@@ -148,7 +148,7 @@ local body = {
         tone = "subtle",
         options = { "off", "sharing", "on" },
         value = dnd_mode,
-        format = function(mode) return DND_LABELS[mode] end,
+        labels = DND_LABELS,
         on_select = function(mode)
             mantle.notifications:set_dnd(mode == "on")
             -- "On" keeps the sharing rule for when it is turned off again.

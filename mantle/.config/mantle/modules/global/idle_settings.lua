@@ -71,9 +71,7 @@ local profile_picker = segmented {
     slot = "idle-profile",
     options = { "ac", "battery" },
     value = shown_profile,
-    format = function(profile)
-        return profile == "battery" and "Battery" or "AC power"
-    end,
+    labels = { ac = "AC power", battery = "Battery" },
     on_select = function(profile)
         picked:set(profile)
     end,

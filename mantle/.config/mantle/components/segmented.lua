@@ -9,7 +9,8 @@ local switch = require("components.switch")
 ---@field slot string A `hover` prefix unique to this control; each segment appends its value.
 ---@field options any[]|Signal The values, in bar order.
 ---@field value Signal The chosen value.
----@field format? fun(value: any): string Default `tostring`.
+---@field labels? table<any, string> The text of each value.
+---@field format? fun(value: any): string The text of a value, where no fixed table holds it. Default `tostring`.
 ---@field swatch? boolean The values are colours, each drawn as a chip instead of text.
 ---@field on_select fun(value: any)
 ---@field width? Length
@@ -20,7 +21,8 @@ local switch = require("components.switch")
 
 ---@param opts SegmentedOpts
 return function(opts)
-    local format = opts.format or tostring
+    local labels = opts.labels
+    local format = labels and function(value) return labels[value] end or opts.format or tostring
     local function segment(value)
         local chosen = util.is(opts.value, value)
         local node, label = switch(chosen, opts.slot .. "-" .. tostring(value), function()
