@@ -10,14 +10,7 @@ IntensityEffect=0
 
 [ColorEffects:Inactive]
 ChangeSelectionColor=false
-Color={{surface.rgb}}
-ColorAmount=0.5
-ColorEffect=3
-ContrastAmount=0
-ContrastEffect=0
 Enable=false
-IntensityAmount=0
-IntensityEffect=0
 
 [Colors:Button]
 BackgroundAlternate={{surface_container_highest.rgb}}
@@ -120,16 +113,12 @@ ForegroundVisited={{on_primary.rgb}}
 [General]
 ColorScheme=Mantle
 Name=Mantle
-accentActiveTitlebar=false
-shadeSortColumn=true
 
 [KDE]
 contrast=4
 
 [WM]
 activeBackground={{surface_container.rgb}}
-activeBlend={{on_surface.rgb}}
 activeForeground={{on_surface.rgb}}
 inactiveBackground={{surface.rgb}}
-inactiveBlend={{on_surface_variant.rgb}}
 inactiveForeground={{on_surface_variant.rgb}}
