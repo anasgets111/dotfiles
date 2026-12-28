@@ -28,8 +28,7 @@ local restart_asked = disclosure.state("updates_restart_asked", false)
 local polkit = mantle.polkit:map(function(agent) return agent.active end, false)
 
 local function look_of(phase, updates, current, at, files, agent)
-    local look = model.look(phase, updates, current,
-        { now = at * 60, pacnew = #files, polkit = agent, bytes = util.bytes })
+    local look = model.look(phase, updates, current, { now = at * 60, pacnew = #files, polkit = agent })
     look.icon, look.color = icons[look.glyph], TONE[look.tone]
     return look
 end

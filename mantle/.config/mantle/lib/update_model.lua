@@ -238,7 +238,7 @@ function M.took(run)
     return M.duration((run.finished_at or 0) - (run.started_at or 0))
 end
 
--- The header, bar and toast copy. `ctx` is `{ now, pacnew, polkit, bytes }`; `glyph` keys `config/icons.lua`.
+-- The header, bar and toast copy. `ctx` is `{ now, pacnew, polkit }`; `glyph` keys `config/icons.lua`.
 function M.look(phase, u, run, ctx)
     local look = { glyph = "check_circle", tone = "dim", title = "Up to date", detail = "", warning = "" }
     local checked = u and u.last_successful_check
@@ -271,7 +271,7 @@ function M.look(phase, u, run, ctx)
         -- A check in flight is the refresh control's spin, not news about the list.
         look.glyph, look.tone = "updates", "accent"
         look.title = M.plural(#u.packages, "update") .. " available"
-        look.detail = size > 0 and (ctx.bytes(size) .. " to download") or ""
+        look.detail = size > 0 and (util.bytes(size) .. " to download") or ""
         if u.check_error then
             look.warning = string.format("Couldn't refresh: %s. This list is from %s.", M.plain(u.check_error),
                 checked and util.ago(checked, ctx.now) or "an earlier check")
@@ -290,7 +290,7 @@ function M.look(phase, u, run, ctx)
             .. ". Check again, or leave AUR out under Include in updates."
         look.glyph = phase == "idle" and "warning" or look.glyph
     end
-    if look.warning ~= "" and (look.tone == "accent" or look.tone == "dim") then
+    if look.warning ~= "" then
         look.tone = "peach"
     end
     -- A restart and unmerged files outrank a plain "Up to date" or "Update complete" title.
