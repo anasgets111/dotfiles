@@ -1,6 +1,5 @@
 -- The DNS group inside the network panel's two cards. `lib/network_dns.lua` holds the rules.
 local theme = require("config.theme")
-local icons = require("config.icons")
 local disclosure = require("lib.disclosure")
 local network_dns = require("lib.network_dns")
 local cell = require("components.cell")
@@ -85,7 +84,7 @@ local function group(which, profile, live)
                     } or {}
                 end),
             },
-            callout(icons.warning, refused),
+            callout(refused),
         },
     }
 end

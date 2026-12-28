@@ -335,7 +335,7 @@ local idle = view("idle", {
         spinning = checking,
         disabled = service.busy,
     }),
-    callout(icons.warning, warning, { tone = "neutral" }),
+    callout(warning, { tone = "neutral" }),
     package_card,
     pacnew_row(),
     settings_row(),

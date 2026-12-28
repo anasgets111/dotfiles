@@ -1,7 +1,9 @@
--- A glyph and a line of text on a tinted ground: an error, a hold, or a note standing in for content.
+-- A warning glyph and a line of text on a tinted ground: an error, or a neutral note.
 local theme = require("config.theme")
+local icons = require("config.icons")
 local cell = require("components.cell")
 local glyph = require("components.glyph")
+local panel_action_icon = require("components.panel_action_icon")
 local util = require("lib.util")
 
 local TONES = {
@@ -9,10 +11,9 @@ local TONES = {
     neutral = { theme.DIM, theme.GLASS_CONTENT },
 }
 
----@param codepoint string|Bound
 ---@param content string|Bound
----@param opts? { tone?: "error"|"neutral", visible?: boolean|Bound, trailing?: table } `visible` defaults to non-empty `content`.
-return function(codepoint, content, opts)
+---@param opts? { tone?: "error"|"neutral", visible?: boolean|Bound, on_dismiss?: fun(), slot?: string } `visible` defaults to non-empty `content`; `on_dismiss` adds a cross and needs `slot`.
+return function(content, opts)
     opts = opts or {}
     local ink, ground = table.unpack(TONES[opts.tone or "error"])
     local visible = opts.visible
@@ -28,9 +29,9 @@ return function(codepoint, content, opts)
         background = ground,
         visible = visible,
         children = {
-            glyph(codepoint, ink, theme.icon.sm, { align_v = "center" }),
+            glyph(icons.warning, ink, theme.icon.sm, { align_v = "center" }),
             cell(content, ink, theme.font.sm, { width = "fill", align_v = "center", wrap = "word", max_lines = 2 }),
-            opts.trailing,
+            opts.on_dismiss and panel_action_icon(icons.close, opts.on_dismiss, { slot = opts.slot, tint = theme.RED }),
         },
     }
 end

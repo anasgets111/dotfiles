@@ -329,13 +329,12 @@ local body = {
         end, false),
     },
     -- The cross clears the error in the engine. Yields to the sheet so a failure never shows twice.
-    callout(icons.warning, error_message, {
+    callout(error_message, {
         visible = computed({ mantle.network, join.credential_step }, function(network, current)
             return current == "" and network.connect_error ~= nil and network.connecting_ssid == nil
         end, false),
-        trailing = panel_action_icon(icons.close, function()
-            mantle.network:cancel_connect()
-        end, { slot = "network-error-dismiss", tint = theme.RED }),
+        on_dismiss = function() mantle.network:cancel_connect() end,
+        slot = "network-error-dismiss",
     }),
     sheet(device, error_message),
     -- The sheet replaces the list during a hidden join rather than stacking above it.

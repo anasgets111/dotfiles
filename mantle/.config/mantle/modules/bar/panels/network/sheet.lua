@@ -99,7 +99,7 @@ return function(device, error_message)
             },
             -- Under the field, not at the card's top: the error belongs to the network being asked
             -- about. A password step carries one when NetworkManager rejected the last key.
-            callout(icons.warning, error_message, {
+            callout(error_message, {
                 visible = computed({ step, mantle.network }, function(current, network)
                     return current == "failed"
                         or (current == "password" and network.connect_error ~= nil)

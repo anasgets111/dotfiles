@@ -1,5 +1,4 @@
 local theme = require("config.theme")
-local icons = require("config.icons")
 local callout = require("components.callout")
 local util = require("lib.util")
 
@@ -50,7 +49,7 @@ return function(opts)
             opacity = util.choose(error_shown, 1, 0),
             animate = { opacity = theme.animation_ms },
             -- Shown, so it fades out with the wrapper rather than vanishing when the error clears.
-            children = { callout(icons.warning, util.hold(error), { visible = true }) },
+            children = { callout(util.hold(error), { visible = true }) },
         }
     end
 

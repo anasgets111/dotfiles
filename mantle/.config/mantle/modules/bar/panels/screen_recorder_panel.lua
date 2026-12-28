@@ -5,7 +5,6 @@ local theme = require("config.theme")
 local icons = require("config.icons")
 local panel_row = require("components.panel_row")
 local panel_header = require("components.panel_header")
-local panel_action_icon = require("components.panel_action_icon")
 local segmented = require("components.segmented")
 local labelled = require("components.labelled")
 local action_button = require("components.action_button")
@@ -189,10 +188,10 @@ local body = {
         },
     },
 
-    callout(icons.warning, recorder.failure, {
+    callout(recorder.failure, {
         visible = failed,
-        trailing = panel_action_icon(icons.close, recorder.dismiss_failure,
-            { slot = "recorder-failure-dismiss", tint = theme.RED }),
+        on_dismiss = recorder.dismiss_failure,
+        slot = "recorder-failure-dismiss",
     }),
 
     option_group(AUDIO, idle),
