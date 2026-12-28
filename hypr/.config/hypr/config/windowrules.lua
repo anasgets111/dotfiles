@@ -1,7 +1,6 @@
 local sizes = {
     large  = { "(monitor_w*0.60)", "(monitor_h*0.60)" },
     medium = { "(monitor_w*0.45)", "(monitor_h*0.45)" },
-    small  = { "(monitor_w*0.30)", "(monitor_h*0.30)" },
     tiny   = { "(monitor_w*0.10)", "(monitor_h*0.15)" },
 }
 
@@ -64,7 +63,6 @@ end
 
 float_rule(nil, { modal = true })
 float_rule(sizes.tiny, { class = [[org\.gnome\.Calculator]] })
-float_rule(sizes.small, { class = [[org\.kde\.kdeconnect\.handler]] })
 float_rule(sizes.medium, {
     initial_title = {
         "Steam - Self Updater",
@@ -75,9 +73,8 @@ float_rule(sizes.large, {
     class = {
         "xdg-desktop-portal-gtk",
         "xdg-desktop-portal-gnome",
-        [[org\.kde\.kdeconnect\.app]],
         [[org\.gnome\.DiskUtility]],
-        "zenity",
+        [[org\.gnome\.Zenity]],
         [[io\.missioncenter\.MissionCenter]],
         "mpv",
         [[com\.gabm\.satty]],

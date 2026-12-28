@@ -129,7 +129,7 @@ window-rule {
 }
 
 window-rule {
-    match app-id=r#"^(code|dev\.zed\.Zed)$"#
+    match app-id=r#"^dev\.zed\.Zed$"#
     open-on-workspace "3"
 }
 
@@ -144,7 +144,6 @@ window-rule {
 window-rule {
     match title="OpenRGB"
     match title="Do you want to retry your last request"
-    match app-id="org.kde.kdeconnect.handler"
     open-floating true
     open-maximized-to-edges false
 }
@@ -154,7 +153,7 @@ window-rule {
     match app-id="io.missioncenter.MissionCenter"
     match app-id="org.gnome.DiskUtility"
     match app-id=r#"^xdg-desktop-portal[-.].*$"#
-    match app-id="zenity"
+    match app-id="org.gnome.Zenity"
     match app-id="mpv"
     match title="Sign in - Google Accounts — Zen Browser"
     open-floating true
@@ -165,7 +164,6 @@ window-rule {
 
 // Floating Windows (Small Size ~60%)
 window-rule {
-    match title="Install from VSIX"
     match title="Open File"
     match title="Save File"
     match title="Save As"
@@ -254,6 +252,7 @@ binds {
     XF86AudioMute         allow-when-locked=true { spawn "wpctl" "set-mute"   "@DEFAULT_AUDIO_SINK@" "toggle"; }
     XF86AudioMicMute      allow-when-locked=true { spawn "wpctl" "set-mute"   "@DEFAULT_AUDIO_SOURCE@" "toggle"; }
     XF86AudioPlay         allow-when-locked=true { spawn "mantle" "call" "media.control" "play_pause"; }
+    XF86AudioPause        allow-when-locked=true { spawn "mantle" "call" "media.control" "play_pause"; }
     XF86AudioStop         allow-when-locked=true { spawn "mantle" "call" "media.control" "stop"; }
     XF86AudioPrev         allow-when-locked=true { spawn "mantle" "call" "media.control" "previous"; }
     XF86AudioNext         allow-when-locked=true { spawn "mantle" "call" "media.control" "next"; }
