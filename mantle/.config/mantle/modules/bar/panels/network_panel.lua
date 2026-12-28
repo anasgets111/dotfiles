@@ -457,11 +457,7 @@ local body = {
     segmented {
         slot = "network-device",
         options = mantle.network:map(function(network)
-            local ids = {}
-            for _, candidate in ipairs(network.wifi_devices) do
-                ids[#ids + 1] = candidate.id
-            end
-            return ids
+            return util.map(network.wifi_devices, function(candidate) return candidate.id end)
         end, {}),
         value = device:map(function(target)
             return target and target.id

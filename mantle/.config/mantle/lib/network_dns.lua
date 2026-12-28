@@ -20,11 +20,9 @@ end
 
 -- A family's static servers, a DNS-over-TLS one ("dns+tls://1.1.1.1#one.one.one.one") by its host.
 local function servers(profile, family)
-    local out = {}
-    for _, server in ipairs(profile and profile[family] and profile[family].dns or {}) do
-        out[#out + 1] = server:match("#(.+)$") or server:match("://(.+)$") or server
-    end
-    return out
+    return util.map(profile and profile[family] and profile[family].dns, function(server)
+        return server:match("#(.+)$") or server:match("://(.+)$") or server
+    end)
 end
 
 function M.servers(profile)

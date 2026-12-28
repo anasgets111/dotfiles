@@ -87,11 +87,9 @@ local battery_tooltip = tooltip({
     slot = SLOT,
     text = computed({ mantle.battery, battery_panel.charge_end }, function(battery, limit)
         if not battery.present then
-            local parts = {}
-            for _, device in ipairs(battery.peripherals) do
-                parts[#parts + 1] = device.name .. " " .. battery_panel.charge_of(device)
-            end
-            return table.concat(parts, " · ")
+            return table.concat(util.map(battery.peripherals, function(device)
+                return device.name .. " " .. battery_panel.charge_of(device)
+            end), " · ")
         end
         if battery.state == "fully_charged" then
             return "Fully charged"

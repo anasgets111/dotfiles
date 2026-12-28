@@ -105,9 +105,7 @@ local card = panel_card({
         items = content:map(function(card) return util.chunk(card.windows, COLUMNS) end),
         key = function(windows) return windows[1].id end,
         each = function(windows)
-            local tiles = {}
-            for index, window in ipairs(windows) do tiles[index] = tile(window) end
-            return row { children = tiles }
+            return row { children = util.map(windows, tile) }
         end,
     },
 }, {

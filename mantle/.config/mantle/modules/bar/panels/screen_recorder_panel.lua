@@ -148,10 +148,7 @@ local function option_group(group, visible)
     }, visible)
 end
 
-local video_children = {}
-for _, group in ipairs(VIDEO) do
-    video_children[#video_children + 1] = option_group(group)
-end
+local video_children = util.map(VIDEO, option_group)
 
 local function capture(target)
     return function()

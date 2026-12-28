@@ -55,6 +55,15 @@ function util.on_left(fn)
     end
 end
 
+-- `fn` of each item, in order; `fn` must not return nil.
+function util.map(items, fn)
+    local out = {}
+    for index, item in ipairs(items or {}) do
+        out[index] = fn(item)
+    end
+    return out
+end
+
 function util.filter(items, predicate)
     local kept = {}
     for _, item in ipairs(items or {}) do

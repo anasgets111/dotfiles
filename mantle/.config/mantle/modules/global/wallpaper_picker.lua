@@ -68,11 +68,7 @@ end)
 local folder_entries = mantle.folders:map(function(files)
     local folder = wallpaper.folder_in(files)
     local entries = folder and folder.entries or {}
-    local lowered = {}
-    for i, entry in ipairs(entries) do
-        lowered[i] = entry.name:lower()
-    end
-    return { entries = entries, lowered = lowered }
+    return { entries = entries, lowered = util.map(entries, function(entry) return entry.name:lower() end) }
 end, { entries = {}, lowered = {} })
 
 ---@return FileEntry[]
@@ -257,11 +253,7 @@ local function tile(entry)
 end
 
 local function grid_row(entries)
-    local tiles = {}
-    for _, entry in ipairs(entries) do
-        tiles[#tiles + 1] = tile(entry)
-    end
-    return row { width = "fill", spacing = tile_gap, children = tiles }
+    return row { width = "fill", spacing = tile_gap, children = util.map(entries, tile) }
 end
 
 local grid = list {
@@ -272,11 +264,7 @@ local grid = list {
     items = rows,
     each = grid_row,
     key = function(entries)
-        local paths = {}
-        for i, entry in ipairs(entries) do
-            paths[i] = entry.path
-        end
-        return table.concat(paths, "\n")
+        return table.concat(util.map(entries, function(entry) return entry.path end), "\n")
     end,
 }
 

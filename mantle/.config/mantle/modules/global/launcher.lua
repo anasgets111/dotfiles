@@ -417,11 +417,7 @@ local grid = list {
         if item.title then
             child = section_header(item.title)
         else
-            local tiles = {}
-            for i, app in ipairs(item.apps) do
-                tiles[i] = item.windows and open_window_tile(app) or app_tile(app)
-            end
-            child = row { children = tiles }
+            child = row { children = util.map(item.apps, item.windows and open_window_tile or app_tile) }
         end
         -- Centred as a block, so a short last row stays in its columns.
         return rect {
@@ -436,11 +432,7 @@ local grid = list {
         if item.title then
             return " " .. item.title
         end
-        local ids = {}
-        for i, app in ipairs(item.apps) do
-            ids[i] = app.id
-        end
-        return table.concat(ids, "\n")
+        return table.concat(util.map(item.apps, function(app) return app.id end), "\n")
     end,
 }
 

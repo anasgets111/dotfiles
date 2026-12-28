@@ -219,11 +219,9 @@ end, {})
 -- Linked phones sit above the list as cards, so it scrolls only rows of one height.
 local cards = computed({ android, settings_for }, function(state, open_for)
     local devices = linked(state)
-    local out = {}
-    for _, device in ipairs(devices) do
-        out[#out + 1] = { device = device, open = open_for == device.id, solo = #devices == 1 }
-    end
-    return out
+    return util.map(devices, function(device)
+        return { device = device, open = open_for == device.id, solo = #devices == 1 }
+    end)
 end, {})
 
 -- `normal` is the colour above the thresholds: the accent here, plain ink in the bar, whose accent

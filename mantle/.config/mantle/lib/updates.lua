@@ -301,10 +301,7 @@ end)
 
 -- Announces names not announced before, even across a restart.
 local function announce(updates)
-    local names = {}
-    for index, package in ipairs(updates.packages) do
-        names[index] = package.name
-    end
+    local names = util.map(updates.packages, function(package) return package.name end)
     table.sort(names)
     local seen = {}
     for name in store.updates_notified:get():gmatch("[^\n]+") do

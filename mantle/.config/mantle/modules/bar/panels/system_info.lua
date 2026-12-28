@@ -169,11 +169,7 @@ end
 
 -- Plain data, derived once: an activity tick leaves it equal, so its readers wait for a disk push.
 local disk_volumes = mantle.sysinfo:map(function(sysinfo)
-    local out = {}
-    for _, disk in ipairs(sysinfo.disks) do
-        out[#out + 1] = { name = disk.name, volumes = volumes(disk) }
-    end
-    return out
+    return util.map(sysinfo.disks, function(disk) return { name = disk.name, volumes = volumes(disk) } end)
 end, {})
 
 local function each_volume(all, fn)
@@ -302,11 +298,9 @@ local function bar(parts)
         clip = "rounded",
         background = TRACK,
         children = parts:map(function(list)
-            local out = {}
-            for index, part in ipairs(list) do
-                out[index] = rect { width = util.percent(part[1]), height = "fill", background = part[2] }
-            end
-            return out
+            return util.map(list, function(part)
+                return rect { width = util.percent(part[1]), height = "fill", background = part[2] }
+            end)
         end),
     }
 end
@@ -572,9 +566,7 @@ local disk_lines = list {
     width = "fill",
     spacing = theme.spacing.sm,
     items = disk_volumes:map(function(all)
-        local names = {}
-        for _, disk in ipairs(all) do names[#names + 1] = disk.name end
-        return names
+        return util.map(all, function(disk) return disk.name end)
     end),
     key = function(name) return name end,
     each = function(name)

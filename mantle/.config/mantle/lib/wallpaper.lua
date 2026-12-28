@@ -164,11 +164,7 @@ end
 ---@param screens? Screen[]
 ---@return string[]
 function wallpaper.outputs(screens)
-    local names = {}
-    for _, screen in ipairs(screens or mantle.screens:get()) do
-        names[#names + 1] = screen.name
-    end
-    return names
+    return util.map(screens or mantle.screens:get(), function(screen) return screen.name end)
 end
 
 ---One folder draw per screen. No-op before the listing lands or when it is empty.
