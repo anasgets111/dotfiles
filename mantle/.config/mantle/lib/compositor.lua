@@ -1,11 +1,8 @@
 -- Session commands the two compositors spell differently. `systemctl reboot`/`poweroff`/`suspend`
 -- are not here: logind answers to both, so they need no branch.
---
--- Hyprland 0.56 parses its command socket as Lua, so a dispatcher is `hl.dsp.<name>(...)` and the
--- pre-0.56 `dispatch exit` dies in that parser.
 local LOGOUT = {
     niri = { "niri", { "msg", "action", "quit", "--skip-confirmation" } },
-    hyprland = { "hyprctl", { "dispatch", "hl.dsp.exit()" } },
+    hyprland = { "uwsm", { "stop" } },
 }
 
 local compositor = {}
