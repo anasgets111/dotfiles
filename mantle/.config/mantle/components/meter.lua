@@ -19,11 +19,11 @@ return function(signal, read, color, height, opts)
     local children = {}
     if indeterminate then
         width = computed({ indeterminate, width }, function(on, fill) return on and "30%" or fill end)
-        -- The gap before the segment; `animate` follows `indeterminate`, as in `spinner`.
+        -- The gap before the segment.
         children[1] = rect {
             width = "0%",
             visible = indeterminate,
-            animate = indeterminate:map(function(on) return on and SWEEP or {} end),
+            animate = SWEEP,
         }
     end
     children[#children + 1] = rect {
