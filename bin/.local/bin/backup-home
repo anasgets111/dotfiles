@@ -35,15 +35,7 @@ EXCLUDES=(
 
     # Electron/Chromium volatile caches (safe to regenerate)
     # Native installs (~/.config/*)
-    '.config/**/Cache/'
-    '.config/**/Code Cache/'
-    '.config/**/GPUCache/'
-    '.config/**/GrShaderCache/'
-    '.config/**/ShaderCache/'
-    '.config/**/DawnCache/'
-    '.config/**/DawnGraphiteCache/'
-    '.config/**/DawnWebGPUCache/'
-    '.config/**/GraphiteDawnCache/'
+    '.config/**/*Cache/'
     '.config/**/Crashpad/'
     '.config/**/blob_storage/'
     '.config/**/BrowserMetrics/'
@@ -51,7 +43,6 @@ EXCLUDES=(
     '.config/**/OptimizationHints/'
     '.config/**/VideoDecodeStats/'
     '.config/**/Service Worker/CacheStorage/'
-    '.config/**/Service Worker/ScriptCache/'
     '.config/zen/**/storage/default/*/cache/'
     '.config/zen/**/storage/temporary/'
 
@@ -182,20 +173,19 @@ EXCLUDES=(
 RSYNC_ARGS=(-avh --include='.rustup/**' --include='[0-9][0-9][0-9][0-9][0-9][0-9].log' "${EXCLUDES[@]/#/--exclude=}")
 
 case "${1:-}" in
-'' | -r | --restore) ;;
-*)
-    echo "Usage: ${0##*/} [-r|--restore]" >&2
-    exit 2
-    ;;
-esac
-
-if [[ -n "${1:-}" ]]; then
+-r | --restore)
     echo "Restoring from $BACKUP_DIR to $HOME..."
     rsync "${RSYNC_ARGS[@]}" "$BACKUP_DIR/" "$HOME/"
-else
+    ;;
+'')
     echo "Backing up $HOME to $BACKUP_DIR..."
     mkdir -p "$BACKUP_DIR"
     # What this run deletes or replaces stays in .old until the next one.
     rm -rf "$BACKUP_DIR.old"
     rsync "${RSYNC_ARGS[@]}" --delete --delete-excluded --backup --backup-dir="$BACKUP_DIR.old" "$HOME/" "$BACKUP_DIR/"
-fi
+    ;;
+*)
+    echo "Usage: ${0##*/} [-r|--restore]" >&2
+    exit 2
+    ;;
+esac

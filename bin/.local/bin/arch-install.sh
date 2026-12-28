@@ -4,38 +4,30 @@
 # From the Arch ISO:
 # curl -fsSL -o arch-install.sh https://raw.githubusercontent.com/anasgets111/dotfiles/main/bin/.local/bin/arch-install.sh && bash arch-install.sh
 # curl -fsSL -o arch-install.sh https://codeberg.org/anasgets111/dotfiles/raw/branch/main/bin/.local/bin/arch-install.sh && bash arch-install.sh
-# -E: without it the trap stays silent for failures inside functions.
 set -Eeuo pipefail
-trap 'printf "%b\n" "${RED:-}[ERROR]${COLOR_RESET:-} Command failed at line ${LINENO}: ${BASH_COMMAND:-unknown}"; exit 1' ERR
 # pacman stops half-way on Ctrl+C but still reports success, which would mark the step as done.
 trap 'exit 130' INT
 
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-BLUE='\033[0;34m'
-COLOR_RESET='\033[0m'
-
-log_info() { printf '%b%s\n' "${BLUE}[INFO]${COLOR_RESET} " "$1"; }
-log_success() { printf '%b%s\n' "${GREEN}[SUCCESS]${COLOR_RESET} " "$1"; }
+log_success() { printf '\033[0;32m[SUCCESS]\033[0m %s\n' "$1"; }
 WARNINGS=()
 log_warning() {
     WARNINGS+=("$1")
-    printf '%b%s\n' "${YELLOW}[WARNING]${COLOR_RESET} " "$1"
+    printf '\033[1;33m[WARNING]\033[0m %s\n' "$1"
 }
-log_error() { printf '%b%s\n' "${RED}[ERROR]${COLOR_RESET} " "$1"; }
 # Numbered by the step that runs; anything outside the lists goes without.
 log_step() {
     local steps=("${LIVE_STEPS[@]}" "${TARGET_STEPS[@]}") i count=""
     for i in "${!steps[@]}"; do
         [[ "${steps[i]}" == "${NEXT_CHECKPOINT:-}" ]] && count="$((i + 1)) of ${#steps[@]}: "
     done
-    printf '\n%b%s%b\n' "${GREEN}=== " "$count$1" " ===${COLOR_RESET}"
+    printf '\n\033[0;32m=== %s ===\033[0m\n' "$count$1"
 }
 die() {
-    log_error "$1"
+    printf '\033[0;31m[ERROR]\033[0m %s\n' "$1"
     exit 1
 }
+# Works inside functions only because of set -E.
+trap 'die "Command failed at line $LINENO: $BASH_COMMAND"' ERR
 # For a dropped connection. Real commands only: set -e is off inside a function called this way.
 retry() {
     for _ in 1 2 3; do
@@ -62,9 +54,6 @@ ARDIA_SIGNING_KEY="A7B4D2851BB44561DD10C03B484742F0A39B0332"
 TEMP_SUDOERS=/etc/sudoers.d/99-installer-temp
 SCRIPT_PATH=$(realpath "${BASH_SOURCE[0]}")
 MY_MACHINES=(Wolverine Mentalist)
-# Known machines by /sys/class/dmi/id/product_name, when the disk also has my partitions (others own the same
-# models); anything else defaults to a new system with Paper.
-declare -A KNOWN_PRODUCTS=(["MS-7C94"]=Wolverine ["Vivobook_ASUSLaptop X1605VA_X1605VA"]=Mentalist)
 
 DESKTOP=dots # or paper
 HOSTNAME=""
@@ -80,7 +69,6 @@ ROOT_PARTITION=""
 KEEP_HOME=0
 # The only state file lives on the target root, so it exists once there is something to resume.
 INSTALL_STATE_FILE="$TARGET_ROOT/root/install.state"
-INSTALL_COMPLETE_MARKER="complete"
 # Resume state is layout-specific; reject state written by a previous layout.
 INSTALL_LAYOUT="btrfs-v3"
 STATE_VARS=(NEXT_CHECKPOINT DESKTOP HOSTNAME COMPOSITOR USERNAME USER_FULLNAME USER_HASH ROOT_HASH
@@ -100,7 +88,7 @@ PAPER_GROUPS=(
 # Official repos (pacstrap), for both desktops
 BASE_PACKAGES=(
     base base-devel linux-firmware linux-firmware-marvell btrfs-progs networkmanager efibootmgr
-    bluez bluez-utils plymouth wireless-regdb zram-generator dosfstools
+    bluez bluez-utils plymouth fwupd wireless-regdb zram-generator dosfstools
     pipewire-alsa pipewire-jack pipewire-pulse playerctl rtkit wireplumber sound-theme-freedesktop
     gnome-keyring pacman-contrib fish git xdg-desktop-portal-gnome
 )
@@ -128,16 +116,6 @@ DOTS_PACKAGES=(
     otf-font-awesome terminus-font ttf-bitstream-vera ttf-cascadia-code-nerd ttf-fira-code ttf-firacode-nerd ttf-liberation
     ttf-material-symbols-variable ttf-roboto ttf-roboto-mono-nerd ttf-scheherazade-new ttf-jetbrains-mono-nerd
 )
-NVIDIA_PACKAGES=(nvidia-settings libva-nvidia-driver lib32-nvidia-utils)
-INTEL_GPU_PACKAGES=(intel-media-driver vulkan-intel)
-AMD_GPU_PACKAGES=(vulkan-radeon)
-LAPTOP_PACKAGES=(brightnessctl sof-firmware)
-HYPRLAND_PACKAGES=(hyprland hyprpicker hyprshot uwsm xdg-desktop-portal-hyprland)
-WOLVERINE_PACKAGES=(gamemode lib32-gamemode mangohud steam solaar openrgb cliphist hyprsunset)
-MENTALIST_PACKAGES=(acpi_call grim pipewire-libcamera pipewire-v4l2)
-
-# AUR only
-AUR_PACKAGES=(mantle-bin)
 
 # Chaotic-AUR / Omarchy / Ardia (post-chroot)
 DOTS_EXTRA_PACKAGES=(
@@ -148,14 +126,11 @@ DOTS_EXTRA_PACKAGES=(
     zen-browser-bin subliminal-git
     ttf-material-icons-git ttf-ms-fonts
 )
-WOLVERINE_EXTRA_PACKAGES=(heroic-games-launcher-bin ardia-bin cadcraft gridcraft wordcraft)
-MENTALIST_EXTRA_PACKAGES=(asusctl photocraft deckcraft aws-cli-v2)
 AUXILIARY_PARTITION_LABELS=(Work Media Games)
 
 LIVE_STEPS=(
     choose_system
     prepare_disk
-    mount_filesystems
     install_base_system
     generate_fstab
     install_boot_manager
@@ -212,12 +187,7 @@ mount_target() {
 }
 
 apply_pacman_defaults() {
-    sed -i \
-        -e 's/^#ParallelDownloads/ParallelDownloads/' \
-        -e 's/^#Color/Color/' \
-        -e '/\[multilib\]/,/Include/s/^#//' \
-        "$1"
-    grep -q "^ILoveCandy" "$1" || sed -i '/^Color/a ILoveCandy' "$1"
+    sed -i -e 's/^#Color/Color\nILoveCandy/' -e '/\[multilib\]/,/Include/s/^#//' "$1"
 }
 
 ensure_pacman_repo() {
@@ -250,11 +220,11 @@ detect_hardware() {
 resolve_profile() {
     detect_hardware
     PACKAGES=("${BASE_PACKAGES[@]}") EXTRA_PACKAGES=() INITRAMFS_MODULES=() STOW_PACKAGES=()
+    AUR_PACKAGES=(mantle-bin)
     SERVICES=(NetworkManager systemd-timesyncd fstrim.timer bluetooth fwupd-refresh.timer paccache.timer systemd-boot-update)
     if [[ "$DESKTOP" == paper ]]; then
         # Paper's setup.sh installs the desktop and the apps.
         KERNEL=linux-lts USER_GROUPS=wheel
-        PACKAGES+=(fwupd)
     else
         KERNEL=linux USER_GROUPS=wheel,input
         PACKAGES+=("${DOTS_PACKAGES[@]}") EXTRA_PACKAGES+=("${DOTS_EXTRA_PACKAGES[@]}") SERVICES+=(tailscaled)
@@ -268,7 +238,7 @@ resolve_profile() {
     # ponytail: hybrid Intel+NVIDIA laptops get both drivers but no PRIME offload setup.
     if ((NVIDIA_ID >= 0x1340)); then
         if ((NVIDIA_ID >= 0x1e00)); then
-            PACKAGES+=("nvidia-open${KERNEL#linux}" "${NVIDIA_PACKAGES[@]}")
+            PACKAGES+=("nvidia-open${KERNEL#linux}" nvidia-settings libva-nvidia-driver lib32-nvidia-utils)
         else
             EXTRA_PACKAGES+=("$KERNEL-headers" nvidia-580xx-dkms nvidia-580xx-utils lib32-nvidia-580xx-utils libva-nvidia-driver)
         fi
@@ -277,25 +247,27 @@ resolve_profile() {
     fi
     # Zed and Steam need a Vulkan driver; left to choose, pacman takes nvidia-utils, which blocks nouveau and the 580 driver.
     ((NVIDIA_ID >= 0x1e00)) || [[ "$GPU_VENDORS" =~ 0x8086|0x1002 ]] || PACKAGES+=(vulkan-nouveau)
-    [[ "$GPU_VENDORS" == *0x8086* ]] && PACKAGES+=("${INTEL_GPU_PACKAGES[@]}")
-    [[ "$GPU_VENDORS" == *0x1002* ]] && PACKAGES+=("${AMD_GPU_PACKAGES[@]}")
-    ((IS_LAPTOP)) && PACKAGES+=("${LAPTOP_PACKAGES[@]}")
+    [[ "$GPU_VENDORS" == *0x8086* ]] && PACKAGES+=(intel-media-driver vulkan-intel)
+    [[ "$GPU_VENDORS" == *0x1002* ]] && PACKAGES+=(vulkan-radeon)
+    ((IS_LAPTOP)) && PACKAGES+=(brightnessctl sof-firmware)
     # Mentalist has asusctl for this.
     ((IS_LAPTOP)) && [[ "$DESKTOP" == dots && "$HOSTNAME" != Mentalist ]] &&
         PACKAGES+=(power-profiles-daemon) SERVICES+=(power-profiles-daemon)
     ((BROADCOM_WL)) && EXTRA_PACKAGES+=("$KERNEL-headers" broadcom-wl-dkms)
     if [[ "$COMPOSITOR" == hyprland ]]; then
-        PACKAGES+=("${HYPRLAND_PACKAGES[@]}") STOW_PACKAGES=(hypr)
+        PACKAGES+=(hyprland hyprpicker hyprshot uwsm xdg-desktop-portal-hyprland) STOW_PACKAGES=(hypr)
     else
         PACKAGES+=(niri) STOW_PACKAGES=(niri)
     fi
     case "$HOSTNAME" in
     Wolverine)
-        PACKAGES+=("${WOLVERINE_PACKAGES[@]}") EXTRA_PACKAGES+=("${WOLVERINE_EXTRA_PACKAGES[@]}")
+        PACKAGES+=(gamemode lib32-gamemode mangohud steam solaar openrgb cliphist hyprsunset)
+        EXTRA_PACKAGES+=(heroic-games-launcher-bin ardia-bin cadcraft gridcraft wordcraft)
         USER_GROUPS+=,gamemode
         ;;
     Mentalist)
-        PACKAGES+=("${MENTALIST_PACKAGES[@]}") EXTRA_PACKAGES+=("${MENTALIST_EXTRA_PACKAGES[@]}")
+        PACKAGES+=(acpi_call grim pipewire-libcamera pipewire-v4l2)
+        EXTRA_PACKAGES+=(asusctl photocraft deckcraft aws-cli-v2)
         AUR_PACKAGES+=(aws-session-manager-plugin) SERVICES+=(sshd)
         ;;
     esac
@@ -310,6 +282,7 @@ valid_hostname() { [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9-]{0,62}$ ]]; }
 valid_username() { [[ "$1" =~ ^[a-z_][a-z0-9_-]{0,30}$ ]] && ! getent passwd "$1" >/dev/null; }
 valid_name() { [[ -n "$1" && "$1" != *[:,]* ]]; }
 valid_timezone() { [[ -n "$1" && -f "/usr/share/zoneinfo/$1" ]]; }
+valid_groups() { [[ "$1" =~ ^[0-${#PAPER_GROUPS[@]}]([\ ,]+[0-${#PAPER_GROUPS[@]}])*$ ]]; }
 
 save_install_state() {
     [[ -d "${INSTALL_STATE_FILE%/*}" ]] || return 0
@@ -339,7 +312,6 @@ load_install_state() {
 
 run_resumable_steps() {
     local resume=$NEXT_CHECKPOINT step
-    [[ "$resume" == "$INSTALL_COMPLETE_MARKER" ]] && return 0
     [[ -z "$resume" ]] || contains "$resume" "$@" || die "Unknown resume checkpoint: $resume"
     for step in "$@"; do
         [[ -z "$resume" || "$step" == "$resume" ]] || continue
@@ -348,8 +320,6 @@ run_resumable_steps() {
         save_install_state
         "$step"
     done
-    NEXT_CHECKPOINT="$INSTALL_COMPLETE_MARKER"
-    save_install_state
 }
 
 # Mounts an existing Archlinux root and loads its state; leaves nothing mounted when there is none.
@@ -435,11 +405,7 @@ select_app_groups() {
     for i in "${!PAPER_GROUPS[@]}"; do
         printf '  %d) %s\n' $((i + 1)) "${PAPER_GROUPS[i]}" >/dev/tty
     done
-    while true; do
-        read -rp "Numbers separated by spaces, 0 for none [1 2 3 4]: " reply </dev/tty
-        reply=${reply:-1 2 3 4}
-        [[ "$reply" =~ ^[0-${#PAPER_GROUPS[@]}]([\ ,]+[0-${#PAPER_GROUPS[@]}])*$ ]] && break
-    done
+    reply=$(ask "Numbers separated by spaces, 0 for none" "1 2 3 4" valid_groups)
     for number in ${reply//,/ }; do
         ((number)) && names+=("${PAPER_GROUPS[number - 1]%% *}")
     done
@@ -468,9 +434,9 @@ ask_system() {
     local product last_hostname=$HOSTNAME systems=("${MY_MACHINES[@]}" "New system, my desktop" "New system, Paper desktop") default=3 i
     local compositors=(niri hyprland) keyboards=("us,eg" "us")
     product=$(cat /sys/class/dmi/id/product_name 2>/dev/null || true)
-    for i in "${!MY_MACHINES[@]}"; do
-        [[ "${KNOWN_PRODUCTS[${product:-none}]:-}" == "${MY_MACHINES[i]}" ]] && has_my_partitions && default=$i
-    done
+    # Others own the same models, so the disk must have my partitions too.
+    [[ "$product" == MS-7C94 ]] && has_my_partitions && default=0
+    [[ "$product" == "Vivobook_ASUSLaptop X1605VA_X1605VA" ]] && has_my_partitions && default=1
     i=$(select_from_menu "Select system (product: ${product:-unknown})" "$default" "${systems[@]}")
     HOSTNAME=${systems[i]} DESKTOP=dots
     ((i == 3)) && DESKTOP=paper
@@ -632,7 +598,7 @@ prepare_disk() {
     else
         select_partitions
     fi
-    log_info "Preparing $BOOT_PARTITION as FAT32, $ROOT_PARTITION as Btrfs with @ and @home"
+    printf '%s\n' "Preparing $BOOT_PARTITION as FAT32, $ROOT_PARTITION as Btrfs with @ and @home"
     mkfs.fat -F32 -n BOOT "$BOOT_PARTITION"
     ((KEEP_HOME)) || mkfs.btrfs -f -L Archlinux "$ROOT_PARTITION"
     mount -t btrfs -o subvolid=5 "$ROOT_PARTITION" "$TARGET_ROOT"
@@ -644,10 +610,6 @@ prepare_disk() {
     fi
     btrfs subvolume create "$TARGET_ROOT/@"
     umount "$TARGET_ROOT"
-}
-
-mount_filesystems() {
-    log_step "Mounting filesystems"
     mount_target
     install -d -m 0700 "$TARGET_ROOT/root"
 }
@@ -792,9 +754,7 @@ enable_system_services() {
     install -Dm644 /dev/stdin /etc/systemd/system/archlinux-keyring-wkd-sync.timer.d/soon.conf <<<$'[Timer]\nRandomizedDelaySec=10min'
     # My desktop handles the lid itself; Paper leaves it to logind, which suspends.
     ((IS_LAPTOP)) && [[ "$DESKTOP" == dots ]] || return 0
-    install -d /etc/systemd/logind.conf.d
-    printf '%s\n' "[Login]" HandleLidSwitch=ignore HandleLidSwitchExternalPower=ignore HandleLidSwitchDocked=ignore \
-        >/etc/systemd/logind.conf.d/lid.conf
+    install -Dm644 /dev/stdin /etc/systemd/logind.conf.d/lid.conf <<<$'[Login]\nHandleLidSwitch=ignore'
 }
 
 # Kept homes belong to numbers, not names: give this person their own back, or one nobody in $1 has.
@@ -808,22 +768,16 @@ pick_uid() {
 
 create_user_account() {
     log_step "Creating user"
-    if id -u "$USERNAME" &>/dev/null; then
-        usermod -aG "$USER_GROUPS" "$USERNAME"
-    else
+    # A resume may have made it already.
+    id -u "$USERNAME" &>/dev/null ||
         useradd -m -u "$(pick_uid /home "$USERNAME")" -c "$USER_FULLNAME" -G "$USER_GROUPS" -s /usr/bin/fish "$USERNAME"
-    fi
     chpasswd -e <<<"$USERNAME:$USER_HASH"
-    printf '%s\n' '%wheel ALL=(ALL:ALL) ALL' >/etc/sudoers.d/10-wheel
-    chmod 440 /etc/sudoers.d/10-wheel
+    install -m440 /dev/stdin /etc/sudoers.d/10-wheel <<<'%wheel ALL=(ALL:ALL) ALL'
 }
 
-# A cargo-built mantle in ~/.local/share/cargo/bin wins on PATH over mantle-bin.
 install_aur_packages() {
-    # shellcheck disable=SC2064  # expanded now: a local or a changed value would leave sudo open
-    trap "rm -f -- '$TEMP_SUDOERS'" EXIT
-    printf '%s\n' "$USERNAME ALL=(ALL) NOPASSWD: ALL" >"$TEMP_SUDOERS"
-    chmod 440 "$TEMP_SUDOERS"
+    trap 'rm -f -- "$TEMP_SUDOERS"' EXIT
+    install -m440 /dev/stdin "$TEMP_SUDOERS" <<<"$USERNAME ALL=(ALL) NOPASSWD: ALL"
     run_as_user "${AUR_PACKAGES[@]}" <<<'yay -S --needed --noconfirm --removemake --cleanafter "$@"'
     rm -f -- "$TEMP_SUDOERS"
     trap - EXIT
@@ -979,7 +933,7 @@ self_check() {
     [[ "${SERVICES[*]}" == *"tailscaled nvidia-persistenced" && ${#INITRAMFS_MODULES[@]} == 4 && "$USER_GROUPS" == wheel,input,gamemode ]]
     CPU_VENDOR=genuineintel GPU_VENDORS=" 0x8086" NVIDIA_ID=0 IS_LAPTOP=1 HOSTNAME=Scratch COMPOSITOR=niri DESKTOP=paper
     resolve_profile
-    [[ "${PACKAGES[*]}" == "${BASE_PACKAGES[*]} fwupd linux-lts intel-ucode ${INTEL_GPU_PACKAGES[*]} ${LAPTOP_PACKAGES[*]} niri" ]]
+    [[ "${PACKAGES[*]}" == "${BASE_PACKAGES[*]} linux-lts intel-ucode intel-media-driver vulkan-intel brightnessctl sof-firmware niri" ]]
     [[ ${#EXTRA_PACKAGES[@]} == 0 && ${#INITRAMFS_MODULES[@]} == 0 && "$USER_GROUPS" == wheel ]]
     NVIDIA_ID=$((0x2206)) && resolve_profile
     [[ " ${PACKAGES[*]} " == *" nvidia-open-lts "* ]]
@@ -1010,15 +964,15 @@ self_check() {
     _sc2() { printf '%s\n' two >>"$step_log"; }
     NEXT_CHECKPOINT=_sc2
     run_resumable_steps _sc1 _sc2
-    [[ "$(<"$step_log")" == two && "$NEXT_CHECKPOINT" == "$INSTALL_COMPLETE_MARKER" ]]
+    [[ "$(<"$step_log")" == two && "$NEXT_CHECKPOINT" == _sc2 ]]
 
     local pacman_fixture="$dir/pacman.conf"
-    printf '%s\n' '[options]' '#Color' '#ParallelDownloads = 5' '' '#[multilib]' '#Include = /etc/pacman.d/mirrorlist' >"$pacman_fixture"
+    printf '%s\n' '[options]' '#Color' '' '#[multilib]' '#Include = /etc/pacman.d/mirrorlist' >"$pacman_fixture"
     apply_pacman_defaults "$pacman_fixture"
     apply_pacman_defaults "$pacman_fixture"
     ensure_pacman_repo "$pacman_fixture" chaotic-aur 'Include = /etc/pacman.d/chaotic-mirrorlist'
     ensure_pacman_repo "$pacman_fixture" chaotic-aur 'Include = /etc/pacman.d/chaotic-mirrorlist'
-    [[ "$(grep -cE '^(Color|ILoveCandy|ParallelDownloads = 5|\[multilib\]|\[chaotic-aur\])$' "$pacman_fixture")" == 5 ]]
+    [[ "$(grep -cE '^(Color|ILoveCandy|\[multilib\]|\[chaotic-aur\])$' "$pacman_fixture")" == 4 ]]
 
     install -d "$dir/iwd"
     printf '%s\n' '[Security]' 'Passphrase=secret=value' >"$dir/iwd/Home_5G.psk"

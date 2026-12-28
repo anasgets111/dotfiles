@@ -3,23 +3,11 @@ set -euo pipefail
 
 ((EUID == 0)) || exec sudo -- "$0" "$@"
 
-install_file() {
-    local mode=$1 path=$2
-    printf '  Installing %-50s ' "$path"
-    install -Dm "$mode" /dev/stdin "$path"
-    printf 'done\n'
-}
-
-printf '\n== Reboot-required notifications ==\n\n'
-
-install_file 755 /usr/local/bin/notify-reboot-required <<'SCRIPT'
+install -Dm755 /dev/stdin /usr/local/bin/notify-reboot-required <<'SCRIPT'
 #!/usr/bin/env bash
 set -euo pipefail
 
-components=("$@")
-if ((${#components[@]} == 0)) && [[ ! -t 0 ]]; then
-  mapfile -t components
-fi
+mapfile -t components
 
 for i in "${!components[@]}"; do
   [[ ${components[i]} == usr/lib/modules/*/vmlinuz ]] && components[i]=kernel
@@ -27,14 +15,9 @@ done
 
 install -m 644 /dev/null /run/mantle-reboot-required
 
-if ((${#components[@]})); then
-  printf -v list '<b>%s</b>, ' "${components[@]}"
-  body="Restart to apply ${list%, }."
-  console="Restart recommended after updating: ${components[*]}"
-else
-  body="Restart when convenient."
-  console="Restart recommended after system updates."
-fi
+printf -v list '<b>%s</b>, ' "${components[@]}"
+body="Restart to apply ${list%, }."
+console="Restart recommended after updating: ${components[*]}"
 
 printf 'Warning: %s\n' "$console" >&2
 
@@ -50,19 +33,14 @@ while read -r _ user _; do
 done < <(loginctl list-users --no-legend)
 SCRIPT
 
-install_file 644 /etc/pacman.d/hooks/90-reboot-required.hook <<'HOOK'
+install -Dm644 /dev/stdin /etc/pacman.d/hooks/90-reboot-required.hook <<'HOOK'
 [Trigger]
 Operation = Upgrade
 Type = Package
 Target = amd-ucode
 Target = intel-ucode
 Target = linux-firmware*
-Target = nvidia
-Target = nvidia-open
-Target = nvidia-dkms
-Target = nvidia-open-dkms
-Target = nvidia-lts
-Target = nvidia-open-lts
+Target = nvidia-open*
 
 [Trigger]
 Operation = Install
@@ -77,4 +55,4 @@ NeedsTargets
 Exec = /usr/local/bin/notify-reboot-required
 HOOK
 
-printf '\nInstalled reboot-required notification hook.\n\n'
+echo 'Installed reboot-required notification hook.'
