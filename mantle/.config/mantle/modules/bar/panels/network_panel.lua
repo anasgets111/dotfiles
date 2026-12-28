@@ -193,6 +193,8 @@ local function access_point_row(entry)
             mantle.network:forget(ap.ssid)
         end, { slot = "network-forget-" .. tostring(ap.ssid), tint = theme.RED, visible = hover(slot) }) or nil,
         on_activate = not entry.blocked and function()
+            -- A second connect would stop the join and start over.
+            if entry.connecting then return end
             -- `hidden` is required; scanned `available_networks` entries are not hidden.
             mantle.network:connect_device(ap.ssid, false, device:get().id)
         end or nil,
