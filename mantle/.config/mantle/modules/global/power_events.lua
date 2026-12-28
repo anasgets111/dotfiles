@@ -1,6 +1,7 @@
 -- Battery side effects with no surface: charger OSD, low-battery toasts, brightness and suspend.
 -- Each acts on a crossing; the first push (`previous == nil`) is not one.
 local icons = require("config.icons")
+local notifications = require("lib.notifications")
 local util = require("lib.util")
 local osd = require("modules.osd.service")
 
@@ -10,8 +11,12 @@ local thresholds = util.battery_thresholds
 local pause_shown = state("battery_pause_shown", false)
 
 local function notify(summary, body, critical)
-    process.detach("notify-send",
-        { "-a", "Battery", "-u", critical and "critical" or "normal", "-t", "5000", "-e", summary, body })
+    local args = { "-a", "Battery", "-u", critical and "critical" or "normal", "-t", "5000", summary, body }
+    -- A critical one retires to history, which leaves out transient ones.
+    if not critical then
+        table.insert(args, 1, "-e")
+    end
+    process.detach("notify-send", args)
 end
 
 -- `state`, so a reload cannot lose a suspend still to come.
@@ -63,9 +68,14 @@ mantle.power:on_change(function(power, previous)
         return
     end
     pause_shown:set(false)
-    -- The battery can still read as draining for a moment after the charger goes in.
-    if not power.on_battery and suspend_pending:get() then
-        suspend_soon(false)
+    if not power.on_battery then
+        notifications.dismiss(util.filter((mantle.notifications:get() or {}).feed or {}, function(notification)
+            return notification.app_name == "Battery"
+        end))
+        -- The battery can still read as draining for a moment after the charger goes in.
+        if suspend_pending:get() then
+            suspend_soon(false)
+        end
     end
     osd.show("battery", {
         glyph = power.on_battery and icons.battery_levels[2] or icons.battery_ac,
