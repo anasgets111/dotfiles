@@ -13,6 +13,7 @@ export BIN="$HOME/.local/bin"
 # uv tool executables live outside ~/.local/bin
 export UV_TOOL_BIN_DIR="$HOME/.local/share/uv/bin"
 export SCCACHE_CACHE_SIZE=5G
+export SCCACHE_DIR=/mnt/Work/.sccache
 export PLAYWRIGHT_MCP_BROWSER=chromium
 
 # NVIDIA
