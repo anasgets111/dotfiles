@@ -72,7 +72,6 @@ return {
         max = audio_lib.MAX_VOLUME,
         steps = audio_lib.MAX_VOLUME / 5,
         split_at = 100,
-        pending = held,
         headroom_color = headroom,
         width = width,
         height = theme.control.sm,

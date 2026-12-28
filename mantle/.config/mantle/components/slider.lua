@@ -9,7 +9,7 @@ local util = require("lib.util")
 local theme = require("config.theme")
 
 ---@class SliderOpts
----@field name string The `state()` name for the held drag. Unique per slider.
+---@field name string The `state()` that holds the dragged value, `-1` when none. Unique per slider.
 ---@field signal Signal|Capability<any> The capability or state the value is read from.
 ---@field read fun(payload: any): number? The value, `0` to `max`, off one payload; `nil` ignores drag and wheel.
 ---@field on_commit fun(value: number) Called once per drag, on release, and once per wheel step.
@@ -31,7 +31,6 @@ local theme = require("config.theme")
 ---@field animate? RectAnimations|Bound Eases the track's own properties; the fill follows the value and is not eased.
 ---@field hover? Signal
 ---@field geometry? Signal The track's measured rect, for a layout that makes room for it.
----@field pending? StateSignal<number> The held value, `-1` when none. Default `state(name)`.
 ---@field dragging? StateSignal<boolean> True while a drag is held. Default `state(name .. "_dragging")`.
 ---@field visible? boolean|Bound
 ---@field on_click? fun(rect: Rect, button: "left"|"right"|"middle") The left click still lands after the drag ends.
@@ -59,60 +58,35 @@ end
 
 local KEY_STEPS = { Left = -1, Down = -1, Right = 1, Up = 1 }
 
--- Per name for wheel remainder and active hold timer; one shared `on_change` per signal so dynamic
--- names (such as ephemeral PipeWire stream ids) never leak permanent capability handlers or closures.
+-- What outlives a rebuilt slider, by name: the wheel's remainder and the hold's timer.
 local per_name = {}
-local by_signal = setmetatable({}, { __mode = "k" })
+-- The check of each held slider, by signal then name. One `on_change` per signal, so a short-lived name
+-- (a PipeWire stream id) leaves no handler behind.
+local held_on = setmetatable({}, { __mode = "k" })
 
-local function clear_hold(entry, active, name, pending)
-    if entry.timer then
-        entry.timer:cancel()
-        entry.timer = nil
-    end
-    active[name] = nil
-    pending:set(-1)
-end
-
-local function signal_active(signal)
-    local active = by_signal[signal]
-    if active then
-        return active
-    end
-    active = {}
-    by_signal[signal] = active
-    signal:on_change(function(current, previous)
-        for name, held_item in pairs(active) do
-            local held = held_item.pending:get()
-            if held_item.dragging:get() or held < 0 then
-                if held < 0 then
-                    active[name] = nil
-                end
-            else
-                -- Landed, or another writer moved away from `held`; our own writes move toward it.
-                local now = value_of(held_item.read, current, held_item.max)
-                local before = value_of(held_item.read, previous, held_item.max)
-                if now ~= nil and before ~= nil then
-                    local off = math.abs(now - held)
-                    local was = math.abs(before - held)
-                    if off <= held_item.tolerance or off > was + held_item.tolerance then
-                        clear_hold(held_item.entry, active, name, held_item.pending)
-                    end
-                end
+local function checks_of(signal)
+    local checks = held_on[signal]
+    if not checks then
+        checks = {}
+        held_on[signal] = checks
+        signal:on_change(function(current, previous)
+            for _, check in pairs(checks) do
+                check(current, previous)
             end
-        end
-    end)
-    return active
+        end)
+    end
+    return checks
 end
 
 ---@param opts SliderOpts
 return function(opts)
-    local pending = opts.pending or state(opts.name, -1)
+    local pending = state(opts.name, -1)
     local dragging = opts.dragging or state(opts.name .. "_dragging", false)
     local max = opts.max or 1
     local steps = opts.steps or (20 * max)
     -- Continuous: half a displayed percent.
     local tolerance = (steps > 0 and 0.5 / steps or 0.005) * max
-    local active = signal_active(opts.signal)
+    local checks = checks_of(opts.signal)
 
     local entry = per_name[opts.name]
     if not entry then
@@ -120,15 +94,24 @@ return function(opts)
         per_name[opts.name] = entry
     end
 
-    -- A held value outlives a missed push by a second, unless a drag takes over.
-    local function release_later()
+    local function stop_timer()
         if entry.timer then
             entry.timer:cancel()
+            entry.timer = nil
         end
+    end
+    local function release()
+        stop_timer()
+        checks[opts.name] = nil
+        pending:set(-1)
+    end
+    -- A held value outlives a missed push by a second, unless a drag takes over.
+    local function release_later()
+        stop_timer()
         entry.timer = timer(1000, function()
             entry.timer = nil
             if not dragging:get() then
-                clear_hold(entry, active, opts.name, pending)
+                release()
             end
         end)
     end
@@ -137,16 +120,26 @@ return function(opts)
         release_later()
     end
 
+    -- Lets go once a push lands on the held value, or another writer moves away from it; our own
+    -- writes move toward it.
+    local function check(current, previous)
+        if dragging:get() then
+            return
+        end
+        local held = pending:get()
+        local now, before = value_of(opts.read, current, max), value_of(opts.read, previous, max)
+        if now == nil or before == nil then
+            return
+        end
+        local off, was = math.abs(now - held), math.abs(before - held)
+        if off <= tolerance or off > was + tolerance then
+            release()
+        end
+    end
+
     local function hold(value)
         pending:set(value)
-        active[opts.name] = {
-            entry = entry,
-            pending = pending,
-            dragging = dragging,
-            read = opts.read,
-            max = max,
-            tolerance = tolerance,
-        }
+        checks[opts.name] = check
         release_later()
     end
 
@@ -218,20 +211,16 @@ return function(opts)
                 },
             },
         }
-    elseif opts.split_at ~= nil and opts.split_at < max then
-        -- Headroom under the fill, drawn only past `split`: the fill's rounded end caps it.
-        children = {
-            bar(fill:map(function(value)
-                return percent(value > split and value or 0)
-            end), opts.headroom_color or theme.RED),
-            bar(fill:map(function(value)
-                return percent(math.min(value, split))
-            end), opts.color or theme.ACCENT),
-        }
     else
-        children = {
-            bar(fill:map(percent), opts.color or theme.ACCENT),
-        }
+        children = { bar(fill:map(function(value)
+            return percent(math.min(value, split))
+        end), opts.color or theme.ACCENT) }
+        -- Headroom under the fill, drawn only past `split`: the fill's rounded end caps it.
+        if split < max then
+            table.insert(children, 1, bar(fill:map(function(value)
+                return percent(value > split and value or 0)
+            end), opts.headroom_color or theme.RED))
+        end
     end
     if opts.marker then
         children[#children + 1] = row {
@@ -265,7 +254,7 @@ return function(opts)
         on_drag = function(rect, pointer, phase)
             if value_of(opts.read, opts.signal:get(), max) == nil then
                 dragging:set(false)
-                pending:set(-1)
+                release()
                 return
             end
             local value = quantize(pointer.x / rect.width * max, steps, max)
