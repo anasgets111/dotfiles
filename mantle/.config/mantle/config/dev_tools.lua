@@ -9,7 +9,8 @@ return {
         name = "Node.js",
         requires = "fnm",
         -- Install the LTS and default to it, bring every installed major to its latest release for the
-        -- projects pinned to it, then prune the older releases within each major.
+        -- projects pinned to it, then prune all but the two newest releases of each major: open terminals
+        -- link straight to the one before.
         -- ponytail: a major stays until `fnm uninstall`, so a past LTS lingers once nothing pins it.
         run = {
             { "fnm", "install", "--use",     "lts-latest" },
@@ -22,11 +23,11 @@ return {
             {
                 "bash",
                 "-c",
-                "fnm ls | awk '$2 ~ /^v/ { print $2 }' | sort -Vr | awk -F. 'seen[$1]++' | xargs -r -n1 fnm uninstall",
+                "fnm ls | awk '$2 ~ /^v/ { print $2 }' | sort -Vr | awk -F. 'seen[$1]++ > 1' | xargs -r -n1 fnm uninstall",
             },
         },
     },
-    -- fnm keeps npm globals per Node release, so the prune above deletes mudslide; reinstall it.
+    -- fnm keeps npm globals per Node release, so a new release starts without mudslide; reinstall it.
     { name = "mudslide",     requires = "fnm",      run = { { "npm", "i", "-g", "mudslide@latest" } } },
     { name = "pnpm globals", requires = "pnpm",     run = { { "pnpm", "update", "-g" } } },
     {
