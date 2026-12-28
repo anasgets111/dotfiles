@@ -302,6 +302,7 @@ local function choose_mode(target)
     end
     mode:set(target)
     selected_id:set("")
+    SCROLL:scroll_to(0)
     search_focus:request()
 end
 
@@ -618,6 +619,7 @@ local search = on_rail(row {
                 end
                 query:set(text)
                 selected_id:set("")
+                SCROLL:scroll_to(0)
                 if text ~= "" then
                     rail:set(false)
                 end
@@ -637,7 +639,7 @@ local search = on_rail(row {
                 if rail:get() then
                     rail:set(false)
                 elseif not cleared and mode:get() ~= "search" then
-                    mode:set("search")
+                    choose_mode("search")
                 elseif not cleared then
                     return close()
                 end
