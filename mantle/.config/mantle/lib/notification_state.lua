@@ -119,6 +119,11 @@ mantle.notifications:on_change(function(inbox)
         -- The popups' card for arrivals while held.
         groups[group .. ":new"] = true
     end
+    -- An app that quits takes its reply field along, and no callback reports the lost text.
+    local drafted = reply_draft_id:get()
+    if not util.find(inbox and inbox.feed, function(item) return item.id == drafted and item.has_reply end) then
+        M.clear_reply(drafted)
+    end
     prune(M.expanded_messages, ids)
     prune(M.popup_seen, keys)
     prune(M.expanded_groups, groups)
