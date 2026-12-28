@@ -17,22 +17,6 @@ end, false)
 -- The last request, so the card keeps its words while it fades out.
 local asked = util.hold(mantle.polkit:map(function(polkit) return polkit.active and polkit or nil end))
 
--- Passwords are typed in the first layout; the last prompt to close brings the other one back. Here
--- and not in `lib/`: reading `mantle.polkit` registers the agent, and the login screen loads `lib/`.
-local layout_before = state("layout_before_prompt", 0)
-computed({ active, mantle.lock:map(function(lock) return lock.active end, false) }, function(asking, locked)
-    return asking or locked
-end):on_change(function(prompting)
-    local keyboard = mantle.keyboard:get()
-    local index = prompting and keyboard and keyboard.active_layout_index or 0
-    if index > 0 then
-        mantle.keyboard:switch_layout(0)
-    elseif not prompting and layout_before:get() > 0 then
-        mantle.keyboard:switch_layout(layout_before:get())
-    end
-    layout_before:set(index)
-end)
-
 local function cancel()
     mantle.polkit:cancel()
 end
