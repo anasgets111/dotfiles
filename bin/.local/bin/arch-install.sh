@@ -844,7 +844,7 @@ bootstrap_dots() {
         "${STOW_PACKAGES[@]}" <<'SCRIPT'
 		rm -f "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.bash_logout"
 		# Without a real ~/.local, ~/.config/containers, ~/.config/systemd/user or ~/.config/uv, stow folds the whole dir into the repo and apps write their data there.
-		mkdir -p "$HOME/.local" "$HOME/.config/containers/containers.conf.d" "$HOME/.config/systemd/user" "$HOME/.config/uv"
+		mkdir -p "$HOME/.local" "$HOME/.config/containers/containers.conf.d" "$HOME/.config/systemd/user/timers.target.wants" "$HOME/.config/uv"
 		xdg-user-dirs-update --set DOWNLOAD /mnt/Work/Downloads
 		xdg-user-dirs-update --set PROJECTS "$HOME"
 		xdg-user-dirs-update
@@ -853,6 +853,8 @@ bootstrap_dots() {
 			[[ -e "$target" && ! -L "$target" ]] && rm -rf "$target"
 		done
 		cd "$1" && shift && stow -R -t "$HOME" "$@" || exit 1
+		# What `systemctl --user enable` does, which has no user manager to talk to here.
+		ln -sfn ../disk-janitor.timer "$HOME/.config/systemd/user/timers.target.wants/disk-janitor.timer"
 		bin/sync-skills --install-hooks
 		# qt6ct-kde's icon engine drops `-symbolic` when Tela has the full-colour icon, so Telegram's
 		# monochrome tray names point at Tela's own panel icons.
