@@ -221,8 +221,12 @@ function util.hold(signal, initial)
     end)
 end
 
+-- Whether `predicate` holds; a missing value or a failed read counts as no.
 function util.shown_when(signal, predicate)
-    return signal:map(function(value) return util.read_bool(value, predicate) end)
+    return signal:map(function(value)
+        local ok, result = try(predicate, value)
+        return ok == true and result == true
+    end)
 end
 
 -- Fit whole rows so the scrolling edge never cuts through one. A list that scrolls never ends its view
@@ -246,12 +250,6 @@ function util.linger(signal, ms)
         -- Before its first change, delay can hold 0. Lua treats 0 as truthy, so compare with true.
         return now == true or was == true
     end)
-end
-
--- Missing, failed or non-true reads leave the toggle off.
-function util.read_bool(value, read)
-    local ok, result = try(read, value)
-    return ok == true and result == true
 end
 
 -- "4:05", or "1:04:05" from an hour up.

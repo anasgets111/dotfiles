@@ -97,7 +97,7 @@ local function behaviour_row(icon, on, title, subtitle, set, slot)
         subtitle_size = theme.font.sm,
         height = theme.idle_row_height,
         icon_color = util.choose(on, theme.ACCENT, theme.DIM),
-        trailing = toggle(on, function(held) return held end, set, slot),
+        trailing = toggle(on, set, slot),
     }
 end
 local behaviour_rows = {
@@ -121,9 +121,7 @@ local automatic = panel_row {
     end),
     title_size = theme.font.md,
     subtitle_size = theme.font.sm,
-    trailing = toggle(settings, function(resolved)
-        return resolved.enabled
-    end, function(on)
+    trailing = toggle(idle.enabled, function(on)
         idle.write({ enabled = on })
     end, "idle-enabled"),
 }

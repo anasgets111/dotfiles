@@ -247,7 +247,7 @@ local body = {
                     return bluetooth.available
                 end, false),
                 children = {
-                    toggle(mantle.bluetooth, enabled, function(new_value)
+                    toggle(powered, function(new_value)
                         mantle.bluetooth:set_enabled(new_value)
                     end, "bluetooth-power"),
                 },
@@ -264,9 +264,7 @@ local body = {
                 title = util.bold("Visible"),
                 color = util.choose(discoverable, theme.ACCENT, theme.FG),
                 subtitle = util.choose(discoverable, "Others can find this PC", "Hidden from other devices"),
-                trailing = toggle(mantle.bluetooth, function(bluetooth)
-                    return bluetooth.discoverable
-                end, function(on)
+                trailing = toggle(discoverable, function(on)
                     mantle.bluetooth:set_discoverable(on)
                 end, "bluetooth-visible"),
             },

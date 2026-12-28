@@ -185,9 +185,9 @@ local upower_limit = panel_row {
         local threshold = battery.charge_threshold
         return string.format("Stops at %d%%, resumes below %d%%", threshold["end"], threshold.start)
     end),
-    trailing = toggle(mantle.battery, function(battery)
-        return battery.charge_threshold and battery.charge_threshold.enabled
-    end, function(on)
+    trailing = toggle(mantle.battery:map(function(battery)
+        return battery.charge_threshold ~= nil and battery.charge_threshold.enabled
+    end, false), function(on)
         mantle.battery:enable_charge_threshold(on)
     end, "battery-limit-upower"),
     visible = computed({ asusd.available, upower_supported }, function(asus, supported)

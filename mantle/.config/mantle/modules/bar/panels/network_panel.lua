@@ -198,9 +198,9 @@ local function radio_card(radio, opts)
     opts.visible = mantle.network:map(function(network)
         return network.networking_enabled and network[radio .. "_present"]
     end, false)
-    opts.trailing = toggle(mantle.network, function(network)
+    opts.trailing = toggle(mantle.network:map(function(network)
         return network[radio .. "_enabled"]
-    end, function(on)
+    end, false), function(on)
         mantle.network["set_" .. radio .. "_enabled"](mantle.network, on)
     end, opts.slot .. "-power")
     return connection_card.card(opts)
@@ -305,19 +305,17 @@ ui.panel_showing(KIND):on_change(function(showing)
     end
 end)
 
+local networking = mantle.network:map(function(network) return network.networking_enabled end, false)
+
 local body = {
     panel_header {
         title = "Network",
         icon = mantle.network:map(header_glyph, header_glyph()),
-        active = mantle.network:map(function(network)
-            return network.networking_enabled
-        end, false),
+        active = networking,
         subtitle = computed({ mantle.network, device }, state_line, state_line()),
         trailing = {
             -- Controls the whole stack; off hides the radio cards.
-            toggle(mantle.network, function(network)
-                return network.networking_enabled
-            end, function(new_value)
+            toggle(networking, function(new_value)
                 mantle.network:set_networking_enabled(new_value)
             end, "network-power"),
         },
