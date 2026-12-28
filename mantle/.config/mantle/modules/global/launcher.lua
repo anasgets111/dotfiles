@@ -329,9 +329,12 @@ local function activate()
         end
     else
         mantle.applications:launch(id)
-        local usage = store.app_usage:get()
-        local count = usage[id] and usage[id].count or 0
-        store:set("app_usage", util.with(usage, id, { count = count + 1, last = os.time() }))
+        -- Counted once the card is gone: a new count reorders the grid under the fade.
+        timer(theme.animation_ms + 50, function()
+            local usage = store.app_usage:get()
+            local count = usage[id] and usage[id].count or 0
+            store:set("app_usage", util.with(usage, id, { count = count + 1, last = os.time() }))
+        end)
     end
     close()
 end
