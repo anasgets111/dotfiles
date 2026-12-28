@@ -27,7 +27,8 @@ local FILE_ENDINGS = {
 ---@param text string Already trimmed by the launcher.
 ---@return LauncherRow
 function M.claims(text)
-    local host = not text:find("%s") and text:match("^[%w%-]+%.[%w%-%.]+%w") or ""
+    -- An `@` before any path is an email address; `youtube.com/@name` is a link.
+    local host = not text:find("%s") and not text:find("^[^/?#]*@") and text:match("^[%w%-]+%.[%w%-%.]+%w") or ""
     local ending = host:match("%.(%a[%w%-]+)$")
     local target = text:match("^https?://[^%s]+$")
         or host:match("^%d+%.%d+%.%d+%.%d+$") and "http://" .. text
