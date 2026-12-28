@@ -17,65 +17,49 @@ local recorder = require("lib.screen_recording")
 
 local KIND = "screen_recorder"
 
+local AUDIO_LABELS = { off = "No audio", desktop = "Desktop", mic = "Desktop + mic" }
+
 -- `fallback` repeats `lib/store.lua`'s default, because an older `state.json` can lack a key and
 -- leave a bar with no selected segment.
 local AUDIO = {
     key = "audio",
     title = "audio",
     fallback = "desktop",
-    options = {
-        { value = "off",     label = "No audio" },
-        { value = "desktop", label = "Desktop" },
-        { value = "mic",     label = "Desktop + mic" },
-    },
+    options = { "off", "desktop", "mic" },
+    format = function(source) return AUDIO_LABELS[source] end,
 }
 local VIDEO = {
     {
         key = "quality",
         title = "quality",
         fallback = "high",
-        options = {
-            { value = "low",    label = "Low" },
-            { value = "medium", label = "Medium" },
-            { value = "high",   label = "High" },
-        },
+        options = { "low", "medium", "high" },
+        format = util.humanize,
     },
     {
         key = "fps",
         title = "frame rate",
         fallback = 60,
-        options = {
-            { value = 30,  label = "30 fps" },
-            { value = 60,  label = "60 fps" },
-            { value = 120, label = "120 fps" },
-        },
+        options = { 30, 60, 120 },
+        format = function(rate) return string.format("%d fps", rate) end,
     },
-    {
-        key = "container",
-        title = "format",
-        fallback = "mp4",
-        options = {
-            { value = "mp4", label = "MP4" },
-            { value = "mkv", label = "MKV" },
-        },
-    },
+    { key = "container", title = "format", fallback = "mp4", options = { "mp4", "mkv" }, format = string.upper },
 }
 
 local settings_expanded = disclosure.state("recorder_settings_expanded", false)
 
-local function selected_option(group, settings)
-    local chosen = settings[group.key] or group.fallback
-    return util.find(group.options, function(option) return option.value == chosen end)
+-- `nil` for a saved value that is not one of the options.
+local function chosen(group, settings)
+    local saved = settings[group.key] or group.fallback
+    return util.find(group.options, function(option) return option == saved end)
 end
 
 -- Keeps the three choices visible in the row without opening it.
 local settings_summary = store.screen_recorder:map(function(settings)
     local words = {}
     for _, group in ipairs(VIDEO) do
-        local option = selected_option(group, settings)
-        if option then
-            words[#words + 1] = option.label
-        end
+        local value = chosen(group, settings)
+        words[#words + 1] = value and group.format(value)
     end
     return table.concat(words, " · ")
 end)
@@ -121,22 +105,12 @@ local status_text = computed(
 
 -- Each setting has one label and one segmented control.
 local function option_group(group, visible)
-    local labels, values = {}, {}
-    for _, option in ipairs(group.options) do
-        labels[option.value] = option.label
-        values[#values + 1] = option.value
-    end
     return labelled(group.title, nil, segmented {
         slot = "recorder-" .. group.key,
         tone = "subtle",
-        options = values,
-        value = store.screen_recorder:map(function(settings)
-            local option = selected_option(group, settings)
-            return option and option.value
-        end),
-        format = function(value)
-            return labels[value]
-        end,
+        options = group.options,
+        value = store.screen_recorder:map(function(settings) return chosen(group, settings) end),
+        format = group.format,
         on_select = function(value)
             recorder.set_setting(group.key, value)
         end,
