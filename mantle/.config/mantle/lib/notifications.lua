@@ -4,16 +4,17 @@ local util = require("lib.util")
 
 local notifications = {}
 
--- Bare web and file addresses in unlinked text become links; `<a href>` targets are kept. Trailing
--- sentence punctuation is stripped.
-local URL_PATTERNS = { "%f[%S]https?://[^%s<>'\"]+", "%f[%S]file://[^%s<>'\"]+" }
+-- Bare web addresses in unlinked text become links, without trailing sentence punctuation.
+local URL_PATTERN = "%f[%S]https?://[^%s<>'\"]+"
+-- What `open_url` accepts; an `<a href>` to anything else stays plain text.
+local OPENABLE = { http = true, https = true, mailto = true }
 
 -- Text runs and inline picture paths, in one pass.
 -- Split bare URLs directly into runs; already-linked spans keep the sender's target.
 function notifications.notification_body(spans, link_color)
     local runs, images = {}, {}
     local function append(span, text, href)
-        local is_link = href ~= nil and href ~= ""
+        local is_link = OPENABLE[(href or ""):lower():match("^(%a+):")] or false
         if text and text ~= "" then
             runs[#runs + 1] = {
                 text = text,
@@ -36,13 +37,7 @@ function notifications.notification_body(spans, link_color)
         else
             local at = 1
             while at <= #text do
-                local first, last
-                for _, pattern in ipairs(URL_PATTERNS) do
-                    local from, to = text:find(pattern, at)
-                    if from and (not first or from < first) then
-                        first, last = from, to
-                    end
-                end
+                local first, last = text:find(URL_PATTERN, at)
                 if not first then
                     break
                 end
