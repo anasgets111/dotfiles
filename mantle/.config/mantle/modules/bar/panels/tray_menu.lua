@@ -29,13 +29,9 @@ local function flatten(entries, depth, parent_path, open, out)
     for _, entry in ipairs(entries or {}) do
         has_icons = has_icons or (entry.icon_name ~= nil and entry.icon_name ~= "")
     end
-    local seen = {}
+    local key_of = util.unique_keys()
     for _, entry in ipairs(entries or {}) do
-        local id = tostring(entry.id)
-        local count = (seen[id] or 0) + 1
-        seen[id] = count
-        local base = parent_path .. "/" .. id
-        local path = count == 1 and base or (base .. "#" .. tostring(count))
+        local path = key_of(parent_path .. "/" .. tostring(entry.id))
         out[#out + 1] = { entry = entry, depth = depth, path = path, has_icons = has_icons }
         if #entry.children > 0 and open[path] then
             flatten(entry.children, depth + 1, path, open, out)

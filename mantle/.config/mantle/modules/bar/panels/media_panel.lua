@@ -79,19 +79,10 @@ local tracks = selected:map(function(player)
     if not player then
         return {}
     end
-    local out, seen = {}, {}
-    for index, track in ipairs(player.track_list.tracks) do
-        local id = track.id
-        local count = (seen[id] or 0) + 1
-        seen[id] = count
-        out[index] = {
-            id = id,
-            key = count > 1 and id .. "#" .. count or id,
-            title = track.title,
-            artist = track.artist,
-        }
-    end
-    return out
+    local key_of = util.unique_keys()
+    return util.map(player.track_list.tracks, function(track)
+        return { id = track.id, key = key_of(track.id), title = track.title, artist = track.artist }
+    end)
 end)
 
 local function with_player(fn)

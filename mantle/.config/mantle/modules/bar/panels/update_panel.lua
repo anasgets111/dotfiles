@@ -37,13 +37,8 @@ local reboot = mantle.updates:map(function(updates) return updates.reboot_requir
 local has_pacnew = service.pacnew:map(function(files) return #files > 0 end)
 local has_log = log_lines:map(function(lines) return #lines > 0 end)
 local log_entries = log_lines:map(function(lines)
-    local out, seen = {}, {}
-    for index, line in ipairs(lines) do
-        local count = (seen[line] or 0) + 1
-        seen[line] = count
-        out[index] = { id = count == 1 and line or (line .. "#" .. tostring(count)), text = line }
-    end
-    return out
+    local key_of = util.unique_keys()
+    return util.map(lines, function(line) return { id = key_of(line), text = line } end)
 end)
 local warning = look:map(function(current) return current.warning end)
 local tools_runnable = computed({ store.updates_dev_tools, tools.present }, tools.runnable)

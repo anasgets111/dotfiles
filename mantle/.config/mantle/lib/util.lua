@@ -72,6 +72,15 @@ function util.filter(items, predicate)
     return kept
 end
 
+-- A namer for list keys that may repeat: in call order "a", "a#2", "a#3", so a single one keeps its own name.
+function util.unique_keys()
+    local seen = {}
+    return function(key)
+        seen[key] = (seen[key] or 0) + 1
+        return seen[key] == 1 and key or key .. "#" .. seen[key]
+    end
+end
+
 function util.chunk(items, size)
     local rows = {}
     for at = 1, #items, size do
