@@ -130,11 +130,7 @@ local NO_VARIANTS = { choices = {}, labels = {}, active = "" }
 local variants = mantle.audio:map(function(audio)
     local sink = audio_lib.default_sink(audio)
     local card = sink and util.find(audio.cards, function(card) return card.device == sink.card end)
-    if card == nil then
-        return NO_VARIANTS
-    end
-    local choices, labels, active = audio_lib.variant_choices(card)
-    return { card = card.device, mac = card.mac ~= nil, choices = choices, labels = labels, active = active }
+    return card and audio_lib.variants(card) or NO_VARIANTS
 end, NO_VARIANTS)
 
 local variant_bar = labelled(variants:map(function(found) return found.mac and "Codec" or "Channels" end), nil,

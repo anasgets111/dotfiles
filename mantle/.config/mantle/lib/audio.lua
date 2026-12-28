@@ -183,32 +183,30 @@ local function output_name(profile)
 end
 
 -- One choice per output, in card order: no `off`, `pro-audio`, input-only or unplugged profile
--- (the active one stays), and on a Bluetooth card only codecs. Of an output's pair the active
--- variant wins, then a plugged one, then the one that keeps the microphone, so switching output
--- keeps the input.
--- Each: `{ index, label, active, available, output, surround }`.
+-- (the active one stays), and on a Bluetooth card only codecs. Of the profiles sharing a label the
+-- active one wins, then one that keeps the microphone, so switching output keeps the input.
+-- Each: `{ index, label, active, available, output, surround, profile, rank }`.
 local function profile_choices(card)
-    local by_label, choices = {}, {}
+    local place, choices = {}, {}
     for _, profile in ipairs(card.profiles) do
         local output = part(profile.name, "output")
-        local shown = profile.available or profile.index == card.active
-        if shown and (card.mac and profile.codec or not card.mac and output) then
+        local active = profile.index == card.active
+        if (profile.available or active) and (card.mac and profile.codec or not card.mac and output) then
             local label = profile_label(profile)
-            local held = by_label[label]
-            if held == nil then
-                held = { label = label, profile = profile }
-                by_label[label] = held
-                choices[#choices + 1] = held
-            end
-            local active, plugged = profile.index == card.active, profile.available
-            local with_input = part(profile.name, "input") ~= nil
-            local better = held.index == nil or not held.active and (active
-                or plugged and not held.available
-                or plugged == held.available and with_input and not held.with_input)
-            if better then
-                held.index, held.active, held.available, held.with_input = profile.index, active, plugged, with_input
-                held.profile, held.output = profile, output
-                held.surround = output ~= nil and output:find("surround") ~= nil
+            local rank = active and 2 or part(profile.name, "input") and 1 or 0
+            local at = place[label] or #choices + 1
+            place[label] = at
+            if choices[at] == nil or rank > choices[at].rank then
+                choices[at] = {
+                    index = profile.index,
+                    label = label,
+                    active = active,
+                    available = profile.available,
+                    output = output,
+                    surround = output ~= nil and output:find("surround") ~= nil,
+                    profile = profile,
+                    rank = rank,
+                }
             end
         end
     end
@@ -229,13 +227,13 @@ local function layout(output)
 end
 
 -- The active profile and its siblings, as one segmented bar: a Bluetooth card's codecs, or an ALSA
--- output's channel layouts. `{ label, index, active, output }`, empty with fewer than two; then the
--- labels and the active one's.
-function audio.variant_choices(card)
+-- output's channel layouts: `{ card, mac, choices, labels, active }`, `nil` with fewer than two. `labels`
+-- and the `active` one are what the bar takes; each choice is `{ label, index, active, output }`.
+function audio.variants(card)
     local choices = profile_choices(card)
     local current = util.find(choices, function(choice) return choice.active end)
     if current == nil then
-        return {}, {}, ""
+        return nil
     end
     local function family(choice)
         local base, number = split_extra(choice.output or "")
@@ -251,9 +249,9 @@ function audio.variant_choices(card)
         end
     end
     if #out < 2 then
-        return {}, {}, ""
+        return nil
     end
-    return out, labels, active
+    return { card = card.device, mac = card.mac ~= nil, choices = out, labels = labels, active = active }
 end
 
 -- A device's ports to switch between: plugged, of its direction, working under the active profile

@@ -72,10 +72,7 @@ local codecs = mantle.audio:map(function(audio)
     local out = {}
     for _, card in ipairs(audio.cards) do
         if card.mac ~= nil then
-            local choices, labels, active = audio_lib.variant_choices(card)
-            if #choices > 0 then
-                out[card.mac] = { card = card.device, choices = choices, labels = labels, active = active }
-            end
+            out[card.mac] = audio_lib.variants(card)
         end
     end
     return out
