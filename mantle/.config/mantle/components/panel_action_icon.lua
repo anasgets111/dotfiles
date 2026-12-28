@@ -11,9 +11,6 @@ return function(glyph, on_activate, opts)
     local step = opts.size or "sm"
     -- The same slot as `icon_button`'s, so the glyph brightens with the button's hover.
     local hovered = hover(opts.slot)
-    -- `disabled` dims and ignores clicks, keeping the control's place in the row.
-    local disabled = opts.disabled
-
     local active = opts.active
     local foreground = computed({ hovered, active or false, tint }, function(is_hovered, is_active, color)
         return is_active and theme.ACCENT
@@ -23,13 +20,7 @@ return function(glyph, on_activate, opts)
         return is_active and theme.ACCENT_LIGHT or theme.with_opacity(color, theme.opacity.subtle)
     end)
 
-    local opacity = disabled and util.choose(disabled, theme.opacity.disabled, 1) or nil
-
-    return icon_button(glyph, on_activate and function()
-        if not disabled or disabled:get() ~= true then
-            on_activate()
-        end
-    end, {
+    return icon_button(glyph, on_activate, {
         slot = opts.slot,
         size = theme.control[step],
         -- `icon_size` evens out a glyph that draws optically larger than its neighbours.
@@ -41,6 +32,6 @@ return function(glyph, on_activate, opts)
         foreground = foreground,
         visible = opts.visible,
         spinning = opts.spinning,
-        opacity = opacity,
+        disabled = opts.disabled,
     })
 end

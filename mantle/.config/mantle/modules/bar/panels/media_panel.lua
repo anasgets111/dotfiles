@@ -277,16 +277,14 @@ local body = {
                     icon_button(selected:map(function(player)
                         return (player and player.play_state == "playing") and icons.pause or icons.play
                     end), with_player(function(player)
-                        if not play_disabled:get() then
-                            mantle.mpris:control(player.id, "play_pause")
-                        end
+                        mantle.mpris:control(player.id, "play_pause")
                     end), {
                         slot = "media-playpause",
                         size = theme.control.lg,
                         icon_size = theme.icon.md,
                         border = false,
                         background = theme.ACCENT,
-                        opacity = util.choose(play_disabled, theme.opacity.disabled, 1),
+                        disabled = play_disabled,
                     }),
                     transport("media-stop", icons.stop, "stop", selected:map(function(player)
                         return not player or player.play_state == "stopped"

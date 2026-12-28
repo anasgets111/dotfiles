@@ -125,7 +125,8 @@ return function(glyph, on_activate, opts)
         align_v = "center",
         radius = opts.radius or side / 2,
         background = ground,
-        opacity = opts.opacity,
+        -- Dims and ignores clicks, keeping the button's place in the row.
+        opacity = opts.disabled and util.choose(opts.disabled, theme.opacity.disabled, 1) or opts.opacity,
         scale = 1,
         border_width = opts.border ~= false and theme.border_width or nil,
         border_color = opts.border ~= false and border_color or nil,
@@ -163,22 +164,24 @@ return function(glyph, on_activate, opts)
         children = { face_node },
     }
 
-    if on_activate or opts.on_buttons or opts.on_drag then
+    -- `on_activate` is the left button alone; `on_buttons` names a handler per button.
+    local handlers = opts.on_buttons or on_activate and {
+        left = function(_)
+            if not (opts.spinning and opts.spinning:get()) and not (opts.disabled and opts.disabled:get()) then
+                on_activate()
+            end
+        end,
+    }
+    if handlers or opts.on_drag then
         -- Any button dips under the press, so a click is felt before whatever it opens.
         node.on_press = function()
             presses:set(presses:get() + 1)
         end
     end
-    if on_activate or opts.on_buttons then
+    if handlers then
         node.on_click = function(rect, mouse_button)
-            if opts.on_buttons then
-                local handler = opts.on_buttons[mouse_button]
-                if handler then handler(rect) end
-                return
-            end
-            if mouse_button == "left" and not (opts.spinning and opts.spinning:get()) then
-                on_activate(rect, mouse_button)
-            end
+            local handler = handlers[mouse_button]
+            if handler then handler(rect) end
         end
     end
 
