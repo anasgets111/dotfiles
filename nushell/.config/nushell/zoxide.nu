@@ -17,10 +17,10 @@ export-env {
   let __zoxide_hooked = (
     $env.config.hooks.env_change.PWD | any { try { get __zoxide_hook } catch { false } }
   )
-  if not $__zoxide_hooked {
+  if $nu.history-enabled and not $__zoxide_hooked {
     $env.config.hooks.env_change.PWD = ($env.config.hooks.env_change.PWD | append {
       __zoxide_hook: true,
-      code: {|_, dir| zoxide add -- $dir}
+      code: {|old, dir| if ($old | is-not-empty) { ^zoxide add -- $dir }}
     })
   }
 }
@@ -31,21 +31,20 @@ export-env {
 #
 
 # Jump to a directory using only keywords.
-def --env --wrapped __zoxide_z [...rest: string] {
-  let path = match $rest {
-    [] => {'~'},
-    [ '-' ] => {'-'},
-    [ $arg ] if ($arg | path expand | path type) == 'dir' => {$arg}
+export def --env --wrapped __zoxide_z [...rest: directory] {
+  match $rest {
+    [] => { cd ~ },
+    [ '-' ] => { cd - },
+    [ $arg ] if (try { cd $arg; true } catch { false }) => {},
     _ => {
-      zoxide query --exclude $env.PWD -- ...$rest | str trim -r -c "\n"
+      cd (^zoxide query --exclude $env.PWD -- ...$rest | str trim -r -c "\n")
     }
   }
-  cd $path
 }
 
 # Jump to a directory using interactive search.
-def --env --wrapped __zoxide_zi [...rest:string] {
-  cd $'(zoxide query --interactive -- ...$rest | str trim -r -c "\n")'
+export def --env --wrapped __zoxide_zi [...rest: string] {
+  cd $'(^zoxide query --interactive -- ...$rest | str trim -r -c "\n")'
 }
 
 # =============================================================================
@@ -53,8 +52,8 @@ def --env --wrapped __zoxide_zi [...rest:string] {
 # Commands for zoxide. Disable these using --no-cmd.
 #
 
-alias z = __zoxide_z
-alias zi = __zoxide_zi
+export alias z = __zoxide_z
+export alias zi = __zoxide_zi
 
 # =============================================================================
 #
@@ -67,4 +66,4 @@ alias zi = __zoxide_zi
 #
 #   source ~/.zoxide.nu
 #
-# Note: zoxide only supports Nushell v0.89.0+.
+# Note: zoxide only supports Nushell v0.106.0+.

@@ -77,16 +77,12 @@ def mirror-aur [] {
   rate-mirrors --disable-comments-in-file --protocol=https chaotic-aur | sudo tee /etc/pacman.d/chaotic-mirrorlist
 }
 
-alias fastfetchy = fastfetch --load-config $"($env.XDG_CONFIG_HOME)/fastfetchTheme.jsonc"
-
 alias fixpacman = sudo rm /var/lib/pacman/db.lck
-alias exercism = /mnt/Work/0Coding/exercism-3.5.4-linux-x86_64/exercism
 alias ola = docker exec -it ollama ollama
 alias art = php artisan
-alias pacinn = paru -S --needed
-alias pacin = paru -S
-alias pacre = paru -R
-alias pacrem = paru -Rns
+alias pacinn = sudo pacman -S --needed
+alias pacin = sudo pacman -S
+alias pacrem = sudo pacman -Rns
 alias gl = git pull
 alias gp = git push
 
@@ -96,7 +92,7 @@ def nushell_greeting [] {
   }
 
   if (which fastfetch | is-not-empty) {
-    fastfetchy
+    fastfetch
   }
 }
 nushell_greeting

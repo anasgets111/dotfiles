@@ -1,8 +1,8 @@
 # Preferred terminal emulator list
 
 
-org.wezfurlong.wezterm.desktop
 kitty.desktop
+org.wezfurlong.wezterm.desktop
 foot.desktop
 Alacritty.desktop
 com.mitchellh.ghostty.desktop

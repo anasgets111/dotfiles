@@ -63,7 +63,6 @@ confirm-close-surface = false
 # ctrl+; as the leader key for other keybindings
 #
 
-keybind = ctrl+shift+,=reload_config
 keybind = ctrl+;>s=write_screen_file:paste
 keybind = ctrl+;>i=inspector:toggle
 

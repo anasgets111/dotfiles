@@ -52,12 +52,12 @@ action = "ScrollHalfPageUp"
 
 [[keyboard.bindings]]
 # Ghostty: ctrl+shift+nine = scroll_to_top
-key = "Key9"
+key = 10 # scancode of 9: Shift changes the character
 mods = "Control|Shift"
 action = "ScrollToTop"
 
 [[keyboard.bindings]]
 # Ghostty: ctrl+shift+zero = scroll_to_bottom
-key = "Key0"
+key = 11 # scancode of 0
 mods = "Control|Shift"
 action = "ScrollToBottom"
