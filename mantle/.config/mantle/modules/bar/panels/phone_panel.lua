@@ -33,6 +33,8 @@ ui_state.panel_showing(KIND):on_change(function(showing)
 end)
 -- The pressed action's key (`"<id>:ring"`, `"search"`) while its feedback shows, one at a time.
 local flash = state("phone_flash", "")
+-- A reload drops the timer below but keeps the named value.
+flash:set("")
 local flash_timer
 local function flash_for(key, ms)
     if flash_timer then
