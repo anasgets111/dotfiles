@@ -35,7 +35,7 @@ local function bluetooth_text_of(bluetooth)
     if not bluetooth.enabled then
         return { text = "Bluetooth: off", detail = "", secondary = "" }
     end
-    local devices = util.sorted_devices(bluetooth.connected_devices)
+    local devices = util.sorted_by_name(bluetooth.connected_devices)
     local first = devices[1]
     local detail
     if first ~= nil then

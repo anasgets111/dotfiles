@@ -143,24 +143,9 @@ local function group_of(device)
     return device.reachable and "available" or nil
 end
 
-local function by_name(left, right)
-    local a, b = left.name:lower(), right.name:lower()
-    if a ~= b then
-        return a < b
-    end
-    return left.id < right.id
-end
-
 -- Paired and reachable devices, sorted, for the bar glyph and the header line.
 local function linked(state)
-    local out = {}
-    for _, device in ipairs(state.devices) do
-        if group_of(device) == "linked" then
-            out[#out + 1] = device
-        end
-    end
-    table.sort(out, by_name)
-    return out
+    return util.sorted_by_name(util.filter(state.devices, function(device) return group_of(device) == "linked" end))
 end
 
 local function state_line(state)
@@ -179,19 +164,11 @@ local function state_line(state)
 end
 
 local rows = computed({ android, adding }, function(state, form_open)
-    local grouped = {}
-    for _, device in ipairs(state.devices) do
-        local key = group_of(device)
-        if key then
-            grouped[key] = grouped[key] or {}
-            table.insert(grouped[key], device)
-        end
-    end
+    local sorted = util.sorted_by_name(state.devices)
     local out = {}
     for _, group in ipairs(GROUPS) do
-        local devices = grouped[group.key]
-        if devices then
-            table.sort(devices, by_name)
+        local devices = util.filter(sorted, function(device) return group_of(device) == group.key end)
+        if #devices > 0 then
             out[#out + 1] = { kind = "header", label = group.label, key = "header-" .. group.key }
             for _, device in ipairs(devices) do
                 out[#out + 1] = { kind = group.key, device = device, key = "device-" .. device.id }
@@ -201,9 +178,7 @@ local rows = computed({ android, adding }, function(state, form_open)
     -- One list for every paired device, so it follows the devices rather than living under one.
     if state.available then
         out[#out + 1] = { kind = "header", label = "Phone commands", key = "header-commands" }
-        local commands = table.move(state.commands, 1, #state.commands, 1, {})
-        table.sort(commands, by_name)
-        for _, command in ipairs(commands) do
+        for _, command in ipairs(util.sorted_by_name(state.commands)) do
             out[#out + 1] = { kind = "command", command = command, key = "command-" .. command.id }
         end
         out[#out + 1] = { kind = "add_command", open = form_open, key = "add-command" }

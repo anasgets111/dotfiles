@@ -86,7 +86,7 @@ local open_mac = disclosure.state("bluetooth_open", "")
 local connected = mantle.bluetooth:map(function(bluetooth)
     local out = {}
     if enabled(bluetooth) then
-        for _, device in ipairs(util.sorted_devices(bluetooth.connected_devices)) do
+        for _, device in ipairs(util.sorted_by_name(bluetooth.connected_devices)) do
             out[#out + 1] = { mac = device.mac, name = display_name(device), category = device.category }
         end
     end
@@ -165,12 +165,12 @@ local rows = computed({ mantle.bluetooth, unnamed_open }, function(bluetooth, sh
             out[#out + 1] = { kind = "device", device = device, paired = paired, key = "device-" .. tostring(device.mac) }
         end
     end
-    local paired = util.sorted_devices(bluetooth.paired_devices)
+    local paired = util.sorted_by_name(bluetooth.paired_devices)
     if #paired > 0 then
         out[#out + 1] = { kind = "header", label = "paired", key = "header-paired" }
         add(paired, true)
     end
-    local discovered = util.sorted_devices(bluetooth.discovered_devices)
+    local discovered = util.sorted_by_name(bluetooth.discovered_devices)
     local named = util.filter(discovered, function(device) return not unnamed(device) end)
     local nameless = util.filter(discovered, unnamed)
     if #discovered > 0 or bluetooth.discovering then

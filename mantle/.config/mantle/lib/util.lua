@@ -175,12 +175,13 @@ end
 util.today = mantle.clock:map(function(system) return noon(system.time) end, noon())
 util.minute = mantle.clock:map(function(system) return system.time // 60 end, os.time() // 60)
 
--- Stabilize the engine's HashMap order by name, then MAC. "\0" separates tied names.
-function util.sorted_devices(devices)
+-- A copy in name order, since the engine's HashMap order shuffles. Ties go by `mac` or `id`, which "\0"
+-- separates from the name. A Bluetooth device without a name sorts by its address, as the panel shows it.
+function util.sorted_by_name(items)
     local out, keys = {}, {}
-    for i, device in ipairs(devices or {}) do
-        out[i] = device
-        keys[device] = (device.name ~= "" and device.name:lower() or device.mac) .. "\0" .. device.mac
+    for i, item in ipairs(items or {}) do
+        out[i] = item
+        keys[item] = (item.name ~= "" and item.name:lower() or item.mac or "") .. "\0" .. (item.mac or item.id)
     end
     table.sort(out, function(left, right)
         return keys[left] < keys[right]
