@@ -222,13 +222,10 @@ end
 
 local function device_settings(device)
     local id = device.id
-    local function current(state)
-        return util.find(state.devices, function(candidate) return candidate.id == id end)
-    end
-    local reconnecting = android:map(function(state)
-        local now = current(state)
-        return now ~= nil and now.reconnecting
-    end)
+    local live = android:map(function(state)
+        return util.find(state.devices, function(candidate) return candidate.id == id end) or device
+    end, device)
+    local reconnecting = live:map(function(now) return now.reconnecting end)
     local chips = {}
     for _, entry in ipairs(PLUGINS) do
         local on = enabled(device, entry.plugin)
@@ -249,13 +246,9 @@ local function device_settings(device)
             segmented {
                 slot = "phone-clipboard-" .. id,
                 options = CLIPBOARD_MODES,
-                value = android:map(function(state)
-                    local now = current(state)
-                    return now and clipboard_mode(now) or "Off"
-                end),
+                value = live:map(clipboard_mode),
                 on_select = function(mode)
-                    local now = current(android:get())
-                    if now and enabled(now, "clipboard") ~= (mode ~= "Off") then
+                    if enabled(live:get(), "clipboard") ~= (mode ~= "Off") then
                         android:set_plugin_enabled(id, "clipboard", mode ~= "Off")
                     end
                     if mode ~= "Off" then
