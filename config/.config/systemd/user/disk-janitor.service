@@ -1,8 +1,10 @@
 [Unit]
-Description=Prune container leftovers and package caches
+Description=Prune old images and package caches
 
 [Service]
 Type=oneshot
+TimeoutStartSec=30min
 ExecStart=%h/.local/bin/disk-janitor
+ExecStopPost=/usr/bin/bash -c '[[ $$SERVICE_RESULT == success ]] || notify-send -u critical "Disk cleanup failed" "See: journalctl --user -u disk-janitor"'
 Nice=19
 IOSchedulingClass=idle
