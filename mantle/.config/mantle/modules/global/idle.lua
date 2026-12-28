@@ -7,6 +7,7 @@
 -- `idle.sleep_held` is true.
 local idle = require("lib.idle")
 local store = require("lib.store")
+local recorder = require("lib.screen_recording")
 local util = require("lib.util")
 
 -- The engine starts a capability at its first read; one in the blanking stage itself would find `nil`.
@@ -106,3 +107,4 @@ end)
 -- a settings change drops the capture hold mid-call.
 mantle.privacy:on_change(idle.sync_inhibit)
 store.idle:on_change(idle.sync_inhibit)
+recorder.recording:on_change(idle.sync_inhibit)

@@ -15,6 +15,7 @@
 -- back out; `ext-idle-notifier-v1` has no "how long idle" call to do better.
 local util = require("lib.util")
 local store = require("lib.store")
+local recorder = require("lib.screen_recording")
 local icons = require("config.icons")
 
 local idle = {}
@@ -203,8 +204,9 @@ local PRIVACY_REASONS = { { "camera_users", "camera" }, { "microphone_users", "m
 --- @param privacy table? `mantle.privacy`'s payload
 --- @param settings table the result of [`idle.read`]
 --- @param manual boolean
+--- @param recording boolean our own recorder, which captures without PipeWire, so `privacy` misses it
 --- @return string[]
-local function own_reasons(privacy, settings, manual)
+local function own_reasons(privacy, settings, manual, recording)
     local reasons = {}
     if manual then
         reasons[#reasons + 1] = "manual"
@@ -217,6 +219,9 @@ local function own_reasons(privacy, settings, manual)
             if #((privacy or {})[source[1]] or {}) > 0 then
                 reasons[#reasons + 1] = source[2]
             end
+        end
+        if recording then
+            reasons[#reasons + 1] = "screen recording"
         end
     end
     return reasons
@@ -250,9 +255,10 @@ local function inhibitor_label(inhibitor, applications)
 end
 
 --- Everything currently named as holding the session awake, ours and foreign.
-idle.reasons = computed({ mantle.privacy, idle.settings, idle.manual, mantle.idle, mantle.applications },
-    function(privacy, settings, manual, foreign, applications)
-        local reasons = own_reasons(privacy, settings, manual)
+idle.reasons = computed({ mantle.privacy, idle.settings, idle.manual, recorder.recording, mantle.idle,
+        mantle.applications },
+    function(privacy, settings, manual, recording, foreign, applications)
+        local reasons = own_reasons(privacy, settings, manual, recording)
         local seen = {}
         local function add_foreign(list)
             for _, inhibitor in ipairs(list) do
@@ -305,7 +311,8 @@ end, false)
 function idle.sync_inhibit()
     -- Our hold is excluded from `mantle.idle.inhibitors`, so readback cannot mistake it for a foreign
     -- one and skip acquiring.
-    local reasons = own_reasons(mantle.privacy:get(), idle.read(store.idle:get()), idle.manual:get())
+    local reasons = own_reasons(mantle.privacy:get(), idle.read(store.idle:get()), idle.manual:get(),
+        recorder.recording:get())
     local want = #reasons > 0
     if want == holding:get() then
         return
