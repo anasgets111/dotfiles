@@ -59,6 +59,7 @@ local function glyph_of(workspace)
     return workspace.number and tostring(workspace.number) or util.first_letters(workspace.name or "", 2)
 end
 
+-- The workspace being dragged, by id; `nil` while a press is still only a click.
 local dragging_from = state("workspace_drag_from", nil)
 local drag_target = state("workspace_drag_target", nil)
 local drag_pos = state("workspace_drag_pos", { x = -200, y = -200 })
@@ -68,24 +69,10 @@ local is_dragging = dragging_from:map(function(from)
     return from ~= nil
 end)
 
-local pressed_at = 0
-local drag_armed = false
-local start_cx, start_cy = 0, 0
-
-local function arm_drag(ws)
-    drag_armed = true
-    dragging_from:set(ws.id)
-    local app = util.app_entry(mantle.applications:get(), ws.app_id)
-    drag_icon:set((app and app.icon) or "")
-    drag_glyph:set(glyph_of(ws))
-end
-
-local function reset_drag()
-    -- Hides the ghost too; the next drag sets the rest before it shows.
-    dragging_from:set(nil)
-    drag_armed = false
-end
-
+local active_id = mantle.workspaces:map(function(workspaces)
+    local out = output_of(workspaces)
+    return out and out.active_workspace
+end)
 local listed = mantle.workspaces:map(workspaces_of, {})
 local pill = expanding_pill.new({
     slot = "workspace-pill",
@@ -98,12 +85,56 @@ local pill = expanding_pill.new({
     end),
 })
 
+-- The id of the workspace whose circle is nearest a point, `nil` when none is within a circle's width.
+local function circle_near(x, y)
+    local nearest, best = nil, theme.item_width
+    for _, workspace in ipairs(listed:get()) do
+        local rect = geometry("workspace-btn-" .. workspace.id):get()
+        local distance = math.abs(x - rect.x - rect.width / 2)
+        if rect.width > 0 and distance < best and math.abs(y - rect.y - rect.height / 2) < theme.item_width then
+            nearest, best = workspace.id, distance
+        end
+    end
+    return nearest
+end
+
+local press = { at = 0, x = 0, y = 0 }
+
+-- A click runs `focus`; a press held for HOLD_MS and then moved carries the window to another circle.
+local function drag_handler(workspace, focus)
+    return function(rect, pointer, phase)
+        local x, y = rect.x + pointer.x, rect.y + pointer.y
+        if phase == "start" then
+            dragging_from:set(nil)
+            press = { at = mantle.clock:now(), x = x, y = y }
+        elseif phase == "move" then
+            if dragging_from:get() == nil then
+                local moved = math.max(math.abs(x - press.x), math.abs(y - press.y)) > theme.spacing.sm
+                if not moved or mantle.clock:now() - press.at < HOLD_MS / 1000 then
+                    return
+                end
+                dragging_from:set(workspace.id)
+                drag_icon:set(util.app_icon(workspace):get())
+                drag_glyph:set(glyph_of(workspace))
+            end
+            drag_pos:set({ x = x - theme.item_width / 2, y = y - theme.item_height / 2 })
+            drag_target:set(circle_near(x, y))
+        else
+            local dragged, target = dragging_from:get() ~= nil, drag_target:get()
+            dragging_from:set(nil)
+            local on_source = x >= rect.x and x < rect.x + rect.width and y >= rect.y and y < rect.y + rect.height
+            if dragged and target and target ~= workspace.id then
+                mantle.windows:move_to_workspace(workspace.window_id, target)
+            elseif on_source or dragged and target == workspace.id then
+                focus()
+            end
+        end
+    end
+end
+
 local function workspace_button(workspace)
     local id = workspace.id
-    local is_active = mantle.workspaces:map(function(workspaces)
-        local out = output_of(workspaces)
-        return out ~= nil and out.active_workspace == id
-    end, false)
+    local is_active = util.is(active_id, id)
     local is_drop_target = computed({ dragging_from, drag_target }, function(from, target)
         return target == id and from ~= nil and from ~= id
     end)
@@ -136,63 +167,14 @@ local function workspace_button(workspace)
         end
     end
 
-    local on_drag = nil
-    if workspace.populated and workspace.window_id ~= nil then
-        on_drag = function(rect, pointer, phase)
-            local cx, cy = rect.x + pointer.x, rect.y + pointer.y
-
-            if phase == "start" then
-                drag_armed = false
-                start_cx, start_cy = cx, cy
-                pressed_at = mantle.clock:now()
-            elseif phase == "move" then
-                if not drag_armed and mantle.clock:now() - pressed_at >= HOLD_MS / 1000
-                    and (math.abs(cx - start_cx) > theme.spacing.sm or math.abs(cy - start_cy) > theme.spacing.sm) then
-                    arm_drag(workspace)
-                end
-                if drag_armed then
-                    drag_pos:set({ x = cx - theme.item_width / 2, y = cy - theme.item_height / 2 })
-                    local best_id, best_dist = nil, math.huge
-                    for _, ws in ipairs(listed:get() or {}) do
-                        local geom = geometry("workspace-btn-" .. tostring(ws.id)):get()
-                        if geom and geom.width and geom.width > 0 then
-                            local center_x = geom.x + geom.width / 2
-                            local center_y = geom.y + geom.height / 2
-                            local dist = math.abs(cx - center_x)
-                            if math.abs(cy - center_y) < theme.item_width and dist < best_dist then
-                                best_dist, best_id = dist, ws.id
-                            end
-                        end
-                    end
-                    drag_target:set(best_dist < theme.item_width and best_id or nil)
-                end
-            elseif phase == "end" then
-                local released_on_source = cx >= rect.x and cx < rect.x + rect.width
-                    and cy >= rect.y and cy < rect.y + rect.height
-                if not drag_armed then
-                    if released_on_source then focus_workspace() end
-                else
-                    local from, target = dragging_from:get(), drag_target:get()
-                    reset_drag()
-                    if from and target and from ~= target then
-                        mantle.windows:move_to_workspace(workspace.window_id, target)
-                    elseif from and (released_on_source or target == from) then
-                        focus_workspace()
-                    end
-                end
-            end
-        end
-    end
-
+    -- Populated cells focus on drag end; adding on_click would send the same focus twice.
+    local draggable = workspace.populated and workspace.window_id ~= nil
     -- `ground` already folds the pointer in, so it is both states; the ring and the contrast ink
     -- come from `icon_button`'s defaults.
-    -- Populated cells focus on drag end; adding on_click would send the same focus twice.
-    local on_activate
-    if not on_drag then on_activate = focus_workspace end
-    return pill.cell(icon_button(glyph_of(workspace), on_activate, {
+    return pill.cell(icon_button(glyph_of(workspace), not draggable and focus_workspace or nil, {
         geometry = geometry("workspace-btn-" .. tostring(id)),
         cursor = cursor,
-        on_drag = on_drag,
+        on_drag = draggable and drag_handler(workspace, focus_workspace) or nil,
         slot = "workspace-" .. tostring(id),
         accessible_name = workspace.number and ("Workspace " .. workspace.number) or (workspace.name or "Workspace"),
         art = util.app_icon(workspace),
@@ -206,10 +188,9 @@ local function workspace_button(workspace)
     }), is_active)
 end
 
-local active_index = computed({ listed, mantle.workspaces }, function(entries, workspaces)
-    local out = output_of(workspaces)
+local active_index = computed({ listed, active_id }, function(entries, id)
     for index, workspace in ipairs(entries) do
-        if out and out.active_workspace == workspace.id then return index end
+        if workspace.id == id then return index end
     end
 end)
 
