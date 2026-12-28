@@ -1,8 +1,7 @@
 -- "50 usd to egp" becomes one row whose Enter copies the converted amount.
 --
--- The engine has no HTTP, so rates come from `curl` and decode in `on_exit`, the only callback that
--- knows the body is complete. They are stored in `lib/store.lua`, so a restart inside the day
--- reuses them, and staleness is checked on `mantle.clock`'s 1 Hz push, which a reload cannot drop.
+-- Rates come from `util.fetch_json` and are stored in `lib/store.lua`, so a restart inside the day
+-- reuses them; staleness is checked on `mantle.clock`'s 1 Hz push, which a reload cannot drop.
 -- A query whose target has no rate claims nothing, so nothing shows before the first fetch.
 local util = require("lib.util")
 local store = require("lib.store")
@@ -98,7 +97,7 @@ local function updated_text(at, now)
     return ", updated " .. util.stamp(at, now)
 end
 
--- One request in flight. A reload kills a live one, and its `on_exit(nil)` clears this guard.
+-- One request in flight. A reload kills a live one, and its callback clears this guard.
 local requesting = state("currency_fetching", false)
 -- A failure leaves `currency_updated_at` stale, so without a deadline the tick would curl every
 -- second for as long as the endpoint is down. `nil` is a reload's kill or a failed spawn: retry soon.

@@ -3,7 +3,7 @@
 --
 -- `mantle.folders` follows the folder, so the grid is a `computed` and scans nothing. Tiles decode
 -- `async`, which downsizes 4K files off-thread instead of holding the shell for a second on open.
--- There is no wrapping layout, so `rows` chunks into `theme.wallpaper_columns`.
+-- A `list` builds only the rows near its viewport, so `rows` chunks into `theme.wallpaper_columns`.
 local theme = require("config.theme")
 local icons = require("config.icons")
 local cell = require("components.cell")

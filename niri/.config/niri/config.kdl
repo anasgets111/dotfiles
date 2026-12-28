@@ -164,7 +164,7 @@ window-rule {
     default-window-height { proportion 0.74; }
 }
 
-// Floating Windows (Small Size ~47%)
+// Floating Windows (Small Size ~60%)
 window-rule {
     match title="Install from VSIX"
     match title="Open File"

@@ -8,7 +8,6 @@ local icon_button = require("components.icon_button")
 ---@param opts { slot: string, tint?: Color|Bound, visible?: boolean|Bound, size?: "sm"|"md", icon_size?: integer, disabled?: Signal, spinning?: Signal, active?: Signal }
 return function(glyph, on_activate, opts)
     local tint = opts.tint or theme.FG
-    -- `"md"` is the media panel's one transport control that is the row's subject.
     local step = opts.size or "sm"
     -- The same slot as `icon_button`'s, so the glyph brightens with the button's hover.
     local hovered = hover(opts.slot)

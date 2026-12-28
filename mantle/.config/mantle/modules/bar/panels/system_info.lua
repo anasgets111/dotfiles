@@ -263,7 +263,7 @@ local function trace(series, box, closed)
 end
 
 -- A line graph: `main` filled under its stroke, `partner` a thin line over it. Each is a signal of
--- `{ values, low, high }`; `ceiling` names the top of the scale.
+-- `{ values, low, high }`; `top_label` names the top of the scale.
 local function graph(slot, height, colour, main, partner, top_label)
     local box = geometry("sysinfo-graph-" .. slot)
     local function commands(series, closed)

@@ -1,10 +1,4 @@
--- Three idle stages driven by one threshold and the `mantle.clock` tick. Timeouts are editable
--- numbers in `lib/idle.lua`.
---
--- Idle holds need no check here: the Supervisor resumes announced idle thresholds when one begins
--- and suppresses new idle callbacks until release, so `idle.since` stops the stage clock. Logind
--- `sleep` block holds do not stop idle thresholds, so the tick clears and skips stages while
--- `idle.sleep_held` is true.
+-- Runs the stages of `lib/idle.lua`, whose header explains holds, on one threshold and the `mantle.clock` tick.
 local idle = require("lib.idle")
 local store = require("lib.store")
 local recorder = require("lib.screen_recording")

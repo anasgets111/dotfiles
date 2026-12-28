@@ -12,7 +12,7 @@ local cell = require("components.cell")
 local glyph = require("components.glyph")
 local icons = require("config.icons")
 
--- The feed carries twenty, too many for a screen; the rest belong one click away in history.
+-- The feed carries up to 200, too many for a screen; the rest belong one click away in history.
 local MAX_CARDS = 4
 
 -- The engine never expires a critical card. After this long unread it retires to history's urgent
@@ -45,7 +45,7 @@ local visible_groups = computed(
         if panel_open or locked then
             return {}
         end
-        -- Expiry, history's seen set and DND each drop a card; only expiry leaves it in history.
+        -- Expiry, history's seen set and DND each drop a card here; none removes it from history.
         -- A screen capture is DND for its length.
         local dnd = service.dnd or is_sharing
         local unseen = {}
