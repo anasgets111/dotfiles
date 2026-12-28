@@ -21,8 +21,8 @@ local cell = require("components.cell")
 local meter = require("components.meter")
 local segmented = require("components.segmented")
 local disclosure = require("lib.disclosure")
-local input = require("components.input")
 local ui_state = require("lib.ui_state")
+local commands = require("modules.bar.panels.phone.commands")
 
 local KIND = "phone"
 local android = mantle.android_connect
@@ -92,49 +92,6 @@ end
 -- The device whose settings are open, or `""`.
 local settings_for = disclosure.state("phone_settings_for", "")
 
--- The add-command form and its two drafts. `panel_host` hands the bar the keyboard while it is open.
-local adding = disclosure.state("phone_command_adding", false)
-local command_name = disclosure.state("phone_command_name", "")
-local command_line = disclosure.state("phone_command_line", "")
-
-local function close_form()
-    adding:set(false)
-    command_name:set("")
-    command_line:set("")
-end
-
-local function submit_command()
-    local name, line = util.trim(command_name:get()), util.trim(command_line:get())
-    if name ~= "" and line ~= "" then
-        android:add_command(name, line)
-        close_form()
-    end
-end
-
--- Enter empties a field and then reports "", so a form not ready to send gets its text back, that
--- one report is skipped, and typing moves to the empty field.
-local name_field, line_field = focus_target("phone-command-name"), focus_target("phone-command-line")
-local restored = false
-local function draft_change(draft)
-    return function(typed)
-        if restored then
-            restored = false
-            return
-        end
-        draft:set(typed or "")
-    end
-end
-local function enter(field, other)
-    return function(text)
-        submit_command()
-        if adding:get() then
-            restored = true
-            field:set_text(text)
-            if util.trim(text) ~= "" then other:request() end
-        end
-    end
-end
-
 local GROUPS = {
     { key = "request",   label = "Pairing requests" },
     { key = "paired",    label = "Paired" },
@@ -171,7 +128,7 @@ local function state_line(state)
     return #devices > 1 and string.format("%d devices connected", #devices) or first.name .. " connected"
 end
 
-local rows = computed({ android, adding }, function(state, form_open)
+local rows = computed({ android, commands.adding }, function(state, form_open)
     local sorted = util.sorted_by_name(state.devices)
     local out = {}
     for _, group in ipairs(GROUPS) do
@@ -183,22 +140,7 @@ local rows = computed({ android, adding }, function(state, form_open)
             end
         end
     end
-    -- One list for every paired device, so it follows the devices rather than living under one.
-    if state.available then
-        out[#out + 1] = { kind = "header", label = "Phone commands", key = "header-commands" }
-        for _, command in ipairs(util.sorted_by_name(state.commands)) do
-            out[#out + 1] = { kind = "command", command = command, key = "command-" .. command.id }
-        end
-        out[#out + 1] = { kind = "add_command", open = form_open, key = "add-command" }
-        if form_open then
-            out[#out + 1] = {
-                kind = "command_form",
-                height = 3 * theme.control.md + 2 * theme.spacing.xs,
-                key = "command-form",
-            }
-        end
-    end
-    return out
+    return state.available and util.concat(out, commands.items(state.commands, form_open)) or out
 end, {})
 -- Linked phones sit above the list as cards, so it scrolls only rows of one height.
 local cards = computed({ android, settings_for }, function(state, open_for)
@@ -403,76 +345,12 @@ local function linked_card(item)
     return panel_card(children, { tone = "active", spacing = theme.spacing.sm, width = "fill" })
 end
 
-local function command_rows(item)
-    if item.kind == "command" then
-        local command = item.command
-        return panel_row {
-            icon = icons.command,
-            title = command.name,
-            subtitle = command.command,
-            trailing = panel_action_icon(icons.trash, function()
-                android:remove_command(command.id)
-            end, { slot = "phone-command-remove-" .. command.id, tint = theme.RED }),
-        }
-    end
-    if item.kind == "add_command" then
-        return panel_row {
-            slot = "phone-command-add-row",
-            icon = icons.plus,
-            title = "Add command",
-            subtitle = "A button on the phone that runs it here",
-            trailing = glyph(item.open and icons.chevron_down or icons.chevron_right, theme.DIM, theme.icon.sm),
-            on_activate = function()
-                if item.open then
-                    close_form()
-                else
-                    adding:set(true)
-                end
-            end,
-        }
-    end
-    return column {
-        width = "fill",
-        spacing = theme.spacing.xs,
-        children = {
-            input { field = textfield {
-                autofocus = true,
-                placeholder = "Name on the phone",
-                focus_target = name_field,
-                on_change = draft_change(command_name),
-                on_submit = enter(name_field, line_field),
-                on_cancel = close_form,
-            } },
-            input { field = textfield {
-                placeholder = "Command, run with sh -c",
-                focus_target = line_field,
-                on_change = draft_change(command_line),
-                on_submit = enter(line_field, name_field),
-                on_cancel = close_form,
-            } },
-            row {
-                width = "fill",
-                spacing = theme.spacing.xs,
-                children = {
-                    action_button("Cancel", close_form, "phone-command-cancel", { tone = "quiet", width = "fill" }),
-                    action_button("Add", submit_command, "phone-command-submit", {
-                        width = "fill",
-                        disabled = computed({ command_name, command_line }, function(name, line)
-                            return util.trim(name) == "" or util.trim(line) == ""
-                        end),
-                    }),
-                },
-            },
-        },
-    }
-end
-
 local function device_row(item)
     if item.kind == "header" then
         return section_header(item.label)
     end
     if item.device == nil then
-        return command_rows(item)
+        return commands.row(item)
     end
     local device = item.device
     local leading = connection_card.leading(device_icon(device), theme.FG)
@@ -560,5 +438,5 @@ return {
     body = body,
     linked = linked,
     -- Exclusive while the add-command form shows: its name field takes keys as it opens.
-    keyboard = adding:map(function(typing) return typing and "exclusive" or "none" end),
+    keyboard = commands.adding:map(function(typing) return typing and "exclusive" or "none" end),
 }
