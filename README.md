@@ -23,8 +23,8 @@ https://github.com/user-attachments/assets/038ee763-d7b6-4df9-9f79-2f131d4f0dcd
 
 | Area | Includes |
 | --- | --- |
-| Bar | Workspaces, Hyprland scratchpads, active window, keyboard layout, tray, clock, weather, system info, privacy, battery, volume, network, Bluetooth, updates, recording |
-| Panels | Audio mixer, network, Bluetooth, media, calendar, notification history, pacman and dev-tool updates, recording, power |
+| Bar | Workspaces, Hyprland scratchpads, active window, keyboard layout, tray, clock, weather, privacy, battery, volume, network, Bluetooth, updates, recording |
+| Panels | Audio mixer, network, Bluetooth, media, calendar, notification history, system info, pacman and dev-tool updates, recording, power |
 | Launcher | Fuzzy app search, arithmetic, currency conversion |
 | Overlays | Notifications, OSD, polkit agent, Bluetooth pairing, lock screen |
 | Idle | Displays off, lock, suspend, with a settings modal. Replaces Hyprlock, Hypridle, Swaylock, and Swayidle |
@@ -40,7 +40,7 @@ https://github.com/user-attachments/assets/038ee763-d7b6-4df9-9f79-2f131d4f0dcd
 | Deployment | Arch Linux, Git, GNU Stow |
 | Fonts | CaskaydiaCove Nerd Font Propo, Material Symbols Rounded, JetBrainsMono Nerd Font Mono, Noto Sans, Noto Color Emoji |
 | Shell helpers | `curl`, `cava`, `libnotify`, `wl-clipboard`, `xdg-utils`, `gpu-screen-recorder`, `slurp` |
-| Screenshots | [`hdrshot`](bin/.local/bin/hdrshot) using `hyprshot`, `satty`, `wl-copy`, `flock` |
+| Screenshots on Hyprland | [`hdrshot`](bin/.local/bin/hdrshot) using `hyprshot`, `satty`, `wl-copy`, `flock` |
 
 ## Installation
 
@@ -54,18 +54,28 @@ https://github.com/user-attachments/assets/038ee763-d7b6-4df9-9f79-2f131d4f0dcd
 ```bash
 git clone https://github.com/anasgets111/dotfiles.git
 cd dotfiles
-stow -t "$HOME" mantle hypr niri home config xdg-desktop-portal bin
+mkdir -p ~/.local ~/.config/systemd/user ~/.config/uv ~/.config/containers/containers.conf.d   # or apps write into the clone
+stow -d . -t "$HOME" mantle hypr niri home config xdg-desktop-portal bin
 ```
 
 3. **Stow optional packages.**
 
 ```bash
-stow -t "$HOME" fish nvim kitty mpv btop                # shell, editor, terminal, player, monitor
-stow -t "$HOME" ghostty alacritty foot wezterm nushell   # alternative terminals and shells
-bin/sync-skills --install-hooks                          # agent rules and skills for Claude and Codex
+stow -d . -t "$HOME" fish nvim zed kitty mpv btop             # shell, editors, terminal, player, monitor
+stow -d . -t "$HOME" ghostty alacritty foot wezterm nushell   # alternative terminals and shells
+stow -d . -t "$HOME" containers                               # Podman; sets Cloudflare DNS for every container
+bin/sync-skills --install-hooks                               # agent rules and skills for Claude and Codex
 ```
 
-Unstow packages with `stow -D -t "$HOME" <package>`. The `home` package provides `~/.stowrc` pointing at this repository, allowing `stow` and `stow -D` to run from any directory without `-t`. [`arch-install.sh`](bin/.local/bin/arch-install.sh) automates the full Arch install and stow setup for my machines. It can also install the [Paper](https://github.com/anasgets111/mantle-paper) desktop for someone else, with groups of apps to pick from.
+4. **Build the two programs the compositors start.** The second is for Hyprland only.
+
+```bash
+rustup default stable
+cargo install --git https://github.com/anasgets111/kdeconnect --branch dev kdeconnect-service   # phone link
+cargo install hyprland-per-window-layout                                                        # keyboard layout per window
+```
+
+Unstow packages with `stow -d . -D -t "$HOME" <package>`. The `home` package provides `~/.stowrc` pointing at `/mnt/Work/1Progs/Dots`; change it for a clone elsewhere. It allows `stow` and `stow -D` to run from any directory without `-d` or `-t`. [`arch-install.sh`](bin/.local/bin/arch-install.sh) automates the full Arch install and stow setup for my machines. It can also install the [Paper](https://github.com/anasgets111/mantle-paper) desktop for someone else, with groups of apps to pick from.
 
 ## Keybinds
 
@@ -100,15 +110,17 @@ Core shortcuts. Full mappings live in [`keybinds.lua`](hypr/.config/hypr/config/
 
 | Path | Contents |
 | --- | --- |
-| `mantle/` | `components/`, `config/`, `lib/`, `modules/`, and transition `shaders/` |
+| `mantle/` | `components/`, `config/`, `lib/`, `modules/`, `shaders/`, and app colour `templates/` |
 | `login/` | Login screen for greetd, installed with `just login`. Not a stow package |
 | `hypr/`, `niri/` | Compositor configurations for Hyprland and Niri |
 | `home/`, `config/` | Shell profile, `.stowrc`, XDG, Fastfetch, uv |
-| `fish/`, `nushell/`, `nvim/` | Shells and editor |
+| `fish/`, `nushell/`, `nvim/`, `zed/` | Shells and editors |
 | `kitty/`, `ghostty/`, `alacritty/`, `foot/`, `wezterm/` | Terminals |
 | `mpv/` | mpv config and scripts |
 | `btop/` | Resource monitor config; Mantle generates its theme |
 | `bin/` | Install, backup, and screenshot scripts |
+| `containers/`, `xdg-desktop-portal/` | Podman settings and Hyprland portal choices |
+| `agents/`, `docs/` | Agent rules, skills and notes on this repo |
 | `NixConfig/` | Inactive NixOS flake for an NVIDIA/Hyprland and an Intel/Niri machine |
 
 ## Credits
