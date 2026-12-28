@@ -31,7 +31,6 @@ _speak() {
             | paplay --raw --rate=22050 --format=s16le --channels=1 --latency-msec=100
     ' say "$1" 9>&- &
     _write pid "$!"
-    kill -0 -- "-$!" 2>/dev/null || _kill
 }
 
 # ── Input ─────────────────────────────────────────────────────────────────────
@@ -64,7 +63,9 @@ else
     (sleep 120
         exec 9>"$DIR/lock"
         flock -n 9 || exit 0
-        [[ "$(cat "$DIR/pid" 2>/dev/null)" == "$pid" && "$(cat "$DIR/state" 2>/dev/null)" == "paused" ]] && _kill
+        [[ "$(cat "$DIR/pid" 2>/dev/null)" == "$pid" && "$(cat "$DIR/state" 2>/dev/null)" == "paused" ]] || exit 0
+        rm -f "$DIR/timer" # this subshell is the timer: _kill must not kill it
+        _kill
     ) 9>&- &
     _write timer "$!"
 fi
