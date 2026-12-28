@@ -9,7 +9,7 @@
 -- calculator, then web.
 -- Windows mode shows live pictures of the open windows and focuses one.
 -- Apps mode is the whole grid, A-Z until a query ranks it.
--- Ranking, the web provider and the mode rail live in `launcher/`.
+-- Ranking, the providers and the mode rail live in `launcher/`.
 local theme = require("config.theme")
 local icons = require("config.icons")
 local cell = require("components.cell")
@@ -22,7 +22,7 @@ local modal = require("components.modal")
 local app_provider = require("modules.global.launcher.apps")
 local calc = require("modules.global.launcher.calc")
 local currency = require("modules.global.launcher.currency")
-local mode_rail = require("modules.global.launcher.rail")
+local rail = require("modules.global.launcher.rail")
 local web_provider = require("modules.global.launcher.web")
 local window_tile = require("components.window_tile")
 
@@ -38,13 +38,6 @@ local window_tile = require("components.window_tile")
 ---@field payload string
 
 local KIND = "launcher"
-local MODES = {
-    { id = "apps",       label = "Apps",       icon = icons.launcher },
-    { id = "windows",    label = "Windows",    icon = icons.windows },
-    { id = "wallpapers", label = "Wallpapers", icon = icons.wallpaper },
-    { id = "calc",       label = "Calculator", icon = icons.calc },
-    { id = "web",        label = "Web",        icon = icons.web },
-}
 local PROMPTS = {
     search = "Search",
     apps = "Search apps",
@@ -73,11 +66,8 @@ local SCROLL = scroll("launcher_grid")
 local query = state("launcher_query", "")
 local selected_id = state("launcher_selected", "")
 local mode = state("launcher_mode", "search")
-local rail = state("launcher_rail", false)
-local rail_focus = state("launcher_rail_focus", 1)
 local search_focus = focus_target("launcher_search")
 local web = util.is(mode, "web")
-local on_rail = mode_rail.binder(rail)
 
 -- The web pill's press: a dip over 25% of the run and a rise over the next 37%, mirrored on exit.
 local web_moving = pulse(web, WEB_MS)
@@ -290,14 +280,14 @@ ui_state.active_modal:on_change(function(kind)
     search_focus:set_text("")
 end)
 -- On close, or the buttons would fold away in view on the next open.
-ui_state.on_modal_close(KIND, function() rail:set(false) end)
+ui_state.on_modal_close(KIND, function() rail.open:set(false) end)
 
 local function close()
     ui_state.close_modal(KIND)
 end
 
 local function choose_mode(target)
-    rail:set(false)
+    rail.open:set(false)
     if target == "wallpapers" then
         return ui_state.active_modal:set("wallpaper_picker")
     end
@@ -530,12 +520,9 @@ end)
 local return_hover = hover("launcher-return")
 local pill_close_hover = hover("launcher-pill-close")
 
-local mode_hovers = {}
-for index in ipairs(MODES) do mode_hovers[index] = hover("launcher-mode-" .. index) end
-
 -- Enter empties the field after `on_submit`; this puts the text back, and the next open blanks it.
 local kept
-local search = on_rail(row {
+local search = rail.bind(row {
     height = SIZE,
     align_v = "center",
     spacing = theme.spacing.sm,
@@ -596,11 +583,8 @@ local search = on_rail(row {
             focus_ring = false,
             font_size = theme.font.xl,
             foreground = theme.FG,
-            placeholder = computed({ mode, rail, table.unpack(mode_hovers) }, function(current, open, ...)
-                for index, entry in ipairs(MODES) do
-                    if open and select(index, ...) then return entry.label end
-                end
-                return PROMPTS[current]
+            placeholder = computed({ mode, rail.pointed }, function(current, label)
+                return label or PROMPTS[current]
             end),
             on_change = function(text)
                 text, kept = kept or text, nil
@@ -612,13 +596,13 @@ local search = on_rail(row {
                 selected_id:set("")
                 SCROLL:scroll_to(0)
                 if text ~= "" then
-                    rail:set(false)
+                    rail.open:set(false)
                 end
             end,
             on_submit = function(text)
                 kept = text ~= "" and text or nil
-                if rail:get() then
-                    choose_mode(MODES[rail_focus:get()].id)
+                if rail.open:get() then
+                    choose_mode(rail.focused())
                 else
                     activate()
                 end
@@ -627,8 +611,8 @@ local search = on_rail(row {
             -- Escape closes the rail, leaves a mode, then closes; the engine clears text first and
             -- drops focus on every Escape, so each stage that stays takes it back.
             on_cancel = function(cleared)
-                if rail:get() then
-                    rail:set(false)
+                if rail.open:get() then
+                    rail.open:set(false)
                 elseif not cleared and mode:get() ~= "search" then
                     choose_mode("search")
                 elseif not cleared then
@@ -638,17 +622,8 @@ local search = on_rail(row {
             end,
             on_key = function(press)
                 local key = press.name
-                local step = (key == "ISO_Left_Tab" or key == "Left") and -1 or 1
-                if rail:get() and (key == "Left" or key == "Right" or key == "Tab" or key == "ISO_Left_Tab") then
-                    rail_focus:set((rail_focus:get() - 1 + step) % #MODES + 1)
-                elseif key == "Tab" or key == "ISO_Left_Tab" then
-                    rail_focus:set(1)
-                    for index, entry in ipairs(MODES) do
-                        if entry.id == mode:get() then
-                            rail_focus:set(index)
-                        end
-                    end
-                    rail:set(true)
+                if rail.on_key(key, mode:get()) then
+                    return true
                 elseif STEPS[key] then
                     move(key)
                 else
@@ -658,10 +633,10 @@ local search = on_rail(row {
             end,
         },
     },
-}, { width = mode_rail.width })
+}, { width = rail.width })
 
 local search_layers = {
-    on_rail(rect {
+    rail.bind(rect {
         width = "fill",
         height = "fill",
         compositor_blur = true,
@@ -681,7 +656,7 @@ local search_layers = {
                 diameter = SIZE,
             },
         } },
-    }, { shape = mode_rail.shape }, computed({ web_moving, web }, function(moving, on)
+    }, { shape = rail.shape }, computed({ web_moving, web }, function(moving, on)
         return { shadows = moving and press_runs[on].shadows or nil }
     end)),
     search,
@@ -693,14 +668,7 @@ local search_layers = {
             - (theme.control.sm + theme.launcher_tooltip_width) / 2
     end)),
 }
-search_layers = util.concat(search_layers, mode_rail.buttons({
-    open = rail,
-    focus = rail_focus,
-    mode = mode,
-    modes = MODES,
-    choose = choose_mode,
-    bind = on_rail,
-}))
+search_layers = util.concat(search_layers, rail.buttons(mode, choose_mode))
 
 return modal({
     kind = KIND,

@@ -1,13 +1,14 @@
 -- The mode rail: the search pill shrinks while five buttons bud out of its end and melt apart.
 -- Walked as keyframes, since the springs have no engine easing.
 local theme = require("config.theme")
+local icons = require("config.icons")
 local glyph = require("components.glyph")
 local util = require("lib.util")
 
 local M = {}
 
 -- 31 steps keep each keyframe a whole 20 ms.
-M.MS = 620
+local MS = 620
 local STEPS = 31
 
 local SIZE = theme.launcher_search_height
@@ -15,6 +16,20 @@ local GAP = theme.launcher_mode_gap
 local SLOT = SIZE + GAP
 -- The pill's width with the rail open, beside five buttons.
 local OPEN_WIDTH = theme.launcher_width - 5 * SLOT
+
+local MODES = {
+    { id = "apps",       label = "Apps",       icon = icons.launcher },
+    { id = "windows",    label = "Windows",    icon = icons.windows },
+    { id = "wallpapers", label = "Wallpapers", icon = icons.wallpaper },
+    { id = "calc",       label = "Calculator", icon = icons.calc },
+    { id = "web",        label = "Web",        icon = icons.web },
+}
+
+M.open = state("launcher_rail", false)
+local open = M.open
+-- The button keys point at while `open`.
+local focus = state("launcher_rail_focus", 1)
+local moving = pulse(open, MS)
 
 local function smoothstep(value)
     local amount = math.max(0, math.min(1, value))
@@ -85,74 +100,99 @@ function M.shape(progress)
     }
 end
 
----Returns `bind(node, fields, extra)`, which binds each `fields[prop](progress)` on `node` at rest
----and walks it as keyframes while `open` changes. `extra`, plain or a signal, joins the animate table.
----@param open Signal<boolean>
-function M.binder(open)
-    local moving = pulse(open, M.MS)
-    -- Where the current run started and when, so closing halfway turns back from there.
-    local from, started = 0, 0
-    open:on_change(function(on)
-        local now = mantle.clock:now()
-        local walked = (now - started) * 1000 / M.MS
-        from = on and math.max(0, from - walked) or math.min(1, from + walked)
-        started = now
-    end)
-    return function(node, fields, extra)
-        for prop, value in pairs(fields) do
-            node[prop] = open:map(function(on)
-                return value(on and 1 or 0)
-            end)
-        end
-        node.animate = computed({ open, moving, extra or {} }, function(on, running, more)
-            local run = {}
-            local travel = (on and 1 or 0) - from
-            local steps = math.ceil(math.abs(travel) * STEPS)
-            if running and steps > 0 then
-                for prop, value in pairs(fields) do
-                    local frames = {}
-                    for step = 0, steps do
-                        frames[step + 1] = value(from + travel * step / steps)
-                    end
-                    run[prop] = { duration = M.MS / STEPS, easing = "linear", keyframes = frames }
-                end
-            end
-            for key, value in pairs(more) do
-                run[key] = value
-            end
-            return run
+-- Where the current run started and when, so closing halfway turns back from there.
+local from, started = 0, 0
+open:on_change(function(on)
+    local now = mantle.clock:now()
+    local walked = (now - started) * 1000 / MS
+    from = on and math.max(0, from - walked) or math.min(1, from + walked)
+    started = now
+end)
+
+---Binds each `fields[prop](progress)` on `node` at rest and walks it as keyframes while the rail opens
+---or closes. `extra`, plain or a signal, joins the animate table.
+function M.bind(node, fields, extra)
+    for prop, value in pairs(fields) do
+        node[prop] = open:map(function(on)
+            return value(on and 1 or 0)
         end)
-        return node
     end
+    node.animate = computed({ open, moving, extra or {} }, function(on, running, more)
+        local run = {}
+        local travel = (on and 1 or 0) - from
+        local steps = math.ceil(math.abs(travel) * STEPS)
+        if running and steps > 0 then
+            for prop, value in pairs(fields) do
+                local frames = {}
+                for step = 0, steps do
+                    frames[step + 1] = value(from + travel * step / steps)
+                end
+                run[prop] = { duration = MS / STEPS, easing = "linear", keyframes = frames }
+            end
+        end
+        for key, value in pairs(more) do
+            run[key] = value
+        end
+        return run
+    end)
+    return node
 end
 
----@class RailOpts
----@field open Signal<boolean>
----@field focus Signal<integer> The button keys point at while `open`.
----@field mode Signal<string>
----@field modes { id: string, label: string, icon: string }[]
----@field choose fun(id: string)
----@field bind fun(node: table, fields: table, extra?: table): table From `binder(open)`.
+local hovers = {}
+for index in ipairs(MODES) do hovers[index] = hover("launcher-mode-" .. index) end
 
----@param opts RailOpts
+---The label of the button under the pointer, nil without one.
+M.pointed = computed({ open, table.unpack(hovers) }, function(on, ...)
+    for index, entry in ipairs(MODES) do
+        if on and select(index, ...) then return entry.label end
+    end
+end)
+
+---The mode keys point at.
+function M.focused()
+    return MODES[focus:get()].id
+end
+
+---Tab opens the rail on the `current` mode; while it is open Tab and the arrows walk it. True for a key it took.
+---@param key string
+---@param current string
+---@return boolean
+function M.on_key(key, current)
+    local tab = key == "Tab" or key == "ISO_Left_Tab"
+    if open:get() and (tab or key == "Left" or key == "Right") then
+        local step = (key == "ISO_Left_Tab" or key == "Left") and -1 or 1
+        focus:set((focus:get() - 1 + step) % #MODES + 1)
+    elseif tab then
+        focus:set(1)
+        for index, entry in ipairs(MODES) do
+            if entry.id == current then focus:set(index) end
+        end
+        open:set(true)
+    else
+        return false
+    end
+    return true
+end
+
+---@param mode Signal<string>
+---@param choose fun(id: string)
 ---@return table[]
-function M.buttons(opts)
-    local bind = opts.bind
+function M.buttons(mode, choose)
     -- Not `util.linger`, which drops at once what closes before it has been open for `MS`.
-    local shown = computed({ opts.open, pulse(opts.open, M.MS) }, function(open, moving) return open or moving end)
+    local shown = computed({ open, moving }, function(on, running) return on or running end)
     local nodes = {}
-    for index, entry in ipairs(opts.modes) do
-        local hovered = hover("launcher-mode-" .. index)
-        local selected = computed({ opts.open, opts.focus, opts.mode }, function(open, focused, current)
-            return open and focused == index or not open and current == entry.id
+    for index, entry in ipairs(MODES) do
+        local hovered = hovers[index]
+        local selected = computed({ open, focus, mode }, function(on, focused, current)
+            return on and focused == index or not on and current == entry.id
         end)
-        nodes[index] = bind(rect {
+        nodes[index] = M.bind(rect {
             width = SIZE,
             height = SIZE,
             margin = { left = OPEN_WIDTH + GAP + (index - 1) * SLOT },
             visible = shown,
             children = {
-                bind(rect {
+                M.bind(rect {
                     hover = hovered,
                     width = SIZE,
                     height = SIZE,
@@ -161,8 +201,8 @@ function M.buttons(opts)
                         return over and theme.ACCENT_LIGHT or active and theme.ACCENT_SUBTLE or theme.CLEAR
                     end),
                     on_click = function()
-                        if opts.open:get() then
-                            opts.choose(entry.id)
+                        if open:get() then
+                            choose(entry.id)
                         end
                     end,
                     children = { glyph(entry.icon, util.choose(selected, theme.FG, theme.DIM), theme.icon.lg, { align = "center", align_v = "center" }) },
