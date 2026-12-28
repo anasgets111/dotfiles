@@ -541,7 +541,7 @@ local pill_close_hover = hover("launcher-pill-close")
 local mode_hovers = {}
 for index in ipairs(MODES) do mode_hovers[index] = hover("launcher-mode-" .. index) end
 
--- Enter empties the field after `on_submit`; a mode picked on the rail keeps what was typed, as a click does.
+-- Enter empties the field after `on_submit`; this puts the text back, and the next open blanks it.
 local kept
 local search = on_rail(row {
     height = SIZE,
@@ -623,11 +623,12 @@ local search = on_rail(row {
                 end
             end,
             on_submit = function(text)
-                if not rail:get() then
-                    return activate()
-                end
                 kept = text ~= "" and text or nil
-                choose_mode(MODES[rail_focus:get()].id)
+                if rail:get() then
+                    choose_mode(MODES[rail_focus:get()].id)
+                else
+                    activate()
+                end
                 search_focus:set_text(text)
             end,
             -- Escape closes the rail, leaves a mode, then closes; the engine clears text first and
