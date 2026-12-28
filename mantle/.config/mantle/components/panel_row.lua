@@ -8,7 +8,6 @@ local icons = require("config.icons")
 local util = require("lib.util")
 local cell = require("components.cell")
 local glyph = require("components.glyph")
-local reveal = require("components.reveal")
 
 -- Typed like `components/cell.lua`. Without these shapes a `list` `each`'s `any` reaches
 -- `text.content` unchanged, a notification span array included.
@@ -24,12 +23,11 @@ local reveal = require("components.reveal")
 ---@field height? integer
 ---@field title_size? integer Default `theme.font.sm`, a bar panel's row. A modal's rows take `md`.
 ---@field subtitle_size? integer Default `theme.font.xs`; `sm` under an `md` title.
----@field slot? string Required with animated details; names the measurement and hover.
+---@field slot? string Names the row's hover.
 ---@field visible? boolean|Bound
 ---@field trailing? Node
 ---@field expanded? StateSignal<boolean> A disclosure row: a chevron after `trailing`, and a click toggles it. Required when `details` is set.
----@field details? Node Under the row while `expanded` is true, outside the button.
----@field animate_details? boolean Reveals details through an animated clipped height; the parent must size to content.
+---@field details? Node Under the row while `expanded` is true, outside the button. To unfold them, put the row and the details in `components/reveal.lua` instead.
 ---@field on_activate? fun()
 
 ---@param opts PanelRowOpts
@@ -116,18 +114,11 @@ return function(opts)
         return control
     end
     assert(expanded, "panel_row details require expanded")
-    if not opts.animate_details then
-        opts.details.visible = expanded
-        return column {
-            width = "fill",
-            spacing = theme.spacing.xs,
-            visible = opts.visible,
-            children = { control, opts.details },
-        }
-    end
-    assert(opts.slot, "panel_row details require a slot")
-    return reveal(control, opts.details, expanded, {
-        slot = opts.slot,
+    opts.details.visible = expanded
+    return column {
+        width = "fill",
+        spacing = theme.spacing.xs,
         visible = opts.visible,
-    })
+        children = { control, opts.details },
+    }
 end

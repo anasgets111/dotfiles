@@ -8,6 +8,7 @@ local cell = require("components.cell")
 local glyph = require("components.glyph")
 local panel_row = require("components.panel_row")
 local panel_action_icon = require("components.panel_action_icon")
+local reveal = require("components.reveal")
 
 local BAR = theme.spacing.xs + 1
 local DOT = BAR * 2
@@ -102,7 +103,7 @@ local days = computed({ weather.daily, weather.temperature, util.today }, functi
     return rows
 end)
 
-return panel_row {
+return reveal(panel_row {
     slot = notification_state.forecast.slot,
     icon = weather.code:map(weather.glyph),
     title = "Weather",
@@ -120,14 +121,12 @@ return panel_row {
             degrees(daily.temperature_2m_max[today]), degrees(daily.temperature_2m_min[today]), ago)
     end, "Loading forecast…"),
     expanded = notification_state.forecast.expanded,
-    animate_details = true,
     trailing = panel_action_icon(icons.refresh, weather.refresh, {
         slot = "weather-refresh-notifications",
         spinning = weather.fetching,
     }),
-    details = column {
-        width = "fill",
-        padding = { left = theme.icon.md + theme.spacing.sm },
-        children = days,
-    },
-}
+}, column {
+    width = "fill",
+    padding = { left = theme.icon.md + theme.spacing.sm },
+    children = days,
+}, notification_state.forecast.expanded, { slot = notification_state.forecast.slot })
