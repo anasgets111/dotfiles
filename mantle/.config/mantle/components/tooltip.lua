@@ -62,7 +62,6 @@ return function(opts)
         min_width = theme.control_width_lg,
         min_height = theme.control.md,
         width = opts.width,
-        height = opts.height,
         grab = false,
         anchor = "bottom",
         gravity = "bottom",

@@ -43,22 +43,11 @@ local time = cell(util.label(util.minute, function(minute)
     }
 end), INK, theme.font.sm, { align_v = "center" })
 
--- The only tooltip with an explicit `width`/`height`: its `width = "fill"` rows and fixed-cell grid
--- leave `components/tooltip.lua` no content-sized extent to measure, and a month is four to six
--- weeks tall.
-local DATE_LINE = math.ceil(theme.font.sm * 1.2)
-local TIME_LINE = math.ceil(theme.font.xs * 1.2)
-
 local clock_tooltip = tooltip({
     slot = SLOT,
     width = calendar.width + theme.spacing.sm * 2,
     -- The date line carries no air of its own, and shared `xs` left it against the border.
     padding_v = theme.spacing.md,
-    height = calendar.height:map(function(grid)
-        -- The two weather lines (`sm` over `xs`), the `sm` date and the two `xs` action lines, each
-        -- followed by a gap.
-        return grid + DATE_LINE * 2 + TIME_LINE * 3 + theme.spacing.md * 2 + theme.spacing.xs * 5
-    end),
     children = {
         -- Two runs in one cell, not a row: this tip declares its width, and "Thunderstorm: Slight
         -- or moderate in Giza, Egypt" is half again wider than a month grid, so it must elide.

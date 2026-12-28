@@ -63,18 +63,8 @@ for column, name in ipairs(DAY_NAMES) do
         theme.font.xs, { width = DAY_SIDE, align = "center" })
 end
 
--- A popup surface's size is explicit, so height follows row count: a five-week month is one
--- `DAY_SIDE` shorter than a six-week one. 1.2 is `text`'s default `line_height`.
-local function line_of(font_size)
-    return math.ceil(font_size * 1.2)
-end
-
 return {
     width = COLUMNS * DAY_SIDE + (COLUMNS - 1) * theme.spacing.xs,
-    height = util.today:map(function(today)
-        local rows = select(4, month_of(today))
-        return line_of(theme.font.sm) + line_of(theme.font.xs) + rows * DAY_SIDE + (rows + 1) * theme.spacing.xs
-    end),
     node = column {
         width = "fill",
         spacing = theme.spacing.xs,
