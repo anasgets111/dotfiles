@@ -65,11 +65,10 @@ local trimmed = query:map(function(text)
 end)
 
 -- Names lowercased once per folder change, not per keystroke.
-local folder_entries = mantle.folders:map(function(files)
-    local folder = wallpaper.folder_in(files)
-    local entries = folder and folder.entries or {}
+local folder_entries = wallpaper.folder:map(function(folder)
+    local entries = folder.entries
     return { entries = entries, lowered = util.map(entries, function(entry) return entry.name:lower() end) }
-end, { entries = {}, lowered = {} })
+end)
 
 ---@return FileEntry[]
 local filtered = computed({ folder_entries, trimmed }, function(folder, needle)
@@ -268,9 +267,8 @@ local grid = list {
     end,
 }
 
-local folder_state = computed({ mantle.folders, filtered }, function(files, shown)
-    local folder = wallpaper.folder_in(files)
-    if folder == nil or not folder.ready then
+local folder_state = computed({ wallpaper.folder, filtered }, function(folder, shown)
+    if not folder.ready then
         return "loading"
     elseif folder.error then
         return "error"
@@ -281,16 +279,15 @@ local folder_state = computed({ mantle.folders, filtered }, function(files, show
         return "no_match"
     end
     return "ok"
-end, "loading")
+end)
 
 local empty_states = {
     panel_empty_state("Loading wallpapers…", util.is(folder_state, "loading"),
         { icon = spinner(util.is(folder_state, "loading"), theme.icon.xl) }),
     panel_empty_state(
-        mantle.folders:map(function(files)
-            local folder = wallpaper.folder_in(files)
-            return string.format("Cannot read %s: %s", wallpaper.FOLDER, folder and folder.error or "")
-        end, string.format("Cannot read %s: ", wallpaper.FOLDER)),
+        wallpaper.folder:map(function(folder)
+            return string.format("Cannot read %s: %s", wallpaper.FOLDER, folder.error or "")
+        end),
         util.is(folder_state, "error"),
         { icon = icons.wallpaper }
     ),
@@ -343,18 +340,12 @@ local monitor_row = segmented {
     end,
 }
 
-local fit_labels, fit_values = {}, {}
-for _, fit in ipairs(wallpaper.FITS) do
-    fit_labels[fit.value] = fit.label
-    fit_values[#fit_values + 1] = fit.value
-end
+local FITS = { cover = "Fill", contain = "Fit", stretch = "Stretch" }
 local fit_row = segmented {
     slot = "wallpaper-fit",
-    options = fit_values,
+    options = wallpaper.FITS,
     value = current_fit,
-    format = function(value)
-        return fit_labels[value]
-    end,
+    format = function(value) return FITS[value] end,
     on_select = function(value)
         wallpaper.set_fit(targets_now(), value)
     end,

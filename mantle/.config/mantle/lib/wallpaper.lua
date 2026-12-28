@@ -9,11 +9,7 @@ local wallpaper = {}
 
 wallpaper.FOLDER = "/mnt/Work/1Wallpapers/Main"
 -- `image.fit` values the picker offers; the engine also has `tile`, and no `center`.
-wallpaper.FITS = {
-    { value = "cover",   label = "Fill" },
-    { value = "contain", label = "Fit" },
-    { value = "stretch", label = "Stretch" },
-}
+wallpaper.FITS = { "cover", "contain", "stretch" }
 -- The engine supplies cross-dissolve and fragment-shader support but knows nothing of this folder.
 wallpaper.SHADER_FOLDER = mantle.config_dir .. "/shaders"
 -- Only `wallpaper_<name>.frag` is a transition; the folder also holds the launcher's shader.
@@ -70,14 +66,22 @@ function wallpaper.transition()
     end)
 end
 
-local function is_fit(value)
-    return util.find(wallpaper.FITS, function(fit) return fit.value == value end) ~= nil
+-- What the folder reads as until its first listing.
+local UNLISTED = { ready = false, entries = {} }
+
+---@param files FoldersState|nil
+---@return Folder
+local function folder_in(files)
+    return files and files.watched[wallpaper.FOLDER] or UNLISTED
 end
+
+-- The picker's folder, live.
+wallpaper.folder = mantle.folders:map(folder_in, UNLISTED)
 
 -- ponytail: a deleted file draws only the ground; the VM has no `io`, so only `FOLDER` is checked.
 local function missing_in(files, path)
-    local folder = wallpaper.folder_in(files)
-    if not folder or not folder.ready or path:match("^(.*)/") ~= wallpaper.FOLDER then
+    local folder = folder_in(files)
+    if not folder.ready or path:match("^(.*)/") ~= wallpaper.FOLDER then
         return false
     end
     return util.find(folder.entries, function(entry) return entry.path == path end) == nil
@@ -98,8 +102,8 @@ function wallpaper.path_in(wallpapers, output, files)
 end
 
 function wallpaper.fit_in(wallpapers, output)
-    local fit = (wallpapers[output] or wallpapers.all or {}).fit
-    return is_fit(fit) and fit or "cover"
+    local stored = (wallpapers[output] or wallpapers.all or {}).fit
+    return util.find(wallpaper.FITS, function(fit) return fit == stored end) or "cover"
 end
 
 function wallpaper.path_of(output)
@@ -153,13 +157,6 @@ function wallpaper.set_fit(outputs, fit)
     write(outputs, "fit", fit, wallpaper.fit_in)
 end
 
----Watched folder from the last `mantle.folders` push, or `nil` before the first.
----@param files FoldersState|nil
----@return Folder|nil
-function wallpaper.folder_in(files)
-    return files and files.watched and files.watched[wallpaper.FOLDER] or nil
-end
-
 ---Connector names of every screen, now or in the given list.
 ---@param screens? Screen[]
 ---@return string[]
@@ -169,8 +166,7 @@ end
 
 ---One folder draw per screen. No-op before the listing lands or when it is empty.
 function wallpaper.randomize_all()
-    local folder = wallpaper.folder_in(mantle.folders:get())
-    local entries = folder and folder.entries or {}
+    local entries = wallpaper.folder:get().entries
     if #entries == 0 then
         return
     end
