@@ -73,7 +73,6 @@
   // Extensions
   "auto_install_extensions": {
     "blade": true,
-    "catppuccin": true,
     "dockerfile": true,
     "fish": true,
     "ini": true,
@@ -87,13 +86,6 @@
     "xml": true,
     "lua": true,
     "color-highlight": true,
-  },
-  // File Type Mappings
-  "file_types": {
-    "env": [
-      ".env",
-      ".env.*"
-    ]
   },
   // Language Overrides
   "languages": {
@@ -110,7 +102,8 @@
           "command": "bash",
           "arguments": [
             "-c",
-            "[ -x ./vendor/bin/pint ] && ./vendor/bin/pint --quiet --stdin-filename=\"{buffer_path}\" || cat",
+            "[ -x ./vendor/bin/pint ] && command -v php >/dev/null || exec cat; exec ./vendor/bin/pint --quiet --stdin-filename=\"$0\"",
+            "{buffer_path}",
           ],
         },
       },
@@ -128,7 +121,8 @@
           "command": "bash",
           "arguments": [
             "-c",
-            "[ -x ./vendor/bin/pint ] && ./vendor/bin/pint --quiet --stdin-filename=\"{buffer_path}\" || cat",
+            "[ -x ./vendor/bin/pint ] && command -v php >/dev/null || exec cat; exec ./vendor/bin/pint --quiet --stdin-filename=\"$0\"",
+            "{buffer_path}",
           ],
         },
       },
