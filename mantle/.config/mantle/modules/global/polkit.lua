@@ -14,6 +14,9 @@ local active = mantle.polkit:map(function(polkit)
     return polkit.active
 end, false)
 
+-- The last request, so the card keeps its words while it fades out.
+local asked = util.hold(mantle.polkit:map(function(polkit) return polkit.active and polkit or nil end))
+
 -- Passwords are typed in the first layout; the last prompt to close brings the other one back. Here
 -- and not in `lib/`: reading `mantle.polkit` registers the agent, and the login screen loads `lib/`.
 local layout_before = state("layout_before_prompt", 0)
@@ -63,7 +66,7 @@ return panel {
                     font_size = theme.font.md,
                     on_cancel = cancel,
                     badge = icon {
-                        name = util.label(mantle.polkit, function(polkit)
+                        name = util.label(asked, function(polkit)
                             return polkit.icon_name ~= "" and polkit.icon_name or "dialog-password"
                         end),
                         size = theme.icon.lg,
@@ -71,12 +74,12 @@ return panel {
                         align_v = "center",
                     },
                     -- polkit quotes `like this'; pair them.
-                    title = util.label(mantle.polkit, function(polkit)
+                    title = util.label(asked, function(polkit)
                         return (polkit.message:gsub("`([^`']*)'", "“%1”"))
                     end),
                     title_size = theme.font.md,
                     -- Whose password, then what is being granted, so a vague message can still be judged.
-                    subtitle = util.label(mantle.polkit, function(polkit)
+                    subtitle = util.label(asked, function(polkit)
                         local who = util.find(polkit.identities, function(identity)
                             return identity.uid == polkit.identity
                         end)
