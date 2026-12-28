@@ -144,25 +144,27 @@ local shared_gpu = computed({ mantle.sysinfo, memory }, function(sysinfo, m)
 end, false)
 
 -- A btrfs root and its `/home` report the same filesystem, so equal partitions on one device merge.
+-- `name` is the filesystem's label, else its mounts; an unlabelled root reads Root.
 local function volumes(disk)
-    local out, seen = {}, {}
+    local out, seen, mounts = {}, {}, {}
     for _, partition in ipairs(disk.partitions) do
         local key = string.format("%d:%d", partition.used_bytes, partition.total_bytes)
-        local mount = partition.mount_point
-        if seen[key] then
-            seen[key].mounts[#seen[key].mounts + 1] = mount
-            seen[key].label = seen[key].label or partition.label
-            table.sort(seen[key].mounts)
-        else
-            seen[key] = {
-                mounts = { mount },
-                label = partition.label,
+        local volume = seen[key]
+        if not volume then
+            volume = {
                 percent = partition.percent,
                 used = partition.used_bytes,
-                total = partition.total_bytes
+                total = partition.total_bytes,
             }
-            out[#out + 1] = seen[key]
+            seen[key], mounts[volume], out[#out + 1] = volume, {}, volume
         end
+        table.insert(mounts[volume], partition.mount_point)
+        volume.name = volume.name or partition.label
+    end
+    for _, volume in ipairs(out) do
+        table.sort(mounts[volume])
+        volume.mounts = table.concat(mounts[volume], " · ")
+        volume.name = volume.name or volume.mounts == "/" and "Root" or volume.mounts
     end
     return out
 end
@@ -176,16 +178,6 @@ local function each_volume(all, fn)
     for _, disk in ipairs(all) do
         for _, volume in ipairs(disk.volumes) do fn(volume) end
     end
-end
-
-local function mounts_of(volume)
-    return table.concat(volume.mounts, " · ")
-end
-
--- The filesystem's label, else its mounts; an unlabelled root reads Root.
-local function name_of(volume)
-    local mounts = mounts_of(volume)
-    return volume.label or (mounts == "/" and "Root" or mounts)
 end
 
 -- ## Verdict
@@ -203,7 +195,7 @@ local faults = computed({ mantle.sysinfo, disk_volumes }, function(sysinfo, all)
     local gpu_load, gpu_temp = gpu_of(sysinfo, "util_percent") or 0, gpu_of(sysinfo, "temp") or 0
     check(load_tint(gpu_load), "GPU %d%%", gpu_load)
     check(heat_tint(gpu_temp), "GPU %d°", gpu_temp)
-    each_volume(all, function(volume) check(load_tint(volume.percent), "%s %d%%", name_of(volume), volume.percent) end)
+    each_volume(all, function(volume) check(load_tint(volume.percent), "%s %d%%", volume.name, volume.percent) end)
     local red = util.filter(out, function(fault) return fault.color == theme.RED end)
     return util.concat(red, util.filter(out, function(fault) return fault.color ~= theme.RED end))
 end, {})
@@ -374,8 +366,9 @@ local function section(title, note, rows)
 end
 
 -- ## Readings
+-- `high` may be a signal.
 local function series(key, low, high)
-    return history:map(function(h) return { values = h[key] or {}, low = low, high = high } end)
+    return computed({ history, high }, function(h, top) return { values = h[key] or {}, low = low, high = top } end)
 end
 
 local function latest(key)
@@ -425,7 +418,7 @@ local fullest = disk_volumes:map(function(all)
     each_volume(all, function(volume)
         if not best or volume.percent > best.percent then best = volume end
     end)
-    return best or { mounts = { "Disk" }, percent = 0, used = 0, total = 0 }
+    return best or { name = "Disk", percent = 0 }
 end)
 
 -- ## Collapsed
@@ -465,7 +458,7 @@ local tiles = row {
             tile("GPU", gpu_value, gpu_tint, graph("gpu-tile", SPARK, gpu_colour, series("gpu", 0, 100))),
         } },
         fill_tile("RAM", mantle.sysinfo:map(function(s) return s.ram_percent end, 0)),
-        fill_tile(fullest:map(name_of), fullest:map(function(v) return v.percent end)),
+        fill_tile(fullest:map(function(v) return v.name end), fullest:map(function(v) return v.percent end)),
     },
 }
 
@@ -486,12 +479,7 @@ local function traffic(main_key, partner_key, floor)
     local scale = history:map(function(h)
         return math.max(floor, nice(math.max(1, peak(h[main_key]), peak(h[partner_key]))))
     end)
-    local function on_scale(key)
-        return computed({ series(key, 0, 1), scale }, function(s, top)
-            return { values = s.values, low = 0, high = top }
-        end)
-    end
-    return on_scale(main_key), on_scale(partner_key), scale
+    return series(main_key, 0, scale), series(partner_key, 0, scale), scale
 end
 
 -- One bar per core on a fixed 30-105° scale, tinted as the verdict tints.
@@ -645,18 +633,18 @@ local volume_lines = list {
     spacing = theme.spacing.sm,
     items = disk_volumes:map(function(all)
         local out = {}
-        each_volume(all, function(volume) out[#out + 1] = mounts_of(volume) end)
+        each_volume(all, function(volume) out[#out + 1] = volume.mounts end)
         table.sort(out)
         return out
     end),
     key = function(mounts) return mounts end,
     each = function(mounts)
         local reading = disk_volumes:map(function(all)
-            local found = { mounts = { mounts }, used = 0, total = 0 }
-            each_volume(all, function(volume) if mounts_of(volume) == mounts then found = volume end end)
+            local found = { name = mounts, used = 0, total = 0 }
+            each_volume(all, function(volume) if volume.mounts == mounts then found = volume end end)
             return found
         end)
-        return capacity_line(reading:map(name_of), reading:map(function(v) return v.used end),
+        return capacity_line(reading:map(function(v) return v.name end), reading:map(function(v) return v.used end),
             reading:map(function(v) return v.total end))
     end,
 }
