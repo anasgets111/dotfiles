@@ -82,7 +82,11 @@ local function sync_polling(on)
         disk_interval = every(30),
     })
     if sampler then sampler:cancel() end
-    sampler = on and interval(1000, sample) or nil
+    -- An empty history is a fresh open, whose rates are the last open's for up to two seconds.
+    local stale = next(history:get()) == nil and 2 or 0
+    sampler = on and interval(1000, function()
+        if stale > 0 then stale = stale - 1 else sample() end
+    end) or nil
 end
 local notifications_showing = ui_state.panel_showing("notifications")
 notifications_showing:on_change(function(on)
