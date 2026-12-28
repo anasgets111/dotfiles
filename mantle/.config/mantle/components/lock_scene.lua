@@ -2,6 +2,7 @@
 -- The login's account draws it too, so nothing here may read `$HOME` or `lib/store.lua`.
 local theme           = require("config.theme")
 local util            = require("lib.util")
+local battery_lib     = require("lib.battery")
 local cell            = require("components.cell")
 local glyph           = require("components.glyph")
 local panel_card      = require("components.panel_card")
@@ -96,7 +97,7 @@ local function scene(opts)
         spacing = theme.spacing.xl,
         children = {
             opts.lead,
-            status_item(mantle.battery:map(util.battery_glyph, util.battery_glyph()),
+            status_item(mantle.battery:map(battery_lib.glyph, battery_lib.glyph()),
                 util.label(mantle.battery, function(battery) return string.format("%d%%", battery.percent) end),
                 mantle.battery:map(function(battery) return battery.present end, false)),
             status_item(mantle.network:map(util.network_glyph, util.network_glyph()),

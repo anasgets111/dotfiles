@@ -4,9 +4,10 @@
 local icons = require("config.icons")
 local notifications = require("lib.notifications")
 local util = require("lib.util")
+local battery_lib = require("lib.battery")
 local osd = require("modules.osd.service")
 
-local thresholds = util.battery_thresholds
+local thresholds = battery_lib.thresholds
 -- A held battery drifts a percent and the firmware tops it up, ending each top-up in the same
 -- `charging` to `pending_charge` step as reaching the limit, so the pause shows once per plug-in.
 local pause_shown = state("battery_pause_shown", false)
@@ -34,7 +35,7 @@ local function suspend_soon(told)
     suspend_pending:set(true)
     local armed_at = os.time()
     suspend_timer = timer(60000, function()
-        if not util.battery_at_most(mantle.battery:get(), thresholds.suspend) then
+        if not battery_lib.at_most(mantle.battery:get(), thresholds.suspend) then
             suspend_pending:set(false)
             return
         end
@@ -99,12 +100,12 @@ mantle.battery:on_change(function(battery, previous)
         osd.show("battery", { glyph = icons.battery_pending, text = "Charging paused" })
     elseif previous.state == "charging" and battery.state ~= "charging"
         and (battery.state == "fully_charged"
-            or battery.percent >= 100 and not util.battery_is_draining(battery.state)) then
+            or battery.percent >= 100 and not battery_lib.is_draining(battery.state)) then
         osd.show("battery", { glyph = icons.battery_charging[#icons.battery_charging], text = "Fully charged" })
     end
     -- Downward crossings; unplugging again at 15% reports `low` again.
     local function crossed(percent)
-        return util.battery_at_most(battery, percent) and not util.battery_at_most(previous, percent)
+        return battery_lib.at_most(battery, percent) and not battery_lib.at_most(previous, percent)
     end
     if crossed(thresholds.low) then
         notify("Battery low", "Plug in soon", false)

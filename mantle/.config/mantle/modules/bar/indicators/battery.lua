@@ -1,6 +1,7 @@
 local theme = require("config.theme")
 local icons = require("config.icons")
 local util = require("lib.util")
+local battery_lib = require("lib.battery")
 local cell = require("components.cell")
 local glyph = require("components.glyph")
 local tooltip = require("components.tooltip")
@@ -24,13 +25,13 @@ local BATTERY_PHRASES = {
 -- Colour marks low charge while draining; the glyph shows cable state. Plain ink otherwise, since a
 -- normal charge is nothing to look at.
 local ink = mantle.battery:map(function(battery)
-    return util.battery_at_most(battery, util.battery_thresholds.low) and util.battery_tint(battery.percent) or theme.FG
+    return battery_lib.at_most(battery, battery_lib.thresholds.low) and battery_lib.tint(battery.percent) or theme.FG
 end, theme.FG)
 
 -- `pulse` marks a change and `computed` keeps only the rising edge, so unplugging does not flash.
 -- The two-cycle flash lasts four `animation_fast_ms` in all.
 local plugged = mantle.battery:map(function(battery)
-    return battery.present and not util.battery_is_draining(battery.state)
+    return battery.present and not battery_lib.is_draining(battery.state)
 end, false)
 local plug_flash = computed({ pulse(plugged, theme.animation_fast_ms * 4), plugged }, function(fired, on)
     return fired and on
@@ -58,8 +59,8 @@ local battery_module = icon_button(nil, nil, {
         children = {
             glyph(mantle.battery:map(function(battery)
                 local device = not battery.present and battery.peripherals[1]
-                return device and (icons.device[device.kind] or icons.device.generic) or util.battery_glyph(battery)
-            end, util.battery_glyph()), ink, theme.icon.md, {
+                return device and (icons.device[device.kind] or icons.device.generic) or battery_lib.glyph(battery)
+            end, battery_lib.glyph()), ink, theme.icon.md, {
                 align_v = "center",
                 font_variations = theme.symbol_axes.filled,
                 animate = plug_flash:map(function(flashing)
@@ -94,7 +95,7 @@ local battery_tooltip = tooltip({
         if battery.state == "fully_charged" then
             return "Fully charged"
         end
-        local eta = util.battery_eta(battery, limit)
+        local eta = battery_lib.eta(battery, limit)
         if eta ~= "" then
             return eta
         end

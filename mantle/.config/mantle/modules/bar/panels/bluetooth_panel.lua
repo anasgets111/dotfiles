@@ -4,6 +4,7 @@ local section_list = require("components.section_list")
 local theme = require("config.theme")
 local icons = require("config.icons")
 local util = require("lib.util")
+local battery_lib = require("lib.battery")
 local audio_lib = require("lib.audio")
 local action_button = require("components.action_button")
 local toggle = require("components.toggle")
@@ -111,7 +112,7 @@ local function device_card(item)
             local runs = { { text = "Connected" } }
             if device and device.battery then
                 runs[#runs + 1] = { text = " · " }
-                runs[#runs + 1] = { text = device.battery .. "% battery", color = util.battery_tint(device.battery) }
+                runs[#runs + 1] = { text = device.battery .. "% battery", color = battery_lib.tint(device.battery) }
             end
             if found then
                 runs[#runs + 1] = { text = " · " .. found.active }

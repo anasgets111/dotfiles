@@ -3,6 +3,7 @@
 local theme = require("config.theme")
 local icons = require("config.icons")
 local util = require("lib.util")
+local battery_lib = require("lib.battery")
 local asusd = require("lib.asusd")
 local ui_state = require("lib.ui_state")
 local cell = require("components.cell")
@@ -33,7 +34,7 @@ local limit_width = charge_end:map(function(limit) return (limit or 0) .. "%" en
 
 -- What the battery is doing; the card shows the percent.
 local function state_line(battery, limit)
-    local eta = util.battery_eta(battery, limit)
+    local eta = battery_lib.eta(battery, limit)
     if not battery.present then
         return "No battery"
     elseif battery.state == "fully_charged" then
@@ -92,7 +93,7 @@ local function percent_of(battery) return battery.present and battery.percent or
 local rate = computed({ mantle.power, mantle.battery }, function(power, battery)
     local watts = power.energy_rate
     if not watts or watts < 0.5 or battery.state == "pending_charge" then return "" end
-    return string.format("%.1f W %s", watts, util.battery_is_draining(battery.state) and "out" or "in")
+    return string.format("%.1f W %s", watts, battery_lib.is_draining(battery.state) and "out" or "in")
 end, "")
 
 local charge_card = connection_card.frame(true, {
@@ -119,8 +120,8 @@ local charge_card = connection_card.frame(true, {
                     align_v = "center",
                     children = {
                         meter(mantle.battery, percent_of, mantle.battery:map(function(battery)
-                            return util.battery_at_most(battery, util.battery_thresholds.low)
-                                and util.battery_tint(battery.percent, theme.ACCENT) or theme.ACCENT
+                            return battery_lib.at_most(battery, battery_lib.thresholds.low)
+                                and battery_lib.tint(battery.percent, theme.ACCENT) or theme.ACCENT
                         end, theme.ACCENT)),
                     },
                 },
@@ -298,7 +299,7 @@ local devices = column {
 local body = {
     panel_header {
         title = "Battery",
-        icon = mantle.battery:map(util.battery_glyph, util.battery_glyph()),
+        icon = mantle.battery:map(battery_lib.glyph, battery_lib.glyph()),
         subtitle = computed({ mantle.battery, charge_end }, function(battery, limit)
             return state_line(battery, limit)
         end, "--"),

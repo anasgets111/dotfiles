@@ -5,6 +5,7 @@ local section_list = require("components.section_list")
 local theme = require("config.theme")
 local icons = require("config.icons")
 local util = require("lib.util")
+local battery_lib = require("lib.battery")
 local glyph = require("components.glyph")
 local connection_card = require("components.connection_card")
 local action_button = require("components.action_button")
@@ -228,7 +229,7 @@ local any_linked = cards:map(function(items) return #items > 0 end)
 -- `normal` is the colour above the thresholds: the accent here, plain ink in the bar, whose accent
 -- ring means a panel is open.
 local function battery_colour(level, charging, normal)
-    return charging and theme.GREEN or util.battery_tint(level, normal or theme.ACCENT)
+    return charging and theme.GREEN or battery_lib.tint(level, normal or theme.ACCENT)
 end
 
 -- Neither ring nor clipboard reports back, so a press shows for a moment. A mount takes seconds and
@@ -290,7 +291,7 @@ local function device_state(device)
         or device.browse_error and "Files: " .. device.browse_error
         or device.mounted and "Storage mounted"
         or device.charging and "Charging"
-        or device.battery and device.battery <= util.battery_thresholds.low and "Battery low"
+        or device.battery and device.battery <= battery_lib.thresholds.low and "Battery low"
         or "Connected"
 end
 
@@ -587,8 +588,8 @@ android:on_change(function(state, previous)
     local requested = {}
     for _, device in ipairs(state.devices) do
         local was = before[device.id]
-        local critical = crossed(device, was, util.battery_thresholds.critical)
-        if critical or crossed(device, was, util.battery_thresholds.low) then
+        local critical = crossed(device, was, battery_lib.thresholds.critical)
+        if critical or crossed(device, was, battery_lib.thresholds.low) then
             process.detach("notify-send", {
                 "-a", "KDE Connect", "-i", "phone", "-u", critical and "critical" or "normal", "-t", "5000", "-e",
                 device.name .. (critical and " battery critical" or " battery low"),

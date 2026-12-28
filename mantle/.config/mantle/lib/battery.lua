@@ -1,0 +1,64 @@
+-- What a battery reading means: the shared thresholds, tint, time left and glyph.
+local icons = require("config.icons")
+local theme = require("config.theme")
+
+local battery = {}
+
+function battery.is_draining(state)
+    return state == "discharging" or state == "empty"
+end
+
+-- Shared percentages for the indicator, notifications and automatic suspend.
+battery.thresholds = { low = 20, critical = 10, suspend = 8 }
+
+-- Red at critical, yellow at low, else `normal`.
+---@param normal? Color
+function battery.tint(level, normal)
+    return level <= battery.thresholds.critical and theme.RED
+        or level <= battery.thresholds.low and theme.YELLOW or normal
+end
+
+-- Only draining batteries cross these thresholds, so 14% on the charger cannot turn red.
+function battery.at_most(reading, percent)
+    return reading ~= nil and reading.present and battery.is_draining(reading.state)
+        and reading.percent <= percent
+end
+
+-- `"2h 14m left"`, or `""`. UPower estimates one duration at a time, and neither while it learns
+-- the rate, so an empty answer is ordinary in the first minute after a plug or a boot. A charge
+-- `limit` above the percent scales UPower's time to 100% down to it.
+function battery.eta(reading, limit)
+    local seconds = reading.time_to_empty or reading.time_to_full
+    if not seconds then
+        return ""
+    end
+    local suffix = reading.time_to_empty and "left" or "to full"
+    if not reading.time_to_empty and limit and reading.percent < limit then
+        seconds = math.ceil(seconds * (limit - reading.percent) / (100 - reading.percent))
+        suffix = "to " .. limit .. "%"
+    end
+    local hours, minutes = seconds // 3600, seconds % 3600 // 60
+    return hours > 0 and string.format("%dh %02dm %s", hours, minutes, suffix)
+        or string.format("%dm %s", minutes, suffix)
+end
+
+-- The percent each `icons.battery_charging` glyph draws.
+local CHARGING_STEPS = { 20, 30, 50, 60, 80, 90, 100 }
+function battery.glyph(reading)
+    if reading == nil or not reading.present then
+        return icons.battery_ac
+    end
+    -- A charge the limit holds gets the checked battery, a charging one its level with the bolt.
+    if reading.state == "pending_charge" then
+        return icons.battery_pending
+    end
+    if reading.state == "charging" or reading.state == "fully_charged" then
+        for index, step in ipairs(CHARGING_STEPS) do
+            if reading.percent <= step then return icons.battery_charging[index] end
+        end
+    end
+    local bucket = math.floor(reading.percent / 20) + 1
+    return icons.battery_levels[math.max(1, math.min(5, bucket))]
+end
+
+return battery
