@@ -440,7 +440,7 @@ end
 
 local function fill_tile(name, percent)
     local tint = percent:map(load_tint)
-    return tile(name, percent:map(function(p) return p .. "%" end), tint, meter(percent, function(p) return p end,
+    return tile(name, percent:map(function(p) return p .. "%" end), tint, meter(percent,
         tint:map(function(t) return t or theme.ACCENT end), theme.spacing.sm))
 end
 

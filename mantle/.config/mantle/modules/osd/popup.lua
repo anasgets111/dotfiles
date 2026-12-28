@@ -61,9 +61,8 @@ local level_row = row {
         tile(),
         -- A held volume key retargets every few frames: easing restarts from a standstill and
         -- trails the number, a spring keeps its velocity.
-        meter(osd.entry, function(entry)
-            return entry.level or 0
-        end, level_color, theme.osd_track, { motion = theme.spring_tracking }),
+        meter(osd.entry:map(function(entry) return entry.level or 0 end), level_color, theme.osd_track,
+            { motion = theme.spring_tracking }),
         cell(entry_text, theme.FG, theme.font.lg, {
             width = theme.osd_value_width, align = "end", align_v = "center",
         }),

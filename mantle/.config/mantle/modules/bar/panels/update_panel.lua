@@ -349,9 +349,9 @@ local idle = view("idle", {
 local running = view("running", {
     header(),
     panel_card({
-        meter(service.progress, function(progress)
+        meter(service.progress:map(function(progress)
             return progress.total > 0 and 100 * progress.done / progress.total or 0
-        end, theme.ACCENT, nil, {
+        end), theme.ACCENT, nil, {
             indeterminate = service.progress:map(function(progress) return progress.count == "" end),
         }),
     }, { width = "fill" }),

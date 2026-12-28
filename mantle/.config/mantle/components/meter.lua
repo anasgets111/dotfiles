@@ -6,15 +6,16 @@ local util = require("lib.util")
 
 local SWEEP = { width = { duration = 900, easing = "in_out_cubic", keyframes = { "0%", "70%", "0%" }, loops = "infinite" } }
 
+---@param percent number|Bound 0 to 100, clamped.
+---@param color Color|Bound
+---@param height? integer
 ---@param opts? { motion?: Animation|Signal<Animation>, indeterminate?: Signal<boolean> }
-return function(signal, read, color, height, opts)
+return function(percent, color, height, opts)
     height = height or theme.meter_height
     local indeterminate = opts and opts.indeterminate
-    local width = signal:map(function(value)
-        local ok, pct = pcall(read, value)
-        pct = ok and pct or 0
+    local width = util.lift(percent, function(value)
         -- Keep small increments visible on long countdowns.
-        return string.format("%.3f%%", math.max(0, math.min(100, pct)))
+        return string.format("%.3f%%", math.max(0, math.min(100, value)))
     end)
     local children = {}
     if indeterminate then

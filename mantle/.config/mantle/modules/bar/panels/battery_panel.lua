@@ -119,7 +119,7 @@ local charge_card = connection_card.frame(true, {
                     width = "fill",
                     align_v = "center",
                     children = {
-                        meter(mantle.battery, percent_of, mantle.battery:map(function(battery)
+                        meter(mantle.battery:map(percent_of, 0), mantle.battery:map(function(battery)
                             return battery_lib.at_most(battery, battery_lib.thresholds.low)
                                 and battery_lib.tint(battery.percent, theme.ACCENT) or theme.ACCENT
                         end, theme.ACCENT)),

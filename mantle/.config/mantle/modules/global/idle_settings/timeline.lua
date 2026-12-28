@@ -40,7 +40,7 @@ return function()
                 radius = theme.meter_height / 2,
                 clip = "rounded",
                 children = {
-                    meter(progress, function(value) return value.total end, theme.ACCENT, nil, {
+                    meter(progress:map(function(value) return value.total end), theme.ACCENT, nil, {
                         motion = progress:map(function(value)
                             return value.total > 0 and { duration = idle.TICK * 1000, easing = "linear" }
                                 or { duration = theme.animation_fast_ms, easing = "out_cubic" }

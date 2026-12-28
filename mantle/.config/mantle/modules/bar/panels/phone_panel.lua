@@ -317,7 +317,7 @@ local function linked_card(item)
     }
     if level then
         -- The item rebuilds on every change, so the level it carries is current.
-        children[#children + 1] = meter(android, function() return level end, battery_colour(level, device.charging))
+        children[#children + 1] = meter(level, battery_colour(level, device.charging))
     end
     if item.solo and #actions > 0 then
         children[#children + 1] = row { width = "fill", spacing = theme.spacing.xs, children = actions }
