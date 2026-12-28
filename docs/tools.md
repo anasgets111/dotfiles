@@ -38,5 +38,5 @@ The default terminal resolves through `xdg-terminal-exec`.
 | Hyprland writes `hyprland.log` with a delay, so a read right after an event can miss it | Follow `hyprctl rollinglog -f` |
 | `niri msg action spawn` passes an activation token that overrides `open-focused false` | Spawn through `env -u XDG_ACTIVATION_TOKEN`, then focus explicitly |
 | `niri --config x validate` is rejected | `niri validate --config x` |
-| `niri msg action screenshot*` posts a notification, which joins the popup stack and shifts later captures | Pass `--send-notification false` |
+| `niri msg action screenshot*` posts a notification, which joins the popup stack and shifts later captures | Dismiss or crop it before judging notification layout |
 | `systemd-run --scope` rejects `--pipe`, and fixed-name scopes linger after exit | Transient service with `--pipe --collect` |

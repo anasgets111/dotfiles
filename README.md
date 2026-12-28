@@ -38,8 +38,8 @@ https://github.com/user-attachments/assets/038ee763-d7b6-4df9-9f79-2f131d4f0dcd
 | Shell | [Mantle engine](https://github.com/anasgets111/mantle) binary |
 | Compositor | Hyprland 0.56+ (Lua config) or Niri |
 | Deployment | Arch Linux, Git, GNU Stow |
-| Fonts | CaskaydiaCove Nerd Font Propo, Noto Sans, Noto Sans CJK JP, Noto Color Emoji |
-| Shell helpers | `curl`, `libnotify`, `wl-clipboard`, `xdg-utils`, `gpu-screen-recorder`, `slurp` |
+| Fonts | CaskaydiaCove Nerd Font Propo, Material Symbols Rounded, JetBrainsMono Nerd Font Mono, Noto Sans, Noto Color Emoji |
+| Shell helpers | `curl`, `cava`, `libnotify`, `wl-clipboard`, `xdg-utils`, `gpu-screen-recorder`, `slurp` |
 | Screenshots | [`hdrshot`](bin/.local/bin/hdrshot) using `hyprshot`, `satty`, `wl-copy`, `flock` |
 
 ## Installation
@@ -87,7 +87,7 @@ Core shortcuts. Full mappings live in [`keybinds.lua`](hypr/.config/hypr/config/
 | What | Where |
 | --- | --- |
 | Monitors, including an ICC profile | [`monitors.lua`](hypr/.config/hypr/config/monitors.lua), or outputs in [`config.kdl`](niri/.config/niri/config.kdl) |
-| Startup apps | [`startup.lua`](hypr/.config/hypr/config/startup.lua), or `spawn-at-startup` in [`config.kdl`](niri/.config/niri/config.kdl). Niri requires an absolute path to `mantle` |
+| Startup apps | [`startup.lua`](hypr/.config/hypr/config/startup.lua), or `spawn-at-startup`/`spawn-sh-at-startup` in [`config.kdl`](niri/.config/niri/config.kdl). Niri's login PATH lacks cargo's bin folder, so the `mantle` line adds it |
 | Wallpaper folder | `wallpaper.FOLDER` in [`lib/wallpaper.lua`](mantle/.config/mantle/lib/wallpaper.lua) |
 | Colours, sizes, fonts | [`config/theme.lua`](mantle/.config/mantle/config/theme.lua), `fonts` table in [`shell.lua`](mantle/.config/mantle/shell.lua) |
 | T3 Code colours | Mantle generates both appearances in `~/.t3/userdata/themes/mantle.json`; select once with `t3 theme set mantle`. T3 reloads changes live |
