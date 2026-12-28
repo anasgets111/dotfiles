@@ -14,6 +14,45 @@ local function notify(summary, body, critical)
         { "-a", "Battery", "-u", critical and "critical" or "normal", "-t", "5000", "-e", summary, body })
 end
 
+-- `state`, so a reload cannot lose a suspend still to come.
+local suspend_pending = state("battery_suspend_pending", false)
+---@type TimerHandle?
+local suspend_timer = nil
+
+-- A minute to plug in: the crossing can be the first reading after a wake, or an unplug. logind
+-- refuses while an app blocks sleep, so ask again each minute until it sleeps or charges.
+local function suspend_soon(told)
+    if suspend_timer then
+        suspend_timer:cancel()
+    end
+    suspend_pending:set(true)
+    local armed_at = os.time()
+    suspend_timer = timer(60000, function()
+        if not util.battery_at_most(mantle.battery:get(), thresholds.suspend) then
+            suspend_pending:set(false)
+            return
+        end
+        -- The timer stands still during sleep, so after a wake only its last seconds would be left.
+        if os.time() - armed_at > 90 then
+            suspend_soon(told)
+            return
+        end
+        process.capture("systemctl", { "suspend" }, function(_, code)
+            if code == 0 then
+                suspend_pending:set(false)
+            elseif code then
+                if not told then
+                    notify("Could not suspend", "An app may be blocking sleep. Plug in now", true)
+                end
+                suspend_soon(true)
+            end
+        end)
+    end)
+end
+if suspend_pending:get() then
+    suspend_soon(false)
+end
+
 -- Mains state is `mantle.power` (UPower manager `OnBattery`), not the battery capability.
 mantle.power:on_change(function(power, previous)
     if previous == nil or power.on_battery == nil or power.on_battery == previous.on_battery then
@@ -24,6 +63,10 @@ mantle.power:on_change(function(power, previous)
         return
     end
     pause_shown:set(false)
+    -- The battery can still read as draining for a moment after the charger goes in.
+    if not power.on_battery and suspend_pending:get() then
+        suspend_soon(false)
+    end
     osd.show("battery", {
         glyph = power.on_battery and icons.battery_levels[2] or icons.battery_ac,
         text = power.on_battery and "Charger disconnected" or "Charger connected",
@@ -55,9 +98,10 @@ mantle.battery:on_change(function(battery, previous)
         notify("Battery low", "Plug in soon", false)
     end
     if crossed(thresholds.critical) then
-        notify("Battery critical", string.format("Suspends at %d%%", thresholds.suspend), true)
+        notify("Battery critical", battery.percent <= thresholds.suspend and "Suspends in a minute"
+            or string.format("Suspends at %d%%", thresholds.suspend), true)
     end
     if crossed(thresholds.suspend) then
-        process.detach("systemctl", { "suspend" })
+        suspend_soon(false)
     end
 end)
