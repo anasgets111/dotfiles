@@ -62,7 +62,7 @@ return row {
         hover = hover(MEDIA_SLOT),
         on_hover = function(is_hovered)
             media_panel.set_hover("trigger", is_hovered)
-            if is_hovered and playback_available:get()
+            if is_hovered and playback_available:get() and ui_state.active_modal:get() == ""
                 and (not ui_state.panel_open:get() or ui_state.panel_kind:get() == media_panel.kind) then
                 ui_state.open_panel(media_panel.kind, hover_rect(MEDIA_SLOT):get())
             end
