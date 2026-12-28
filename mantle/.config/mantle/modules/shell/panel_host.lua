@@ -29,14 +29,12 @@ local by_kind = {}
 local tooltips = bar_mod.tooltips
 local sections = {}
 local section_rects = {}
-local keyboards = {}
 
 for _, panel_item in ipairs(panels) do
     by_kind[panel_item.kind] = panel_item
     tooltips = util.concat(tooltips, panel_item.tooltips)
-    table.insert(keyboards, panel_item.keyboard or "none")
     local rect = geometry("panel-section-" .. panel_item.kind)
-    table.insert(section_rects, rect)
+    section_rects[panel_item.kind] = rect
     sections[panel_item.kind] = column {
         id = panel_item.kind,
         width = "fill",
@@ -46,15 +44,6 @@ for _, panel_item in ipairs(panels) do
         on_hover = panel_item.on_hover,
         children = panel_item.body,
     }
-end
-
--- `kind`'s own value among one per panel, in the order of `panels`.
-local function pick(kind, ...)
-    for index, panel in ipairs(panels) do
-        if panel.kind == kind then
-            return (select(index, ...))
-        end
-    end
 end
 
 local shown_section = ui_state.panel_kind:map(function(kind)
@@ -91,8 +80,9 @@ end
 local CARD_PADDING = theme.spacing.md
 -- The card starts `radius.md` above the bar's bottom edge, which cuts its top corners square.
 local CARD_CHROME = CARD_PADDING * 2 + theme.radius.md
-local card_height = computed({ ui_state.panel_kind, table.unpack(section_rects) }, function(kind, ...)
-    local rect = pick(kind, ...)
+-- A `:get()` inside a map is tracked, so these follow the shown panel's own signal.
+local card_height = ui_state.panel_kind:map(function(kind)
+    local rect = section_rects[kind] and section_rects[kind]:get()
     return rect and rect.height > 0 and rect.height + CARD_CHROME or nil
 end)
 local hidden_top = card_height:map(function(height)
@@ -186,10 +176,15 @@ local host = panel {
     -- click there takes the keyboard and other windows give it back.
     -- The audio sliders step on arrow keys once a click focuses one.
     -- While closed, `none` keeps focus on the active workspace.
-    keyboard_interactivity = computed({ ui_state.panel_open, ui_state.panel_kind, table.unpack(keyboards) },
-        function(open, kind, ...)
-            return open and pick(kind, ...) or "none"
-        end),
+    keyboard_interactivity = computed({ ui_state.panel_open, ui_state.panel_kind }, function(open, kind)
+        local wants = open and by_kind[kind] and by_kind[kind].keyboard
+        if type(wants) == "userdata" then
+            ---@cast wants Signal
+            -- Tracked, as for `card_height`.
+            wants = wants:get()
+        end
+        return wants or "none"
+    end),
     -- Input follows drawn nodes, so a closed panel leaves only the bar and its corners clickable.
     child = function(output)
         local here = computed({ ui_state.panel_open, ui_state.panel_output }, function(open, on)
