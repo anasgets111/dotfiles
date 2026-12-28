@@ -5,9 +5,10 @@ input {
     keyboard { numlock; }
     touchpad { tap; }
 }
-// logind leaves the lid to the desktop, and nothing else here would sleep.
+// logind leaves the lid to the desktop, and nothing else here would sleep. A docked laptop that starts
+// with its lid closed gets this event too.
 switch-events {
-    lid-close { spawn "systemctl" "suspend"; }
+    lid-close { spawn "sh" "-c" "busctl get-property org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager Docked | grep -q true || systemctl suspend"; }
 }
 cursor {
     xcursor-theme "Bibata-Modern-Ice"
