@@ -605,6 +605,10 @@ local search = on_rail(row {
             end),
             on_change = function(text)
                 text, kept = kept or text, nil
+                -- Enter reports its emptied field after it closed the launcher.
+                if ui_state.active_modal:get() ~= KIND then
+                    return
+                end
                 query:set(text)
                 selected_id:set("")
                 if text ~= "" then
