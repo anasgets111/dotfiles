@@ -1,8 +1,6 @@
 -- Atomic, attribute-preserving sudo-write: :W / :WQ, with :w / :wq remapped.
 -- Unwritable files are staged to a temp via Neovim's own writer (exact encoding/
 -- eol/format), then replaced through a privileged same-dir mktemp + mv.
--- Caveat: a root 0600 file you can't read opens empty, so saving clobbers it —
--- use sudoedit for those.
 
 local M = {}
 
@@ -13,7 +11,9 @@ local function is_writable(path)
     if path == "" then return false end
     if vim.fn.filewritable(path) == 1 then return true end
     if vim.uv.fs_stat(path) then return false end
-    return vim.fn.filewritable(vim.fs.dirname(path)) == 2
+    local dir = vim.fs.dirname(path)
+    if vim.fn.isdirectory(dir) == 0 then return true end -- let :write report the missing folder
+    return vim.fn.filewritable(dir) == 2
 end
 
 -- Privileged atomic replace ($1=target, $2=src, passed as argv so the paths
@@ -70,6 +70,13 @@ function M.sudo_write(opts, bang)
     end
     -- Write through symlinks, like Vim's default.
     local target = vim.fn.resolve(vim.fn.fnamemodify(bufname, ":p"))
+
+    -- An unreadable file opens empty, so saving would wipe it.
+    local stat, _, code = vim.uv.fs_stat(target)
+    if code == "EACCES" or (stat and vim.fn.filereadable(target) == 0) then
+        vim.notify("✗ Cannot read this file, so saving would empty it. Use sudoedit", vim.log.levels.ERROR)
+        return false
+    end
 
     if is_writable(target) then
         local ok, err = pcall(vim.api.nvim_cmd, { cmd = "write", bang = bang }, {})
