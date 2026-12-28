@@ -223,6 +223,7 @@ local cards = computed({ android, settings_for }, function(state, open_for)
         return { device = device, open = open_for == device.id, solo = #devices == 1 }
     end)
 end, {})
+local any_linked = cards:map(function(items) return #items > 0 end)
 
 -- `normal` is the colour above the thresholds: the accent here, plain ink in the bar, whose accent
 -- ring means a panel is open.
@@ -534,18 +535,14 @@ end)
 local body = {
     panel_header {
         title = "Phone",
-        icon = android:map(function(state)
-            return #linked(state) > 0 and icons.phone_link or icons.phone_link_off
-        end, icons.phone_link_off),
-        active = android:map(function(state)
-            return #linked(state) > 0
-        end, false),
+        icon = util.choose(any_linked, icons.phone_link, icons.phone_link_off),
+        active = any_linked,
         subtitle = util.label(android, state_line),
     },
     list {
         width = "fill",
         spacing = theme.spacing.xs,
-        visible = cards:map(function(items) return #items > 0 end),
+        visible = any_linked,
         items = cards,
         each = linked_card,
         key = function(item) return item.device.id end,

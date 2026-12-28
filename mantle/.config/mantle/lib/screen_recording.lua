@@ -6,7 +6,7 @@ local store = require("lib.store")
 local util = require("lib.util")
 
 local RECORDER = "screen-recorder"
--- `xdg-user-dir`'s own answer without `user-dirs.dirs`.
+-- Used until `xdg-user-dir` answers, or without it.
 local FALLBACK_DIRECTORY = (os.getenv("HOME") or "") .. "/Videos"
 
 -- `SIGINT` makes it write the container's index on the way out; the default `SIGTERM` would leave an
@@ -80,14 +80,9 @@ local function use_directory(dir)
     end)
 end
 if directory:get() == "" then
-    process.run("xdg-user-dir", { "VIDEOS" }, function(line)
-        local trimmed = util.trim(line)
-        if trimmed ~= "" then
-            use_directory(trimmed)
-        end
-    end, function(code)
-        if code ~= nil and directory:get() == "" then
-            use_directory(FALLBACK_DIRECTORY)
+    process.capture("xdg-user-dir", { "VIDEOS" }, function(line, code)
+        if code == 0 then
+            use_directory(util.trim(line))
         end
     end)
 else

@@ -48,18 +48,13 @@ local log = list {
     animate = { scroll = theme.scroll_ease },
     items = error_log:map(function(text)
         local lines = {}
-        local index = 0
         for line in text:gmatch("[^\n]+") do
-            index = index + 1
-            lines[index] = { id = tostring(index), text = (line:gsub("\t", "    ")) }
+            lines[#lines + 1] = (line:gsub("\t", "    "))
         end
         return lines
     end),
-    key = function(entry)
-        return entry.id
-    end,
-    each = function(entry)
-        return cell(entry.text, theme.FG, theme.font.xs, { width = "fill", wrap = "word", max_lines = 4 })
+    each = function(line)
+        return cell(line, theme.FG, theme.font.xs, { width = "fill", wrap = "word", max_lines = 4 })
     end,
 }
 

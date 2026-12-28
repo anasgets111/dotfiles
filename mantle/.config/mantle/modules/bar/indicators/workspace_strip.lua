@@ -68,17 +68,9 @@ local is_dragging = dragging_from:map(function(from)
     return from ~= nil
 end)
 
-local hold_timer = nil
-local hold_ready = false
+local pressed_at = 0
 local drag_armed = false
 local start_cx, start_cy = 0, 0
-
-local function cancel_hold()
-    if hold_timer then
-        hold_timer:cancel()
-        hold_timer = nil
-    end
-end
 
 local function arm_drag(ws)
     drag_armed = true
@@ -151,15 +143,11 @@ local function workspace_button(workspace)
 
             if phase == "start" then
                 drag_armed = false
-                hold_ready = false
                 start_cx, start_cy = cx, cy
-                cancel_hold()
-                hold_timer = timer(HOLD_MS, function()
-                    hold_timer = nil
-                    hold_ready = true
-                end)
+                pressed_at = mantle.clock:now()
             elseif phase == "move" then
-                if hold_ready and not drag_armed and (math.abs(cx - start_cx) > theme.spacing.sm or math.abs(cy - start_cy) > theme.spacing.sm) then
+                if not drag_armed and mantle.clock:now() - pressed_at >= HOLD_MS / 1000
+                    and (math.abs(cx - start_cx) > theme.spacing.sm or math.abs(cy - start_cy) > theme.spacing.sm) then
                     arm_drag(workspace)
                 end
                 if drag_armed then
@@ -181,8 +169,6 @@ local function workspace_button(workspace)
             elseif phase == "end" then
                 local released_on_source = cx >= rect.x and cx < rect.x + rect.width
                     and cy >= rect.y and cy < rect.y + rect.height
-                cancel_hold()
-                hold_ready = false
                 if not drag_armed then
                     if released_on_source then focus_workspace() end
                 else

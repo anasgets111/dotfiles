@@ -23,11 +23,6 @@ local HOVER = hover("notification_stack_region")
 local FEED = "notification_popups"
 local ALARM = "notification_alarm"
 
--- The lock capability may never push before a first lock; `computed` would hold every card back.
-local lock_active = mantle.lock:map(function(lock)
-    return lock.active
-end, false)
-
 -- Notification id to its place when the pointer or a draft took hold of the stack. By id, so a
 -- progress update that replaces its content keeps its place.
 local held_places = state("notification_popup_held", {})
@@ -37,12 +32,12 @@ local on_screen = {}
 
 -- The newest unseen cards. One signal, so `visible` and the list cannot disagree.
 local visible_groups = computed(
-    { mantle.notifications, notification_state.popup_seen, navigation.panel_open, lock_active, mantle.applications,
+    { mantle.notifications, notification_state.popup_seen, navigation.panel_open, mantle.lock, mantle.applications,
         notification_state.sharing, held_places },
-    function(service, seen, panel_open, locked, applications, is_sharing, places)
+    function(service, seen, panel_open, lock, applications, is_sharing, places)
         -- A panel shares this corner, and a popup over the lock screen is readable without a
         -- password. Neither marks the card seen, so it returns unless its countdown expires first.
-        if panel_open or locked then
+        if panel_open or lock.active then
             return {}
         end
         -- Expiry, history's seen set and DND each drop a card here; none removes it from history.
