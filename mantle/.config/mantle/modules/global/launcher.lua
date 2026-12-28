@@ -285,11 +285,12 @@ ui_state.active_modal:on_change(function(kind)
         return
     end
     mode:set("search")
-    rail:set(false)
     query:set("")
     selected_id:set("")
     search_focus:set_text("")
 end)
+-- On close, or the buttons would fold away in view on the next open.
+ui_state.on_modal_close(KIND, function() rail:set(false) end)
 
 local function close()
     ui_state.close_modal(KIND)
