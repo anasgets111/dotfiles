@@ -20,3 +20,5 @@ btop/.config/btop/themes/mantle.theme
 # Claude Code binary symlink, managed by its installer
 bin/.local/bin/claude
 bin/.local/bin/tante-morning
+# State fish writes for itself
+fish/.config/fish/fish_variables

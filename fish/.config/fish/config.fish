@@ -46,10 +46,9 @@ if status is-interactive
         abbr pacin 'sudo pacman -S'
         abbr pacinn 'sudo pacman -S --needed'
         abbr pacrem 'sudo pacman -Rns'
-        abbr --description='Remove orphaned packages' orphans 'set -l pkgs (pacman -Qdtq); and sudo pacman -Rns $pkgs; or echo "No orphaned packages"'
+        abbr --description='Remove orphaned packages' orphans 'if set -l pkgs (pacman -Qdtq); sudo pacman -Rns $pkgs; else; echo "No orphaned packages"; end'
         abbr mirrors 'sudo rate-mirrors --protocol https --allow-root --save /etc/pacman.d/mirrorlist --disable-comments-in-file arch'
         abbr mirrors-aur 'sudo rate-mirrors --disable-comments-in-file --protocol=https --allow-root --save /etc/pacman.d/chaotic-mirrorlist chaotic-aur'
-        abbr drop-cache 'sudo paccache -rk3; and sudo pacman -Sc --noconfirm'
         function fixpacman
             if pgrep -x pacman >/dev/null
                 echo "fixpacman: pacman is running; refusing to remove its database lock" >&2

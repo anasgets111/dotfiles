@@ -221,7 +221,7 @@ setup_bash_switch() {
     if ! grep -q "exec fish --login" "$HOME/.bashrc"; then
         cat << 'EOF' >> "$HOME/.bashrc"
 
-if [ -t 1 ] && [ -z "$FISH_VERSION" ] && [ -z "$STAY" ]; then
+if [ -t 1 ] && [ "$(cat "/proc/$PPID/comm" 2>/dev/null)" != fish ] && [ -z "$STAY" ]; then
   exec fish --login
 fi
 EOF

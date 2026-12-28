@@ -1,5 +1,5 @@
 
-# If this is an interactive non-login bash, exec fish
-if [ -t 1 ] && [ -z "$FISH_VERSION" ] && [ -z "$STAY" ]; then
+# Interactive bash becomes fish, unless fish started it or STAY is set
+if [ -t 1 ] && [ "$(cat "/proc/$PPID/comm" 2>/dev/null)" != fish ] && [ -z "$STAY" ]; then
   exec fish --login
 fi
