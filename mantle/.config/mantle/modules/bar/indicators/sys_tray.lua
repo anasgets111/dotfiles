@@ -16,9 +16,10 @@ local function item_label(item, applications)
     return (entry and entry.name) or (base ~= "" and base) or "Tray item"
 end
 
+local last_id = util.hold(hovered_id)
 -- The hovered item's two lines: its label, then the sender's own `ToolTip` without a first line that
 -- repeats the label. Some send only the name ("Vesktop"), others live state ("DL speed: 0 B/s").
-local hovered = computed({ util.hold(hovered_id), mantle.tray, mantle.applications }, function(id, tray, applications)
+local lines = computed({ last_id, mantle.tray, mantle.applications }, function(id, tray, applications)
     local found = util.find(tray.items, function(item)
         return item.id == id
     end)
@@ -162,9 +163,10 @@ local indicator = row {
 
 local tray_tooltip = tooltip({
     slot = SLOT,
-    group = hovered_id,
-    group_prefix = SLOT .. "-",
-    lines = hovered,
+    -- One card for every icon: gone between them, and on the last one while it fades.
+    hovered = computed({ hover(SLOT), hovered_id }, function(inside, id) return inside and id ~= "" end),
+    anchor_rect = last_id:map(function(id) return hover_rect(SLOT .. "-" .. id):get() end),
+    lines = lines,
 })
 
 return { indicator = indicator, tooltips = { tray_tooltip } }

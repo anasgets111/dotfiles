@@ -37,28 +37,16 @@ local function children_for(opts)
     return children
 end
 
--- `opts.group` serves a slot of buttons sharing one card. It is the key `util.track_hover` holds for
--- the button under the pointer, `""` between them, and `opts.group_prefix .. key` is that button's
--- hover slot. The held key keeps the card on the last button while it fades.
+-- Shown over `opts.slot`'s node and hung from it, unless `opts.hovered` and `opts.anchor_rect` say otherwise.
 return function(opts)
-    local group = opts.group
-    local hovered = hover(opts.slot)
-    if group then
-        hovered = computed({ hovered, group }, function(is_hovered, name)
-            return is_hovered and name ~= ""
-        end)
-    end
-    local shown = computed({ hovered, ui_state.panel_open, ui_state.active_modal },
+    local shown = computed({ opts.hovered or hover(opts.slot), ui_state.panel_open, ui_state.active_modal },
         function(is_hovered, panel_open, active_modal)
             return is_hovered and active_modal == "" and (opts.in_panel or not panel_open)
         end)
     return popup {
         id = opts.id or opts.slot .. "_tooltip",
         parent = "bar",
-        -- Before the first hover a popup still refuses a zero rect.
-        anchor_rect = group and util.hold(group):map(function(name)
-            return name ~= "" and hover_rect(opts.group_prefix .. name):get() or { x = 0, y = 0, width = 1, height = 1 }
-        end) or hover_rect(opts.slot),
+        anchor_rect = opts.anchor_rect or hover_rect(opts.slot),
         visible = util.linger(shown, theme.animation_ms),
         min_width = theme.control_width_lg,
         min_height = theme.control.md,
