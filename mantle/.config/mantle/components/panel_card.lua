@@ -32,17 +32,21 @@ return function(children, opts)
     }
     if glass then
         card.children = {
-            shader {
+            rect {
                 width = "fill",
                 height = "fill",
-                source = mantle.config_dir .. "/shaders/launcher_sheen.frag",
-                params = {
-                    fill = theme.rgba(ground),
-                    sheen = theme.rgba(theme.GLASS_BORDER),
-                    shade = theme.rgba(theme.LAUNCHER_SHADOW),
-                    edge_width = theme.border_width,
-                    corner_radius = card.radius,
-                },
+                radius = card.radius,
+                background = ground,
+                effect = { shader = {
+                    source = mantle.config_dir .. "/shaders/launcher_sheen.frag",
+                    params = {
+                        fill = theme.rgba(ground),
+                        sheen = theme.rgba(theme.GLASS_BORDER),
+                        shade = theme.rgba(theme.LAUNCHER_SHADOW),
+                        edge_width = theme.border_width,
+                        diameter = 2 * card.radius,
+                    },
+                } },
             },
             column {
                 width = "fill",

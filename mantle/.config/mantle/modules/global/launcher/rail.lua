@@ -1,6 +1,5 @@
 -- The mode rail: the search pill shrinks while five buttons bud out of its end and melt apart.
--- `shaders/launcher_sheen.frag` paints the fill; this places the buttons and their blur on the same
--- curves, walked as keyframes because the shader's springs have no engine easing.
+-- Walked as keyframes, since the springs have no engine easing.
 local theme = require("config.theme")
 local glyph = require("components.glyph")
 local util = require("lib.util")
@@ -14,7 +13,7 @@ local STEPS = 31
 local SIZE = theme.launcher_search_height
 local GAP = theme.launcher_mode_gap
 local SLOT = SIZE + GAP
--- The pill's width with the rail open; the shader draws five buttons.
+-- The pill's width with the rail open, beside five buttons.
 local OPEN_WIDTH = theme.launcher_width - 5 * SLOT
 
 local function smoothstep(value)
@@ -22,7 +21,7 @@ local function smoothstep(value)
     return amount * amount * (3 - 2 * amount)
 end
 
--- The shader's damped step, scaled to land on 1 at progress 1.
+-- A damped step, scaled to land on 1 at progress 1.
 local function response(progress, delay_time, decay, frequency, phase)
     local function at(time)
         return 1 - math.exp(-decay * time) * (math.cos(frequency * time) + phase * math.sin(frequency * time))
@@ -63,8 +62,31 @@ function M.width(progress)
     return theme.launcher_width - (theme.launcher_width - OPEN_WIDTH) * response(progress, 0, 6.2, 7.5, 0.4)
 end
 
+---The pill and its buttons as one melted outline.
+---@param progress number
+---@return Shape
+function M.shape(progress)
+    local parts = { { left = 0, top = 0, right = M.width(progress), bottom = SIZE, radius = SIZE / 2 } }
+    for index = 1, 5 do
+        local center = OPEN_WIDTH + GAP + (index - 1) * SLOT + SIZE / 2 + offset(index, progress)
+        local half = SIZE / 2 * growth(index, progress)
+        parts[index + 1] = {
+            left = center - half,
+            top = SIZE / 2 - half,
+            right = center + half,
+            bottom = SIZE / 2 + half,
+            radius = 999
+        }
+    end
+    -- One melt size for every joint, fading so the buttons part one after another, the first soonest.
+    return {
+        melt = GAP * 2.6 * smoothstep((progress - 0.12) / 0.15) * (1 - smoothstep((progress - 0.36) / 0.5)),
+        parts = parts
+    }
+end
+
 ---Returns `bind(node, fields, extra)`, which binds each `fields[prop](progress)` on `node` at rest
----and walks it as keyframes while `open` changes. `extra` joins the animate table.
+---and walks it as keyframes while `open` changes. `extra`, plain or a signal, joins the animate table.
 ---@param open Signal<boolean>
 function M.binder(open)
     local moving = pulse(open, M.MS)
@@ -82,9 +104,10 @@ function M.binder(open)
                 runs[on][prop] = { duration = M.MS / STEPS, easing = "linear", keyframes = frames }
             end
         end
-        node.animate = computed({ open, moving }, function(on, running)
-            local run = running and runs[on] or {}
-            for key, value in pairs(extra or {}) do
+        node.animate = computed({ open, moving, extra or {} }, function(on, running, more)
+            local run = {}
+            for key, value in pairs(running and runs[on] or {}) do run[key] = value end
+            for key, value in pairs(more) do
                 run[key] = value
             end
             return run
@@ -101,8 +124,6 @@ end
 ---@field choose fun(id: string)
 ---@field bind fun(node: table, fields: table, extra?: table): table From `binder(open)`.
 
--- ponytail: the blur covers the pill and the buttons but not the necks the shader melts between
--- them, since `compositor_blur` ignores `mask` and shaders. Shape the blur from the shader once the engine can.
 ---@param opts RailOpts
 ---@return table[]
 function M.buttons(opts)
@@ -120,11 +141,6 @@ function M.buttons(opts)
             margin = { left = OPEN_WIDTH + GAP + (index - 1) * SLOT },
             visible = shown,
             children = {
-                bind(rect { width = SIZE, height = SIZE, radius = SIZE / 2, compositor_blur = true }, {
-                    scale = function(progress)
-                        return growth(index, progress)
-                    end,
-                }),
                 bind(rect {
                     hover = hovered,
                     width = SIZE,

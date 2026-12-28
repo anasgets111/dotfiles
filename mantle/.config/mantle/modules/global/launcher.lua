@@ -660,30 +660,29 @@ local search = on_rail(row {
 }, { width = mode_rail.width })
 
 local search_layers = {
-    on_rail(rect { height = "fill", radius = SIZE / 2, compositor_blur = true }, { width = mode_rail.width }),
-    shader {
-        -- Leave room for the last circle's spring overshoot.
-        width = theme.launcher_width + theme.spacing.md,
+    on_rail(rect {
+        width = "fill",
         height = "fill",
-        source = mantle.config_dir .. "/shaders/launcher_sheen.frag",
-        params = {
-            fill = theme.rgba(theme.LAUNCHER_FILL),
-            sheen = theme.rgba(theme.GLASS_BORDER_HOVER),
-            shade = theme.rgba(theme.LAUNCHER_SHADOW),
-            edge_width = theme.border_width,
-            gap = theme.launcher_mode_gap,
-            layout_width = theme.launcher_width,
-        },
-        progress = util.choose(rail, 1, 0),
+        compositor_blur = true,
+        -- As the glass is translucent, the shadow shows through it.
+        shadow_mode = "content",
+        background = theme.LAUNCHER_FILL,
         shadows = SHADOWS,
-        animate = computed({ web_moving, web }, function(moving, on)
-            local run = { progress = { duration = mode_rail.MS, easing = "linear" } }
-            if moving then
-                run.shadows = press_runs[on].shadows
-            end
-            return run
-        end),
-    },
+        effect = { shader = {
+            source = mantle.config_dir .. "/shaders/launcher_sheen.frag",
+            -- Room for the last circle's spring overshoot.
+            padding = theme.spacing.md,
+            params = {
+                fill = theme.rgba(theme.LAUNCHER_FILL),
+                sheen = theme.rgba(theme.GLASS_BORDER_HOVER),
+                shade = theme.rgba(theme.LAUNCHER_SHADOW),
+                edge_width = theme.border_width,
+                diameter = SIZE,
+            },
+        } },
+    }, { shape = mode_rail.shape }, computed({ web_moving, web }, function(moving, on)
+        return { shadows = moving and press_runs[on].shadows or nil }
+    end)),
     search,
     -- Measures the engine name for the pill, which animates a number, not a content size.
     text { content = web_provider.ENGINE, font_size = theme.font.md, geometry = engine_label, opacity = 0 },
