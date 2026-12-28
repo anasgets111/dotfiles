@@ -90,23 +90,33 @@ end
 ---@param open Signal<boolean>
 function M.binder(open)
     local moving = pulse(open, M.MS)
+    -- Where the current run started and when, so closing halfway turns back from there.
+    local from, started = 0, 0
+    open:on_change(function(on)
+        local now = mantle.clock:now()
+        local walked = (now - started) * 1000 / M.MS
+        from = on and math.max(0, from - walked) or math.min(1, from + walked)
+        started = now
+    end)
     return function(node, fields, extra)
-        local runs = { [true] = {}, [false] = {} }
         for prop, value in pairs(fields) do
             node[prop] = open:map(function(on)
                 return value(on and 1 or 0)
             end)
-            for _, on in ipairs({ true, false }) do
-                local frames = {}
-                for step = 0, STEPS do
-                    frames[#frames + 1] = value((on and step or STEPS - step) / STEPS)
-                end
-                runs[on][prop] = { duration = M.MS / STEPS, easing = "linear", keyframes = frames }
-            end
         end
         node.animate = computed({ open, moving, extra or {} }, function(on, running, more)
             local run = {}
-            for key, value in pairs(running and runs[on] or {}) do run[key] = value end
+            local travel = (on and 1 or 0) - from
+            local steps = math.ceil(math.abs(travel) * STEPS)
+            if running and steps > 0 then
+                for prop, value in pairs(fields) do
+                    local frames = {}
+                    for step = 0, steps do
+                        frames[step + 1] = value(from + travel * step / steps)
+                    end
+                    run[prop] = { duration = M.MS / STEPS, easing = "linear", keyframes = frames }
+                end
+            end
             for key, value in pairs(more) do
                 run[key] = value
             end
@@ -128,7 +138,8 @@ end
 ---@return table[]
 function M.buttons(opts)
     local bind = opts.bind
-    local shown = util.linger(opts.open, M.MS)
+    -- Not `util.linger`, which drops at once what closes before it has been open for `MS`.
+    local shown = computed({ opts.open, pulse(opts.open, M.MS) }, function(open, moving) return open or moving end)
     local nodes = {}
     for index, entry in ipairs(opts.modes) do
         local hovered = hover("launcher-mode-" .. index)
