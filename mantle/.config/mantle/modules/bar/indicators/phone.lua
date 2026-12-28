@@ -68,18 +68,11 @@ local phone_module = rect {
     },
 }
 
-local function phone_text_of(state)
-    if state == nil then
-        return { text = "Phone: initializing…", detail = "", secondary = "" }
-    end
+local function lines_of(state)
     local devices = phone_panel.linked(state)
     local first = devices[1]
     if first == nil then
-        return {
-            text = "Phone: none linked",
-            detail = requested(state) and "Pairing request waiting" or "",
-            secondary = "",
-        }
+        return { "Phone: none linked", requested(state) and "Pairing request waiting" or nil }
     end
     local parts = {}
     if first.battery then
@@ -89,15 +82,15 @@ local function phone_text_of(state)
         parts[#parts + 1] = string.format("Signal: %d/4", first.signal_strength)
     end
     return {
-        text = first.name,
-        detail = table.concat(parts, " · "),
-        secondary = #devices > 1 and string.format("Others: %d more", #devices - 1) or "",
+        first.name,
+        table.concat(parts, " · "),
+        #devices > 1 and string.format("Others: %d more", #devices - 1) or nil,
     }
 end
 
 local phone_tooltip = tooltip({
     slot = SLOT,
-    lines = android:map(phone_text_of, phone_text_of()),
+    lines = android:map(lines_of, { "Phone: initializing…" }),
     actions = { "click for devices" },
 })
 

@@ -8,8 +8,9 @@ local function children_for(opts)
     if opts.children ~= nil then
         return opts.children
     end
-    for _, name in ipairs(opts.lines and { "text", "detail", "secondary" } or {}) do
-        opts[name] = opts.lines:map(function(lines) return lines[name] end)
+    -- `lines` is one signal's list of up to three lines, the first the title.
+    for index, name in ipairs(opts.lines and { "text", "detail", "secondary" } or {}) do
+        opts[name] = opts.lines:map(function(lines) return lines[index] or "" end)
     end
     local align = (opts.detail ~= nil or opts.secondary ~= nil or opts.actions ~= nil) and "start" or "center"
     local function text_line(content, color, font, visible)

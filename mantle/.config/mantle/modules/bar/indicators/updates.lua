@@ -35,12 +35,11 @@ local indicator = icon_button(service.look:map(function(look) return look.icon e
 
 local update_tooltip = tooltip({
     slot = service.KIND,
-    text = service.look:map(function(look) return look.title end),
-    detail = service.look:map(function(look)
-        local lines = util.filter({ look.detail, look.warning, table.unpack(look.extras) }, function(line)
+    lines = service.look:map(function(look)
+        local details = util.filter({ look.detail, look.warning, table.unpack(look.extras) }, function(line)
             return line ~= ""
         end)
-        return table.concat(lines, "\n")
+        return { look.title, table.concat(details, "\n") }
     end),
     actions = quiet:map(function(is_quiet)
         return is_quiet and { "click to check", "right-click for details" }

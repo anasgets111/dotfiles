@@ -24,37 +24,36 @@ local network_module = icon_button(mantle.network:map(network_lib.glyph, network
     visible = mantle.network:map(function() return true end, false),
 })
 
-local network_text = mantle.network:map(function(network)
+local lines = mantle.network:map(function(network)
     local wifi = network_lib.primary_wifi(network)
     local ap = network_lib.active_access_point(wifi)
     local wifi_ip = wifi.wifi_ip or "--"
     if network.ssid == "Ethernet" then
         return {
-            text = "Ethernet",
-            detail = "IP: " .. (network.ethernet_ip or "--"),
-            secondary = ap and string.format("Wi-Fi: %s (%d%%) · IP: %s", ap.ssid, ap.strength, wifi_ip) or "",
+            "Ethernet",
+            "IP: " .. (network.ethernet_ip or "--"),
+            ap and string.format("Wi-Fi: %s (%d%%) · IP: %s", ap.ssid, ap.strength, wifi_ip) or nil,
         }
     end
     -- The primary's joined network, the one `ssid` names.
     if ap and ap.ssid ~= "" then
         local strength = ap.strength > 0 and ap.strength .. "%" or "--"
         return {
-            text = string.format("%s (%s)%s", ap.ssid, strength, ap.band ~= "" and " • " .. ap.band or ""),
-            detail = "IP: " .. wifi_ip,
-            secondary = network.ethernet_ip and "Ethernet: IP: " .. network.ethernet_ip or "",
+            string.format("%s (%s)%s", ap.ssid, strength, ap.band ~= "" and " • " .. ap.band or ""),
+            "IP: " .. wifi_ip,
+            network.ethernet_ip and "Ethernet: IP: " .. network.ethernet_ip or nil,
         }
     end
     return {
-        text = network_lib.joining_text(network.wifi_devices) or network.wifi_enabled and "Disconnected" or
-            "Wi-Fi radio: off",
-        detail = "No network connection",
-        secondary = "",
+        network_lib.joining_text(network.wifi_devices) or network.wifi_enabled and "Disconnected" or
+        "Wi-Fi radio: off",
+        "No network connection",
     }
-end, { text = "", detail = "", secondary = "" })
+end, {})
 
 local network_tooltip = tooltip({
     slot = SLOT,
-    lines = network_text,
+    lines = lines,
     actions = { "click for networks" },
 })
 

@@ -16,7 +16,7 @@ local function item_label(item, applications)
     return (entry and entry.name) or (base ~= "" and base) or "Tray item"
 end
 
--- The hovered item's two lines. `said` is the sender's own `ToolTip`, without a first line that
+-- The hovered item's two lines: its label, then the sender's own `ToolTip` without a first line that
 -- repeats the label. Some send only the name ("Vesktop"), others live state ("DL speed: 0 B/s").
 local hovered = computed({ util.hold(hovered_id), mantle.tray, mantle.applications }, function(id, tray, applications)
     local found = util.find(tray.items, function(item)
@@ -25,8 +25,8 @@ local hovered = computed({ util.hold(hovered_id), mantle.tray, mantle.applicatio
     local label = found and item_label(found, applications) or "Tray item"
     local said = (found and found.tooltip) or ""
     local first, others = said:match("^([^\n]*)\n?(.*)$")
-    return { label = label, said = first:lower() == label:lower() and others or said }
-end, { label = "Tray item", said = "" })
+    return { label, first:lower() == label:lower() and others or said }
+end, { "Tray item" })
 
 -- `needs_attention` uses the attention artwork when sent. Telegram instead rewrites `icon_name` to
 -- `-attention-symbolic`, so fall back to the base pair rather than draw nothing.
@@ -164,8 +164,7 @@ local tray_tooltip = tooltip({
     slot = SLOT,
     group = hovered_id,
     group_prefix = SLOT .. "-",
-    text = hovered:map(function(lines) return lines.label end),
-    detail = hovered:map(function(lines) return lines.said end),
+    lines = hovered,
 })
 
 return { indicator = indicator, tooltips = { tray_tooltip } }
