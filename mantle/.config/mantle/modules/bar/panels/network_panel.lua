@@ -4,6 +4,7 @@ local section_list = require("components.section_list")
 local theme = require("config.theme")
 local icons = require("config.icons")
 local util = require("lib.util")
+local network_lib = require("lib.network")
 local disclosure = require("lib.disclosure")
 local cell = require("components.cell")
 local glyph = require("components.glyph")
@@ -65,7 +66,7 @@ local function state_line(network, target)
     if not network.networking_enabled then
         return "Off"
     end
-    local joining = util.joining_text(network.wifi_devices)
+    local joining = network_lib.joining_text(network.wifi_devices)
     if joining then
         return joining
     end
@@ -104,7 +105,7 @@ mantle.network:on_change(function(network, previous)
         -- An aborted join also clears `connecting_ssid` with no error, so success is the joining radio
         -- now holding that network, not the spinner stopping.
         local radio = util.find(previous.wifi_devices, function(candidate) return candidate.connecting_ssid ~= nil end)
-        local joined = util.active_access_point(radio and util.find(network.wifi_devices, function(candidate)
+        local joined = network_lib.active_access_point(radio and util.find(network.wifi_devices, function(candidate)
             return candidate.id == radio.id
         end))
         if joined ~= nil and joined.ssid == previous.connecting_ssid and ui.panel_is(KIND) then
@@ -124,7 +125,7 @@ end
 
 local rows = computed({ mantle.network, device }, function(network, target)
     local connecting = network.connecting_ssid
-    local joining = target and util.wifi_joining(target)
+    local joining = target and network_lib.wifi_joining(target)
     local sections = { saved = {}, available = {} }
     -- The joined network has the Wi-Fi card above the list.
     for _, ap in ipairs(util.filter(access_points(target), function(ap) return not ap.active and ap.ssid ~= "" end)) do
@@ -133,7 +134,7 @@ local rows = computed({ mantle.network, device }, function(network, target)
             kind = "ap",
             ap = ap,
             key = "ap-" .. tostring(ap.ssid),
-            tier = util.signal_tier(ap.strength),
+            tier = network_lib.signal_tier(ap.strength),
             sort_name = tostring(ap.ssid):lower(),
             connecting = joining == ap.ssid,
             blocked = connecting ~= nil and connecting ~= ap.ssid,
@@ -211,10 +212,10 @@ local function radio_card(radio, opts)
     return connection_card.card(opts)
 end
 
-local joined = device:map(util.active_access_point)
+local joined = device:map(network_lib.active_access_point)
 local function joined_text(read, fallback)
     return computed({ joined, mantle.network }, function(ap, network)
-        return ap and read(ap, util.signal_tier(ap.strength)) or fallback and fallback(network) or ""
+        return ap and read(ap, network_lib.signal_tier(ap.strength)) or fallback and fallback(network) or ""
     end, "")
 end
 
@@ -305,7 +306,7 @@ local wifi_dns = dns("wifi", computed({ mantle.network_profiles, joined }, funct
 end), device:map(function(target) return target and target.dns or {} end))
 
 local wifi_card = radio_card("wifi", {
-    leading = fan(joined:map(function(ap) return util.signal_tier(ap and ap.strength or 0) end),
+    leading = fan(joined:map(function(ap) return network_lib.signal_tier(ap and ap.strength or 0) end),
         joined:map(function(ap) return ap and theme.ACCENT or theme.DIM end)),
     title = joined_text(function(ap) return ap.ssid end, function() return "Wi-Fi" end),
     -- An association still getting an address is joined but not yet connected.
@@ -314,7 +315,7 @@ local wifi_card = radio_card("wifi", {
     end, function(network)
         return network.wifi_enabled and "Not connected" or "Off"
     end), device }, function(text, target)
-        return util.joining_text({ target }) or text
+        return network_lib.joining_text({ target }) or text
     end),
     connected = joined:map(function(ap) return ap ~= nil end),
     expanded = disclosure.state("network_details_open", false),

@@ -1,6 +1,6 @@
 -- The bar has room for signal strength, not a network name, so the SSID lives in the tooltip and
 -- panel.
-local util = require("lib.util")
+local network_lib = require("lib.network")
 local icon_button = require("components.icon_button")
 local tooltip = require("components.tooltip")
 local ui_state = require("lib.ui_state")
@@ -10,7 +10,7 @@ local SLOT = "network"
 
 local open = ui_state.panel_toggler(network_panel.kind)
 
-local network_module = icon_button(mantle.network:map(util.network_glyph, util.network_glyph()), nil, {
+local network_module = icon_button(mantle.network:map(network_lib.glyph, network_lib.glyph()), nil, {
     slot = SLOT,
     accessible_name = "Network",
     on_buttons = { left = open, right = open },
@@ -28,29 +28,30 @@ local function network_text_of(network)
     if network == nil then
         return { text = "Network: initializing…", detail = "", secondary = "" }
     end
-    local ap = util.active_access_point(util.primary_wifi(network))
+    local ap = network_lib.active_access_point(network_lib.primary_wifi(network))
     if network.ssid == "Ethernet" then
         return {
             text = "Ethernet",
             detail = string.format("IP: %s", network.ethernet_ip or "--"),
             secondary = ap and
                 string.format("Wi-Fi: %s (%d%%) · IP: %s", ap.ssid, ap.strength or 0,
-                    util.primary_wifi(network).wifi_ip or "--") or
+                    network_lib.primary_wifi(network).wifi_ip or "--") or
                 "",
         }
     end
     if network.ssid ~= nil and network.ssid ~= "" then
-        local percent = util.primary_wifi(network).strength or 0
+        local percent = network_lib.primary_wifi(network).strength or 0
         local strength = percent > 0 and string.format("%d%%", percent) or "--"
         local ap_band = ap and ap.band or ""
         return {
             text = string.format("%s (%s)%s", network.ssid, strength, ap_band ~= "" and " • " .. ap_band or ""),
-            detail = string.format("IP: %s", util.primary_wifi(network).wifi_ip or "--"),
+            detail = string.format("IP: %s", network_lib.primary_wifi(network).wifi_ip or "--"),
             secondary = network.ethernet_ip and string.format("Ethernet: IP: %s", network.ethernet_ip) or "",
         }
     end
     return {
-        text = util.joining_text(network.wifi_devices) or network.wifi_enabled and "Disconnected" or "Wi-Fi radio: off",
+        text = network_lib.joining_text(network.wifi_devices) or network.wifi_enabled and "Disconnected" or
+            "Wi-Fi radio: off",
         detail = "No network connection",
         secondary = "",
     }

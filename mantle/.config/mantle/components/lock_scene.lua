@@ -3,6 +3,7 @@
 local theme           = require("config.theme")
 local util            = require("lib.util")
 local battery_lib     = require("lib.battery")
+local network_lib     = require("lib.network")
 local cell            = require("components.cell")
 local glyph           = require("components.glyph")
 local panel_card      = require("components.panel_card")
@@ -100,7 +101,7 @@ local function scene(opts)
             status_item(mantle.battery:map(battery_lib.glyph, battery_lib.glyph()),
                 util.label(mantle.battery, function(battery) return string.format("%d%%", battery.percent) end),
                 mantle.battery:map(function(battery) return battery.present end, false)),
-            status_item(mantle.network:map(util.network_glyph, util.network_glyph()),
+            status_item(mantle.network:map(network_lib.glyph, network_lib.glyph()),
                 util.label(mantle.network, function(network) return network.ssid or "Offline" end)),
         },
     }, 2, theme.spacing.md))
