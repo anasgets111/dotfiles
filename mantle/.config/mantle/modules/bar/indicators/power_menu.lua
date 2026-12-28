@@ -65,7 +65,7 @@ mantle.clock:on_change(function(system)
 end)
 
 -- The power-off circle expands on hover and stays open through a countdown
--- (`components/expanding_pill.lua`). During one the chosen action pulses, the next slot shows
+-- (`components/expanding_pill.lua`). During one the chosen action pulses, another slot shows
 -- seconds over a growing fill, and the third cancels.
 local SLOT_COUNT = #ACTIONS
 local pill = expanding_pill.new({
@@ -76,20 +76,14 @@ local pill = expanding_pill.new({
     end),
 })
 
--- The countdown circle is the last slot, unless that slot is the chosen action.
-local function countdown_index(key)
-    return key == ACTIONS[SLOT_COUNT].key and SLOT_COUNT - 1 or SLOT_COUNT
-end
-
--- What slot `index` is while `chosen` counts down: its own action, the seconds circle, or the
--- cancel cross.
+-- What slot `index` is while `chosen` counts down: its own action, the seconds circle (the last slot,
+-- unless that is the chosen action), or the cancel cross.
 local function role_of(index, chosen)
     if chosen == "" or chosen == ACTIONS[index].key then
         return "action"
-    elseif countdown_index(chosen) == index then
-        return "countdown"
     end
-    return "cancel"
+    local countdown = chosen == ACTIONS[SLOT_COUNT].key and SLOT_COUNT - 1 or SLOT_COUNT
+    return index == countdown and "countdown" or "cancel"
 end
 
 local function slot(index)
@@ -165,16 +159,15 @@ local function slot(index)
         accessible_name = action.label,
         on_click = function(_, mouse_button)
             local key = pending:get()
-            if mouse_button == "right" then
+            local what = role_of(index, key)
+            if mouse_button == "right" or mouse_button == "left" and what == "cancel" then
                 pending:set("")
-            elseif mouse_button == "left" then
+            elseif mouse_button == "left" and what == "action" then
                 if key == "" then
                     deadline:set(mantle.clock:now() + COUNTDOWN)
                     pending:set(action.key)
-                elseif key == action.key then
+                else
                     commit_pending()
-                elseif countdown_index(key) ~= index then
-                    pending:set("")
                 end
             end
         end,
