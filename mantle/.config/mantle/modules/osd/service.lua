@@ -5,6 +5,7 @@
 local theme = require("config.theme")
 local icons = require("config.icons")
 local audio_lib = require("lib.audio")
+local idle = require("lib.idle")
 
 local osd = {}
 
@@ -103,6 +104,9 @@ mantle.notifications:on_change(function(notifications, previous)
     end
 end)
 
+-- The idle stage moves the keyboard light with the screens; that is not a key press.
+local blank_edge = pulse(idle.blanked, 1000)
+
 mantle.keyboard:on_change(function(keyboard, previous)
     if previous == nil then
         return
@@ -119,7 +123,8 @@ mantle.keyboard:on_change(function(keyboard, previous)
     if keyboard.scroll_lock ~= previous.scroll_lock then
         toggle("locks", keyboard.scroll_lock, "Scroll lock", icons.keyboard)
     end
-    if keyboard.backlight_percent and keyboard.backlight_percent ~= previous.backlight_percent then
+    if keyboard.backlight_percent and keyboard.backlight_percent ~= previous.backlight_percent
+        and not blank_edge:get() then
         percent_level("backlight", icons.keyboard, keyboard.backlight_percent)
     end
 end)
