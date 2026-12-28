@@ -260,6 +260,11 @@ local function notification_action(notification, key)
         return false
     end
     mantle.notifications:dismiss(notification.id)
+    -- A popup is on no bar, so `pointer_output` may name another screen: open on every one. A card in
+    -- the history panel is already on the right one.
+    if not ui.panel_open:get() then
+        ui.pointer_output:set("")
+    end
     ui.open_panel(KIND, hover_rect(KIND):get())
     -- After the open, which resets disclosures.
     restart_asked:set(key == "restart")
