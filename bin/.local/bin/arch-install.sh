@@ -69,7 +69,7 @@ INSTALL_COMPLETE_MARKER="complete"
 # Resume state is layout-specific; reject state written by a previous layout.
 INSTALL_LAYOUT="btrfs-v3"
 STATE_VARS=(NEXT_CHECKPOINT DESKTOP HOSTNAME COMPOSITOR USERNAME USER_FULLNAME USER_HASH ROOT_HASH
-    TIMEZONE KEYBOARD APP_GROUPS BOOT_PARTITION ROOT_PARTITION)
+    TIMEZONE KEYBOARD APP_GROUPS BOOT_PARTITION ROOT_PARTITION KEEP_HOME)
 
 # The groups Paper's setup.sh knows; the first word is the name it takes.
 PAPER_GROUPS=(
@@ -165,6 +165,8 @@ contains() {
 is_protected_partition() {
     local label
     label=$(blkid -s LABEL -o value "$1" 2>/dev/null || true)
+    # The install stick (ARCH_<date>, ARCHISO_EFI) is unmounted when the ISO runs from RAM.
+    [[ "$label" == ARCH* ]] && return 0
     contains "$label" "${AUXILIARY_PARTITION_LABELS[@]}" Ventoy VTOYEFI
 }
 
@@ -231,11 +233,11 @@ detect_hardware() {
 resolve_profile() {
     detect_hardware
     PACKAGES=("${BASE_PACKAGES[@]}") EXTRA_PACKAGES=() INITRAMFS_MODULES=() STOW_PACKAGES=()
-    SERVICES=(NetworkManager systemd-timesyncd fstrim.timer bluetooth fwupd-refresh.timer paccache.timer)
+    SERVICES=(NetworkManager systemd-timesyncd fstrim.timer bluetooth fwupd-refresh.timer paccache.timer systemd-boot-update)
     if [[ "$DESKTOP" == paper ]]; then
         # Paper's setup.sh installs the desktop and the apps.
         KERNEL=linux-lts USER_GROUPS=wheel
-        PACKAGES+=(fwupd) SERVICES+=(systemd-boot-update)
+        PACKAGES+=(fwupd)
     else
         KERNEL=linux USER_GROUPS=wheel,input
         PACKAGES+=("${DOTS_PACKAGES[@]}") EXTRA_PACKAGES+=("${DOTS_EXTRA_PACKAGES[@]}") SERVICES+=(tailscaled)
@@ -505,7 +507,7 @@ ensure_network_connection() {
     log_success "Connected to $ssid"
 }
 
-# Fresh system: GPT with BOOT (1 GiB) and Archlinux. My desktop also gets Work, after a root of the chosen size.
+# Fresh system: GPT with BOOT (1 GiB) and Archlinux. My desktop also gets Work, after a root of the chosen size, unless another disk has it.
 wipe_disk() {
     local -a disks=() options=() parts=()
     local disk size model disk_gib root_gib reply layout=(-n1:0:+1G -t1:ef00)
@@ -516,7 +518,7 @@ wipe_disk() {
     done < <(lsblk -dnpo NAME,SIZE,MODEL -Q 'TYPE=="disk"')
     ((${#disks[@]})) || die "No disk free of mounted or protected partitions."
     disk=${disks[$(select_from_menu "Select disk to WIPE" 0 "${options[@]}")]}
-    if [[ "$DESKTOP" == paper ]]; then
+    if [[ "$DESKTOP" == paper ]] || blkid -L Work >/dev/null; then
         layout+=(-n2:0:0 -t2:8300)
     else
         disk_gib=$(($(blockdev --getsize64 "$disk") >> 30))
@@ -529,6 +531,7 @@ wipe_disk() {
         done
         layout+=("-n2:0:+${reply}G" -t2:8300 -n3:0:0 -t3:8300)
     fi
+    lsblk -o NAME,SIZE,FSTYPE,LABEL "$disk"
     log_warning "This ERASES every partition on $disk!"
     has_windows "$disk" && log_warning "Windows and all the files in it will be gone for good."
     read -rp "Type ${disk##*/} to confirm: " reply </dev/tty
@@ -539,7 +542,7 @@ wipe_disk() {
     mapfile -t parts < <(lsblk -lnpo NAME -Q 'TYPE=="part"' "$disk")
     ((${#parts[@]} == ${#layout[@]} / 2)) || die "Expected $((${#layout[@]} / 2)) partitions on $disk, found ${#parts[@]}."
     BOOT_PARTITION=${parts[0]} ROOT_PARTITION=${parts[1]}
-    [[ "$DESKTOP" == paper ]] || mkfs.ext4 -F -L Work "${parts[2]}"
+    ((${#parts[@]} < 3)) || mkfs.ext4 -F -L Work "${parts[2]}"
 }
 
 select_partitions() {
@@ -571,17 +574,19 @@ select_partitions() {
     done
     (($(blockdev --getsize64 "$BOOT_PARTITION") >= 512 << 20)) ||
         die "$BOOT_PARTITION is under 512 MiB, too small for the boot files. Pick a bigger one or wipe the whole disk."
-    local response has_home=0 kept="" keep_default=1
+    local response has_home=0 kept="" keep_default=1 choice boot_disk root_disk
     if mount -t btrfs -o subvolid=5 "$ROOT_PARTITION" "$TARGET_ROOT" 2>/dev/null; then
         [[ -d "$TARGET_ROOT/@home" ]] && has_home=1
         umount "$TARGET_ROOT"
     fi
     if ((has_home)); then
         [[ "$DESKTOP" == paper ]] && keep_default=0
-        (($(select_from_menu "Files from the previous install" "$keep_default" "Keep everyone's files" "Erase them") == 0)) &&
-            KEEP_HOME=1 kept=", except the files in /home"
+        choice=$(select_from_menu "Files from the previous install" "$keep_default" "Keep everyone's files" "Erase them")
+        ((choice == 0)) && KEEP_HOME=1 kept=", except the files in /home"
     fi
-    has_windows "/dev/$(lsblk -ndo PKNAME "$BOOT_PARTITION")" && log_warning "Windows is on the same disk and may not start afterwards."
+    boot_disk=/dev/$(lsblk -ndo PKNAME "$BOOT_PARTITION") root_disk=/dev/$(lsblk -ndo PKNAME "$ROOT_PARTITION")
+    [[ "$boot_disk" == "$root_disk" ]] || log_warning "BOOT and ROOT are on different disks: $boot_disk and $root_disk."
+    { has_windows "$boot_disk" || has_windows "$root_disk"; } && log_warning "Windows is on the same disk and may not start afterwards."
     log_warning "This will ERASE $BOOT_PARTITION and $ROOT_PARTITION$kept!"
     read -rp "Are you sure you want to continue? [y/N]: " response </dev/tty
     [[ "$response" =~ ^[Yy]$ ]] || die "Aborted by user"
@@ -589,10 +594,12 @@ select_partitions() {
 
 prepare_disk() {
     log_step "Disk"
-    local default=0
+    local default=0 choice
+    KEEP_HOME=0
     if contains "$HOSTNAME" "${MY_MACHINES[@]}" || blkid -L Archlinux >/dev/null; then default=1; fi
     unmount_target
-    if (($(select_from_menu "Disk setup" "$default" "Wipe a whole disk" "Reuse existing partitions") == 0)); then
+    choice=$(select_from_menu "Disk setup" "$default" "Wipe a whole disk" "Reuse existing partitions")
+    if ((choice == 0)); then
         wipe_disk
     else
         select_partitions
@@ -818,8 +825,8 @@ bootstrap_dots() {
         run_as_user "$DOTS_DIR" "${DOTS_REMOTES[@]}" <<<'git clone "$2" "$1" || git clone "$3" "$1"'
     fi
 
-    # backup-home exits early without its backup, so a fresh system skips it.
-    if [[ -d /mnt/Work/Home_backup ]] && ! sudo -u "$USERNAME" -H -- "$DOTS_DIR/bin/.local/bin/backup-home" -r; then
+    # A kept home is newer than the backup.
+    if ((!KEEP_HOME)) && [[ -d /mnt/Work/Home_backup ]] && ! sudo -u "$USERNAME" -H -- "$DOTS_DIR/bin/.local/bin/backup-home" -r; then
         log_warning "backup-home restore failed; continuing."
     fi
 
@@ -841,7 +848,7 @@ bootstrap_dots() {
 			target="$HOME/.config/$pkg"
 			[[ -e "$target" && ! -L "$target" ]] && rm -rf "$target"
 		done
-		cd "$1" && shift && stow -R -t "$HOME" "$@"
+		cd "$1" && shift && stow -R -t "$HOME" "$@" || exit 1
 		bin/sync-skills --install-hooks
 		# qt6ct-kde's icon engine drops `-symbolic` when Tela has the full-colour icon, so Telegram's
 		# monochrome tray names point at Tela's own panel icons.
