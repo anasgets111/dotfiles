@@ -1,9 +1,5 @@
--- `position` is valid only at `position_updated_at` and nothing polls it, so the bar extrapolates from
--- that stamp, which shares `CLOCK_MONOTONIC` with `mantle.clock`. The engine keeps the stamp while a
--- player repeats a reading and restamps on play and pause, so the pair is all a clock needs.
---
--- A quiet player, such as a browser, may never report a seek, so a drag adopts its target until a
--- reading stamped after it arrives. Controls disable reactively from `PlayerState` capability flags.
+-- The media card. `lib/media.lua` owns the chosen player and its play clock; controls disable
+-- reactively from `PlayerState` capability flags.
 local theme = require("config.theme")
 local icons = require("config.icons")
 local util = require("lib.util")
@@ -25,9 +21,6 @@ local NEXT_LOOP = { none = "playlist", playlist = "track", track = "none" }
 local LOOP_ICONS = { track = icons.repeat_one, playlist = icons.repeat_all }
 
 local selected = media.selected
-
--- The last seek: its player, target and the clock second it was made.
-local seek = state("media_seek_target", { id = "", position = 0, at = 0 })
 
 -- `album_art_path` is local covers only; a remote one (Spotify's) arrives as `art_url`. Each player's
 -- latest is downloaded into one file named for it and moved into place whole, so the image never
@@ -71,30 +64,8 @@ local artwork = computed({ selected, held }, function(player, fetched)
     return player.art_url and fetched[player.id] == player.art_url and ART_DIR .. "/" .. player.id or ""
 end)
 
--- `system.monotonic` ticks once a second, so the clock and bar advance in whole seconds.
-local position_us = computed({ selected, mantle.clock, seek }, function(player, system, sought)
-    if not player then
-        return -1
-    end
-    local position, at = player.position, player.position_updated_at / 1e6
-    if sought.id == player.id and sought.at > at then
-        position, at = sought.position, sought.at
-    end
-    -- `nil` is "never answered": `-1` draws `--:--`, not a confident `0:00`.
-    if position == nil then
-        return -1
-    end
-    if player.play_state == "playing" then
-        local rate = player.rate > 0 and player.rate or 1
-        position = position + math.max(0, system.monotonic - at) * rate * 1e6
-    end
-    -- A `nil` length is a stream, which has no end to clamp to.
-    local length = player.length
-    return length and length > 0 and math.min(position, length) or position
-end, -1)
-
 -- Minutes and zero-padded seconds, and never a negative or a fabricated zero for the `nil` a
--- stream reports or the `-1` of `position_us`.
+-- stream reports or the `-1` of `media.position`.
 local function clock(microseconds)
     if microseconds == nil or microseconds < 0 then
         return "--:--"
@@ -124,18 +95,6 @@ end
 local player_ids = mantle.mpris:map(function(mpris)
     return util.map(mpris.players, function(player) return player.id end)
 end, {})
-
--- Steps to the next player in `players` order, wrapping.
-local function next_player()
-    local mpris = mantle.mpris:get()
-    local players = (mpris and mpris.players) or {}
-    local current = selected:get()
-    for index, player in ipairs(players) do
-        if current and player.id == current.id then
-            return media.select(players[index % #players + 1].id)
-        end
-    end
-end
 
 -- A player without `LoopStatus`, such as a browser, ignores shuffle too. The buttons stay, dimmed,
 -- so the row keeps one shape across players.
@@ -222,7 +181,7 @@ local body = {
             return state
         end),
         trailing = {
-            panel_action_icon(icons.player_switch, next_player, {
+            panel_action_icon(icons.player_switch, media.next_player, {
                 slot = "media-switch",
                 visible = player_ids:map(function(ids)
                     return #ids > 1
@@ -299,10 +258,10 @@ local body = {
         align_v = "center",
         visible = has_player,
         children = {
-            cell(position_us:map(clock), theme.DIM, theme.font.xs),
+            cell(media.position:map(clock), theme.DIM, theme.font.xs),
             slider {
                 name = "media_seek",
-                signal = position_us,
+                signal = media.position,
                 read = function(microseconds)
                     local player = selected:get()
                     local length = player and player.length
@@ -315,13 +274,7 @@ local body = {
                     local player = selected:get()
                     -- `read` answered just before, so there is a player and a length.
                     ---@cast player -false
-                    local target = math.floor(fraction * player.length)
-                    -- A `SetPosition` briefly costs this browser its length metadata, so skip a no-op drag.
-                    if math.abs(target - position_us:get()) < 5000 then
-                        return
-                    end
-                    seek:set({ id = player.id, position = target, at = mantle.clock:now() })
-                    mantle.mpris:seek(player.id, target)
+                    media.seek(player, math.floor(fraction * player.length))
                 end,
                 steps = 0,
                 width = "fill",
