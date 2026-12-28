@@ -861,8 +861,8 @@ bootstrap_dots() {
         run_as_user "$DOTS_DIR" "${DOTS_REMOTES[@]}" <<<'git clone "$2" "$1" || git clone "$3" "$1"'
     fi
 
-    # A kept home is newer than the backup.
-    if ((!KEEP_HOME)) && [[ -d /mnt/Work/Home_backup ]] && ! sudo -u "$USERNAME" -H -- "$DOTS_DIR/bin/.local/bin/backup-home" -r; then
+    # A kept home is newer than the backup. </dev/null: on a terminal, sudo would keep Ctrl+C to itself.
+    if ((!KEEP_HOME)) && [[ -d /mnt/Work/Home_backup ]] && ! sudo -u "$USERNAME" -H -- "$DOTS_DIR/bin/.local/bin/backup-home" -r </dev/null; then
         log_warning "backup-home restore failed; continuing."
     fi
 
