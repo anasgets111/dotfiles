@@ -20,11 +20,13 @@ mantle.notifications:set_app_muted("vesktop", true)
 -- Key by id + timestamp so replaced content pops again. Dismiss also removes history.
 M.popup_seen = state("notification_popup_seen", {})
 
+-- An urgent `transient` one is on no list, so it stays a popup until its minute is over.
 ---@param waiting? table[] Arrivals the history held back, which still pop up once it closes.
 function M.mark_popups_seen(waiting)
-    local seen = {}
+    local before, seen = M.popup_seen:get(), {}
     for _, notification in ipairs((mantle.notifications:get() or {}).feed or {}) do
-        seen[notifications.notification_key(notification)] = true
+        local key = notifications.notification_key(notification)
+        seen[key] = before[key] or notification.urgency ~= "critical" or not notification.transient
     end
     for _, notification in ipairs(waiting or {}) do
         seen[notifications.notification_key(notification)] = nil
