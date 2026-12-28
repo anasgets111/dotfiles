@@ -1,6 +1,6 @@
--- The one player the media panel, the bar and the media keys act on. A pick is kept by id, so a
--- player quitting never shifts the choice onto another. A player that starts playing takes over
--- unless the chosen one is playing too.
+-- The one player the media panel, the bar and the media keys act on. A pick is kept by id, so the list
+-- changing never shifts it. A player that starts playing takes over unless the chosen one is playing
+-- too, and one already playing does when the chosen one quits.
 local util = require("lib.util")
 
 local media = {}
@@ -25,11 +25,12 @@ end
 local was_playing = {}
 mantle.mpris:on_change(function(mpris)
     local players = (mpris and mpris.players) or {}
-    local current = pick(players, chosen:get())
+    local id = chosen:get()
+    local current = util.find(players, function(player) return player.id == id end)
     local now = {}
     for _, player in ipairs(players) do
         now[player.id] = player.play_state == "playing"
-        if now[player.id] and not was_playing[player.id] and not (current and current.play_state == "playing") then
+        if now[player.id] and (not current or not was_playing[player.id] and current.play_state ~= "playing") then
             current = player
             chosen:set(player.id)
         end
