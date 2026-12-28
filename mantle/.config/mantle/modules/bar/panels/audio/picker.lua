@@ -359,11 +359,7 @@ local function audio_control(opts)
         border_color = util.choose(lit, theme.ACCENT_MEDIUM, theme.GLASS_BORDER),
         background = util.choose(open, theme.ACCENT_SUBTLE, theme.CLEAR),
         animate = { background = theme.animation_ms, border_color = theme.animation_ms },
-        on_click = function(_, mouse_button)
-            if mouse_button == "left" then
-                rows.toggle_picker(opts.name)
-            end
-        end,
+        on_click = util.on_left(function() rows.toggle_picker(opts.name) end),
         children = {
             glyph(util.choose(open, icons.chevron_up, icons.chevron_down), ink, theme.icon.sm,
                 { align_v = "center", animate = { foreground = theme.animation_ms } }),
@@ -451,11 +447,7 @@ local balance_chip = rect {
     visible = mantle.audio:map(function(audio)
         return math.abs(balance_of(audio) or 0) > 0.01
     end, false),
-    on_click = function(_, mouse_button)
-        if mouse_button == "left" then
-            rows.open_picker:set("output")
-        end
-    end,
+    on_click = util.on_left(function() rows.open_picker:set("output") end),
     radius = theme.radius.sm,
     padding = { left = theme.spacing.xs, right = theme.spacing.xs },
     background = util.choose(chip_hover, theme.ACCENT_LIGHT, theme.ACCENT_SUBTLE),

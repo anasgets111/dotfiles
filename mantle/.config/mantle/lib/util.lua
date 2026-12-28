@@ -48,6 +48,13 @@ function util.find(items, predicate)
     end
 end
 
+-- A click handler that runs `fn` on the left button only.
+function util.on_left(fn)
+    return function(_, button)
+        if button == "left" then fn() end
+    end
+end
+
 function util.filter(items, predicate)
     local kept = {}
     for _, item in ipairs(items or {}) do

@@ -355,12 +355,10 @@ local function selectable(id, node)
             selected_id:set(id)
         end
     end
-    node.on_click = function(_, mouse_button)
-        if mouse_button == "left" then
-            selected_id:set(id)
-            activate()
-        end
-    end
+    node.on_click = util.on_left(function()
+        selected_id:set(id)
+        activate()
+    end)
     return node
 end
 

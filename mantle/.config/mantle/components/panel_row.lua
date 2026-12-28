@@ -109,11 +109,7 @@ return function(opts)
         children = { body },
     }
     if opts.on_activate ~= nil then
-        shell.on_click = function(_, mouse_button)
-            if mouse_button == "left" then
-                opts.on_activate()
-            end
-        end
+        shell.on_click = util.on_left(opts.on_activate)
     end
     local control = rect(shell)
     if opts.details == nil then

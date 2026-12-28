@@ -214,13 +214,10 @@ local function tile(entry)
             end
             resting = inside and not moving and entry.path or nil
         end,
-        on_click = function(_, mouse_button)
-            if mouse_button ~= "left" then
-                return
-            end
+        on_click = util.on_left(function()
             selected_path:set(entry.path)
             apply(entry.path)
-        end,
+        end),
         children = {
             -- Zooms with the selection, so keys and pointer show the same tile; cut by the rounded box.
             image {

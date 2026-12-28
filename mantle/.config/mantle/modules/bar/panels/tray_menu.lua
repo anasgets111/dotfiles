@@ -131,11 +131,7 @@ local function row_for(row_entry)
         -- `panel_row`'s hover, so a menu reads like the panels it opens beside.
         background = util.choose(hovered, theme.GLASS_HOVER, theme.CLEAR),
         opacity = entry.enabled and 1 or theme.opacity.disabled,
-        on_click = function(_, mouse_button)
-            if mouse_button == "left" then
-                activate(entry, row_entry.path)
-            end
-        end,
+        on_click = util.on_left(function() activate(entry, row_entry.path) end),
         spacing = theme.spacing.sm,
         padding = { left = pad, right = theme.spacing.sm },
         children = children,

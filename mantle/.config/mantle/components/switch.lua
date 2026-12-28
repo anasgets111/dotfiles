@@ -33,11 +33,7 @@ return function(on, slot, activate, opts)
             background = theme.animation_ms,
             border_color = bordered and theme.animation_ms or nil,
         },
-        on_click = function(_, button)
-            if button == "left" then
-                activate()
-            end
-        end,
+        on_click = util.on_left(activate),
     }, function(content, size)
         return cell(content, tint(theme.ACCENT, theme.ACCENT, theme.FG, theme.DIM), size, {
             bold = on, width = "fill", align = "center", align_v = "center", animate = { foreground = theme.animation_ms },

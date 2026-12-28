@@ -91,12 +91,10 @@ local function tile(window)
         radius = theme.radius.md,
         background = util.choose(hovered, theme.GLASS_HOVER, theme.CLEAR),
         animate = { background = theme.animation_fast_ms },
-        on_click = function(_, mouse_button)
-            if mouse_button == "left" then
-                M.dismiss()
-                mantle.windows:focus(window.id)
-            end
-        end,
+        on_click = util.on_left(function()
+            M.dismiss()
+            mantle.windows:focus(window.id)
+        end),
     })
 end
 
