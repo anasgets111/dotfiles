@@ -181,18 +181,25 @@ function theme.preset_roles(name, dark, accent)
     }, dark)
 end
 
--- Written by `lib/app_colours.lua`, whose write reloads the shell: `{ seed, dark, variant, contrast }` from the
--- wallpaper or `{ preset, accent, dark }`. Missing (first run, `mantle check`) is Catppuccin Mocha.
+---The roles of one colour choice: `{ seed, variant, contrast }` from the wallpaper, or `{ preset, accent }`.
+---`dark` is apart because T3 Code's file takes both modes.
+---@param choice table
+---@param dark boolean
+---@return table<string, string>
+function theme.roles_of(choice, dark)
+    return choice.seed and theme.roles(choice.seed, dark, choice.variant, choice.contrast)
+        or theme.preset_roles(choice.preset or "catppuccin", dark, choice.accent or "mauve")
+end
+
+-- The last choice, with its `dark`, written by `lib/app_colours.lua`, whose write reloads the shell. Missing
+-- (first run, `mantle check`) is Catppuccin Mocha.
 local found, generated         = pcall(require, "config.wallpaper_colours")
 generated                      = found and type(generated) == "table" and generated or {}
 local dark                     = generated.dark ~= false
 theme.dark                     = dark
 -- A malformed seed or variant raises in `palette`; Catppuccin keeps the shell up until the next write.
-local valid, roles             = pcall(function()
-    return generated.seed and theme.roles(generated.seed, dark, generated.variant, generated.contrast)
-        or theme.preset_roles(generated.preset or "catppuccin", dark, generated.accent or "mauve")
-end)
-roles                          = valid and roles or theme.preset_roles("catppuccin", dark, "mauve")
+local valid, roles             = pcall(theme.roles_of, generated, dark)
+roles                          = valid and roles or theme.roles_of({}, dark)
 
 -- The swatches everything else derives from.
 theme.BG                       = roles.surface
