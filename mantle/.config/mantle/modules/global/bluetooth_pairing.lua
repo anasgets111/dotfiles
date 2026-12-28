@@ -27,18 +27,19 @@ local function text(read)
     end)
 end
 
--- Kind to `{ title format, detail }`.
+-- What each kind asks for: a yes (`accept` labels its button), a typed secret (`entry` names it) or, for a
+-- code to type on the device, neither.
 local PROMPTS = {
-    confirm = { "Pair with %s?", "Pair only if the device shows the same code" },
-    authorize = { "%s wants to pair", "Accept only a device you are pairing right now" },
-    service = { "%s wants to connect", "The device is paired but not trusted" },
-    display = { "Type this code on %s", "Then press Enter on the device" },
-    pin_entry = { "PIN for %s", "Letters or digits, up to 16" },
-    passkey_entry = { "Passkey for %s", "Up to 6 digits" },
+    confirm = { title = "Pair with %s?", detail = "Pair only if the device shows the same code", accept = "Pair" },
+    authorize = { title = "%s wants to pair", detail = "Accept only a device you are pairing right now", accept = "Pair" },
+    service = { title = "%s wants to connect", detail = "The device is paired but not trusted", accept = "Allow" },
+    display = { title = "Type this code on %s", detail = "Then press Enter on the device" },
+    pin_entry = { title = "PIN for %s", detail = "Letters or digits, up to 16", entry = "PIN" },
+    passkey_entry = { title = "Passkey for %s", detail = "Up to 6 digits", entry = "Passkey" },
 }
 
 local function is_entry(asked)
-    return asked.kind == "pin_entry" or asked.kind == "passkey_entry"
+    return PROMPTS[asked.kind].entry ~= nil
 end
 
 -- Answers by MAC; the Supervisor ignores a yes in a request's first moments (`ACCEPT_GRACE`).
@@ -53,13 +54,7 @@ end
 
 local entry = when(is_entry)
 
-local asks = when(function(asked)
-    return asked.kind ~= "display" and not is_entry(asked)
-end)
-
-local not_display = when(function(asked)
-    return asked.kind ~= "display"
-end)
+local asks = when(function(asked) return PROMPTS[asked.kind].accept ~= nil end)
 
 local showing = request:map(function(asked)
     return asked ~= nil
@@ -85,7 +80,7 @@ return panel {
             cell(text(function(asked)
                 -- The name is the device's own choice, so the MAC stays beside it.
                 local name = asked.name ~= "" and string.format("%s (%s)", asked.name, asked.mac) or asked.mac
-                return { { text = string.format((PROMPTS[asked.kind] or {})[1] or "%s", name), bold = true } }
+                return { { text = string.format(PROMPTS[asked.kind].title, name), bold = true } }
             end), theme.FG, theme.font.md, { width = "fill", wrap = "word" }),
             cell(text(function(asked)
                 return asked.code or ""
@@ -97,13 +92,13 @@ return panel {
                 end),
             }),
             cell(text(function(asked)
-                return (PROMPTS[asked.kind] or {})[2] or ""
+                return PROMPTS[asked.kind].detail
             end), theme.DIM, theme.font.sm, { width = "fill", wrap = "word" }),
             input {
                 field = textfield {
                     height = theme.control.md - 2 * theme.spacing.xs,
                     placeholder = text(function(asked)
-                        return asked.kind == "passkey_entry" and "Passkey" or "PIN"
+                        return PROMPTS[asked.kind].entry or ""
                     end),
                     accessible_name = "Bluetooth PIN or passkey",
                     secure_submit = request:map(function(asked)
@@ -122,11 +117,11 @@ return panel {
                 children = {
                     action_button("Cancel", answer(false), "bluetooth-pairing-reject", {
                         tone = "quiet",
-                        visible = not_display,
+                        visible = when(function(asked) return asked.kind ~= "display" end),
                     }),
                     action_button(
                         text(function(asked)
-                            return asked.kind == "service" and "Allow" or "Pair"
+                            return PROMPTS[asked.kind].accept or ""
                         end),
                         answer(true),
                         "bluetooth-pairing-accept",
@@ -139,9 +134,7 @@ return panel {
                     }),
                     action_button("Close", answer(false), "bluetooth-pairing-done", {
                         tone = "solid",
-                        visible = when(function(asked)
-                            return asked.kind == "display"
-                        end),
+                        visible = when(function(asked) return asked.kind == "display" end),
                     }),
                 },
             },
