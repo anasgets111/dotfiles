@@ -2,9 +2,9 @@
 -- expanded, activity draws the last minute as lines and capacity draws how full things are as bars.
 local theme = require("config.theme")
 local util = require("lib.util")
-local ui_state = require("lib.ui_state")
 local icons = require("config.icons")
 local notification_state = require("lib.notification_state")
+local readings = require("lib.sysinfo")
 local cell = require("components.cell")
 local meter = require("components.meter")
 local panel_row = require("components.panel_row")
@@ -12,6 +12,7 @@ local reveal = require("components.reveal")
 local section_header = require("components.section_header")
 
 local expanded = notification_state.system.expanded
+local history, memory, boot = readings.history, readings.memory, readings.boot
 
 -- Quiet until it matters: peach, then red as a reading climbs.
 local function load_tint(percent)
@@ -38,103 +39,6 @@ end
 local function ceiling(bytes)
     return (rate(bytes):gsub("%.0 ", " "))
 end
-
--- ## History
--- The last minute of every activity reading, oldest first, keyed `cpu`, `temp`, `gpu`, `rx`, `tx`,
--- `read:<disk>` and `write:<disk>`. The pollers run only while the panel shows, so it starts empty on
--- every open and the lines grow in from the right.
-local SAMPLES = 60
-local history = state("sysinfo_history", {})
-
-local function sample()
-    local sysinfo = mantle.sysinfo:get()
-    if not sysinfo then return end
-    local was, now = history:get(), {}
-    local function add(key, value)
-        local list = was[key] or {}
-        local kept = { table.unpack(list, math.max(1, #list - SAMPLES + 2)) }
-        kept[#kept + 1] = value or 0
-        now[key] = kept
-    end
-    add("cpu", sysinfo.cpu_percent)
-    add("temp", peak(sysinfo.temp_cores))
-    add("gpu", gpu_of(sysinfo, "util_percent"))
-    add("rx", sysinfo.net_rx_bytes_sec)
-    add("tx", sysinfo.net_tx_bytes_sec)
-    for _, disk in ipairs(sysinfo.disks or {}) do
-        add("read:" .. disk.name, disk.read_bytes_sec)
-        add("write:" .. disk.name, disk.write_bytes_sec)
-    end
-    history:set(now)
-end
-
--- This is the only module reading `sysinfo`, so its pollers run only while the notifications panel shows.
-local sampler
-local function sync_polling(on)
-    local function every(seconds) return on and seconds or 0 end
-    mantle.sysinfo:configure({
-        cpu_interval = every(1),
-        temp_interval = every(1),
-        gpu_interval = every(1),
-        io_interval = every(1),
-        net_interval = every(1),
-        ram_interval = every(5),
-        disk_interval = every(30),
-    })
-    if sampler then sampler:cancel() end
-    -- An empty history is a fresh open, whose rates are the last open's for up to two seconds.
-    local stale = next(history:get()) == nil and 2 or 0
-    sampler = on and interval(1000, function()
-        if stale > 0 then stale = stale - 1 else sample() end
-    end) or nil
-end
-local notifications_showing = ui_state.panel_showing("notifications")
-notifications_showing:on_change(function(on)
-    history:set({})
-    sync_polling(on)
-end)
-sync_polling(notifications_showing:get())
-
-local boot = state("sysinfo_boot", { started = 0 })
-if boot:get().started == 0 then
-    file.read("/proc/uptime", function(text)
-        local seconds = text and tonumber(text:match("^([%d.]+)"))
-        if seconds then boot:set(util.with(boot:get(), "started", os.time() - math.floor(seconds))) end
-    end)
-end
-if not boot:get().duration then
-    process.capture("systemd-analyze", { "time" }, function(text)
-        local total = text and text:match("=%s*(.-)%s*\n")
-        local seconds = total and tonumber(total:match("^([%d.]+)s$"))
-        if total then
-            boot:set(util.with(boot:get(), "duration", seconds and string.format("%.1f s", seconds) or total))
-        end
-    end)
-end
-
--- ## Memory and disks
--- `ram_percent` alone cannot split cache from what apps hold, so the detail reads `/proc/meminfo`
--- while it shows, on each memory or swap change.
-local memory = state("sysinfo_memory", { total = 0, available = 0, free = 0, swap_total = 0, swap_free = 0 })
-local function read_memory(key)
-    if not key then return end
-    file.read("/proc/meminfo", function(text)
-        if not text then return end
-        local function bytes(field) return (tonumber(text:match(field .. ":%s+(%d+)")) or 0) * 1024 end
-        memory:set({
-            total = bytes("MemTotal"),
-            available = bytes("MemAvailable"),
-            free = bytes("MemFree"),
-            swap_total = bytes("SwapTotal"),
-            swap_free = bytes("SwapFree"),
-        })
-    end)
-end
-local memory_key = computed({ expanded, notifications_showing, mantle.sysinfo }, function(open, showing, sysinfo)
-    return open and showing and string.format("%d:%d", sysinfo.ram_percent, sysinfo.swap_percent) or false
-end, false)
-memory_key:on_change(read_memory)
-read_memory(memory_key:get())
 
 -- ponytail: `gpu.mem_total` should be `nil` for a GPU that shares system memory, but nvtop reports
 -- Iris Xe's as all of RAM. Anything near `MemTotal` counts as shared until the engine says so.
@@ -232,7 +136,7 @@ local GAP = theme.spacing.sm
 local function trace(series, box, closed)
     local values, width, height = series.values, box.width, box.height
     if width == 0 or #values < 2 then return {} end
-    local inset, step = theme.border_width * 3, width / (SAMPLES - 1)
+    local inset, step = theme.border_width * 3, width / (readings.SAMPLES - 1)
     local x0 = width - (#values - 1) * step
     local commands = {}
     for index, value in ipairs(values) do
@@ -380,13 +284,6 @@ end
 
 local cores = mantle.sysinfo:map(function(sysinfo) return sysinfo.temp_cores end, {})
 local temp_source = mantle.sysinfo:map(function(sysinfo) return sysinfo.temp_source end)
-local core_count = state("sysinfo_core_count", 0)
-if core_count:get() == 0 then
-    file.read("/proc/cpuinfo", function(text)
-        local count = text and tonumber(text:match("cpu cores%s*:%s*(%d+)"))
-        if count then core_count:set(count) end
-    end)
-end
 local cpu_load = mantle.sysinfo:map(function(sysinfo) return sysinfo.cpu_percent end, 0)
 local cpu_temp = cores:map(peak)
 -- A hot CPU speaks in degrees: its line and number switch from load to temperature together.
@@ -513,7 +410,7 @@ local cpu_line = line("CPU", graph("cpu", theme.system_graph_height, cpu_colour,
     row { width = "fill", spacing = GAP, align_v = "center", children = {
         row { height = theme.spacing.md + theme.spacing.xs, spacing = theme.border_width, align_v = "end",
             children = cores:map(function(list) return #list end):map(core_strip) },
-        caption(computed({ cores, core_count, temp_source }, function(list, physical, source)
+        caption(computed({ cores, readings.core_count, temp_source }, function(list, physical, source)
             if #list == 0 then return "Reading sensors…" end
             local parts = { physical > 0 and physical .. " cores" or nil }
             if source == "ccd" then parts[#parts + 1] = #list == 1 and "1 CCD" or #list .. " CCDs" end
