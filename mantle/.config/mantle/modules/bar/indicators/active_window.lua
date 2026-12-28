@@ -5,34 +5,24 @@ local util = require("lib.util")
 local cell = require("components.cell")
 
 -- This node is anchored unconditionally; hiding it moves the midpoint when the last window closed.
-local EMPTY_LABEL = "Desktop"
+local NOTHING = { icon = "applications-system", title = "Desktop" }
 
--- The client is `nil` whenever nothing holds focus; the supervisor omits the key rather than
--- sending null (`workspaces/controller.rs`). `util.app_entry` maps `active_client.app_id` to a
--- `.desktop` entry.
-local function focused(applications, workspaces)
+-- The client is `nil` whenever nothing holds focus. A splash or a freshly mapped terminal sets no
+-- title, so it captions as its desktop entry's name, then its raw `app_id`.
+local caption = computed({ mantle.applications, mantle.workspaces }, function(applications, workspaces)
     local client = workspaces.active_client
-    return client, client and util.app_entry(applications, client.app_id)
-end
-
--- Title, then the desktop entry's name, then the raw `app_id`: a splash or a freshly mapped terminal
--- sets no title and would otherwise caption as nothing while holding focus.
-local function label(applications, workspaces)
-    local client, entry = focused(applications, workspaces)
-    if client == nil then
-        return EMPTY_LABEL
+    if not client then
+        return NOTHING
     end
-    if client.title ~= nil and client.title ~= "" then
-        return client.title
-    end
-    return (entry and entry.name) or client.app_id or EMPTY_LABEL
-end
+    local entry = util.app_entry(applications, client.app_id)
+    return {
+        icon = entry and entry.icon or NOTHING.icon,
+        title = client.title ~= "" and client.title or entry and entry.name or client.app_id,
+    }
+end, NOTHING)
 
-local icon_name = computed({ mantle.applications, mantle.workspaces }, function(applications, workspaces)
-    local _, entry = focused(applications, workspaces)
-    return (entry and entry.icon) or "applications-system"
-end, "applications-system")
-local title = computed({ mantle.applications, mantle.workspaces }, label, EMPTY_LABEL)
+local icon_name = caption:map(function(shown) return shown.icon end)
+local title = caption:map(function(shown) return shown.title end)
 local app_id = mantle.workspaces:map(function(workspaces)
     local client = workspaces.active_client
     return client and client.app_id or ""
