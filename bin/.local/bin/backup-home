@@ -72,6 +72,10 @@ EXCLUDES=(
     '.local/share/nvim'
     '.local/share/Steam'
     '.local/share/zed'
+    # `pnpm update -g` reinstalls the tools from pnpm/global
+    '.local/share/pnpm/bin'
+    '.local/share/pnpm/store'
+    '.local/share/pnpm/package-manager-store'
     '_cacache'
 
     # Installed CLI/desktop runtime state not backed up
@@ -171,14 +175,25 @@ EXCLUDES=(
     'media_cache'
 )
 
-# rustup copied whole: rust-src's vendored crates hold vendor/, target/ and build/ dirs (first match wins)
-RSYNC_ARGS=(-avh --include='.rustup/**' "${EXCLUDES[@]/#/--exclude=}")
+# First match wins. rustup copied whole: rust-src's vendored crates hold vendor/, target/ and build/ dirs.
+# 000003.log and the like hold the newest entries of Chromium's LevelDB stores.
+RSYNC_ARGS=(-avh --include='.rustup/**' --include='[0-9][0-9][0-9][0-9][0-9][0-9].log' "${EXCLUDES[@]/#/--exclude=}")
 
-if [[ "${1:-}" == "--restore" || "${1:-}" == "-r" ]]; then
+case "${1:-}" in
+'' | -r | --restore) ;;
+*)
+    echo "Usage: ${0##*/} [-r|--restore]" >&2
+    exit 2
+    ;;
+esac
+
+if [[ -n "${1:-}" ]]; then
     echo "Restoring from $BACKUP_DIR to $HOME..."
     rsync "${RSYNC_ARGS[@]}" "$BACKUP_DIR/" "$HOME/"
 else
     echo "Backing up $HOME to $BACKUP_DIR..."
     mkdir -p "$BACKUP_DIR"
-    rsync "${RSYNC_ARGS[@]}" --delete --delete-excluded "$HOME/" "$BACKUP_DIR/"
+    # What this run deletes or replaces stays in .old until the next one.
+    rm -rf "$BACKUP_DIR.old"
+    rsync "${RSYNC_ARGS[@]}" --delete --delete-excluded --backup --backup-dir="$BACKUP_DIR.old" "$HOME/" "$BACKUP_DIR/"
 fi
