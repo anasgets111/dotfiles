@@ -81,6 +81,16 @@ function util.unique_keys()
     end
 end
 
+-- Appends `rows` to a list's `out` under a header row, or nothing when there are none. Colon keys cannot
+-- collide with desktop ids.
+---@param always? boolean Keeps the header of an empty section, such as one still being scanned.
+function util.add_section(out, label, rows, always)
+    if #rows > 0 or always then
+        out[#out + 1] = { kind = "header", label = label, key = "header:" .. label }
+        table.move(rows, 1, #rows, #out + 1, out)
+    end
+end
+
 function util.chunk(items, size)
     local rows = {}
     for at = 1, #items, size do

@@ -63,10 +63,9 @@ end
 
 -- One list for every paired device, so it follows the devices rather than living under one.
 function M.items(commands, form_open)
-    local out = { { kind = "header", label = "Phone commands", key = "header-commands" } }
-    for _, command in ipairs(util.sorted_by_name(commands)) do
-        out[#out + 1] = { kind = "command", command = command, key = "command-" .. command.id }
-    end
+    local out = util.map(util.sorted_by_name(commands), function(command)
+        return { kind = "command", command = command, key = "command-" .. command.id }
+    end)
     out[#out + 1] = { kind = "add_command", key = "add-command" }
     if form_open then
         out[#out + 1] = {

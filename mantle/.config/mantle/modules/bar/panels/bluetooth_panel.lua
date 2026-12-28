@@ -8,7 +8,6 @@ local battery_lib = require("lib.battery")
 local audio_lib = require("lib.audio")
 local action_button = require("components.action_button")
 local toggle = require("components.toggle")
-local section_header = require("components.section_header")
 local labelled = require("components.labelled")
 local panel_header = require("components.panel_header")
 local panel_row = require("components.panel_row")
@@ -160,37 +159,26 @@ local rows = computed({ mantle.bluetooth, unnamed_open }, function(bluetooth, sh
     if not enabled(bluetooth) then
         return out
     end
-    local function add(devices, paired)
-        for _, device in ipairs(devices) do
-            out[#out + 1] = { kind = "device", device = device, paired = paired, key = "device-" .. tostring(device.mac) }
-        end
+    local function device_rows(devices, paired)
+        return util.map(devices, function(device)
+            return { device = device, paired = paired, key = "device-" .. tostring(device.mac) }
+        end)
     end
-    local paired = util.sorted_by_name(bluetooth.paired_devices)
-    if #paired > 0 then
-        out[#out + 1] = { kind = "header", label = "paired", key = "header-paired" }
-        add(paired, true)
-    end
+    util.add_section(out, "paired", device_rows(util.sorted_by_name(bluetooth.paired_devices), true))
     local discovered = util.sorted_by_name(bluetooth.discovered_devices)
-    local named = util.filter(discovered, function(device) return not unnamed(device) end)
+    local available = device_rows(util.filter(discovered, function(device) return not unnamed(device) end))
     local nameless = util.filter(discovered, unnamed)
-    if #discovered > 0 or bluetooth.discovering then
-        out[#out + 1] = { kind = "header", label = "available", key = "header-available" }
-    end
-    add(named)
     if #nameless > 0 then
-        out[#out + 1] = { kind = "fold", count = #nameless, key = "fold" }
+        available[#available + 1] = { kind = "fold", count = #nameless, key = "fold" }
         if show_unnamed then
-            add(nameless)
+            available = util.concat(available, device_rows(nameless))
         end
     end
+    util.add_section(out, "available", available, bluetooth.discovering)
     return out
 end, {})
 
 local function device_row(item)
-    if item.kind == "header" then
-        return section_header(item.label, item.label == "available"
-            and util.shown_when(mantle.bluetooth, function(bluetooth) return bluetooth.discovering end) or nil)
-    end
     if item.kind == "fold" then
         return panel_row {
             slot = "bluetooth-unnamed",
@@ -278,7 +266,9 @@ local body = {
         each = device_card,
         key = function(item) return item.mac end,
     },
-    section_list(rows, "bluetooth_devices", device_row),
+    section_list(rows, "bluetooth_devices", device_row, {
+        busy = { available = util.shown_when(mantle.bluetooth, function(bluetooth) return bluetooth.discovering end) },
+    }),
     panel_empty_state(
         util.label(mantle.bluetooth, function(bluetooth)
             if not bluetooth.available then

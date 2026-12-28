@@ -11,7 +11,6 @@ local cell = require("components.cell")
 local glyph = require("components.glyph")
 local panel_card = require("components.panel_card")
 local reveal = require("components.reveal")
-local section_header = require("components.section_header")
 local labelled = require("components.labelled")
 local section_list = require("components.section_list")
 local segmented = require("components.segmented")
@@ -245,14 +244,11 @@ local function audio_control(opts)
                 }
             end
         end
-        if #out > 0 then
-            table.insert(out, 1, { kind = "header", label = direction.others, key = opts.name .. "-others" })
-        end
-        return out
+        local sections = {}
+        util.add_section(sections, direction.others, out)
+        return sections
     end, {})
-    local other_levels = section_list(others, "audio_others_" .. opts.name, function(item)
-        return item.kind == "header" and section_header(item.label) or device_row(item)
-    end)
+    local other_levels = section_list(others, "audio_others_" .. opts.name, device_row)
 
     local count = options:map(function(items) return #items end)
     local expandable = opts.settings

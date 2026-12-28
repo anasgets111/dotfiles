@@ -133,14 +133,14 @@ local rows = computed({ android, commands.adding }, function(state, form_open)
     local out = {}
     for _, group in ipairs(GROUPS) do
         local devices = util.filter(sorted, function(device) return group_of(device) == group.key end)
-        if #devices > 0 then
-            out[#out + 1] = { kind = "header", label = group.label, key = "header-" .. group.key }
-            for _, device in ipairs(devices) do
-                out[#out + 1] = { kind = group.key, device = device, key = "device-" .. device.id }
-            end
-        end
+        util.add_section(out, group.label, util.map(devices, function(device)
+            return { kind = group.key, device = device, key = "device-" .. device.id }
+        end))
     end
-    return state.available and util.concat(out, commands.items(state.commands, form_open)) or out
+    if state.available then
+        util.add_section(out, "Phone commands", commands.items(state.commands, form_open))
+    end
+    return out
 end, {})
 -- Linked phones sit above the list as cards, so it scrolls only rows of one height.
 local cards = computed({ android, settings_for }, function(state, open_for)
@@ -339,9 +339,6 @@ local function linked_card(item)
 end
 
 local function device_row(item)
-    if item.kind == "header" then
-        return section_header(item.label)
-    end
     if item.device == nil then
         return commands.row(item)
     end

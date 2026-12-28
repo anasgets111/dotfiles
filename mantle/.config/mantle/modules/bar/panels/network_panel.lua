@@ -11,7 +11,6 @@ local toggle = require("components.toggle")
 local panel_header = require("components.panel_header")
 local connection_card = require("components.connection_card")
 local panel_row = require("components.panel_row")
-local section_header = require("components.section_header")
 local panel_action_icon = require("components.panel_action_icon")
 local panel_empty_state = require("components.panel_empty_state")
 local callout = require("components.callout")
@@ -125,7 +124,6 @@ local rows = computed({ mantle.network, device }, function(network, target)
     end)) do
         local group = ap.saved and sections.saved or sections.available
         group[#group + 1] = {
-            kind = "ap",
             ap = ap,
             key = "ap-" .. tostring(ap.ssid),
             tier = network_lib.signal_tier(ap.strength),
@@ -136,12 +134,8 @@ local rows = computed({ mantle.network, device }, function(network, target)
     end
     local out = {}
     for _, label in ipairs({ "saved", "available" }) do
-        local group = sections[label]
-        if #group > 0 then
-            table.sort(group, before)
-            out[#out + 1] = { kind = "header", label = label, key = "header-" .. label }
-            table.move(group, 1, #group, #out + 1, out)
-        end
+        table.sort(sections[label], before)
+        util.add_section(out, label, sections[label])
     end
     return out
 end, {})
@@ -155,10 +149,6 @@ local function fan(tier, color)
 end
 
 local function access_point_row(entry)
-    if entry.kind == "header" then
-        return section_header(entry.label, entry.label == "available"
-            and util.shown_when(device, function(target) return target.scanning end) or nil)
-    end
     local ap, tier = entry.ap, entry.tier
     local slot = "network-ap-" .. tostring(ap.ssid)
     -- Only the faster bands are news; 2.4 GHz is the baseline every router has.
@@ -349,7 +339,10 @@ local body = {
     }),
     sheet(device, error_message),
     -- The sheet replaces the list during a hidden join rather than stacking above it.
-    section_list(rows, "network_aps", access_point_row, radio_up_and_idle),
+    section_list(rows, "network_aps", access_point_row, {
+        visible = radio_up_and_idle,
+        busy = { available = util.shown_when(device, function(target) return target.scanning end) },
+    }),
     -- The list skips networks broadcasting no SSID, so this row stands in for them and asks for the
     -- name. It leaves with the list while the sheet is asking.
     panel_row {

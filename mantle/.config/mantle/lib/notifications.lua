@@ -168,8 +168,7 @@ function notifications.group_held(feed, applications, places)
     return groups, fresh
 end
 
--- History sections flattened for `list`, with `kind = "header"` rows. Colon keys cannot collide with
--- desktop ids.
+-- History sections flattened for `list`.
 function notifications.notification_sections(groups, now)
     local today = os.date("*t", now)
     local today_start = os.time({ year = today.year, month = today.month, day = today.day, hour = 0 })
@@ -186,12 +185,7 @@ function notifications.notification_sections(groups, now)
     end
     local sections = {}
     for _, bucket in ipairs(buckets) do
-        if #bucket.items > 0 then
-            sections[#sections + 1] = { kind = "header", key = "header:" .. bucket.label, label = bucket.label }
-            for _, group in ipairs(bucket.items) do
-                sections[#sections + 1] = group
-            end
-        end
+        util.add_section(sections, bucket.label, bucket.items)
     end
     return sections
 end
