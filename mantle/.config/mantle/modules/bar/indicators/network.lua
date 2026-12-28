@@ -24,29 +24,24 @@ local network_module = icon_button(mantle.network:map(network_lib.glyph, network
     visible = mantle.network:map(function() return true end, false),
 })
 
-local function network_text_of(network)
-    if network == nil then
-        return { text = "Network: initializing…", detail = "", secondary = "" }
-    end
-    local ap = network_lib.active_access_point(network_lib.primary_wifi(network))
+local network_text = mantle.network:map(function(network)
+    local wifi = network_lib.primary_wifi(network)
+    local ap = network_lib.active_access_point(wifi)
+    local wifi_ip = wifi.wifi_ip or "--"
     if network.ssid == "Ethernet" then
         return {
             text = "Ethernet",
-            detail = string.format("IP: %s", network.ethernet_ip or "--"),
-            secondary = ap and
-                string.format("Wi-Fi: %s (%d%%) · IP: %s", ap.ssid, ap.strength or 0,
-                    network_lib.primary_wifi(network).wifi_ip or "--") or
-                "",
+            detail = "IP: " .. (network.ethernet_ip or "--"),
+            secondary = ap and string.format("Wi-Fi: %s (%d%%) · IP: %s", ap.ssid, ap.strength, wifi_ip) or "",
         }
     end
-    if network.ssid ~= nil and network.ssid ~= "" then
-        local percent = network_lib.primary_wifi(network).strength or 0
-        local strength = percent > 0 and string.format("%d%%", percent) or "--"
-        local ap_band = ap and ap.band or ""
+    -- The primary's joined network, the one `ssid` names.
+    if ap and ap.ssid ~= "" then
+        local strength = ap.strength > 0 and ap.strength .. "%" or "--"
         return {
-            text = string.format("%s (%s)%s", network.ssid, strength, ap_band ~= "" and " • " .. ap_band or ""),
-            detail = string.format("IP: %s", network_lib.primary_wifi(network).wifi_ip or "--"),
-            secondary = network.ethernet_ip and string.format("Ethernet: IP: %s", network.ethernet_ip) or "",
+            text = string.format("%s (%s)%s", ap.ssid, strength, ap.band ~= "" and " • " .. ap.band or ""),
+            detail = "IP: " .. wifi_ip,
+            secondary = network.ethernet_ip and "Ethernet: IP: " .. network.ethernet_ip or "",
         }
     end
     return {
@@ -55,8 +50,7 @@ local function network_text_of(network)
         detail = "No network connection",
         secondary = "",
     }
-end
-local network_text = mantle.network:map(network_text_of, network_text_of())
+end, { text = "", detail = "", secondary = "" })
 
 local network_tooltip = tooltip({
     slot = SLOT,
