@@ -8,6 +8,7 @@ local icon_button = require("components.icon_button")
 local tooltip = require("components.tooltip")
 local ui_state = require("lib.ui_state")
 local idle = require("lib.idle")
+local util = require("lib.util")
 
 local SLOT = "idle"
 local mode = computed({ idle.manual, idle.inhibited }, function(manual, held)
@@ -42,12 +43,9 @@ local idle_tooltip = tooltip({
         if manual then
             return "Held by you"
         end
-        for _, entry in ipairs(plan.list) do
-            if entry.key == arming.key then
-                return string.format("%s in %s", entry.title, idle.clock(math.max(0, entry.delay - arming.elapsed)))
-            end
-        end
-        return "Nothing is counting down"
+        local entry = util.find(plan.list, function(stage) return stage.key == arming.key end)
+        return entry and string.format("%s in %s", entry.title, idle.clock(entry.delay - arming.elapsed))
+            or "Nothing is counting down"
     end),
     actions = idle.manual:map(function(manual)
         return { manual and "click to drop the hold" or "click to keep awake", "right-click for settings", "Super+Ctrl+P" }

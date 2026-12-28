@@ -3,6 +3,7 @@ local theme = require("config.theme")
 local cell = require("components.cell")
 local meter = require("components.meter")
 local idle = require("lib.idle")
+local util = require("lib.util")
 
 return function()
     local counting_down = computed({ idle.settings, idle.schedule, idle.inhibited }, function(resolved, plan, held)
@@ -10,13 +11,7 @@ return function()
     end)
     local progress = computed({ idle.arming, idle.schedule },
         function(arming, plan)
-            local position = 1
-            for index, entry in ipairs(plan.list) do
-                if entry.key == arming.key then
-                    position = index; break
-                end
-            end
-            local entry = plan.list[position]
+            local entry = util.find(plan.list, function(stage) return stage.key == arming.key end) or plan.list[1]
             if not entry then return { title = "", time = "", completed = 0, total = 0 } end
             local running = arming.key == entry.key
             local elapsed = running and math.max(0, math.min(entry.delay, arming.elapsed)) or 0
