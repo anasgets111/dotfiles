@@ -18,9 +18,11 @@ local languages = {
 --=============================================================================
 local username = os.getenv("OPENSUBTITLES_USER")
 local password = os.getenv("OPENSUBTITLES_PASS")
-local logins = {}
+-- Passed through the environment: arguments show in the process list.
+local env = require('mp.utils').get_env_list()
 if username and password and username ~= "" and password ~= "" and username ~= "USERNAME" then
-    logins = { '--provider.opensubtitles.username', username, '--provider.opensubtitles.password', password }
+    env[#env + 1] = 'SUBLIMINAL_PROVIDER_OPENSUBTITLES_USERNAME=' .. username
+    env[#env + 1] = 'SUBLIMINAL_PROVIDER_OPENSUBTITLES_PASSWORD=' .. password
 end
 
 --=============================================================================
@@ -56,12 +58,8 @@ local function download_subs(language)
     log('Searching ' .. language[1] .. ' subtitles ...', 30)
 
     -- Build the `subliminal` command, starting with the executable:
-    local cmd = { args = { subliminal } }
-    local a = cmd.args
+    local a = { subliminal }
 
-    for _, arg in ipairs(logins) do
-        a[#a + 1] = arg
-    end
     if bools.debug then
         -- To see `--debug` output start MPV from the terminal!
         a[#a + 1] = '--debug'
@@ -80,9 +78,10 @@ local function download_subs(language)
     a[#a + 1] = language[2]
     a[#a + 1] = '-d'
     a[#a + 1] = directory
-    a[#a + 1] = filename --> Subliminal command ends with the movie filename.
+    a[#a + 1] = utils.join_path(directory, filename) --> The full path lets Subliminal match the exact video.
 
-    local result = utils.subprocess(cmd)
+    local result = mp.command_native({ name = 'subprocess', args = a, env = env, capture_stdout = true })
+    if result.killed_by_us then return true end -- The video changed or mpv is closing.
 
     if result.stdout and result.stdout:find('Downloaded 1 subtitle') then
         -- When multiple external files are present,
