@@ -306,7 +306,7 @@ end, false)
 
 --- Make the logind hold match the reasons. One writer, called by everything that can change the
 --- answer; three callers counting take/drop themselves would disagree.
-function idle.sync_inhibit()
+local function sync_inhibit()
     -- Our hold is excluded from `mantle.idle.inhibitors`, so readback cannot mistake it for a foreign
     -- one and skip acquiring.
     local reasons = own_reasons(mantle.privacy:get(), idle.read(store.idle:get()), idle.manual:get(),
@@ -323,11 +323,17 @@ function idle.sync_inhibit()
     end
 end
 
+-- Non-button changes to "is something holding this awake". The button uses `idle.set_manual`;
+-- a settings change drops the capture hold mid-call.
+mantle.privacy:on_change(sync_inhibit)
+store.idle:on_change(sync_inhibit)
+recorder.recording:on_change(sync_inhibit)
+
 --- Flip the bar button's hold and settle its inhibitor.
 --- @param on boolean
 function idle.set_manual(on)
     idle.manual:set(on)
-    idle.sync_inhibit()
+    sync_inhibit()
 end
 
 --- Runnable stages in order with their post-arming delays. `at` is a display total; a stage's clock

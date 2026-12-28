@@ -1,7 +1,6 @@
 -- Runs the stages of `lib/idle.lua`, whose header explains holds, on one threshold and the `mantle.clock` tick.
 local idle = require("lib.idle")
 local store = require("lib.store")
-local recorder = require("lib.screen_recording")
 local util = require("lib.util")
 
 -- The engine starts a capability at its first read; one in the blanking stage itself would find `nil`.
@@ -96,9 +95,3 @@ mantle.clock:on_change(function(system)
         ACTIONS[armed.key]()
     end
 end)
-
--- Non-button changes to "is something holding this awake". The button uses `idle.set_manual`;
--- a settings change drops the capture hold mid-call.
-mantle.privacy:on_change(idle.sync_inhibit)
-store.idle:on_change(idle.sync_inhibit)
-recorder.recording:on_change(idle.sync_inhibit)
