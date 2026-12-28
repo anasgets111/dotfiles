@@ -1,4 +1,4 @@
--- Credential state shared by the network panel and keyboard binding.
+-- Credential state shared by the network panel and its join sheet.
 -- hidden_draft holds live text; hidden_ssid holds the submitted name. Passwords stay native.
 local M = {}
 
