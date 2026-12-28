@@ -136,7 +136,10 @@ function M.on_push(run, u, now)
     if not ended and now - run.started_at < M.WATCHDOG then
         return nil
     elseif ended and u.install_error == nil and u.install_exit_code == 0 then
-        local counted = { expected = (u.install_total_steps or 0) > 0 and u.install_total_steps or run.expected }
+        -- No steps means nothing was installed. An AUR helper runs several transactions and the steps
+        -- describe only the last, so the checked list counts too.
+        local steps = u.install_total_steps or 0
+        local counted = { expected = steps > 0 and math.max(steps, run.expected) or 0 }
         return #run.plan > 0 and copy(run, copy(counted, { stage = "tools", tool = 1 })) or finish(run, counted, now)
     end
     -- A half-upgraded system is the wrong place to rebuild a toolchain against, so no tools run.
