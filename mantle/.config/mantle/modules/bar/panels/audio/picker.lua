@@ -301,7 +301,6 @@ local function audio_control(opts)
         height = TILE,
         radius = theme.radius.md,
         hover = tile_hover,
-        cursor = "pointer",
         accessible_name = util.choose(is_muted, "Unmute " .. opts.label, "Mute " .. opts.label),
         on_click = function(_, mouse_button)
             local device = current()
@@ -349,7 +348,6 @@ local function audio_control(opts)
     local ink = util.choose(lit, theme.ACCENT, theme.DIM)
     local switcher = row {
         hover = switcher_hover,
-        cursor = "pointer",
         accessible_name = opts.label .. " devices",
         visible = expandable,
         height = theme.control.sm,
@@ -450,7 +448,6 @@ end
 local chip_hover = hover("audio-balance-chip")
 local balance_chip = rect {
     hover = chip_hover,
-    cursor = "pointer",
     visible = mantle.audio:map(function(audio)
         return math.abs(balance_of(audio) or 0) > 0.01
     end, false),

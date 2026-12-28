@@ -268,11 +268,10 @@ function util.sorted_devices(devices)
 end
 
 -- Band metadata lives in the AP list; wired links have no entry.
----@param network NetworkState?
+---@param device WifiDeviceInfo?
 ---@return AccessPointInfo? # The associated access point, or `nil`.
-function util.active_access_point(network)
-    local wifi = util.primary_wifi(network)
-    return util.find(wifi.available_networks or {}, function(ap) return ap.active end)
+function util.active_access_point(device)
+    return util.find(device and device.available_networks, function(ap) return ap.active end)
 end
 
 -- Shared tooltip ownership: leaving one button must not clear another button's hover.

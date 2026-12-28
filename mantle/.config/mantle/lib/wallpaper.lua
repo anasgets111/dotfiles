@@ -55,12 +55,6 @@ wallpaper.effect = computed({ store.wallpaper_transition, wallpaper.effects }, f
     return util.find(names, function(name) return name == stored end) or NO_SHADER
 end)
 
-function wallpaper.set_effect(name)
-    if type(name) == "string" and name ~= "" and store.wallpaper_transition:get() ~= name then
-        store:set("wallpaper_transition", name)
-    end
-end
-
 ---The `transition` table for the wallpaper `image`. It depends on the stored wallpapers too, so
 ---every change draws fresh parameters; a run under way keeps the spec the engine copied.
 function wallpaper.transition()
@@ -156,9 +150,6 @@ function wallpaper.set(outputs, path)
 end
 
 function wallpaper.set_fit(outputs, fit)
-    if not is_fit(fit) then
-        return
-    end
     write(outputs, "fit", fit, wallpaper.fit_in)
 end
 

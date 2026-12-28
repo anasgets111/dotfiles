@@ -5,19 +5,13 @@ local audio_lib = require("lib.audio")
 local icon_button = require("components.icon_button")
 local tooltip = require("components.tooltip")
 
-local function users_of(field)
-    return function(privacy)
-        return #privacy[field] > 0
-    end
-end
-
 local function alert(glyph, field, slot)
     return icon_button(glyph, nil, {
         slot = slot,
         state = "override",
         reveal = theme.spacing.sm,
         background = theme.RED,
-        visible = mantle.privacy:map(users_of(field), false),
+        visible = mantle.privacy:map(function(privacy) return #privacy[field] > 0 end, false),
     })
 end
 
@@ -28,12 +22,12 @@ local mic_muted = mantle.audio:map(function(audio)
     return source ~= nil and source.muted
 end, false)
 local mic_shown = computed({ mantle.privacy, mic_muted }, function(privacy, muted)
-    return users_of("microphone_users")(privacy) or muted
+    return #privacy.microphone_users > 0 or muted
 end, false)
 
 -- Held past the last alert, so its exit can play.
 local any_now = computed({ mantle.privacy, mic_shown }, function(privacy, mic)
-    return mic or users_of("camera_users")(privacy) or users_of("screencast_users")(privacy)
+    return mic or #privacy.camera_users > 0 or #privacy.screencast_users > 0
 end, false)
 local any_shown = util.linger(any_now, theme.animation_ms)
 

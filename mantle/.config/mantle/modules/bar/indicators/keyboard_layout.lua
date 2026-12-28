@@ -13,10 +13,10 @@ end
 
 local function next_layout()
     local keyboard = mantle.keyboard:get()
-    if keyboard == nil or (keyboard.layout_count or 0) < 2 then
+    if keyboard == nil or keyboard.layout_count < 2 then
         return
     end
-    mantle.keyboard:switch_layout(((keyboard.active_layout_index or 0) + 1) % keyboard.layout_count)
+    mantle.keyboard:switch_layout((keyboard.active_layout_index + 1) % keyboard.layout_count)
 end
 
 local indicator = icon_button(mantle.keyboard:map(layout_short, layout_short()), next_layout, {

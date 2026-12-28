@@ -82,24 +82,32 @@ local function epoch(iso)
     })
 end
 
+-- By date, since a forecast stored before midnight still leads with the day before yesterday.
+function weather.today_index(daily, now)
+    local today = os.date("%Y-%m-%d", now)
+    for index, date in ipairs(daily.time or {}) do
+        if date == today then
+            return index
+        end
+    end
+end
+
 ---Where `now` falls in today's light: whether the sun is up, the share `travelled` of this day or night
 ---already gone, and the sunrise or sunset that ends it. `nil` without times, as in a polar winter.
 ---@return { day: boolean, travelled: number, turn: integer }|nil
 local function sun(daily, now)
-    local today, rises, sets = os.date("%Y-%m-%d", now), daily.sunrise or {}, daily.sunset or {}
-    for index, date in ipairs(daily.time or {}) do
-        if date == today then
-            local rise, set = epoch(rises[index]), epoch(sets[index])
-            if not (rise and set) then return nil end
-            local from, to = rise, set
-            if now < rise then
-                from, to = epoch(sets[index - 1]) or set - 86400, rise
-            elseif now >= set then
-                from, to = set, epoch(rises[index + 1]) or rise + 86400
-            end
-            return { day = from == rise, travelled = (now - from) / (to - from), turn = to }
-        end
+    local index = weather.today_index(daily, now)
+    if not index then return nil end
+    local rises, sets = daily.sunrise or {}, daily.sunset or {}
+    local rise, set = epoch(rises[index]), epoch(sets[index])
+    if not (rise and set) then return nil end
+    local from, to = rise, set
+    if now < rise then
+        from, to = epoch(sets[index - 1]) or set - 86400, rise
+    elseif now >= set then
+        from, to = set, epoch(rises[index + 1]) or rise + 86400
     end
+    return { day = from == rise, travelled = (now - from) / (to - from), turn = to }
 end
 
 -- The clock panel's sky: `shaders/sky.frag`'s condition index and the sun, once a minute.

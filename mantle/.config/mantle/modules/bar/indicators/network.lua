@@ -28,7 +28,7 @@ local function network_text_of(network)
     if network == nil then
         return { text = "Network: initializing…", detail = "", secondary = "" }
     end
-    local ap = util.active_access_point(network)
+    local ap = util.active_access_point(util.primary_wifi(network))
     if network.ssid == "Ethernet" then
         return {
             text = "Ethernet",

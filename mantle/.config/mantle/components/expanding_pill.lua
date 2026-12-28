@@ -23,18 +23,15 @@ function pill.new(opts)
     end)
     -- Between cells; a `list` of cells takes it as its own `spacing`, with `animate`.
     local spacing = util.choose(expanded, theme.spacing.sm, 0)
-    local function heading(open, cells)
-        return open and cells * theme.item_width + math.max(0, cells - 1) * theme.spacing.sm or theme.item_width
-    end
     local self = {
         expanded = expanded,
         spacing = spacing,
         animate = { spacing = theme.animation_ms },
         geometry = geometry(opts.slot),
         --- Where the pill is heading: `center_side.lua` makes room before the ease reaches it.
-        width = type(opts.count) == "number" and expanded:map(function(open)
-            return heading(open, opts.count)
-        end) or computed({ expanded, opts.count }, heading),
+        width = computed({ expanded, opts.count }, function(open, cells)
+            return open and cells * theme.item_width + math.max(0, cells - 1) * theme.spacing.sm or theme.item_width
+        end),
     }
 
     --- One cell. `circle` fills it, so a cell narrowing to zero narrows its circle too.

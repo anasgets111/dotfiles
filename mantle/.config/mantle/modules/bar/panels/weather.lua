@@ -17,16 +17,6 @@ local function degrees(value)
     return string.format("%d°", math.floor((value or 0) + 0.5))
 end
 
--- By date, since a forecast stored before midnight still leads with the day before yesterday.
-local function today_index(daily, now)
-    local today = os.date("%Y-%m-%d", now)
-    for index, date in ipairs(daily.time or {}) do
-        if date == today then
-            return index
-        end
-    end
-end
-
 -- Cold to warm across the shown days' own extremes, so a colour means the same degree on every bar.
 local function heat(t)
     return t < 0.5 and theme.mix(theme.BLUE, theme.ACCENT, t * 2) or theme.mix(theme.ACCENT, theme.PEACH, t * 2 - 1)
@@ -96,7 +86,7 @@ local function range_row(daily, index, today, low, span, now)
 end
 
 local days = computed({ weather.daily, weather.temperature, util.today }, function(daily, now, noon)
-    local first = today_index(daily, noon)
+    local first = weather.today_index(daily, noon)
     if not first then
         return {}
     end
@@ -120,7 +110,7 @@ return panel_row {
     subtitle = computed({ weather.failed, weather.code, weather.temperature, weather.daily, weather.updated_at,
         mantle.clock }, function(bad, code, now, daily, at, system)
         local ago = util.ago(at, system.time)
-        local today = today_index(daily, system.time)
+        local today = weather.today_index(daily, system.time)
         if not today then
             return bad and "Weather unavailable" or "Loading forecast…"
         elseif bad then

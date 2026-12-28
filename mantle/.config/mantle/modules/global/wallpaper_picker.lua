@@ -392,7 +392,7 @@ local effect_grid = list {
             value = wallpaper.effect,
             -- The file's name is the value; its title is what a person reads.
             format = util.humanize,
-            on_select = wallpaper.set_effect,
+            on_select = function(name) store:set("wallpaper_transition", name) end,
         }
     end,
     key = function(names)
