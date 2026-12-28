@@ -38,6 +38,7 @@ local visible_groups = computed(
         -- A panel shares this corner, and a popup over the lock screen is readable without a
         -- password. Neither marks the card seen, so it returns unless its countdown expires first.
         if panel_open or lock.active then
+            on_screen = {}
             return {}
         end
         -- Expiry, history's seen set and DND each drop a card here; none removes it from history.
