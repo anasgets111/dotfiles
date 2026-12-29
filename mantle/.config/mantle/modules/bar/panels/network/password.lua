@@ -24,10 +24,12 @@ end, "")
 
 local FIELD = theme.control.lg
 
-return column {
+-- A row for the message, so the rows below stay on the list's own steps.
+local height = util.choose(join.failed_once, FIELD * 2, FIELD + theme.spacing.sm)
+
+local node = column {
     width = "fill",
-    -- A row for the message, so the rows below stay on the list's own steps.
-    height = util.choose(join.failed_once, FIELD * 2, FIELD + theme.spacing.sm),
+    height = height,
     -- The clip keeps the field's ring.
     margin = { left = -theme.spacing.md, right = -theme.spacing.md },
     padding = { left = theme.spacing.md, right = theme.spacing.md },
@@ -54,3 +56,5 @@ return column {
         cell(words, util.choose(joining, theme.DIM, theme.RED), theme.font.xs, { width = "fill", visible = join.failed_once }),
     },
 }
+
+return { node = node, height = height }

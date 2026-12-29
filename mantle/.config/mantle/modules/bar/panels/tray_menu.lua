@@ -32,7 +32,7 @@ local function flatten(entries, depth, parent_path, open, out)
     local key_of = util.unique_keys()
     for _, entry in ipairs(entries or {}) do
         local path = key_of(parent_path .. "/" .. tostring(entry.id))
-        out[#out + 1] = { entry = entry, depth = depth, path = path, has_icons = has_icons }
+        out[#out + 1] = { entry = entry, depth = depth, path = path, has_icons = has_icons, open = open[path] == true }
         if #entry.children > 0 and open[path] then
             flatten(entry.children, depth + 1, path, open, out)
         end
@@ -46,9 +46,9 @@ local rows = computed({ mantle.tray, item_id, expanded }, function(tray, id, ope
 end, {})
 
 -- A submenu marker outranks a check mark; off and indeterminate toggles draw nothing.
-local function marker(entry)
+local function marker(entry, open)
     if #entry.children > 0 then
-        return icons.chevron_right
+        return open and icons.chevron_down or icons.chevron_right
     end
     if entry.toggle_state ~= 1 then
         return ""
@@ -118,7 +118,7 @@ local function row_for(row_entry)
         align_v = "center",
         max_width = theme.tray_menu_width,
     })
-    local trailing = marker(entry)
+    local trailing = marker(entry, row_entry.open)
     if trailing ~= "" then
         children[#children + 1] = rect { width = "fill" }
         children[#children + 1] = glyph(trailing, #entry.children > 0 and theme.DIM or theme.ACCENT, theme.icon.sm, {

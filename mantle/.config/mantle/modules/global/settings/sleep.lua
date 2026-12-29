@@ -73,18 +73,19 @@ local function times_of(settings, drag, profile)
 end
 
 -- `{ [key] = { x, sec, words } }`: the centre of a marker and of its words, in px. Close ones move apart until
--- their words fit side by side.
-local function layout(times)
+-- their words fit side by side; those of `held`, the one being moved, are drawn larger.
+local function layout(times, held)
     local marks, out = {}, {}
     for rank, key in ipairs(ORDER) do
         local words = idle.words(times[key])
-        -- ponytail: text has no width before it is drawn; the 11 px face averages about half its size.
-        local longest = math.max(#MARKS[key].name, #words)
+        -- ponytail: text has no width before it is drawn; the face averages about half its size.
+        local size = key == held and theme.font.md or theme.font.xs
+        local widest = math.max(#MARKS[key].name * theme.font.xs, #words * size) * 0.5
         marks[rank] = {
             key = key,
             rank = rank,
             x = SIZE / 2 + place_of(times[key]) * SPAN,
-            width = math.max(SIZE + theme.spacing.xs, longest * theme.font.xs * 0.5 + theme.spacing.sm),
+            width = math.max(SIZE + theme.spacing.xs, widest + theme.spacing.sm),
         }
         out[key] = { sec = times[key], words = words }
     end
@@ -93,12 +94,8 @@ local function layout(times)
     return out
 end
 
--- Why the timelines do nothing, or "".
-local paused = computed({ idle.enabled, idle.manual }, function(on, manual)
-    return manual and "Paused while Always keep awake is on" or
-        not on and "Not used while Lock and sleep when I'm away is off" or ""
-end)
-local active = paused:map(function(why) return why == "" end)
+-- The page's title says why when they are not in use.
+local active = computed({ idle.enabled, idle.manual }, function(on, manual) return on and not manual end)
 local faded = util.choose(active, 1, 0.4)
 
 local function marker(profile, key, places, current)
@@ -160,7 +157,9 @@ local function marker(profile, key, places, current)
             on_click = function(rect, button)
                 if button ~= "left" or moved then return end
                 local sec = here:get().sec
-                menu.open(rect, {
+                -- Clear of the words under it too.
+                local out = theme.spacing.md
+                menu.open({ x = rect.x - out, y = rect.y, width = rect.width + 2 * out, height = rect.height }, {
                     title = mark.name .. " after",
                     options = STOPS,
                     format = idle.words,
@@ -237,7 +236,7 @@ local has_battery = mantle.battery:map(function(battery) return battery.present 
 local function lane(profile, name)
     local current = util.is(idle.active_profile, profile)
     local places = computed({ idle.settings, dragged }, function(settings, drag)
-        return layout(times_of(settings, drag, profile))
+        return layout(times_of(settings, drag, profile), drag.profile == profile and drag.key)
     end)
     local children = { rect {
         width = "fill",
@@ -309,7 +308,8 @@ local words = computed(
     function(settings, plan, arming, manual, reasons, held, stale)
         local after = plan_words(plan)
         if manual then
-            return { "Always awake", "Until you turn this off", "Always awake" }
+            return { "Always awake", settings.enabled and "The times below wait until you turn this off" or
+            "Until you turn this off", "Always awake" }
         elseif held or stale then
             local more = #reasons - 1
             local title = reasons[1] and
@@ -324,7 +324,8 @@ local words = computed(
             end
             return { title, detail, "Kept awake" }
         elseif not settings.enabled then
-            return { "Never sleeps by itself", "Locking and screen off are off too", "Never sleeps" }
+            return { "Never sleeps by itself", "Locking and screen off are off too, so the times below are not used",
+                "Never sleeps" }
         end
         local sleep
         for _, entry in ipairs(plan.list) do
@@ -383,7 +384,6 @@ local lanes = column {
     margin = { top = theme.spacing.md, bottom = theme.spacing.md },
     spacing = theme.spacing.sm,
     children = {
-        cell(paused, util.choose(idle.manual, theme.PEACH, theme.DIM), theme.font.sm, { width = "fill", visible = util.choose(active, false, true) }),
         lane("ac", "Plugged in"),
         lane("battery", "On battery"),
     },

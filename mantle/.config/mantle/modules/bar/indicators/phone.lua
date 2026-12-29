@@ -1,9 +1,10 @@
 -- Hidden without KDE Connect, dim while it is stopped. Yellow for a phone waiting to pair, which times out on the
--- phone, and the battery's own colour once the phone runs low.
+-- phone. A linked phone shows its charge.
 local theme = require("config.theme")
 local icons = require("config.icons")
 local util = require("lib.util")
-local battery_lib = require("lib.battery")
+local glyph = require("components.glyph")
+local phone_battery = require("components.phone_battery")
 local button = require("modules.bar.button")
 local tooltip = require("components.tooltip")
 local ui_state = require("lib.ui_state")
@@ -40,20 +41,26 @@ local function lines_of(state)
     return { words(first), table.concat(util.concat({ util.humanize(table.concat(facts, ", ")) }, others), "\n") }
 end
 
+-- The phone whose charge shows: none while another asks to pair.
+local shown = android:map(function(state)
+    local first = phone_panel.linked(state)[1]
+    return first and first.battery and not requested(state) and first or false
+end, false)
+local charged = shown:map(function(device) return device ~= false end)
+
 return {
     indicator = button.new {
         slot = SLOT,
         name = "Phone",
-        glyph = android:map(function(state)
-            local first = phone_panel.linked(state)[1]
-            return first and first.charging and icons.phone_charging
-                or (first or requested(state)) and icons.phone_link or icons.phone_link_off
-        end, icons.phone_link_off),
-        color = android:map(function(state)
-            local first = phone_panel.linked(state)[1]
-            return not state.available and theme.DIM or requested(state) and theme.YELLOW
-                or first and first.battery and not first.charging and battery_lib.tint(first.battery) or theme.FG
-        end, theme.FG),
+        content = {
+            glyph(android:map(function(state)
+                return (phone_panel.linked(state)[1] or requested(state)) and icons.phone_link or icons.phone_link_off
+            end, icons.phone_link_off), android:map(function(state)
+                return not state.available and theme.DIM or requested(state) and theme.YELLOW or theme.FG
+            end, theme.FG), theme.icon.md, { align_v = "center", visible = util.choose(charged, false, true) }),
+            phone_battery(shown:map(function(device) return device and device.battery or 0 end),
+                shown:map(function(device) return device and device.charging == true end), charged),
+        },
         on = { left = open, right = open, middle = open },
         open = ui_state.panel_showing(phone_panel.kind),
         visible = phone_panel.usable,

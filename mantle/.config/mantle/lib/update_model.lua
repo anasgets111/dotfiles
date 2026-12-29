@@ -239,18 +239,48 @@ function M.needs_restart(name)
     return RESTART[name] == true or name:find("^linux") ~= nil or name:find("^nvidia") ~= nil
 end
 
+--- How much room a version takes, in digits: a dot is half of one.
+function M.wide(text)
+    local _, dots = text:gsub("%.", "")
+    return #text - dots / 2
+end
+
 -- Two versions without the epoch, package release and distro tag they share, so what changed fits a narrow column.
-function M.short_versions(old, new)
+-- Where one is wider than `room` and both would be cut to the same start, each keeps the part that differs.
+---@param old string
+---@param new string
+---@param room? number In `M.wide`'s digits.
+function M.short_versions(old, new, room)
     local before, after = old:gsub("%-[%d.]+$", ""), new:gsub("%-[%d.]+$", "")
     if before == after then
-        return old, new
-    end
-    for _, shared in ipairs({ "^%d+:", "[.+-]%a[%w]*$" }) do
-        if before:match(shared) and before:match(shared) == after:match(shared) then
-            before, after = before:gsub(shared, ""), after:gsub(shared, "")
+        before, after = old, new
+    else
+        for _, shared in ipairs({ "^%d+:", "[.+-]%a[%w]*$" }) do
+            if before:match(shared) and before:match(shared) == after:match(shared) then
+                before, after = before:gsub(shared, ""), after:gsub(shared, "")
+            end
         end
     end
-    return before, after
+    if not room or math.max(M.wide(before), M.wide(after)) <= room then
+        return before, after
+    end
+    -- Where the first part that differs starts, and the part before it.
+    local from, back, same = 1, 1, 0
+    while same < #before and before:byte(same + 1) == after:byte(same + 1) do
+        same = same + 1
+        if before:find("^[.+_-]", same) then from, back = same + 1, from end
+    end
+    if same < room - 2 then
+        return before, after
+    end
+    local PART = "^[^.+_-]*"
+    if before:match(PART, from) == after:match(PART, from) then PART = PART .. "[.+_-]?[^.+_-]*" end
+    local function tail(text)
+        local part = text:match(PART, from)
+        local both = text:sub(back, from - 1) .. part
+        return "…" .. (1 + M.wide(both) <= room and both or part:sub(1 - math.floor(room)))
+    end
+    return tail(before), tail(after)
 end
 
 -- A download, in the units a person's data plan uses.
@@ -273,6 +303,8 @@ function M.look(phase, u, run, ctx)
     local extras, hero = {}, {}
     local checked = u and u.last_successful_check
     local checked_text = checked and ("Checked " .. util.ago(checked, ctx.now)) or "Not checked yet"
+    -- Where the last check is not the news.
+    local last_checked = checked and "Last checked " .. util.ago(checked, ctx.now)
     if phase == "loading" then
         look.title = "Waiting for the updater"
     elseif phase == "running" then
@@ -316,10 +348,10 @@ function M.look(phase, u, run, ctx)
         end
     elseif phase == "checking" then
         look.glyph, look.tone, look.title = "checking", "accent", "Checking"
-        look.detail = checked and ("Last checked " .. util.ago(checked, ctx.now)) or ""
+        look.detail = last_checked or ""
     elseif phase == "check_failed" then
         look.glyph, look.tone, look.title, look.warning = "update_err", "peach", "Couldn't check", M.plain(u.check_error)
-        look.detail = checked_text
+        look.detail = last_checked or checked_text
     else
         look.detail = checked_text
     end

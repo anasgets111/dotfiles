@@ -14,8 +14,9 @@ local name_field = focus_target("network-hidden-name")
 
 ---@param device Signal<WifiDeviceInfo?> The picked Wi-Fi adapter.
 ---@param asking Signal<boolean> The password field belongs here.
+---@param height Signal<number> What the fold takes, the same as the list above gives up.
 ---@param visible Bound
-return function(device, asking, visible)
+return function(device, asking, height, visible)
     local function submit()
         local name, target = util.trim(join.hidden_draft:get()), device:get()
         if name == "" or not target then
@@ -51,7 +52,8 @@ return function(device, asking, visible)
         expanded = join.hidden_open,
         details = column {
             width = "fill",
-            min_height = util.choose(asking, theme.control.lg * 4, theme.control.lg * 3),
+            height = height,
+            animate = { height = theme.motion.resize },
             spacing = theme.spacing.sm,
             -- Built on each open, so the field takes the keyboard as it appears.
             children = computed({ shown, asking }, function(open, wants_password)
@@ -68,7 +70,7 @@ return function(device, asking, visible)
                         on_submit = submit,
                         on_cancel = join.cancel,
                     }, slot = "network-hidden-name" },
-                    wants_password and password or buttons,
+                    wants_password and password.node or buttons,
                 } or {}
             end),
         },

@@ -4,6 +4,7 @@ local theme = require("config.theme")
 local util = require("lib.util")
 local glyph = require("components.glyph")
 local cell = require("components.cell")
+local level_tick = require("components.level_tick")
 local osd = require("modules.osd.service")
 
 local RISE, FALL = theme.motion.open, theme.motion.close
@@ -13,24 +14,16 @@ local FILLED = { font_variations = theme.symbol_axes.filled, align_v = "center" 
 local entry_glyph = osd.entry:map(function(entry) return entry.glyph end)
 local text = osd.entry:map(function(entry) return entry.text or "" end)
 local is_level = osd.entry:map(function(entry) return entry.level ~= nil end)
-local fill_color = osd.entry:map(function(entry) return entry.color or theme.FG end)
+local past_full = osd.entry:map(function(entry) return (entry.level or 0) > 100 end)
+local fill_color = osd.entry:map(function(entry)
+    return entry.color or (entry.level or 0) > 100 and theme.PEACH or
+        theme.FG
+end)
+local share = osd.entry:map(function(entry) return (entry.level or 0) / (entry.max or 100) end)
 
 -- Never too short to hold the glyph, and nothing at zero.
 local PAD = theme.spacing.xs + 1
 local LEAST = (PAD * 2 + theme.icon.md) / (theme.osd_width - theme.spacing.md * 3 - theme.osd_value_width)
-local function fill(share, color)
-    return rect {
-        width = osd.entry:map(function(entry)
-            local filled = share(entry.level or 0)
-            return util.percent(filled > 0 and math.max(filled, LEAST) or 0)
-        end),
-        height = "fill",
-        radius = theme.radius.sm,
-        background = color,
-        -- A held key retargets every few frames: a spring keeps its speed where an ease starts over.
-        animate = { width = theme.spring_tracking },
-    }
-end
 
 local slab = rect {
     width = "fill",
@@ -40,15 +33,21 @@ local slab = rect {
     clip = "rounded",
     background = theme.TRACK,
     children = {
-        fill(function(level) return level / 100 end, fill_color),
-        fill(function(level) return (level - 100) / 50 end, theme.PEACH),
+        rect {
+            width = share:map(function(filled) return util.percent(filled > 0 and math.max(filled, LEAST) or 0) end),
+            height = "fill",
+            radius = theme.radius.sm,
+            background = fill_color,
+            -- A held key retargets every few frames: a spring keeps its speed where an ease starts over.
+            animate = { width = theme.spring_tracking },
+        },
+        level_tick(osd.entry:map(function(entry) return entry.max and 100 / entry.max end), past_full),
         row {
             height = "fill",
             padding = { left = PAD },
             -- On the fill, or on the track at zero.
-            children = { glyph(entry_glyph, osd.entry:map(function(entry)
-                return (entry.level or 0) <= 0 and theme.FG or
-                    theme.text_contrast(entry.color or theme.FG, theme.BG, theme.FG)
+            children = { glyph(entry_glyph, computed({ share, fill_color }, function(filled, color)
+                return filled <= 0 and theme.FG or theme.text_contrast(color, theme.BG, theme.FG)
             end), theme.icon.md, FILLED) },
         },
     },
@@ -62,7 +61,10 @@ local level_row = row {
     visible = is_level,
     children = {
         slab,
-        cell(text, osd.entry:map(function(entry) return (entry.level or 0) > 100 and theme.PEACH or theme.FG end),
+        cell(text, osd.entry:map(function(entry)
+                return (entry.level or 0) > 100 and not entry.color and theme.PEACH or
+                    theme.FG
+            end),
             theme.font.sm, { bold = true, width = theme.osd_value_width, align = "end", align_v = "center" }),
     },
 }

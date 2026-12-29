@@ -167,7 +167,7 @@ local function access_point_row(entry)
     }
     return column {
         width = "fill",
-        children = asking:map(function(here) return here and { line, password } or { line } end),
+        children = asking:map(function(here) return here and { line, password.node } or { line } end),
     }
 end
 
@@ -261,15 +261,22 @@ local wifi_hero = {
     section_header("Networks", { top = theme.spacing.xl }),
 }
 
+local scanning = util.shown_when(device, function(target) return target.scanning end)
+local any = rows:map(function(listed) return #listed > 0 end)
+
 local no_hero = {
     hero {
         icon = icons.wifi_none,
         title = "Not connected",
-        detail = device:map(function(target) return network_lib.joining_text({ target }) or "Pick a network below" end),
+        detail = computed({ device, any, scanning }, function(target, choice, looking)
+            return network_lib.joining_text({ target }) or choice and "Pick a network below"
+                or looking and "Looking for networks" or "No networks found"
+        end),
         bottom = 0,
     },
     section_header("Networks", { top = theme.spacing.xl }),
 }
+no_hero[2].visible = any
 
 -- ## Panel
 -- Picked by `children`, not `visible`: one Wi-Fi fold serves two of them.
@@ -283,13 +290,19 @@ local top = column {
     end, {}),
 }
 
--- The list gives up what an open fold takes, in whole rows, so the panel keeps its height and the next row still peeks.
-local list_height = computed({ wired, joined, wifi_rows, wired_rows, join.hidden_open, asked_in_fold },
-    function(cable, ap, wifi_taken, wired_taken, typing, asking)
-        local taken = (cable and wired_taken or 0) + (ap and wifi_taken or 0) + (typing and (asking and 4 or 3) or 0)
+-- The hidden network's fold: its name, then buttons or a password, with half a row more to say what is wrong.
+local hidden_height = computed({ asked_in_fold, join.failed_once }, function(asking, failed)
+    return theme.control.lg * 2 + theme.spacing.sm + (asking and failed and theme.control.lg // 2 or 0)
+end)
+
+-- The list gives up what an open fold takes, so the panel keeps its height and the next row still peeks.
+local list_height = computed({ wired, joined, wifi_rows, wired_rows, join.hidden_open, hidden_height },
+    function(cable, ap, wifi_taken, wired_taken, typing, typed_height)
+        local taken = (cable and wired_taken or 0) + (ap and wifi_taken or 0)
         -- Without a link there is no Details row, and a Wi-Fi link under a wired one adds its own.
         taken = taken + (cable and ap and 1 or not cable and not ap and -1 or 0)
-        return math.max(theme.control.lg + theme.list_peek, theme.panel_list_height - taken * theme.control.lg)
+        return math.max(theme.control.lg + theme.list_peek, theme.panel_list_height - taken * theme.control.lg
+            - (typing and typed_height or 0))
     end, theme.panel_list_height)
 
 local offset, view = disclosure.scroll(LIST), geometry(LIST .. "-view")
@@ -347,8 +360,6 @@ local function set_power(on)
     if network.wifi_present and not network.wifi_enabled then mantle.network:set_wifi_enabled(true) end
 end
 
-local scanning = util.shown_when(device, function(target) return target.scanning end)
-
 local body = {
     panel_header {
         title = "Network",
@@ -389,12 +400,16 @@ local body = {
     }),
     section_list(rows, LIST, access_point_row, {
         max_height = list_height,
-        visible = computed({ wifi_on, rows }, function(radio, listed) return radio and #listed > 0 end),
+        extra = computed({ asked_row, password.height }, function(ssid, height) return ssid ~= "" and height or 0 end),
+        visible = computed({ wifi_on, any }, function(radio, listed) return radio and listed end),
     }),
     panel_empty_state(util.choose(scanning, "Looking for networks", "No other networks found"),
-        computed({ wifi_on, rows }, function(radio, listed) return radio and #listed == 0 end)),
+        -- Without a link the hero says it.
+        computed({ wifi_on, any, wired, joined }, function(radio, listed, cable, ap)
+            return radio and not listed and (cable or ap ~= nil)
+        end)),
     -- The list skips networks broadcasting no SSID, so this row stands in for them and asks for the name.
-    hidden(device, asked_in_fold, wifi_on),
+    hidden(device, asked_in_fold, hidden_height, wifi_on),
     panel_empty_state(
         mantle.network:map(function(network)
             return network.networking_enabled and not network.wifi_present and "No Wi-Fi adapter found" or

@@ -7,6 +7,7 @@
 -- never lands. `state()` fixes its type as numeric, so `-1` means nothing held.
 local util = require("lib.util")
 local theme = require("config.theme")
+local level_tick = require("components.level_tick")
 
 ---@class SliderOpts
 ---@field name string The `state()` that holds the dragged value, `-1` when none. Unique per slider.
@@ -15,10 +16,9 @@ local theme = require("config.theme")
 ---@field on_commit fun(value: number) Called once per drag, on release, and once per wheel step.
 ---@field max? number The full track's value. Default `1`.
 ---@field steps? number How many positions the track has across `0` to `max`. A drag lands on the nearest one and a wheel notch moves one. Default `20 * max`, 5% steps; `0` is continuous.
----@field split_at? number The value a full track stands for. Default `max`. Past it a second fill in `headroom_color` grows from the left, and a drag goes on past the right end.
+---@field tick? number A value marked across the track, such as 100 of 150.
 ---@field thumb? boolean A dot at the value in place of a fill, for a level whose middle is neutral, such as balance.
 ---@field line? integer Draws the track this thick in the middle of `height`, which stays the drag target.
----@field headroom_color? Color|Bound The fill past `split_at`. Default `theme.PEACH`.
 ---@field color? Color|Bound The fill. Default accent.
 ---@field fill_visible? Signal<boolean> Fades the fill while keeping the track and input.
 ---@field width? Length|Bound
@@ -164,13 +164,12 @@ return function(opts)
         return value_of(opts.read, payload, max) or 0
     end, 0)
 
-    local full = opts.split_at or max
     local fill_opacity = opts.fill_visible and util.choose(opts.fill_visible, 1, 0)
     local fill_animate = fill_opacity and { opacity = { duration = theme.animation_ms, easing = "out_cubic" } }
 
     -- `%d` raises on a float in Lua 5.4.
     local function percent(value)
-        return string.format("%d%%", math.floor(math.min(1, value / full) * 100 + 0.5))
+        return string.format("%d%%", math.floor(value / max * 100 + 0.5))
     end
     -- The track's rounded clip cuts both bars, so a short fill follows its arc.
     local function bar(width, color)
@@ -201,15 +200,13 @@ return function(opts)
     local children = {}
     if not opts.thumb then
         children[1] = bar(fill:map(percent), opts.color or theme.ACCENT)
-        if full < max then
-            children[2] = bar(fill:map(function(value)
-                return util.percent((value - full) / (max - full))
-            end), opts.headroom_color or theme.PEACH)
-        end
     end
     -- Under the bars, which cover it with their own copies.
     if opts.label then
         table.insert(children, 1, opts.label(track))
+    end
+    if opts.tick then
+        children[#children + 1] = level_tick(opts.tick / max, fill:map(function(value) return value > opts.tick end))
     end
     local line = opts.line
     if line then
@@ -256,7 +253,7 @@ return function(opts)
                 release()
                 return
             end
-            local value = quantize(pointer.x / rect.width * full, steps, max)
+            local value = quantize(pointer.x / rect.width * max, steps, max)
             if phase ~= "end" then
                 dragging:set(true)
                 pending:set(value)

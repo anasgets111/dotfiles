@@ -44,6 +44,8 @@ end
 -- Every install log line re-pushes `mantle.updates`; key by the check's stamp and count so the
 -- scalar output suppresses downstream layout invalidation, and read the cached list from an upvalue
 -- so the second `:map` does not subscribe directly to `mantle.updates`.
+-- What a version column holds.
+local ROOM = 6.5
 local latest_packages = {}
 local packages = mantle.updates:map(function(updates)
     latest_packages = updates.packages or {}
@@ -51,7 +53,7 @@ local packages = mantle.updates:map(function(updates)
 end, ""):map(function()
     local list = util.map(latest_packages, function(package)
         local name = package.name or "?"
-        local old, new = model.short_versions(package.old_version or "", package.new_version or "")
+        local old, new = model.short_versions(package.old_version or "", package.new_version or "", ROOM)
         return { key = name, package = package, old = old, new = new }
     end)
     table.sort(list, function(left, right) return left.key < right.key end)
@@ -68,7 +70,8 @@ local function package_line(item)
     local package = item.package
     local restart, aur = model.needs_restart(item.key), package.repository == "aur"
     local tagged = restart or aur
-    local cut = #item.key > (tagged and 14 or 22) or #item.old > 8 or #item.new > 8
+    local cut = #item.key > (tagged and 14 or 22) or model.wide(item.old) > ROOM or model.wide(item.new) > ROOM or
+        item.old:find("^…")
     local function version(text, color)
         return cell(text, color, theme.font.sm, { width = theme.update_version_width, align = "end", align_v = "center" })
     end
@@ -122,6 +125,7 @@ local package_list = column {
             trailing = look:map(function(current) return current.download end),
         }),
         section_list(packages, "update_packages", package_line, {
+            row_height = theme.control.md,
             -- The capability keeps packages through a refresh, so this height holds until results arrive.
             max_height = packages:map(function(list)
                 return util.fit_height(list, theme.control.md * 6 + theme.list_peek, 0,
