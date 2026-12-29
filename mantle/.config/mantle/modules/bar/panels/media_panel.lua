@@ -148,7 +148,6 @@ local cover = rect {
 local switch_hover = hover("media-switch")
 local switch = row {
     height = theme.control.sm,
-    max_width = theme.control.lg * 3 + theme.spacing.xl,
     padding = { left = theme.spacing.sm, right = theme.spacing.xs },
     spacing = theme.spacing.xs,
     radius = theme.radius.sm,
@@ -175,7 +174,7 @@ local switch = row {
     end,
     children = {
         cell(selected:map(function(player) return player and player_name(player) or "" end), theme.FG, theme.font.sm,
-            { align_v = "center" }),
+            { max_width = theme.control.lg * 2 + theme.spacing.xl, align_v = "center" }),
         glyph(icons.chevron_down, theme.DIM, theme.icon.sm, { align_v = "center" }),
     },
 }
