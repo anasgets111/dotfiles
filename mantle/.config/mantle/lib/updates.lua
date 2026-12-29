@@ -179,6 +179,7 @@ local restart_timer = nil
 -- Runs while a second click may still be the end of a double click, which is not an answer.
 ---@type TimerHandle?
 local click_guard = nil
+local cancelled_at = -1
 -- A reload drops the timer but keeps the number.
 if restart_left:get() > 0 then
     restart_left:set(0)
@@ -191,6 +192,7 @@ local function stop_restart()
 end
 
 local function cancel_restart()
+    if restart_left:get() > 0 then cancelled_at = mantle.clock:now() end
     stop_restart()
     restart_left:set(0)
 end
@@ -211,9 +213,10 @@ local function restart_now()
     cancel_restart()
 end
 
--- Opens the panel and counts down there.
+-- Opens the panel and counts down there. The button comes back under the pointer that pressed Cancel, so a
+-- double click there must not press it.
 local function arm_restart()
-    if phase:get() == "running" or not restart_due:get() then
+    if phase:get() == "running" or not restart_due:get() or mantle.clock:now() - cancelled_at < 0.6 then
         return
     end
     open()
