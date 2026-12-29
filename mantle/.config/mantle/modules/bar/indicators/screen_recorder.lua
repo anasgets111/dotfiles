@@ -1,4 +1,5 @@
--- A ring round a dot; while recording a red dot with the time beside it, peach while paused.
+-- A ring round a dot; while recording a red dot with the time beside it, peach while paused, and square under the
+-- pointer, since a click then stops and saves.
 local theme = require("config.theme")
 local cell = require("components.cell")
 local button = require("modules.bar.button")
@@ -11,6 +12,10 @@ local SLOT = "screen_recorder"
 local open = ui_state.panel_toggler(screen_recorder_panel.kind)
 -- Odd or even as the ring round it, or it blurs on half pixels.
 local DOT = theme.spacing.xs + (theme.spacing.lg - theme.spacing.xs) % 2
+local function press(rect)
+    if recorder.recording:get() then return recorder.stop() end
+    open(rect)
+end
 local INK = { recording = theme.RED, paused = theme.PEACH }
 
 return {
@@ -23,11 +28,17 @@ return {
                 height = theme.spacing.lg,
                 align_h = "center",
                 align_v = "center",
-                radius = theme.spacing.lg / 2,
+                radius = computed({ recorder.recording, hover(SLOT) }, function(on, hot)
+                    return on and hot and theme.spacing.xs or theme.spacing.lg / 2
+                end),
                 border_width = theme.border_width_medium,
                 border_color = recorder.mode:map(function(mode) return INK[mode] or theme.FG end),
                 background = recorder.mode:map(function(mode) return INK[mode] or theme.CLEAR end),
-                animate = { background = theme.motion.hover, border_color = theme.motion.hover },
+                animate = {
+                    background = theme.motion.hover,
+                    border_color = theme.motion.hover,
+                    radius = theme.motion.hover,
+                },
                 children = { rect {
                     width = DOT,
                     height = DOT,
@@ -42,15 +53,15 @@ return {
                 bold = true, align = "end", align_v = "center", visible = recorder.recording,
             }),
         },
-        on = { left = open, right = open, middle = function() recorder.start() end },
+        on = { left = press, right = open, middle = function() recorder.start() end },
         open = ui_state.panel_showing(screen_recorder_panel.kind),
     },
     tooltips = { tooltip {
         slot = SLOT,
         lines = recorder.mode:map(function(mode)
-            return mode == "recording" and { "Recording", "Click to pause or stop" }
-                or mode == "paused" and { "Recording paused", "Click to go on or stop" }
-                or { "Record the screen", "Middle-click to record all of it now" }
+            return mode == "recording" and { "Recording", "Click to stop and save, right-click to pause" }
+                or mode == "paused" and { "Recording paused", "Click to stop and save, right-click to go on" }
+                or { "Record the screen", "Shift+Print for a region, middle-click for all of it" }
         end),
     } },
 }

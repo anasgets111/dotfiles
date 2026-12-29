@@ -127,12 +127,18 @@ function rows.level_row(opts)
         ---@cast leading string|Bound
         on = glyph(leading, theme.FG, theme.icon.lg, { align = "center", align_v = "center" })
     end
+    -- An app's own icon does not say it mutes: under the pointer it is a speaker.
+    local row_hover = hover("audio-row-" .. opts.key)
+    local mutes = type(leading) == "table" and
+        glyph(opts.is_input and icons.mic or icons.vol_high, theme.FG, theme.icon.lg,
+            { align = "center", align_v = "center" }) or on
     local choosable = opts.choosable or false
     local chevron = glyph(icons.chevron_down, theme.DIM, theme.icon.sm, { align_v = "center", visible = choosable })
     -- In line with `panel_row`'s.
     chevron.margin = { right = -theme.spacing.xs }
     return column {
         width = "fill",
+        hover = row_hover,
         padding = { top = theme.spacing.xs, bottom = theme.spacing.xs },
         children = {
             row {
@@ -154,7 +160,9 @@ function rows.level_row(opts)
                             return (muted and "Unmute " or "Mute ") .. name
                         end),
                         on_click = util.on_left(function() rows.toggle_mute(opts) end),
-                        children = live.muted:map(function(muted) return { muted and off or on } end),
+                        children = computed({ live.muted, row_hover }, function(muted, hot)
+                            return { muted and off or hot and mutes or on }
+                        end),
                     },
                     row {
                         width = "fill",
