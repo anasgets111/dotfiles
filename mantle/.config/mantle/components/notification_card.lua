@@ -410,7 +410,8 @@ local function message(notification, ui, context)
         opacity = 1,
         animate = {
             background = theme.motion.hover,
-            exit = FADE,
+            -- A popup's card closes up at once: a leaving message would hold its room, over the one that takes it.
+            exit = in_history and FADE or nil,
         },
         -- With nothing to open, a click shows what the row holds. Inert while it is answered; only the cross dismisses.
         on_click = util.on_left(function()
@@ -472,8 +473,18 @@ return function(group, ui, opts)
     local function clear() if in_history then ui.dismiss(items) else notifications.dismiss(items) end end
     local lead = part(items[1], true, is_group
         and { open = open, shown = shown, count = #items - 1, toggle = toggle, clear = clear } or nil)
+    -- Eased only while another message takes its place: its own folds ease themselves.
+    if not in_history then
+        lead = rect {
+            width = "fill",
+            clip = "box",
+            animate = opts.changing:map(function(on) return on and { height = theme.motion.resize } or {} end),
+            children = { lead },
+        }
+    end
 
-    if is_group then
+    -- A popup keeps its fold with one message, so what comes and goes behind it never rebuilds the first.
+    if is_group or not in_history then
         -- Unfolded, a popup shows the newest few and leaves the rest to the panel, so a busy chat
         -- cannot fill the screen.
         local limit = not in_history and #items - 1 - POPUP_MEMBERS > 1 and 1 + POPUP_MEMBERS or #items
@@ -495,9 +506,9 @@ return function(group, ui, opts)
         lead = reveal(lead, column {
             width = "fill",
             spacing = in_history and 0 or theme.spacing.md,
-            padding = { top = in_history and 0 or theme.spacing.md },
+            padding = { top = (in_history or not is_group) and 0 or theme.spacing.md },
             children = shown:map(function(on) return on and tail() or {} end),
-        }, open, {
+        }, open or shown, {
             slot = "notification-members-" .. scope .. "-" .. group.key,
             spacing = 0,
             shown = shown,
@@ -549,10 +560,12 @@ return function(group, ui, opts)
         -- Resting pose: an exit eases from what the node holds.
         translate = { x = 0 },
         opacity = 1,
-        children = { card, is_group and column {
+        children = { card, column {
             width = "fill",
-            visible = util.choose(open, false, true),
+            height = open and util.choose(open, 0, SHEET_PEEK * 2) or 0,
+            clip = "box",
+            animate = { height = theme.motion.resize },
             children = { sheet(SHEET_INSET), sheet(SHEET_INSET * 2) },
-        } or nil },
+        } },
     }
 end
