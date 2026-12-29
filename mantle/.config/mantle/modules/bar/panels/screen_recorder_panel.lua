@@ -160,16 +160,18 @@ local function wide(label, on_activate, slot, icon, tone)
         })
 end
 
+local ink = util.choose(paused, theme.PEACH, theme.RED)
 local live = {
     hero {
         number = recorder.elapsed_text,
+        number_color = ink,
         -- By its digits, so a tick never moves the words beside it.
         number_width = recorder.elapsed_text:map(function(text)
             local _, colons = text:gsub(":", "")
             return math.ceil(theme.font.xxl * (0.62 * (#text - colons) + 0.24 * colons))
         end),
         title = util.choose(paused, "Paused", "Recording"),
-        title_color = util.choose(paused, theme.PEACH, theme.RED),
+        title_color = ink,
         -- An hour's number leaves a region's size and its sound two lines.
         detail_lines = 2,
         detail = recorder.taking,

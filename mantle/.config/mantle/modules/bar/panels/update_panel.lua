@@ -210,6 +210,7 @@ end
 local function merge()
     process.detach("xdg-terminal-exec", { "sh", "-c", "pacdiff --sudo; mantle call updates.scan_pacnew" })
     ui.close_panel()
+    ui.close_modal(settings.KIND)
 end
 
 local function pacnew_row(slot)
@@ -373,6 +374,7 @@ local VIEWS = { idle = idle, running = running, failed = failed, issues = issues
 local shown = service.phase:map(function(phase) return VIEWS[phase] and phase or "idle" end)
 
 return {
+    pacnew_row = pacnew_row,
     kind = service.KIND,
     spacing = 0,
     tooltips = { package_tooltip },

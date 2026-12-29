@@ -9,12 +9,12 @@ local M = {}
 M.KIND = "settings"
 
 M.PAGES = {
-    { id = "appearance", name = "Appearance",      icon = icons.wallpaper,   words = "theme settings, look, style" },
-    { id = "screens",    name = "Screens",         icon = icons.display,     words = "display, monitor, second screen, external screen" },
-    { id = "sleep",      name = "Sleep and power", icon = icons.awake,       words = "power, idle, lock, timeout, screen timeout, timer" },
-    { id = "updates",    name = "Updates",         icon = icons.updates,     words = "upgrade, packages" },
-    { id = "recording",  name = "Recording",       icon = icons.record_ring, words = "record, capture, video" },
-    { id = "phone",      name = "Phone",           icon = icons.phone_link,  words = "kde connect, android" },
+    { id = "appearance", name = "Appearance",      icon = icons.wallpaper,  words = "theme settings, look, style" },
+    { id = "screens",    name = "Screens",         icon = icons.display,    words = "display, monitor, second screen, external screen" },
+    { id = "sleep",      name = "Sleep and power", icon = icons.awake,      words = "power, idle, lock, timeout, screen timeout, timer" },
+    { id = "updates",    name = "Updates",         icon = icons.updates,    words = "upgrade, packages" },
+    { id = "recording",  name = "Recording",       icon = icons.record_dot, words = "record, capture, video" },
+    { id = "phone",      name = "Phone",           icon = icons.phone_link, words = "kde connect, android" },
 }
 for index, page in ipairs(M.PAGES) do
     M.PAGES[page.id], page.index = page, index

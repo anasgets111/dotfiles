@@ -19,6 +19,7 @@ local panel_row = require("components.panel_row")
 local action_button = require("components.action_button")
 local log = require("components.update_log")
 local parts = require("modules.global.settings.parts")
+local panel = require("modules.bar.panels.update_panel")
 
 local PAGE = "updates"
 local SOURCES = "Sources"
@@ -60,16 +61,15 @@ local words = computed({ phase, look, mantle.updates, service.progress, service.
         elseif now == "running" then
             local at = progress.count
             if at == "" then return { "Updating now", seen.hero.detail, "Updating" } end
-            local in_tools, planned = run.stage == "tools", #(run.plan or {})
-            local step = (in_tools and "Developer tool " or "Package ") .. at
+            local planned = #(run.plan or {})
             -- The bar counts the tools too.
-            local after = not in_tools and planned > 0 and ", then " .. model.plural(planned, "tool") or ""
-            return { "Updating now", step .. after, step }
+            local after = run.stage ~= "tools" and planned > 0 and ", then " .. model.plural(planned, "tool") or ""
+            return { "Updating now", seen.detail .. after, seen.detail }
         elseif updates.reboot_required and (now == "done" or now == "idle") then
             return { "Updated", "Restart to finish", "Restart to finish" }
         end
         local detail = now == "failed" and run.reason or now == "check_failed" and seen.warning or seen.detail
-        -- The bar's title may name config files to merge, which only the panel can do.
+        -- The bar's title may name config files to merge, which have their own row here.
         return { seen.hero.title, detail, seen.hero.title }
     end, { "Updates", "", "" })
 
@@ -85,9 +85,10 @@ local checking = mantle.updates:map(function(updates) return updates.checking en
 local buttons = row {
     spacing = theme.spacing.sm,
     children = {
-        action_button(phase:map(function(now) return now == "check_failed" and "Try again" or "Check now" end),
-            function() mantle.updates:check() end, "settings-updates-check",
-            { glyph = icons.refresh, spinning = checking, disabled = service.busy, visible = shown_in("pending", "idle", "done", "checking", "check_failed") }),
+        action_button("Try again", function() mantle.updates:check() end, "settings-updates-check-again",
+            { tone = "main", glyph = icons.refresh, spinning = checking, visible = shown_in("check_failed") }),
+        action_button("Check now", function() mantle.updates:check() end, "settings-updates-check",
+            { glyph = icons.refresh, spinning = checking, disabled = service.busy, visible = shown_in("pending", "idle", "done", "checking") }),
         action_button("Dismiss", service.dismiss, "settings-updates-dismiss", { visible = shown_in("failed", "issues") }),
         action_button("Update everything", service.install, "settings-updates-install",
             { tone = "main", disabled = service.busy, visible = shown_in("pending") }),
@@ -302,6 +303,12 @@ return {
         detail_lines = 2,
         action = buttons,
     }, {
+        rect {
+            width = "fill",
+            visible = service.pacnew:map(function(files) return #files > 0 end),
+            margin = { bottom = theme.spacing.lg },
+            children = { panel.pacnew_row("settings-updates-pacnew") },
+        },
         rect { width = "fill", visible = busy, margin = { bottom = theme.spacing.lg }, children = { tabs } },
         callout(computed({ look, phase }, function(seen, now) return now ~= "check_failed" and seen.warning or "" end),
             { tone = "neutral", bottom = theme.spacing.lg }),

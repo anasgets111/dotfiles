@@ -116,9 +116,9 @@ local stop = row {
     children = {
         action_button("Cancel", recorder.stop, "settings-recorder-cancel", { visible = util.is(mode, "starting") }),
         action_button(util.choose(paused, "Resume", "Pause"), recorder.toggle_pause, "settings-recorder-pause",
-            { glyph = util.choose(paused, icons.play, icons.pause), visible = recorder.recording }),
+            { glyph = util.choose(paused, icons.play, icons.pause), filled = true, visible = recorder.recording }),
         action_button("Stop and save", leave(recorder.stop), "settings-recorder-stop",
-            { tone = "main", glyph = icons.stop, visible = recorder.recording }),
+            { tone = "main", glyph = icons.stop, filled = true, visible = recorder.recording }),
     },
 }
 
@@ -148,7 +148,7 @@ local start = row {
     },
 }
 
-local INK = { starting = theme.DIM, recording = theme.RED, paused = theme.PEACH }
+local starting = util.is(mode, "starting")
 local running = row {
     width = "fill",
     height = theme.tile_tall,
@@ -159,8 +159,12 @@ local running = row {
     align_v = "center",
     visible = util.choose(idle, false, true),
     children = {
-        cell(recorder.elapsed_text:map(function(text) return text ~= "" and text or "0:00" end),
-            mode:map(function(now) return INK[now] or theme.FG end), theme.font.xxl, { bold = true, width = "fill", align_v = "center" }),
+        -- Nothing is timed until something is chosen.
+        rect { width = "fill", align_v = "center", children = {
+            glyph(icons.record_dot, theme.FG, theme.icon.xxl, { visible = starting }),
+            cell(recorder.elapsed_text, util.choose(paused, theme.PEACH, theme.RED), theme.font.xxl,
+                { bold = true, width = "fill", visible = recorder.recording }),
+        } },
         stop,
     },
 }

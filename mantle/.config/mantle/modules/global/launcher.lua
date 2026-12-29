@@ -109,7 +109,7 @@ local here = computed({ mantle.workspaces, places }, function(workspaces, names)
     local output = util.find(workspaces.outputs, function(item) return item.focused_workspace ~= nil end)
     return output and names[output.focused_workspace] or ""
 end, "")
-local windows = computed({ mantle.windows, mantle.applications, places }, function(open, applications, names)
+local all_windows = computed({ mantle.windows, mantle.applications, places }, function(open, applications, names)
     return util.map(open.windows, function(window)
         local app = util.app_entry(applications, window.app_id)
         local app_name = app and app.name or window.app_id
@@ -129,6 +129,11 @@ local windows = computed({ mantle.windows, mantle.applications, places }, functi
             where = note and place and note .. ", " .. place:gsub("^Workspace", "workspace") or note or place,
         }, window.title, { app_name }, 0.3)
     end)
+end, {})
+-- The current workspace's first, here and on their tab.
+local windows = computed({ all_windows, here }, function(all, place)
+    local function on_it(item) return item.place == place end
+    return util.concat(util.filter(all, on_it), util.filter(all, function(item) return not on_it(item) end))
 end, {})
 local pictured = mantle.workspaces:map(function(workspaces) return window_tile.pictured(workspaces) end, false)
 -- Prepared once; the lists below only pick from them.
@@ -189,7 +194,7 @@ local function find_settings(text)
 end
 
 local LEFT = { "Power", "Screen", "Settings" }
-local RIGHT = { "Quick switches", "Look", "System", "Phone" }
+local RIGHT = { "Switches", "Look", "System", "Phone" }
 local QUICK = { "stop-recording", "screenshot-region", "record-region", "screenshot", "lock", "dnd", "awake", "mute",
     "random-wallpaper" }
 
@@ -286,13 +291,13 @@ function FILL.windows(sheet, text, found)
     if text ~= "" then
         return sheet:windows({ { items = (search.rank(found.windows, text)) } }, found.pictured)
     end
-    -- One group to a workspace, the current one first.
+    -- One group to a workspace.
     local groups, by_title = {}, {}
     for _, item in ipairs(found.windows) do
         local title = item.place or "Other windows"
         if not by_title[title] then
             by_title[title] = { title = title, items = {} }
-            table.insert(groups, title == found.here and 1 or #groups + 1, by_title[title])
+            groups[#groups + 1] = by_title[title]
         end
         table.insert(by_title[title].items, util.with(item, "where", item.note))
     end
@@ -315,8 +320,8 @@ end
 
 local sheet = computed(
     { tab, trimmed, app_index, recent_apps, windows, actions.available, wallpaper.folder, store.currency_rates,
-        store.currency_updated_at, util.today, pictured, here },
-    function(current, text, index, recent, open, available, folder, rates, updated_at, today, live, current_place)
+        store.currency_updated_at, util.today, pictured },
+    function(current, text, index, recent, open, available, folder, rates, updated_at, today, live)
         local out = layout.sheet()
         FILL[current](out, text, {
             apps = index,
@@ -328,7 +333,6 @@ local sheet = computed(
             updated_at = updated_at,
             today = today,
             pictured = live,
-            here = current_place,
         })
         return out:done()
     end, layout.sheet())
@@ -355,9 +359,11 @@ local natural = computed({ sheet, nothing }, function(now, none)
     local content = none and theme.panel_empty_height + 2 * theme.spacing.lg or now.height
     return math.min(theme.window_height, theme.modal_header + content + theme.modal_footer)
 end)
-local height = computed({ typed, delay(natural, SETTLE_MS) }, function(searching, settled)
-    return searching and settled or theme.window_height
-end)
+-- A change of tab is no typing. A frame longer than the height's own wait, which must be over first.
+local height = computed({ typed, natural, delay(natural, SETTLE_MS), tab, delay(tab, SETTLE_MS + 32) },
+    function(searching, now, settled, current, before)
+        return searching and (current ~= before and now or settled) or theme.window_height
+    end)
 
 -- What the list has of it: worked out, since a measured size is late while the window grows.
 local view_height = height:map(function(total) return total - theme.modal_header - theme.modal_footer end)
@@ -677,7 +683,7 @@ local function on_key(press)
     elseif not at then
         if not cells[1] or key ~= "Up" and key ~= "Down" and key ~= "Left" and key ~= "Right" then return false end
         move(cells[1])
-    elseif key == "Right" and now.item.app and (press.modifiers.alt or now.look ~= "tile") then
+    elseif key == "Right" and now.item.app and press.modifiers.alt then
         open_menu(now.item)
     elseif key == "Up" or key == "Down" then
         move(cells[layout.step(cells, at, key)])
@@ -842,9 +848,12 @@ local plate = rect {
                     theme.radius.md + theme.spacing.xs or
                     theme.radius.md
             end),
-            -- A picture leaves only its edge, which the light plate loses over a bright wallpaper.
+            -- A picture hides all but the edge, so there it is a ring.
             background = place:map(function(now)
-                return now and now.look == "picture" and theme.ACCENT or theme.ACCENT_LIGHT
+                return now and now.look == "picture" and theme.CLEAR or theme.ACCENT_LIGHT
+            end),
+            ring = place:map(function(now)
+                return draw.picture_ring(now and now.look == "picture" and theme.ACCENT or theme.CLEAR)
             end),
             animate = { translate = theme.motion.plate, width = theme.motion.plate, height = theme.motion.plate },
         } }
@@ -853,10 +862,10 @@ local plate = rect {
 area.children = view_id:map(function(id) return { plate, util.with(results, "id", "results-" .. id) } end)
 
 local EMPTY = {
-    apps = "No app has that name",
+    apps = "No app matches",
     windows = "No window matches",
     actions = "No action matches",
-    wallpapers = "No wallpaper has that name",
+    wallpapers = "No wallpaper matches",
 }
 local loading = computed({ tab, wallpaper.folder }, function(current, folder)
     return current == "wallpapers" and not folder.ready
@@ -948,7 +957,7 @@ local footer = row {
                         }),
                     },
                 },
-                hint(place:map(function(now) return now and now.look == "tile" and "Alt →" or "→" end), "More",
+                hint("Alt →", "More",
                     computed({ place, menu_place }, function(now, open)
                         return now ~= nil and now.item.app ~= nil and not open
                     end)),
@@ -1041,7 +1050,7 @@ local function menu_node(now)
             background = util.choose(chosen, theme.ACCENT_LIGHT, theme.CLEAR),
             on_hover = function(inside) if inside then menu_at:set(index) end end,
             on_click = util.on_left(function() run_offer(app, offer) end),
-            children = { cell(offer.name, util.choose(chosen, theme.ACCENT, theme.FG), nil, { width = "fill", align_v = "center" }) },
+            children = { cell(offer.name, theme.FG, nil, { width = "fill", align_v = "center" }) },
         }
     end
     local tall = #offers * theme.control.md + theme.font.xs * 2 + 2 * theme.spacing.xs

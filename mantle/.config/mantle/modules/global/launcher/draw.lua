@@ -295,6 +295,11 @@ local NAME_GROUND = {
     stops = { { 0, theme.CLEAR }, { 1, "#000000e6" } },
 }
 
+-- Round a picture, in the gap to the next.
+function M.picture_ring(color)
+    return { width = 3, offset = -6, color = color }
+end
+
 ---@param hands LauncherHands
 function M.picture(item, _, hands)
     local hovered = hover("launcher-" .. item.id)
@@ -304,11 +309,10 @@ function M.picture(item, _, hands)
         width = "fill",
         height = "fill",
         radius = theme.radius.md + theme.spacing.xs,
-        -- The plate is its edge while it is selected, and this would lie over it.
-        background = computed({ hovered, hands.selected }, function(hot, id)
-            return hot and id ~= item.id and theme.FILL or theme.CLEAR
+        -- The plate rings the selected one, and this would lie over it.
+        ring = computed({ hovered, hands.selected }, function(hot, id)
+            return M.picture_ring(hot and id ~= item.id and theme.FILL_HOVER or theme.CLEAR)
         end),
-        animate = { background = theme.motion.hover },
         padding = theme.spacing.sm,
         on_hover = function(inside) hands.point(item, inside) end,
         on_click = clicks(item, hands),
