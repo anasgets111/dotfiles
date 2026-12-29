@@ -46,16 +46,26 @@ for _, panel_item in ipairs(panels) do
     }
 end
 
-local shown_section = ui_state.panel_kind:map(function(kind)
-    return { sections[kind] }
-end)
+-- The leaving panel fades fast on top of the next, whose own fade is slower: a leaving node keeps its room,
+-- and the glass must not wait for it.
+for _, section in pairs(sections) do
+    section.opacity = 1
+    section.animate = {
+        opacity = { duration = theme.motion.resize.duration, from = 0 },
+        exit = { duration = theme.motion.tooltip_close, opacity = 0 },
+    }
+end
+local shown_section = rect {
+    width = "fill",
+    children = ui_state.panel_kind:map(function(kind) return { sections[kind] } end),
+}
 
 local card_width = ui_state.panel_kind:map(function(kind)
     local panel = by_kind[kind]
     return (panel and panel.width) or theme.panel_width
 end)
 
-local CORNER = math.min(theme.radius.md * 3, theme.bar_height)
+local CORNER = theme.spacing.xl
 
 -- `popup_anchor` is the indicator's rect in this surface's coordinates, so centring needs no
 -- translation. The hand-written clamp matters near the clock and tray, where a centred card would
@@ -77,25 +87,23 @@ end
 -- Travel is the shown section's measured height plus chrome, so a switch while closed retracts to
 -- the *next* card's height; an unmeasured section falls back to the slide distance and snaps once.
 -- The card is content-sized, so `animate.height` eases every switch and disclosure in place.
-local CARD_PADDING = theme.spacing.md
--- The card starts `radius.md` above the bar's bottom edge, which cuts its top corners square.
-local CARD_CHROME = CARD_PADDING * 2 + theme.radius.md
+local CARD_PADDING = theme.spacing.lg
 -- A `:get()` inside a map is tracked, so these follow the shown panel's own signal.
 local card_height = ui_state.panel_kind:map(function(kind)
     local rect = section_rects[kind] and section_rects[kind]:get()
-    return rect and rect.height > 0 and rect.height + CARD_CHROME or nil
+    return rect and rect.height > 0 and rect.height + CARD_PADDING * 2 or nil
 end)
 local hidden_top = card_height:map(function(height)
     return height and -(height + theme.spacing.xs) or -theme.panel_slide
 end)
 local card_margin = computed({ hidden_top, ui_state.panel_open }, function(hidden, open)
-    return { top = open and -theme.radius.md or hidden }
+    return { top = open and 0 or hidden }
 end)
 
 -- A scooped box whose bottom corner point is this piece's, cut to one quadrant. `+ 2` keeps the
 -- box's other scoops off the visible quadrant. Blur is a second scoop 2px wider, so the region's
 -- pixel staircase then sits under the tint, not on the antialiased arc.
-local function inverted_corner(corner, glass_on_right, margin)
+local function inverted_corner(corner, glass_on_right)
     local function scoop(radius, glass)
         local size = radius * 2 + 2
         return rect {
@@ -104,14 +112,13 @@ local function inverted_corner(corner, glass_on_right, margin)
             margin = { left = glass_on_right and 0 or corner - size, top = corner - size },
             radius = radius,
             corner_shape = "scoop",
-            background = glass and theme.GLASS_SURFACE or nil,
+            background = glass and theme.GLASS or nil,
             compositor_blur = not glass,
         }
     end
     return rect {
         width = corner,
         height = corner,
-        margin = margin,
         clip = "box",
         children = { scoop(corner, true), scoop(corner + 2, false) },
     }
@@ -120,8 +127,9 @@ end
 -- surface met the bar at a visible seam.
 local shown = util.linger(ui_state.panel_open, theme.animation_ms)
 
-local card_animate = computed({ hidden_top, shown }, function(hidden, visible)
-    return visible and { margin = { duration = theme.animation_ms, easing = "out_quad", from = { top = hidden } } } or {}
+local card_animate = computed({ hidden_top, shown, ui_state.panel_open }, function(hidden, visible, open)
+    local motion = open and theme.motion.open or theme.motion.close
+    return visible and { margin = { duration = motion.duration, easing = motion.easing, from = { top = hidden } } } or {}
 end)
 
 -- `close_panel`, not a local handler: an outside click and a second indicator click are the same edge.
@@ -140,23 +148,24 @@ local panel_body = row {
     margin = card_margin,
     animate = card_animate,
     children = {
-        inverted_corner(CORNER, true, { top = theme.radius.md }),
-        panel_card(shown_section, {
+        inverted_corner(CORNER, true),
+        panel_card({ shown_section }, {
             width = card_width,
             -- Content-sized, never `card_height`: a set height squeezes the
             -- scrolling feed, whose geometry then feeds back the cut height.
             animate = {
-                width = { duration = theme.animation_ms, easing = "out_cubic" },
-                height = { duration = theme.animation_ms, easing = "out_cubic" },
+                width = theme.motion.resize,
+                height = theme.motion.resize,
             },
             -- Cuts the content while `height` eases, else the bottom rows paint past the glass.
             clip = "box",
-            background = theme.GLASS_SURFACE,
+            background = theme.GLASS,
             compositor_blur = true,
-            padding = { top = CARD_PADDING + theme.radius.md, right = CARD_PADDING,
-                bottom = CARD_PADDING, left = CARD_PADDING },
+            -- Square where it meets the bar.
+            radius = { bottom_left = theme.radius.lg, bottom_right = theme.radius.lg },
+            padding = CARD_PADDING,
         }),
-        inverted_corner(CORNER, false, { top = theme.radius.md }),
+        inverted_corner(CORNER, false),
     },
 }
 
@@ -228,7 +237,7 @@ local host = panel {
                                 id = "panel-" .. tostring(instance),
                                 visible = shown_here,
                                 margin = x_margin,
-                                animate = { margin = { duration = theme.animation_ms, easing = "out_cubic" } },
+                                animate = { margin = theme.motion.resize },
                                 children = { panel_body },
                             },
                         }
