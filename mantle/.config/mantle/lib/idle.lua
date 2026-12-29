@@ -47,7 +47,7 @@ local STAGES = {
         end,
     },
     -- No `done`: `idle.armed` goes by the last try.
-    { key = "suspend", title = "Suspend", icon = icons.sleep },
+    { key = "suspend", title = "Sleep", icon = icons.sleep },
 }
 
 --- @param key string

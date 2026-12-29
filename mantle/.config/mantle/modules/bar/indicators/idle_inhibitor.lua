@@ -39,7 +39,7 @@ return {
                 if manual then return "Always awake, until you click" end
                 local next_up = enabled and util.find(plan.list, function(stage) return stage.key == arming.key end)
                 return holders(reasons, held, stale)
-                    or next_up and string.format("%s in %s", next_up.title, idle.clock(next_up.delay - arming.elapsed))
+                    or next_up and string.format("%s in %s", next_up.title, idle.clock(arming.left))
                     or "Nothing is keeping this PC awake"
             end),
         detail = idle.manual:map(function(manual)
