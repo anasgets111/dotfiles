@@ -284,7 +284,7 @@ return {
         return found
     end),
     body = {
-        panel_header { title = "Battery", bottom = theme.spacing.lg },
+        panel_header { title = settings.battery_name, bottom = theme.spacing.lg },
         charge,
         mode,
         column {

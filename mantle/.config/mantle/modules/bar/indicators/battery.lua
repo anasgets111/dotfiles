@@ -10,6 +10,7 @@ local glyph = require("components.glyph")
 local button = require("modules.bar.button")
 local tooltip = require("components.tooltip")
 local ui_state = require("lib.ui_state")
+local settings = require("lib.settings")
 local battery_panel = require("modules.bar.panels.battery_panel")
 
 local SLOT = "battery"
@@ -147,7 +148,7 @@ local PHRASES = {
 return {
     indicator = button.new {
         slot = SLOT,
-        name = "Battery",
+        name = settings.battery_name,
         content = {
             picture,
             glyph(battery_panel.lowest:map(function(device)

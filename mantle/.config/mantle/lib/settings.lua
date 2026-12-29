@@ -3,6 +3,7 @@
 local util = require("lib.util")
 local icons = require("config.icons")
 local ui_state = require("lib.ui_state")
+local asusd = require("lib.asusd")
 
 local M = {}
 
@@ -26,7 +27,15 @@ M.tabs = state("settings_tabs", {})
 -- The row a search or a link led to, lit once; `count` tells a second visit from the first.
 M.hit = state("settings_hit", { name = "", count = 0 })
 
--- What search looks through: `{ page, name, words, tab?, needs?, run?, does? }`, or `{ panel, name, icon, words }`. A page's own entry has no `row`.
+-- What the battery's panel holds here: without a battery, the power mode and what a mouse or headset has left. ""
+-- where the bar has no button for it.
+M.battery_name = computed({ mantle.battery, mantle.power, asusd.state }, function(battery, power, asus)
+    if battery.present then return "Battery" end
+    local modes = asus and asus.profiles or power.profiles or {}
+    return #battery.peripherals == 0 and "" or #modes > 0 and "Power mode and devices" or "Devices"
+end, "Battery")
+
+-- What search looks through: `{ page, name, words, tab?, needs?, run?, does? }`, or `{ panel, name, icon, words }`, whose name may be a signal, "" while there is nothing to open. A page's own entry has no `row`.
 M.entries = {}
 for _, page in ipairs(M.PAGES) do
     M.entries[#M.entries + 1] = { page = page.id, name = page.name, icon = page.icon, words = page.words }
@@ -35,7 +44,7 @@ for _, panel in ipairs({
     { "audio",         "Sound",                      icons.vol_high,          "volume, speaker, headphones, output, microphone" },
     { "network",       "Wi-Fi",                      icons.wifi[4],           "network, internet, ethernet, dns, wifi password" },
     { "bluetooth",     "Bluetooth",                  icons.bt_on,             "headphones, pair, wireless" },
-    { "battery",       "Battery",                    icons.battery_levels[5], "charge, health" },
+    { "battery",       M.battery_name,                  icons.battery_levels[5], "battery, charge, health, mouse, headset" },
     { "notifications", "Notifications and calendar", icons.bell,              "do not disturb, weather, date" },
 }) do
     M.entries[#M.entries + 1] = { panel = panel[1], name = panel[2], icon = panel[3], words = panel[4] }
@@ -136,7 +145,8 @@ function M.find(text)
     end
     local found = {}
     for index, entry in ipairs(M.entries) do
-        local points = score(entry, query)
+        if type(entry.name) == "userdata" then entry = util.with(entry, "name", entry.name:get()) end
+        local points = entry.name ~= "" and score(entry, query) or 0
         if entry.needs and entry.needs() then points = points / 10 end
         if points > 0 then
             found[#found + 1] = { entry = entry, points = points, index = index }
