@@ -476,10 +476,12 @@ ui_state.active_modal:on_change(function(kind, before)
 end)
 
 -- The picture the plate is on shows on the desktop until another one does, or the launcher goes.
-computed({ ui_state.active_modal, place, wallpaper.current }, function(kind, now, in_use)
+local tried = computed({ ui_state.active_modal, place, wallpaper.current }, function(kind, now, in_use)
     local path = kind == WALLPAPERS and now and now.item.path
     return path and path ~= in_use and path or ""
-end):on_change(function(path) wallpaper.preview:set(path) end)
+end)
+-- Read again, not taken from the change: on opening it still names the last picture tried, until `start_over` above.
+tried:on_change(function() wallpaper.preview:set(tried:get()) end)
 
 local function count_launch(id)
     -- Counted once the window is gone: a new count reorders the tiles under the fade.
