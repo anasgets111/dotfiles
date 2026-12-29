@@ -23,12 +23,6 @@ local mode = recorder.mode
 local paused = util.is(mode, "paused")
 local audio = recorder.OPTIONS.audio
 
--- A monitor by model where it has one; the connector otherwise.
-local function screen_name(screens, output)
-    local found = util.find(screens, function(screen) return screen.name == output end)
-    return found and found.model ~= "" and found.model or output
-end
-
 local function capture(target)
     return function()
         ui_state.close_panel()
@@ -42,12 +36,6 @@ local function open(path)
 end
 
 -- ## Ready
--- Which screen a click takes, where there is a choice, or why it takes none.
-local screen_note = computed({ recorder.monitor, mantle.screens }, function(output, screens)
-    return output == "" and "Click a window first to choose the screen"
-        or #screens > 1 and "Screen records " .. screen_name(screens, output) or ""
-end, "")
-
 local thumb = theme.recording_thumb
 local last_slot = "recorder-last"
 local last_recording = panel_row {
@@ -112,9 +100,12 @@ local ready = {
             },
         },
     },
-    cell(screen_note, theme.DIM, theme.font.xs, {
-        width = "fill", align = "center", visible = screen_note:map(function(text) return text ~= "" end),
-    }),
+    rect {
+        width = "fill",
+        padding = { top = theme.spacing.sm },
+        visible = recorder.screen_note:map(function(text) return text ~= "" end),
+        children = { cell(recorder.screen_note, theme.DIM, theme.font.xs, { width = "fill", align = "center" }) },
+    },
     rect { height = theme.spacing.lg },
     segmented {
         slot = "recorder-audio",
@@ -154,9 +145,9 @@ local ready = {
 -- ## Starting
 local starting = {
     hero {
-        icon = icons.record_start,
+        icon = icons.record_dot,
         title = "Starting",
-        detail = "Drag over a region, or click a screen",
+        detail = recorder.STARTING,
     },
     action_button("Cancel", recorder.stop, "recorder-cancel", { width = "fill", height = theme.control.lg }),
 }
@@ -181,11 +172,7 @@ local live = {
         title_color = util.choose(paused, theme.PEACH, theme.RED),
         -- An hour's number leaves a region's size and its sound two lines.
         detail_lines = 2,
-        detail = computed({ recorder.capture_label, mantle.screens, recorder.setting("audio") },
-            function(label, screens, sound)
-                local what = label:match("^Region") and label or #screens > 1 and screen_name(screens, label) or "Screen"
-                return what .. ", " .. (audio.labels[sound] or audio.labels.desktop):lower()
-            end, ""),
+        detail = recorder.taking,
     },
     row {
         width = "fill",

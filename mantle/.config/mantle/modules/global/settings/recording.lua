@@ -2,7 +2,6 @@
 local theme = require("config.theme")
 local icons = require("config.icons")
 local util = require("lib.util")
-local store = require("lib.store")
 local settings = require("lib.settings")
 local ui_state = require("lib.ui_state")
 local recorder = require("lib.screen_recording")
@@ -16,24 +15,24 @@ local action_button = require("components.action_button")
 local parts = require("modules.global.settings.parts")
 
 local PAGE = "recording"
-local SOUND = { off = "No sound", desktop = "Desktop sound", mic = "Desktop and mic" }
 
 local mode = recorder.mode
 local idle = util.is(mode, "idle")
 local paused = util.is(mode, "paused")
 
--- One setting of the next recording. `fallback` repeats `lib/store.lua`'s, since an older file can lack a key.
-local function option(name, key, fallback, options, labels, words, sub)
+-- One setting of the next recording.
+local function option(name, key, words, opts)
+    opts = opts or {}
+    local choices = recorder.OPTIONS[key]
     return parts.line(PAGE, name, segmented {
         slot = "settings-recorder-" .. key,
-        options = options,
-        labels = labels,
-        value = store.screen_recorder:map(function(held)
-            return util.find(options, function(value) return value == (held[key] or fallback) end)
-        end),
+        options = choices.values,
+        labels = opts.labels,
+        format = choices.format,
+        value = recorder.setting(key),
         on_select = function(value) recorder.set_setting(key, value) end,
         width = parts.CONTROL,
-    }, { words = words, sub = sub })
+    }, { words = words, sub = opts.sub })
 end
 
 -- ## Files
@@ -43,13 +42,15 @@ local files = computed({ mantle.folders, recorder.directory, recorder.recording 
     return util.filter(folder and folder.entries,
         function(entry) return entry.name:find("_%d%d%d%d%d%d%d%d%-%d+%.m[pk][4v]$") ~= nil end)
 end, {})
-local newest = computed({ files, recorder.saved_path }, function(list, saved)
-    local best = { path = saved, modified = 0 }
-    for _, entry in ipairs(list) do
-        if entry.modified >= best.modified then best = entry end
-    end
-    return best.path
-end)
+-- The one being written is not a recording yet.
+local newest = computed({ files, recorder.saved_path, recorder.recording, recorder.output_path },
+    function(list, saved, up, writing)
+        local best = { path = saved, modified = 0 }
+        for _, entry in ipairs(list) do
+            if entry.modified >= best.modified and not (up and entry.path == writing) then best = entry end
+        end
+        return best.path
+    end)
 
 local function space(bytes)
     return bytes >= 1e9 and string.format("%.1f GB", bytes / 1e9) or string.format("%.0f MB", math.max(1, bytes / 1e6))
@@ -101,8 +102,8 @@ local headline = mode:map(function(now)
     return now == "idle" and "Ready to record" or now == "starting" and "Starting" or now == "paused" and "Paused" or
         "Recording now"
 end)
-local detail = computed({ mode, files }, function(now, list)
-    if now ~= "idle" then return "Stop it here or from the bar" end
+local detail = computed({ mode, files, recorder.taking }, function(now, list, taking)
+    if now ~= "idle" then return now == "starting" and recorder.STARTING or taking end
     local size = 0
     for _, entry in ipairs(list) do size = size + entry.size end
     return #list == 0 and "No recordings yet"
@@ -147,6 +148,7 @@ local start = row {
     },
 }
 
+local INK = { starting = theme.DIM, recording = theme.RED, paused = theme.PEACH }
 local running = row {
     width = "fill",
     height = theme.tile_tall,
@@ -157,21 +159,15 @@ local running = row {
     align_v = "center",
     visible = util.choose(idle, false, true),
     children = {
-        cell(recorder.elapsed_text:map(function(text) return text ~= "" and text or "0:00" end), theme.FG, theme.font.xxl, { bold = true, align_v = "center" }),
-        cell(computed({ recorder.capture_label, store.screen_recorder }, function(label, held)
-            local what = label:find("^Region") and label or "Screen"
-            return what .. ", " .. (SOUND[held.audio] or SOUND.desktop):lower()
-        end), theme.DIM, theme.font.sm, { width = "fill", align_v = "center" }),
+        cell(recorder.elapsed_text:map(function(text) return text ~= "" and text or "0:00" end),
+            mode:map(function(now) return INK[now] or theme.FG end), theme.font.xxl, { bold = true, width = "fill", align_v = "center" }),
         stop,
     },
 }
 
 return {
-    live = computed({ mode, store.screen_recorder }, function(now, held)
-        return now == "idle" and
-            string.format("%s, %d fps", util.humanize(held.quality or "high"), math.floor(held.fps or 60)) or
-            headline:get()
-    end),
+    live = computed({ mode, recorder.summary, headline },
+        function(now, summary, words) return now == "idle" and summary or words end),
     node = parts.page(PAGE, { title = headline, detail = detail }, {
         callout(recorder.failure, {
             visible = computed({ mode, recorder.failure },
@@ -181,15 +177,19 @@ return {
             bottom = theme.spacing.lg,
         }),
         start,
+        column {
+            width = "fill",
+            padding = { top = theme.spacing.sm },
+            visible = computed({ idle, recorder.screen_note }, function(ready, text) return ready and text ~= "" end),
+            children = { cell(recorder.screen_note, theme.DIM, theme.font.xs, { width = "fill", align = "center" }) },
+        },
         running,
         parts.section("Next recording"),
-        option("Quality", "quality", "high", { "low", "medium", "high" },
-            { low = "Low", medium = "Medium", high = "High" }, "video"),
-        option("Frame rate", "fps", 60, { 30, 60, 120 }, nil, "fps"),
-        option("Format", "container", "mp4", { "mp4", "mkv" }, { mp4 = "MP4", mkv = "MKV" }, "file type",
-            "MKV survives a crash"),
-        option("Sound", "audio", "desktop", { "off", "desktop", "mic" },
-            { off = "None", desktop = "Desktop", mic = "With mic" }, "recording sound, audio, microphone"),
+        option("Quality", "quality", "video"),
+        option("Frame rate", "fps", "fps", { labels = { [30] = "30", [60] = "60", [120] = "120" } }),
+        option("Format", "container", "file type", { sub = "MKV survives a crash" }),
+        option("Sound", "audio", "recording sound, audio, microphone",
+            { labels = { off = "None", desktop = "Desktop", mic = "With mic" } }),
         parts.section("Files"),
         parts.pair(
             parts.line(PAGE, "Recordings folder",

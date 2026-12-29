@@ -4,6 +4,7 @@
 -- arithmetic and notification.
 local store = require("lib.store")
 local util = require("lib.util")
+local settings = require("lib.settings")
 
 local RECORDER = "screen-recorder"
 -- Used until `xdg-user-dir` answers, or without it.
@@ -38,8 +39,8 @@ local OPTIONS = {
 -- The value of `key` in use; `nil` for a saved one that is not an option.
 local function setting(key)
     local option = OPTIONS[key]
-    return store.screen_recorder:map(function(settings)
-        local saved = settings[key] or option.fallback
+    return store.screen_recorder:map(function(held)
+        local saved = held[key] or option.fallback
         return util.find(option.values, function(value) return value == saved end)
     end)
 end
@@ -50,9 +51,10 @@ local summary = computed({ setting("quality"), setting("fps") }, function(qualit
     return table.concat(words, ", ")
 end)
 
--- View facts the Supervisor cannot know, having been handed an argv: what the panel calls this
--- capture, and the file being written.
+-- View facts the Supervisor cannot know, having been handed an argv: what this capture takes, its sound, since
+-- the stored one is already the next recording's, and the file being written.
 local capture_label = state("recorder_label", "")
+local capture_sound = state("recorder_sound", "")
 local output_path = state("recorder_path", "")
 local saved_path = state("recorder_saved_path", "")
 -- A picture from it, one file for the session.
@@ -87,6 +89,19 @@ end)
 
 -- The default output.
 local monitor = mantle.workspaces:map(util.focused_output, "")
+
+-- Which screen a click on Screen takes, where there is a choice, or why it takes none.
+local screen_note = computed({ monitor, mantle.screens }, function(output, screens)
+    return output == "" and "Click a window first to choose the screen"
+        or #screens > 1 and "Screen records " .. settings.screen_name(output):gsub("^Laptop", "the laptop") or ""
+end, "")
+
+-- What the recording under way takes: "Region 640x480, no sound".
+local taking = computed({ capture_label, capture_sound, mantle.screens }, function(label, sound, screens)
+    local what = label:match("^Region") and label or #screens > 1 and settings.screen_name(label) or "Screen"
+    local heard = OPTIONS.audio.labels[sound]
+    return heard and what .. ", " .. heard:lower() or what
+end, "")
 
 -- A config has no XDG lookup, so ask the tool, once per session. Watching the folder lets a new
 -- file's number count past the ones already there.
@@ -175,25 +190,27 @@ local elapsed_text = computed(
 -- Name the file after the capture's output, with the extension of the container the panel chose.
 -- The label defaults to the output.
 local function launch(target, output, label)
-    local settings = store.screen_recorder:get()
-    local container = settings.container or "mp4"
+    local held = store.screen_recorder:get()
+    local container = held.container or "mp4"
+    local sound = AUDIO[held.audio] and held.audio or OPTIONS.audio.fallback
     local dir = directory:get() ~= "" and directory:get() or FALLBACK_DIRECTORY
     local path = string.format("%s/%s.%s", dir, file_stem(dir, output), container)
 
     local args = util.concat({
         "-w", target,
         "-o", path,
-        "-q", QUALITY[settings.quality] or "very_high",
+        "-q", QUALITY[held.quality] or "very_high",
         -- `math.floor`: a rate round-tripped through JSON comes back a float, and `-f 60.0` is refused.
-        "-f", tostring(math.floor(tonumber(settings.fps) or 60)),
+        "-f", tostring(math.floor(tonumber(held.fps) or 60)),
         "-cursor", "yes",
         -- Without a working VAAPI/NVENC driver it exits 52 instead of encoding on the CPU.
         "-fallback-cpu-encoding", "yes",
         -- Otherwise it logs fps once a second; errors still reach the log.
         "-v", "no",
-    }, AUDIO[settings.audio] or AUDIO.desktop)
+    }, AUDIO[sound])
 
     capture_label:set(label or output)
+    capture_sound:set(sound)
     output_path:set(path)
     paused_at:set(0)
     began_at:set(mantle.clock:now())
@@ -374,7 +391,10 @@ return {
     recording = recording,
     mode = mode,
     elapsed_text = elapsed_text,
-    capture_label = capture_label,
+    taking = taking,
+    STARTING = "Drag over a region, or click a screen",
+    screen_note = screen_note,
+    output_path = output_path,
     failure = failure,
     saved_path = saved_path,
     thumbnail = thumbnail,

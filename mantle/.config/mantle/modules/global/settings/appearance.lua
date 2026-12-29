@@ -10,6 +10,7 @@ local wallpaper = require("lib.wallpaper")
 local colour_choice = require("lib.colour_choice")
 local cell = require("components.cell")
 local action_button = require("components.action_button")
+local reveal = require("components.reveal")
 local segmented = require("components.segmented")
 local parts = require("modules.global.settings.parts")
 
@@ -28,12 +29,15 @@ local function label_of(source)
 end
 
 -- ## Colours
+local DOT = theme.spacing.lg
+local SAMPLES = 3
 local function dots(colours)
-    local size = theme.spacing.lg
     return row {
         align_v = "center",
+        -- A picture of one colour leaves its name in line with the others.
+        width = SAMPLES * (DOT - theme.spacing.xs),
         children = util.map(colours, function(colour)
-            return rect { width = size, height = size, radius = size / 2, margin = { right = -theme.spacing.xs }, background = colour }
+            return rect { width = DOT, height = DOT, radius = DOT / 2, margin = { right = -theme.spacing.xs }, background = colour }
         end),
     }
 end
@@ -41,13 +45,13 @@ end
 -- Three colours of a source: the wallpaper's seeds, or a preset's accent and two that differ from it.
 local function sample(source, seeds, scheme)
     if source == "wallpaper" then
-        return { table.unpack(seeds, 1, 3) }
+        return { table.unpack(seeds, 1, SAMPLES) }
     end
     local preset = presets[source]
     local flavour = preset[scheme == "light" and "light" or "dark"]
     local colours = { flavour[preset.default_accent] }
     for _, name in ipairs({ "blue", "green", "pink", "red" }) do
-        if #colours < 3 and not util.find(colours, function(colour) return colour == flavour[name] end) then
+        if #colours < SAMPLES and not util.find(colours, function(colour) return colour == flavour[name] end) then
             colours[#colours + 1] = flavour[name]
         end
     end
@@ -118,19 +122,19 @@ local source_tiles = rect {
 
 local swatches = row {
     spacing = theme.spacing.sm,
-    padding = theme.spacing.xs,
     children = colour_choice.candidates:map(function(colours)
         return util.map(colours, function(colour)
-            local chosen = util.is(colour_choice.seed, colour)
+            local chosen, hovered = util.is(colour_choice.seed, colour), hover("settings-accent-" .. colour)
             return rect {
                 id = colour,
                 width = theme.control.xs,
                 height = theme.control.xs,
                 radius = theme.control.xs / 2,
                 background = colour,
-                ring = chosen:map(function(on)
+                hover = hovered,
+                ring = computed({ chosen, hovered }, function(on, hot)
                     return {
-                        width = on and theme.border_width_medium or 0,
+                        width = on and theme.border_width_medium or hot and theme.border_width or 0,
                         offset = theme.border_width_medium,
                         color = colour,
                     }
@@ -171,7 +175,7 @@ local HOME = os.getenv("HOME") or ""
 local folder_line = wallpaper.folder:map(function(folder)
     local path = wallpaper.FOLDER
     if HOME ~= "" and path:sub(1, #HOME) == HOME then path = "~" .. path:sub(#HOME + 1) end
-    if folder.error then return path .. ", " .. folder.error end
+    if folder.error then return path .. ", " .. folder.error:gsub(" %(os error.*", ""):lower() end
     return folder.ready and
         string.format("%s, %d %s", path, #folder.entries, #folder.entries == 1 and "picture" or "pictures") or path
 end)
@@ -191,18 +195,33 @@ local node = parts.page(PAGE, {
     parts.section("Colours", { first = true }),
     source_tiles,
     line("Accent", swatches, { words = "accent colour, theme accent" }),
-    line("Dark or light", stored("colour_scheme", { "dark", "light" }, { dark = "Dark", light = "Light" }),
-        { words = "dark mode, light mode, theme mode" }),
-    parts.pair(
-        line("Style", stored("colour_style", { "tonal_spot", "content", "vibrant" },
-                { tonal_spot = "Calm", content = "Match", vibrant = "Vivid" }, theme.settings_sidebar_width),
-            { words = "calm, match, vivid", needs = needs_wallpaper, inline = from_wallpaper }),
-        line("Contrast", stored("colour_contrast", { 0, 0.5, 1 }, { [0] = "Normal", [0.5] = "Medium", [1] = "High" },
-            theme.settings_sidebar_width), { words = "high contrast", needs = needs_wallpaper, inline = from_wallpaper }),
-        from_wallpaper),
+    -- The two that only the wallpaper's colours have fold out under it.
+    reveal(
+        line("Dark or light", stored("colour_scheme", { "dark", "light" }, { dark = "Dark", light = "Light" }),
+            { words = "dark mode, light mode, theme mode" }),
+        parts.pair(
+            line("Style", stored("colour_style", { "tonal_spot", "content", "vibrant" },
+                    { tonal_spot = "Calm", content = "Match", vibrant = "Vivid" }, theme.settings_sidebar_width),
+                { words = "calm, match, vivid", needs = needs_wallpaper, inline = from_wallpaper }),
+            line("Contrast", stored("colour_contrast", { 0, 0.5, 1 }, { [0] = "Normal", [0.5] = "Medium", [1] = "High" },
+                    theme.settings_sidebar_width),
+                { words = "high contrast", needs = needs_wallpaper, inline = from_wallpaper })),
+        from_wallpaper, { slot = "settings-wallpaper-colours", spacing = 0 }),
     line("Music in the bar", stored("media_visualizer", { "wave", "bars" }, { wave = "Wave", bars = "Bars" }),
         { words = "visualizer, music animation, wave" }),
     parts.section("Wallpaper"),
+    line("Show on", parts.choice("settings-show-on", wallpaper.monitor:map(screen_words), function()
+        return {
+            options = util.concat({ wallpaper.ALL }, wallpaper.outputs()),
+            format = screen_words,
+            value = wallpaper.monitor:get(),
+            on_select = wallpaper.set_monitor,
+        }
+    end), {
+        words = "wallpaper, monitor, display",
+        visible = several,
+        needs = function() return not several:get() and "Needs a second screen" or nil end,
+    }),
     line("Picture fit", segmented {
         slot = "settings-fit",
         options = wallpaper.FITS,
@@ -222,18 +241,6 @@ local node = parts.page(PAGE, {
             on_select = function(name) store:set("wallpaper_transition", name) end,
         }
     end), { words = "change effect, wallpaper animation" }),
-    line("Show on", parts.choice("settings-show-on", wallpaper.monitor:map(screen_words), function()
-        return {
-            options = util.concat({ wallpaper.ALL }, wallpaper.outputs()),
-            format = screen_words,
-            value = wallpaper.monitor:get(),
-            on_select = wallpaper.set_monitor,
-        }
-    end), {
-        words = "wallpaper, monitor, display",
-        visible = several,
-        needs = function() return not several:get() and "Needs a second screen" or nil end,
-    }),
     line("Folder", action_button("Open", function()
         ui_state.close_modal(settings.KIND)
         process.detach("xdg-open", { wallpaper.FOLDER })

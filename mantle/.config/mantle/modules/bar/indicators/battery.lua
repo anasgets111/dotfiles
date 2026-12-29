@@ -21,11 +21,7 @@ local plugged = mantle.battery:map(function(battery)
 end, false)
 local charging = mantle.battery:map(function(battery) return battery.present and battery.state == "charging" end, false)
 
--- Green while it charges, as the phone's; else coloured only while it drains low.
-local ink = mantle.battery:map(function(battery)
-    return battery.state == "charging" and theme.GREEN
-        or battery_lib.at_most(battery, battery_lib.thresholds.low) and battery_lib.tint(battery.percent) or theme.FG
-end, theme.FG)
+local ink = mantle.battery:map(battery_lib.ink, theme.FG)
 
 local critical = mantle.battery:map(function(battery)
     return battery_lib.at_most(battery, battery_lib.thresholds.critical)

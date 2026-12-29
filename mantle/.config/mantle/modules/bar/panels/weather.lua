@@ -71,7 +71,7 @@ local shown = computed({ weather.hourly, weather.daily, hour, ui.weather_day, we
         end
         local next_wet
         for index = #all.days, 2, -1 do
-            if all.days[index].code > 50 then next_wet = index - 1 end
+            if all.days[index].code > 50 then next_wet = { offset = index - 1, code = all.days[index].code } end
         end
         return {
             offset = offset,
@@ -257,8 +257,9 @@ local advice = row {
     children = {
         cell(computed({ shown, read }, function(now, index)
             local item = now.day[index]
-            return item and string.format("%s: %s, feels like %s, rain %d%%, wind %d km/h", forecast.clock(item.hour),
-                degrees(item.temperature), degrees(item.feels), whole(item.rain), whole(item.wind)) or now.clothes
+            return item and string.format("%s: %s, feels like %s, %s %d%%, wind %d km/h", forecast.clock(item.hour),
+                degrees(item.temperature), degrees(item.feels), snows(item.code) and "snow" or "rain", whole(item.rain),
+                whole(item.wind)) or now.clothes
         end), theme.FG, theme.font.sm, { width = "fill" }),
         row {
             spacing = theme.spacing.xs,
@@ -336,11 +337,13 @@ local foot = row {
     margin = { top = theme.spacing.lg },
     spacing = theme.spacing.sm,
     children = {
-        cell(place, theme.FG, theme.font.sm, { visible = place:map(function(name) return name ~= "" end) }),
+        cell(place, theme.FG, theme.font.sm,
+            -- Leaves room for what went wrong.
+            { max_width = WIDTH * 0.3, visible = place:map(function(name) return name ~= "" end) }),
         cell(computed({ weather.status, weather.fetching, weather.updated_at, mantle.clock }, function(status, busy, when,
                                                                                                        clock)
             return busy and "Updating" or
-                status == "old" and "Couldn't update, last reading " .. util.ago(when, clock.time)
+                status == "old" and "Couldn't update, read " .. util.ago(when, clock.time)
                 or util.ago(when, clock.time)
         end, ""), util.choose(util.is(weather.status, "old"), theme.PEACH, theme.DIM), theme.font.sm, { width = "fill" }),
         cell(shown:map(function(now)

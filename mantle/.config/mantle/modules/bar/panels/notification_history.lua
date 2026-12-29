@@ -84,24 +84,29 @@ local LINE = math.ceil(theme.font.sm * 1.375)
 -- A message with one line of words. An empty list is as tall, so the panel stands still as the last one goes.
 local LEAST = theme.notification_app_icon + LINE + theme.spacing.sm * 2
 -- A name as tall as its icon, over its words beside a picture, over a reply. `unfolding` stands for an opened one
--- until it has been drawn whole.
-local function message_height(notification, critical, unfolding)
+-- until it has been drawn whole. `lead` is the open group it heads, whose title may take a second line.
+local function message_height(notification, critical, unfolding, lead)
     local key = tostring(notification.id)
     local pictured = notification.image_path or
         util.find(notification.body, function(span) return span.kind == "image" end)
     local height = theme.notification_app_icon + (ui.answered:get()[key] and LINE or 0) + theme.spacing.sm * 2
         + (pictured and theme.notification_picture or #notification.body > 0 and LINE or 0)
-    if ui.expanded_messages:get()[key] then
+    local opened = ui.expanded_messages:get()[key]
+    if lead or opened then
         local drawn = geometry("notification-box-history-" .. key):get().height
-        height = math.max(height, ui.unfolded_messages:get()[key] and math.ceil(drawn) or unfolding)
+        local settled = (not opened or ui.unfolded_messages:get()[key])
+            and (not lead or ui.unfolded_groups:get()[lead] == true)
+        height = math.max(height, settled and math.ceil(drawn) or unfolding)
     end
     return height + (critical and theme.spacing.sm or 0)
 end
 local function group_height(unfolding)
     return function(group)
         local height, count = 0, #group.items
-        for index = 1, ui.expanded_groups:get()[group.key] == true and count or 1 do
-            height = height + message_height(group.items[index], group.urgency == "critical", unfolding)
+        local open = count > 1 and ui.expanded_groups:get()[group.key] == true
+        for index = 1, open and count or 1 do
+            height = height + message_height(group.items[index], group.urgency == "critical", unfolding,
+                open and index == 1 and group.key or nil)
         end
         return height
     end
@@ -109,7 +114,7 @@ end
 -- The list's least and most height, apart only while a message unfolds. Set, not left to the content: that
 -- closes up at once, before the rows do. It ends inside a row while more follow; with anything open it may cut
 -- anywhere.
-local bounds = computed({ groups, ui.expanded_messages, ui.expanded_groups, ui.unfolded_messages },
+local bounds = computed({ groups, ui.expanded_messages, ui.expanded_groups, ui.unfolded_messages, ui.unfolded_groups },
     function(list, messages, open)
         local opened = next(open)
         for _, on in pairs(messages) do opened = opened or on end

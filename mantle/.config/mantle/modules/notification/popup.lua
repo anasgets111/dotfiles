@@ -110,7 +110,13 @@ end, { x = 0 })
 -- Two frames late: a new stack has no place to glide from.
 local glides = delay(visible_groups:map(function(groups) return #groups > 0 end), 32)
 
-local moving = notification_state.moving("notification_popup_way", visible_groups, theme.notification_slide_ms)
+-- By card: a message that comes or goes inside one eases that card, and those below follow it frame by frame.
+local moving = notification_state.moving("notification_popup_way", visible_groups:map(function(groups)
+    return util.map(groups, function(group) return { items = { { id = group.key } } } end)
+end), theme.notification_slide_ms)
+local changing = pulse(visible_groups:map(function(groups)
+    return table.concat(util.map(groups, function(group) return notifications.notification_key(group.items[1]) end), " ")
+end), theme.motion.resize.duration + 32)
 
 -- A critical arrival waiting past the bottom edge of a tall held stack, where nobody would see it.
 local buried_alarm = computed({ visible_groups, geometry(ALARM), geometry(FEED .. "-view") }, function(groups, box, view)
@@ -218,7 +224,7 @@ return panel {
                 end),
                 each = function(group)
                     return notification_card(group, notification_state,
-                        { feed = FEED, box = group.alarms and ALARM or nil, moving = moving })
+                        { feed = FEED, box = group.alarms and ALARM or nil, moving = moving, changing = changing })
                 end,
                 key = function(group)
                     return group.key

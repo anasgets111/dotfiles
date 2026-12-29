@@ -20,6 +20,7 @@ local panel_action_icon = require("components.panel_action_icon")
 local panel_empty_state = require("components.panel_empty_state")
 local action_button = require("components.action_button")
 local callout = require("components.callout")
+local reveal = require("components.reveal")
 local segmented = require("components.segmented")
 local details = require("modules.bar.panels.network.details")
 local hidden = require("modules.bar.panels.network.hidden")
@@ -219,7 +220,9 @@ local wired_hero = {
     hero {
         icon = icons.ethernet,
         title = "Ethernet",
-        detail = mantle.network:map(function(network) return speed_text(network.ethernet_speed) end),
+        detail = mantle.network:map(function(network)
+            return network_lib.no_internet(network) and "No internet" or speed_text(network.ethernet_speed)
+        end),
         action = action_button("Disconnect", function() mantle.network:set_ethernet_enabled(false) end, "network-wired-disconnect"),
     },
     details_row(wired_open, wired_details, mantle.network:map(function(network) return network.ethernet_ip or "" end),
@@ -251,8 +254,8 @@ local wifi_hero = {
         fit = "network-wifi",
         icon = joined:map(function(ap) return ap and fan(ap) or icons.wifi_none end),
         title = joined:map(function(ap) return ap and ap.ssid or "" end),
-        detail = computed({ joined, device }, function(ap, target)
-            return settling(ap, target) and "Getting an address" or ap and network_lib.link_text(ap) or ""
+        detail = computed({ joined, device, mantle.network }, function(ap, target, network)
+            return settling(ap, target) and "Getting an address" or ap and network_lib.link_text(ap, network) or ""
         end),
         action = action_button("Disconnect", disconnect_wifi, "network-disconnect"),
         glow = arrived,
@@ -295,10 +298,15 @@ local hidden_height = computed({ asked_in_fold, join.failed_once }, function(ask
     return theme.control.lg * 2 + theme.spacing.sm + (asking and failed and theme.control.lg // 2 or 0)
 end)
 
--- The list gives up what an open fold takes, so the panel keeps its height and the next row still peeks.
-local list_height = computed({ wired, joined, wifi_rows, wired_rows, join.hidden_open, hidden_height },
-    function(cable, ap, wifi_taken, wired_taken, typing, typed_height)
-        local taken = (cable and wired_taken or 0) + (ap and wifi_taken or 0)
+-- A join failed. A password field says its own.
+local failed = computed({ mantle.network, join.asked }, function(network, asked)
+    return asked == "" and network.connect_error ~= nil and network.connecting_ssid == nil
+end, false)
+
+-- The list gives up what an open fold or the error takes, so the panel keeps its height and the next row still peeks.
+local list_height = computed({ wired, joined, wifi_rows, wired_rows, join.hidden_open, hidden_height, failed },
+    function(cable, ap, wifi_taken, wired_taken, typing, typed_height, error_shown)
+        local taken = (cable and wired_taken or 0) + (ap and wifi_taken or 0) + (error_shown and 1 or 0)
         -- Without a link there is no Details row, and a Wi-Fi link under a wired one adds its own.
         taken = taken + (cable and ap and 1 or not cable and not ap and -1 or 0)
         return math.max(theme.control.lg + theme.list_peek, theme.panel_list_height - taken * theme.control.lg
@@ -386,18 +394,15 @@ local body = {
             return radio and #network.wifi_devices > 1
         end, false),
     },
-    -- The cross clears the error in the engine. A password field says its own.
-    callout(util.label(mantle.network, function(network)
-        local failed = network.connect_error
-        return failed and string.format("Couldn't join %s. %s", failed.ssid, util.sentence(failed.message)) or ""
-    end), {
-        visible = computed({ mantle.network, join.asked }, function(network, asked)
-            return asked == "" and network.connect_error ~= nil and network.connecting_ssid == nil
-        end, false),
-        on_dismiss = join.clear,
-        slot = "network-error-dismiss",
-        bottom = theme.spacing.sm,
-    }),
+    -- It unfolds as the list gives up its row, so nothing below moves. The cross clears the error in the engine.
+    reveal(rect { height = 0 }, column {
+        width = "fill",
+        min_height = theme.control.lg,
+        children = { callout(util.label(mantle.network, function(network)
+            local error = network.connect_error
+            return error and string.format("Couldn't join %s. %s", error.ssid, util.sentence(error.message)) or ""
+        end), { visible = true, on_dismiss = join.clear, slot = "network-error-dismiss" }) },
+    }, failed, { slot = "network-error", spacing = 0 }),
     section_list(rows, LIST, access_point_row, {
         max_height = list_height,
         extra = computed({ asked_row, password.height }, function(ssid, height) return ssid ~= "" and height or 0 end),

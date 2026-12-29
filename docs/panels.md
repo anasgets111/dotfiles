@@ -30,7 +30,7 @@ One part per job, all from `components/`. Read the file's header for its options
 - A sheet over windows (a bar panel, the launcher, Settings) has a 1 px `GLASS_EDGE` inside its outline and a soft shadow.
 - A panel tints its glass by returning `glass`, a signal; only media does, with the cover's hue.
 - Text and icons sit on the panel's edge. A row's ground reaches `spacing.md` past it, so a card around rows needs that much padding.
-- Peach means look here, red means wrong or ending, accent means chosen. Everything else is `FG` or `DIM`.
+- Peach means look here, red means wrong or ending, accent means chosen. A battery is green while it charges, yellow when low, red when nearly empty. Everything else is `FG` or `DIM`.
 - A panel keeps its height while it is used: an open fold takes its room from the list, in whole rows, give or take the peek.
 - Say what a click does and what went wrong, in words. Never only an icon colour.
 - `section_list` counts rows to end between them: pass `row_height`, or `height` on the item, for any row that is not 39 px, and `extra` for what an open row adds. The fade counts the same rows.
@@ -48,7 +48,7 @@ One part per job, all from `components/`. Read the file's header for its options
 - `theme.motion` holds it: `open`, `close`, `resize` (folds, switching panels), `plate` (what slides to the chosen option), `hover` and the tooltip pair. Pass the entry whole.
 - A plate slides, it never fades out here and in there.
 - Do not drive a fold from `geometry`: its readers wait until every running size has settled, so the fold starts late. Leave `height` unset while open and animate it (`components/reveal.lua`).
-- `animate.move` on the items of a list is on only while one comes or goes (`moving` in `lib/notification_state.lua`). Left on, each pass inside a fold holds back what is below it, which then slides into place late.
+- `animate.move` on the items of a list is on only while one comes or goes (`moving` in `lib/notification_state.lua`). A pop-up's `moving` counts cards, not messages: one that comes or goes inside a card eases that card's height. Left on, each pass inside a fold holds back what is below it, which then slides into place late.
 - Words that fold keep all their lines until the fold ends: the cut copy gives the height, the whole one paints over it (`components/notification_card.lua`).
 - A leaving child keeps its room in a content-sized parent, which then snaps. Give that parent `height = "fill"` inside a `row` (`modules/shell/panel_host.lua`), so it closes up at once and the glass eases. Without a row, cap it with `max_height` or keep the exit near 80 ms.
 
