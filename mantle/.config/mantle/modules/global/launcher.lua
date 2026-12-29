@@ -83,6 +83,7 @@ local view_box = geometry("launcher_results-view")
 
 local trimmed = query:map(util.trim)
 local typed = trimmed:map(function(text) return text ~= "" end)
+local previewing = util.is(ui_state.active_modal, WALLPAPERS)
 local showing = ui_state.active_modal:map(function(kind) return OURS[kind] == true end)
 
 -- What there is to find.
@@ -324,7 +325,7 @@ local function choose_tab(target)
     search_focus:request()
 end
 
--- Where the pointer was at the open or when a key last moved the plate: a tile that comes under a still pointer is
+-- Where the pointer came in or was when a key last moved the plate: a tile that comes under a still pointer is
 -- not chosen.
 local still_at
 -- Every open starts a blank search. On close it would refill the sheet while the window fades out.
@@ -338,7 +339,6 @@ ui_state.active_modal:on_change(function(kind, before)
     if not OURS[before] then
         local target = kind == WALLPAPERS and "wallpapers" or "everything"
         home:set(target)
-        still_at = ui_state.modal_pointer:get()
         start_over(target, "")
         search_focus:set_text("")
     elseif (kind == WALLPAPERS) ~= on_wallpapers then
@@ -439,10 +439,11 @@ mantle.clock:on_change(function(system)
     if item then run(item.item) else disarm() end
 end)
 
--- An app's own actions, then the plain one.
+-- An app's own actions, then the plain one unless it has its own.
 local function offers_of(app)
-    return util.concat(util.map(app.actions, function(offer) return { key = offer.key, name = offer.name } end),
-        { { name = "Open new window" } })
+    local own = util.map(app.actions, function(offer) return { key = offer.key, name = offer.name } end)
+    local has_window = util.find(own, function(offer) return offer.name:lower():find("new window", 1, true) end)
+    return has_window and own or util.concat(own, { { name = "Open new window" } })
 end
 local menu_place = computed({ sheet, menu_id }, function(now, id)
     return id ~= "" and now.cells[index_of(now.cells, id)] or nil
@@ -471,25 +472,39 @@ local function reveal(now)
     if now.y + now.height > top + height - room then
         SCROLL:scroll_to(now.y + now.height - height + room)
     elseif now.y < top + room then
-        SCROLL:scroll_to(math.max(0, now.y - (now.y > theme.section_header_height + 2 * room and room or now.y)))
+        -- The first line comes with its label.
+        SCROLL:scroll_to(now.y > theme.section_header_height + 2 * room and now.y - room or 0)
     end
 end
 
 local rest_timer
-local function point(item, inside)
-    if rest_timer then
-        rest_timer:cancel()
-        rest_timer = nil
-    end
-    if not inside then return end
-    rest_timer = timer(REST_MS, function()
+local over
+local function rest()
+    if rest_timer then rest_timer:cancel() end
+    rest_timer = over and timer(REST_MS, function()
         rest_timer = nil
         local at = ui_state.modal_pointer:get()
-        if showing:get() and at and not (still_at and at.x == still_at.x and at.y == still_at.y) then
-            select_item(item.id)
+        if over and at and previewing:get() and not (still_at and at.x == still_at.x and at.y == still_at.y) then
+            select_item(over.id)
         end
-    end)
+    end) or nil
 end
+local function point(item, inside)
+    if inside then
+        over = item
+    elseif over == item then
+        over = nil
+    end
+    rest()
+end
+ui_state.modal_pointer:map(function(at) return at end):on_change(function(at, before)
+    if before == nil then
+        still_at = at
+    elseif at and over and not rest_timer and over.id ~= selected:get() then
+        -- It came to rest on this one before it moved.
+        rest()
+    end
+end)
 
 local function move(target)
     if target then
@@ -588,7 +603,6 @@ local field = textfield {
         start_over(tab:get(), text)
     end,
     on_submit = function(text)
-        kept = text ~= "" and text or nil
         local open = menu_place:get()
         if open then
             run_offer(open.item.app, offers_of(open.item.app)[menu_at:get()])
@@ -596,6 +610,8 @@ local field = textfield {
             local now = place:get()
             run(now and now.item)
         end
+        text = query:get()
+        kept = text ~= "" and text or nil
         search_focus:set_text(text)
     end,
     on_key = on_key,

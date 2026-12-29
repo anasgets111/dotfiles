@@ -20,7 +20,7 @@ local colour_choice = require("lib.colour_choice")
 ---@field name string
 ---@field words string Comma-separated words that also find it.
 ---@field group string The heading on the Actions tab, or `""` for one only a search shows.
----@field kind "action"|"panel"|"page" What it is called in a list of results.
+---@field kind? "action"|"panel"|"page" What it is called in a list of results. Default "action".
 ---@field icon? string A `config/icons.lua` glyph.
 ---@field capture? string[] `components/capture_icon.lua`'s frame and content, in place of `icon`.
 ---@field on? Signal<boolean> An On/Off pill, which `toggle` flips.
@@ -554,7 +554,7 @@ end)
 
 -- "4 of 24" as the reason to wait, or nothing where the count is not known yet.
 function M.update_warning(count)
-    return count ~= "" and "Updating, " .. count or "An update is running"
+    return (count or "") ~= "" and "Updating, " .. count or "An update is running"
 end
 
 return M
