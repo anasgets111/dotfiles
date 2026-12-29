@@ -153,6 +153,10 @@ M.dismissed = leaving:map(function(going)
     return count
 end)
 
+-- Which way the messages of a group go in the panel: up after a dismissal, down after an undo, "" at rest.
+M.shifting = computed({ pulse(M.dismissed, theme.animation_ms + 100), M.can_undo },
+    function(on, undoable) return on and (undoable and "up" or "down") or "" end, "")
+
 M.shown_view = M.view:map(function(view) return view ~= "" and view or "month" end)
 -- The panel is open on another view, so what arrives is not seen: its time to pop up waits, and an urgent one
 -- pops up over it.

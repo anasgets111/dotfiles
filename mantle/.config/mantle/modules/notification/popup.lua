@@ -29,6 +29,8 @@ local held_places = state("notification_popup_held", {})
 
 -- Keys of the last cards shown, so one filling a freed place enters at once.
 local on_screen = {}
+-- And of those on show before the last change: this runs again without one, and whoever is entering keeps its turn.
+local before = {}
 
 -- The newest unseen cards. One signal, so `visible` and the list cannot disagree. A closing panel still
 -- covers the corner.
@@ -77,15 +79,20 @@ local visible_groups = computed(
         end
         if alarm then alarm.alarms = alarms end
         -- Those on show make room first.
-        local keys, turn = {}, next(on_screen) and 1 or 0
+        local keys, same = {}, true
+        for index = 1, count + #arrived do
+            keys[all[index].key] = true
+            same = same and on_screen[all[index].key] ~= nil
+        end
+        for key in pairs(on_screen) do same = same and keys[key] ~= nil end
+        if not same then before, on_screen = on_screen, keys end
+        local turn = next(before) and 1 or 0
         for index = 1, count + #arrived do
             local group = all[index]
-            keys[group.key] = true
-            if not on_screen[group.key] then turn = turn + 1 end
+            if not before[group.key] then turn = turn + 1 end
             -- Only ranked groups show. `turn` staggers those that enter together.
             group.rank, group.turn = index, math.max(turn, 1)
         end
-        on_screen = keys
         return all
     end,
     {}
@@ -101,12 +108,13 @@ end)
 -- Beside the open clock panel instead of over it: the panel's width and its room to the screen's edge.
 local BESIDE = theme.notification_panel_width + theme.spacing.sm + theme.spacing.xl
 -- Follows the panel only while there are cards, so the last ones leave from where they are, and the first of a new
--- stack enters in its place. A `translate`: the surface keeps its size.
+-- stack enters in its place. Back only once the panel has closed, or they would cross it. A `translate`: the surface keeps its size.
 local beside = false
-local place = computed({ visible_groups, notification_state.elsewhere }, function(groups, elsewhere)
-    if #groups > 0 then beside = elsewhere end
-    return { x = beside and -BESIDE or 0 }
-end, { x = 0 })
+local place = computed({ visible_groups, notification_state.elsewhere, navigation.panel_open },
+    function(groups, elsewhere, open)
+        if #groups > 0 and (elsewhere or not open) then beside = elsewhere end
+        return { x = beside and -BESIDE or 0 }
+    end, { x = 0 })
 -- Two frames late: a new stack has no place to glide from.
 local glides = delay(visible_groups:map(function(groups) return #groups > 0 end), 32)
 

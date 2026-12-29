@@ -180,7 +180,7 @@ end
 local chart = rect {
     width = "fill",
     height = HEIGHT,
-    margin = { top = theme.spacing.md },
+    margin = { top = theme.spacing.sm },
     pointer = at,
     children = util.concat({
         rect {
@@ -408,7 +408,7 @@ end), { panel_action_icon(icons.refresh, weather.refresh, {
     visible = weather.status:map(function(status) return status ~= "none" end),
 }) })
 -- The line under it belongs to it.
-header.margin = { bottom = 0 }
+header.margin = { bottom = theme.spacing.xs }
 
 local live = { advice, chart, axis, days, foot }
 return {

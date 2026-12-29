@@ -143,10 +143,15 @@ local rows = computed({ has_gpu, shared_gpu, mantle.sysinfo, memory, disk_volume
         if on then table.insert(out, 1, "gpu") end
         if m.swap_total > 0 then out[#out + 1] = "swap" end
         if not shared and gpu_of(sysinfo, "mem_total") then out[#out + 1] = "vram" end
-        local mounts = {}
-        each_volume(all, function(volume) mounts[#mounts + 1] = "volume:" .. volume.mounts end)
+        -- One filling up leads: the last ones can be below the fold.
+        local filling, mounts = {}, {}
+        each_volume(all, function(volume)
+            local list = load_tint(volume.percent) and filling or mounts
+            list[#list + 1] = "volume:" .. volume.mounts
+        end)
+        table.sort(filling)
         table.sort(mounts)
-        return util.concat(out, mounts)
+        return util.concat(out, util.concat(filling, mounts))
     end, {})
 
 local ROW = theme.control.sm

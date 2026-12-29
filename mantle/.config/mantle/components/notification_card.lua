@@ -430,7 +430,16 @@ local function message(notification, ui, context)
             plate and theme.RED_FILL or theme.CLEAR) or nil,
         opacity = 1,
         -- No exit: a leaving message would hold its room, over the one that takes it.
-        animate = { background = theme.motion.hover },
+        animate = in_history and ui.shifting:map(function(way)
+            return {
+                background = theme.motion.hover,
+                move = way ~= "" and theme.motion.resize or nil,
+                -- Made anew in an open group, it shows once the others are out of its way: at once it would lie over
+                -- them.
+                opacity = way == "down" and (context.follows or fold and fold.open:get()) and
+                    { duration = theme.animation_ms, delay = STAGGER_MS, from = 0 } or nil,
+            }
+        end) or { background = theme.motion.hover },
         -- With nothing to open, a click shows what the row holds. Inert while it is answered; only the cross dismisses.
         on_click = util.on_left(function()
             if ui.reply_active_id:get() == id or ui.replying:get()[tostring(id)] then
