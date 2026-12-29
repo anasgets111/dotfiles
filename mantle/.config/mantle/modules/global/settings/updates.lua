@@ -167,7 +167,7 @@ local package_list = fade(column {
 }, { name = "settings_packages", content = list_content:map(function(rect) return rect.height end) })
 package_list.height = "fill"
 
-local waiting = column {
+local waiting = parts.view(column {
     id = "waiting",
     width = "fill",
     height = "fill",
@@ -179,7 +179,7 @@ local waiting = column {
         end) }),
         package_list,
     },
-}
+})
 
 -- ## A run
 local LOG_SCROLL = scroll("settings_update_log")
@@ -217,7 +217,7 @@ local subject = computed({ look, mantle.updates }, function(seen, updates)
     return seen.hero.detail == "Installing " .. package and package or seen.hero.detail
 end, "")
 
-local run_view = column {
+local run_view = parts.view(column {
     id = "run",
     width = "fill",
     height = "fill",
@@ -252,7 +252,7 @@ local run_view = column {
         end, { slot = "settings-updates-copy" }) }),
         log,
     },
-}
+})
 
 -- ## Sources
 local function included(name, on, about, locked, flip, inline)
@@ -278,7 +278,7 @@ end
 local tool_lines = {}
 for _, tool in ipairs(dev_tools) do tool_lines[tool.name] = tool_line(tool) end
 
-local sources = column {
+local sources = parts.view(column {
     id = "sources",
     width = "fill",
     children = {
@@ -304,7 +304,7 @@ local sources = column {
             end)
         end) },
     },
-}
+})
 
 -- ## The page
 -- With nothing waiting there is one tab's worth to show, so no tabs.

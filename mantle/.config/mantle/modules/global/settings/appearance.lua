@@ -54,13 +54,16 @@ local function sample(source, seeds, scheme)
     return colours
 end
 
-settings.add(PAGE, "Change wallpaper", "wallpaper, background, picture")
+local function change_wallpaper() ui_state.open_launcher("wallpaper_picker") end
+settings.add(PAGE, "Change wallpaper", "wallpaper, background, picture",
+    { run = change_wallpaper, does = "Opens your pictures" })
 
 local function source_tile(source)
     local hovered = hover("settings-colours-" .. source)
     local chosen = util.is(store.colour_source, source)
-    settings.add(PAGE, label_of(source) .. (source == "wallpaper" and " colours" or ""), "theme, palette, preset")
-    return parts.lit(label_of(source) .. (source == "wallpaper" and " colours" or ""), row {
+    local name = source == "wallpaper" and "Colours from the wallpaper" or label_of(source)
+    settings.add(PAGE, name, "theme, palette, preset")
+    return parts.lit(name, row {
         width = TILE_WIDTH,
         height = TILE_HEIGHT,
         padding = { left = theme.spacing.lg, right = theme.spacing.lg },
@@ -181,10 +184,7 @@ local node = parts.page(PAGE, {
     detail = computed({ store.colour_scheme, wallpaper.first }, function(scheme, first)
         return (scheme == "light" and "Light" or "Dark") .. (first.path and ", " .. first.path:match("[^/]+$") or "")
     end),
-    action = parts.lit("Change wallpaper", action_button("Change wallpaper", function()
-            ui_state.active_modal:set("wallpaper_picker")
-            focus_target("launcher_search"):request()
-        end,
+    action = parts.lit("Change wallpaper", action_button("Change wallpaper", change_wallpaper,
         "settings-change-wallpaper", { glyph = icons.wallpaper })),
 }, {
     parts.section("Colours", { first = true }),
@@ -196,7 +196,7 @@ local node = parts.page(PAGE, {
         line("Style", stored("colour_style", { "tonal_spot", "content", "vibrant" },
                 { tonal_spot = "Calm", content = "Match", vibrant = "Vivid" }, theme.settings_sidebar_width),
             { words = "calm, match, vivid", needs = needs_wallpaper, inline = from_wallpaper }),
-        line("Contrast", stored("colour_contrast", { 0, 0.5, 1 }, { [0] = "Standard", [0.5] = "Medium", [1] = "High" },
+        line("Contrast", stored("colour_contrast", { 0, 0.5, 1 }, { [0] = "Normal", [0.5] = "Medium", [1] = "High" },
             theme.settings_sidebar_width), { words = "high contrast", needs = needs_wallpaper, inline = from_wallpaper }),
         from_wallpaper),
     line("Music in the bar", stored("media_visualizer", { "wave", "bars" }, { wave = "Wave", bars = "Bars" }),

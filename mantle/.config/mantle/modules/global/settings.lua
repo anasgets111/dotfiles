@@ -29,7 +29,19 @@ local PAGES = {
 local query = state("settings_query", "")
 local picked = state("settings_result", 1)
 local results_scroll = scroll("settings_results")
-local results = query:map(settings.find)
+local results = query:map(function(text)
+    local found, words = settings.find(text), util.trim(text)
+    if #found == 0 and words ~= "" then
+        found[1] = {
+            name = string.format('Search the Launcher for "%s"', words),
+            icon = icons.launcher,
+            does = "Apps, windows, actions and the web",
+            run = function() ui_state.open_launcher("launcher", words) end,
+            nothing = true,
+        }
+    end
+    return found
+end)
 local searching = query:map(function(text) return util.trim(text) ~= "" end)
 
 ui_state.on_modal_close(KIND, function() menu.close() end)
@@ -84,13 +96,6 @@ local function on_key(key)
     return true
 end
 
-local function go(entry)
-    if entry then
-        clear_search()
-        settings.go(entry)
-    end
-end
-
 local search = input {
     slot = "settings-search",
     field = textfield {
@@ -99,11 +104,14 @@ local search = input {
         autofocus = true,
         focus_target = search_focus,
         on_change = function(text)
+            -- Enter reports its emptied field after it left the window, which still shows while it fades out.
+            if ui_state.active_modal:get() ~= KIND then return end
             picked:set(1)
             query:set(text)
         end,
         on_submit = function()
-            if not menu.key("Return") then go(results:get()[picked:get()]) end
+            local entry = results:get()[picked:get()]
+            if not menu.key("Return") and entry then settings.go(entry) end
         end,
         on_cancel = function(cleared)
             search_focus:request()
@@ -178,17 +186,14 @@ local sidebar = column {
                 column { width = "fill", spacing = theme.spacing.xs, children = util.map(settings.PAGES, section) },
             } } },
         },
-        action_button("Launcher", function()
-                ui_state.active_modal:set("launcher")
-                focus_target("launcher_search"):request()
-            end, "settings-launcher",
+        action_button("Launcher", function() ui_state.open_launcher("launcher") end, "settings-launcher",
             { glyph = icons.launcher, width = "fill" }),
     },
 }
 
 local function kind_of(entry)
-    return entry.panel and "Opens its panel" or not entry.row and "Settings page"
-        or entry.needs and entry.needs() or settings.PAGES[entry.page].name
+    return entry.needs and entry.needs() or entry.does or entry.panel and "Opens its panel"
+        or not entry.row and "Settings page" or settings.PAGES[entry.page].name
 end
 
 local BEST_HEIGHT = theme.window_top - theme.spacing.xl - theme.spacing.md
@@ -196,7 +201,7 @@ local BEST_HEIGHT = theme.window_top - theme.spacing.xl - theme.spacing.md
 local function result(item)
     local entry, slot = item.entry, "settings-result-" .. item.index
     local chosen = util.is(picked, item.index)
-    local function follow() go(entry) end
+    local function follow() settings.go(entry) end
     if item.index > 1 then
         local line = panel_row {
             slot = slot, icon = entry.icon, title = entry.name, note = kind_of(entry), on_activate = follow,
@@ -217,7 +222,7 @@ local function result(item)
         radius = theme.radius.md,
         align_v = "center",
         background = util.choose(chosen, theme.ACCENT_LIGHT, theme.CLEAR),
-        -- With a name it holds the keyboard after a click on its control, so Enter still opens the page.
+        -- With a name it holds the keyboard after a click on its control, so Enter still follows it.
         accessible_name = entry.name,
         on_click = util.on_left(follow),
         on_key = function(key)
@@ -267,9 +272,9 @@ local results_view = column {
     height = "fill",
     padding = theme.spacing.xl,
     children = {
+        panel_empty_state("No setting has that name",
+            results:map(function(found) return found[1] ~= nil and found[1].nothing == true end), { icon = icons.search }),
         results_list,
-        panel_empty_state("No setting has that name", results:map(function(found) return #found == 0 end),
-            { icon = icons.search }),
     },
 }
 
@@ -277,11 +282,7 @@ local views = { results = results_view }
 for id, page in pairs(PAGES) do
     views[id] = rect { id = id, width = "fill", height = "fill", children = { page.node } }
 end
-for _, view in pairs(views) do
-    view.opacity = 1
-    -- From 0 the first frame would be bare glass.
-    view.animate = { opacity = { duration = theme.motion.hover, from = 0.4 } }
-end
+for _, view in pairs(views) do parts.view(view) end
 
 local content = rect {
     width = "fill",

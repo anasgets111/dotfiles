@@ -45,7 +45,7 @@ M.surface = panel {
             spacing = theme.spacing.sm,
             padding = { left = theme.spacing.xl, right = theme.spacing.md },
             children = {
-                cell(left:map(function(seconds) return "Keep these settings? They go back in " .. seconds end), theme.FG,
+                cell(left:map(function(seconds) return "Keep these settings? They go back in " .. seconds .. " s" end), theme.FG,
                     theme.font.sm, { bold = true, width = "fill", align_v = "center" }),
                 action_button("Go back", M.go_back, "screen-question-back", { tone = "text" }),
                 action_button("Keep", function() mantle.outputs:keep() end, "screen-question-keep", { tone = "main" }),

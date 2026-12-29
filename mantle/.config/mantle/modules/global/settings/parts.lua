@@ -69,6 +69,15 @@ function M.lit(name, node)
     return node
 end
 
+--- Fades `node` in where it takes another view's place.
+---@param node table
+function M.view(node)
+    node.opacity = 1
+    -- From 0 the first frame would be bare glass.
+    node.animate = { opacity = { duration = theme.motion.hover, from = 0.4 } }
+    return node
+end
+
 --- Two settings on one line.
 function M.pair(left, right, visible)
     return row {

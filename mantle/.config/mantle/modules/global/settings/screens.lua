@@ -201,7 +201,9 @@ local scale = segmented {
     end, 0),
     format = function(value) return string.format("%.0f%%", value * 100) end,
     on_select = function(value) change({ scale = value }) end,
-    width = scales:map(function(options) return #options * theme.control.xl end),
+    width = computed({ single, scales }, function(alone, options)
+        return alone and parts.CONTROL or #options * theme.control.xl
+    end),
 }
 
 local only_one = computed({ enabled, lit_count }, function(on, count) return on and count <= 1 end)
@@ -288,7 +290,11 @@ local top = {
     action = parts.lit("Turn all screens off now",
         action_button("Turn all screens off now", blank, "settings-blank", { visible = found })),
 }
-settings.add(PAGE, "Turn all screens off now", "screen off, blank")
+settings.add(PAGE, "Turn all screens off now", "screen off, blank", {
+    run = blank,
+    does = "They stay dark until you press a key or move the mouse",
+    needs = function() return not found:get() and "No screens to turn off" or nil end,
+})
 
 return {
     live = headline,

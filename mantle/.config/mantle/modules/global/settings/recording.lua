@@ -16,7 +16,6 @@ local action_button = require("components.action_button")
 local parts = require("modules.global.settings.parts")
 
 local PAGE = "recording"
-local WIDE = theme.panel_width
 local SOUND = { off = "No sound", desktop = "Desktop sound", mic = "Desktop and mic" }
 
 local mode = recorder.mode
@@ -33,7 +32,7 @@ local function option(name, key, fallback, options, labels, words, sub)
             return util.find(options, function(value) return value == (held[key] or fallback) end)
         end),
         on_select = function(value) recorder.set_setting(key, value) end,
-        width = WIDE,
+        width = parts.CONTROL,
     }, { words = words, sub = sub })
 end
 
@@ -121,19 +120,31 @@ local stop = row {
     },
 }
 
-local start = parts.lit("Start recording", row {
+local record_region, record_screen = leave(function() recorder.start("selection") end), leave(recorder.start)
+local no_screen = recorder.monitor:map(function(output) return output == "" end)
+local function needs_idle() return not idle:get() and "Already recording" or nil end
+settings.add(PAGE, "Record a region", "start recording, capture",
+    { run = record_region, does = "Asks which part, then starts recording", needs = needs_idle })
+settings.add(PAGE, "Record the screen", "start recording, capture", {
+    run = record_screen,
+    does = "Starts at once, on the screen you are using",
+    needs = function() return needs_idle() or no_screen:get() and "No screen to record" or nil end,
+})
+local start = row {
     width = "fill",
     spacing = theme.spacing.sm,
-    radius = theme.radius.md,
     visible = idle,
     children = {
-        tile { slot = "settings-record-region", picture = capture_icon("region", "ring", theme.icon.xl), label = "Region", size = "tall",
-            on_activate = leave(function() recorder.start("selection") end) },
-        tile { slot = "settings-record-screen", picture = capture_icon("screen", "ring", theme.icon.xl), label = "Screen", size = "tall",
-            disabled = recorder.monitor:map(function(output) return output == "" end), on_activate = leave(recorder.start) },
+        parts.lit("Record a region", tile {
+            slot = "settings-record-region", picture = capture_icon("region", "ring", theme.icon.xl), label = "Region", size = "tall",
+            on_activate = record_region,
+        }),
+        parts.lit("Record the screen", tile {
+            slot = "settings-record-screen", picture = capture_icon("screen", "ring", theme.icon.xl), label = "Screen", size = "tall",
+            disabled = no_screen, on_activate = record_screen,
+        }),
     },
-})
-settings.add(PAGE, "Start recording", "region, screen")
+}
 
 local running = row {
     width = "fill",
@@ -175,7 +186,8 @@ return {
         option("Frame rate", "fps", 60, { 30, 60, 120 }, nil, "fps"),
         option("Format", "container", "mp4", { "mp4", "mkv" }, { mp4 = "MP4", mkv = "MKV" }, "file type",
             "MKV survives a crash"),
-        option("Sound", "audio", "desktop", { "off", "desktop", "mic" }, SOUND, "recording sound, audio, microphone"),
+        option("Sound", "audio", "desktop", { "off", "desktop", "mic" },
+            { off = "None", desktop = "Desktop", mic = "With mic" }, "recording sound, audio, microphone"),
         parts.section("Files"),
         parts.pair(
             parts.line(PAGE, "Recordings folder",

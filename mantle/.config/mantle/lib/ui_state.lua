@@ -100,6 +100,18 @@ function M.close_modal(kind)
     end
 end
 
+-- What the launcher's next open has in its search.
+M.launcher_text = state("launcher_text", "")
+
+---From another modal's click or key.
+---@param kind "launcher"|"wallpaper_picker"
+---@param text? string
+function M.open_launcher(kind, text)
+    M.launcher_text:set(text or "")
+    M.active_modal:set(kind)
+    focus_target("launcher_search"):request()
+end
+
 function M.toggle_modal(kind)
     M.active_modal:set(M.active_modal:get() == kind and "" or kind)
 end

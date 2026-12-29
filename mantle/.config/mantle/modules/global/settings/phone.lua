@@ -182,18 +182,39 @@ local function other_row(device)
         trailing = row { spacing = theme.spacing.sm, children = buttons },
     }
 end
--- An unpaired device out of reach has nothing to offer. Requests first.
+local requests = devices:map(function(list)
+    return util.filter(list, function(device) return device.pairing_requested end)
+end)
+-- An unpaired device out of reach has nothing to offer.
 local others = computed({ devices, away }, function(list, lost)
-    local out = util.filter(list, function(device) return device.pairing_requested end)
-    return util.concat(out, util.filter(list, function(device)
+    return util.filter(list, function(device)
         return not device.pairing_requested and not is_linked(device) and device.id ~= (lost and lost.id) and
             (device.paired or device.reachable)
-    end))
+    end)
 end)
-local has_others = others:map(function(list) return #list > 0 end)
 local others_name = others:map(function(list)
     return util.find(list, function(device) return device.paired end) and "Other devices" or "Nearby"
 end)
+
+-- Whether a section has only the page's title over it, with what else may stand between the two.
+local function leads(...)
+    return computed({ any, ... }, function(linked_one, ...)
+        return not linked_one and util.find({ ... }, function(list) return #list > 0 end) == nil
+    end)
+end
+local function other_devices(id, title, items, first)
+    return column {
+        id = id,
+        width = "fill",
+        visible = items:map(function(list) return #list > 0 end),
+        children = {
+            parts.section(title, { first = first }),
+            list { width = "fill", items = items, each = other_row, key = function(device) return device.id end },
+        },
+    }
+end
+local requested = other_devices("requests", "Pairing requests", requests, leads())
+local nearby = other_devices("nearby", others_name, others, leads(requests))
 
 -- ## Commands
 -- The command whose own words show, and the one before it while it folds.
@@ -298,6 +319,25 @@ local command_form = row {
 
 local available = android:map(function(state) return state.available end, false)
 settings.add(PAGE, "Phone commands", "run commands")
+local commands_section = parts.lit("Phone commands", column {
+    id = "commands",
+    width = "fill",
+    radius = theme.radius.md,
+    visible = available,
+    children = {
+        parts.section("Commands the phone can run here", { first = leads(requests, others) }),
+        list {
+            width = "fill",
+            items = commands,
+            key = function(two)
+                return table.concat(
+                    util.map(two, function(command) return command.id .. command.name end), "|")
+            end,
+            each = function(two) return parts.pair(command_row(two[1]), two[2] and command_row(two[2])) end,
+        },
+        command_form,
+    },
+})
 
 return {
     live = words:map(function(held) return held[3] end),
@@ -356,22 +396,10 @@ return {
             parts.pair(plugin_line("Browse phone files", "sftp", "files"),
                 plugin_line("Receive files from phone", "share", "share")),
         } },
-        column { width = "fill", visible = has_others, children = {
-            parts.section(others_name, { first = util.choose(any, false, true) }),
-            list { width = "fill", items = others, each = other_row, key = function(device) return device.id end },
-        } },
-        parts.lit("Phone commands", column { width = "fill", radius = theme.radius.md, visible = available, children = {
-            parts.section("Commands the phone can run here"),
-            list {
-                width = "fill",
-                items = commands,
-                key = function(two)
-                    return table.concat(
-                        util.map(two, function(command) return command.id .. command.name end), "|")
-                end,
-                each = function(two) return parts.pair(command_row(two[1]), two[2] and command_row(two[2])) end,
-            },
-            command_form,
-        } }),
+        requested,
+        -- Devices to pair come first until one is linked.
+        column { width = "fill", children = any:map(function(on)
+            return on and { commands_section, nearby } or { nearby, commands_section }
+        end) },
     }),
 }

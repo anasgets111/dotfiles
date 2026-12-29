@@ -343,7 +343,7 @@ end
 -- Where the pointer came in or was when a key last moved the plate: a tile that comes under a still pointer is
 -- not chosen.
 local still_at
--- Every open starts a blank search. On close it would refill the sheet while the window fades out.
+-- Every open starts its search anew. On close it would refill the sheet while the window fades out.
 ui_state.active_modal:on_change(function(kind, before)
     if not OURS[kind] then
         disarm()
@@ -354,8 +354,10 @@ ui_state.active_modal:on_change(function(kind, before)
     if not OURS[before] then
         local target = kind == WALLPAPERS and "wallpapers" or "everything"
         home:set(target)
-        start_over(target, "")
-        search_focus:set_text("")
+        local text = ui_state.launcher_text:get()
+        ui_state.launcher_text:set("")
+        start_over(target, text)
+        search_focus:set_text(text)
     elseif (kind == WALLPAPERS) ~= on_wallpapers then
         -- Its own key while it is open: Escape no longer goes back to the tab it left.
         local target = kind == WALLPAPERS and "wallpapers" or "everything"
@@ -623,6 +625,7 @@ local field = textfield {
     id = "launcher_input",
     accessible_name = "Search",
     focus_target = search_focus,
+    initial_text = query,
     -- Above the longest link that opens, so a longer one is refused, not cut.
     max_length = 4096,
     width = "fill",

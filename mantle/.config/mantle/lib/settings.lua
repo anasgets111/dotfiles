@@ -26,7 +26,7 @@ M.tabs = state("settings_tabs", {})
 -- The row a search or a link led to, lit once; `count` tells a second visit from the first.
 M.hit = state("settings_hit", { name = "", count = 0 })
 
--- What search looks through: `{ page, name, words, tab?, needs? }`, or `{ panel, name, icon, words, slot? }`, `slot` its bar button's. A page's
+-- What search looks through: `{ page, name, words, tab?, needs?, run?, does? }`, or `{ panel, name, icon, words, slot? }`, `slot` its bar button's. A page's
 -- own entry has no `row`.
 M.entries = {}
 for _, page in ipairs(M.PAGES) do
@@ -45,7 +45,7 @@ end
 ---@param page string
 ---@param name string
 ---@param words? string
----@param opts? { tab?: string, needs?: fun(): string? } `needs` says what must change before the row shows.
+---@param opts? { tab?: string, does?: string, run?: fun(), needs?: fun(): string? } `needs` says what must change before the row shows. `run` is what a result does in place of opening the page, once nothing is needed, and `does` says so.
 function M.add(page, name, words, opts)
     opts = opts or {}
     M.entries[#M.entries + 1] = {
@@ -54,6 +54,8 @@ function M.add(page, name, words, opts)
         words = words,
         tab = opts.tab,
         needs = opts.needs,
+        run = opts.run,
+        does = opts.does,
         row = true,
         icon = M.PAGES[page].icon,
     }
@@ -149,7 +151,9 @@ end
 
 --- Follows one of `find`'s entries.
 function M.go(entry)
-    if entry.panel then
+    if entry.run and not (entry.needs and entry.needs()) then
+        entry.run()
+    elseif entry.panel then
         ui_state.pointer_output:set("")
         ui_state.open_panel(entry.panel, hover_rect(entry.slot or entry.panel):get())
     else

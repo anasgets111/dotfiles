@@ -89,14 +89,21 @@ local function layout(times, held)
         }
         out[key] = { sec = times[key], words = words }
     end
-    spread(marks, -theme.spacing.sm, TRACK_WIDTH + theme.spacing.sm)
+    spread(marks, 0, TRACK_WIDTH)
     for _, mark in ipairs(marks) do out[mark.key].x = mark.x end
     return out
 end
 
 -- The page's title says why when they are not in use.
 local active = computed({ idle.enabled, idle.manual }, function(on, manual) return on and not manual end)
-local faded = util.choose(active, 1, 0.4)
+local FADED = 0.4
+-- A marker's colour toward its lane's own while not in use. Opaque, so the track does not show through.
+local function ink(colour, current, on)
+    if on then return colour end
+    local ground = current and theme.mix(theme.BG, theme.ACCENT, theme.opacity.light)
+        or theme.mix(theme.BG, theme.INACTIVE, 0.6)
+    return theme.mix(ground, colour, FADED)
+end
 
 local function marker(profile, key, places, current)
     local mark = MARKS[key]
@@ -104,6 +111,7 @@ local function marker(profile, key, places, current)
     local box = geometry("settings-lane-" .. profile)
     local grabbed = dragged:map(function(drag) return drag.profile == profile and drag.key == key end)
     local never = here:map(function(at) return at.sec <= 0 end)
+    local hovered = hover("settings-marker-" .. profile .. "-" .. key)
 
     local function step(by)
         local at = place_of(here:get().sec) * (#STOPS - 1)
@@ -118,14 +126,18 @@ local function marker(profile, key, places, current)
             height = SIZE,
             radius = SIZE / 2,
             margin = here:map(function(at) return { left = at.x - SIZE / 2 } end),
-            background = computed({ current, never }, function(now, off)
-                return (off or not now) and theme.mix(theme.BG, theme.DIM, off and 0.3 or 0.5) or theme.FG
+            background = computed({ current, never, active }, function(now, off, on)
+                return ink((off or not now) and theme.mix(theme.BG, theme.DIM, off and 0.3 or 0.5) or theme.FG, now, on)
             end),
-            ring = { width = theme.border_width_medium, color = theme.BG, offset = 0 },
+            hover = hovered,
+            -- Not a ring, which is the keyboard's.
+            scale = computed({ hovered, grabbed }, function(hot, held) return (hot or held) and 1.12 or 1 end),
+            ring = computed({ current, active }, function(now, on)
+                return { width = theme.border_width_medium, color = ink(theme.BG, now, on), offset = 0 }
+            end),
             z = util.choose(grabbed, 1, 0),
-            opacity = faded,
             cursor = util.choose(grabbed, "grabbing", "grab"),
-            animate = { margin = { duration = theme.motion.hover, easing = "out_cubic" }, background = theme.motion.hover, opacity = theme.motion.hover },
+            animate = { margin = { duration = theme.motion.hover, easing = "out_cubic" }, background = theme.motion.hover, scale = theme.motion.hover },
             accessible_name = here:map(function(at) return mark.name .. ", " .. at.words end),
             on_key = function(event)
                 if menu.key(event.name) then return true end
@@ -167,8 +179,8 @@ local function marker(profile, key, places, current)
                     on_select = function(value) idle.set_time(profile, key, value) end,
                 })
             end,
-            children = { glyph(mark.icon, computed({ current, never }, function(now, off)
-                return now and not off and theme.BG or off and theme.DIM or theme.FG
+            children = { glyph(mark.icon, computed({ current, never, active }, function(now, off, on)
+                return ink(now and not off and theme.BG or off and theme.DIM or theme.FG, now, on)
             end), theme.icon.md, { align = "center", align_v = "center" }) },
         },
         column {
@@ -244,7 +256,7 @@ local function lane(profile, name)
         margin = { top = (SIZE - theme.meter_height) / 2, left = SIZE / 2, right = SIZE / 2 },
         radius = theme.meter_height / 2,
         background = theme.WELL,
-        opacity = faded,
+        opacity = util.choose(active, 1, FADED),
         animate = { opacity = theme.motion.hover },
     } }
     for _, key in ipairs(ORDER) do children = util.concat(children, marker(profile, key, places, current)) end
