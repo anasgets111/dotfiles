@@ -217,7 +217,7 @@ local run_view = parts.view(column {
             items = service.run:map(function(current) return current.failures or {} end),
             key = function(failure) return failure.name end,
             each = function(failure)
-                return callout(failure.name .. ": " .. failure.reason, { tone = "neutral", bottom = theme.spacing.xs })
+                return callout(failure.name .. ": " .. util.sentence(failure.reason), { bottom = theme.spacing.xs })
             end,
         },
         output_header,

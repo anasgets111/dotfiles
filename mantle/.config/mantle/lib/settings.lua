@@ -129,7 +129,7 @@ local function score(entry, query)
 end
 
 ---@param text string
----@return table[] Best first.
+---@return table[] Best first, one that cannot be used now after those that can.
 function M.find(text)
     local query = fold(util.trim(text))
     if query == "" then
@@ -138,6 +138,7 @@ function M.find(text)
     local found = {}
     for index, entry in ipairs(M.entries) do
         local points = score(entry, query)
+        if entry.needs and entry.needs() then points = points / 10 end
         if points > 0 then
             found[#found + 1] = { entry = entry, points = points, index = index }
         end

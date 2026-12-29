@@ -100,6 +100,8 @@ local browse = verb("browse", icons.folder_open, "Browse files", "Opening", 1500
 browse.visible = computed({ shares("sftp"), mounted }, function(on, up) return on and not up end)
 local unmount = verb("unmount", icons.eject, "Close files", "Closing", 3000, "sftp", function(id) android:unmount(id) end)
 unmount.visible = mounted
+local no_verbs = computed({ shares("findmyphone"), shares("clipboard"), shares("sftp"), mounted },
+    function(ring, clip, files, up) return not (ring or clip or files or up) end)
 
 -- ## Shared with this PC
 -- A change reconnects the phone, and none is taken until it is back.
@@ -381,7 +383,7 @@ return {
                 browse,
                 unmount,
             } },
-            parts.section("Shared with this PC", { trailing = "A change reconnects the phone" }),
+            parts.section("Shared with this PC", { first = no_verbs, trailing = "A change reconnects the phone" }),
             parts.line(PAGE, "Clipboard", clipboard, { words = "copy, send clipboard", inline = any }),
             parts.pair(plugin_line("Notifications", "notification", "phone notifications"),
                 plugin_line("Control music from the phone", "mpris", "media")),
