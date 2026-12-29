@@ -97,18 +97,13 @@ M.shown_messages = computed({ M.expanded_messages, delay(M.expanded_messages, th
         end
         return shown
     end)
--- Which way the cards of a list go to close up after one has gone or to make room for one, and "" at rest.
+-- Which way the cards of a list go to close up after one has gone or to make room for one, and "" at rest. By card:
+-- a message that comes or goes inside one eases that card, and those below follow it frame by frame.
 ---@param groups Signal<table[]>
 ---@return Signal<"up"|"down"|"">
 function M.moving(name, groups, ms)
     local way = state(name, "up")
-    local listed = groups:map(function(list)
-        local ids = {}
-        for _, group in ipairs(list) do
-            for _, notification in ipairs(group.items) do ids[#ids + 1] = tostring(notification.id) end
-        end
-        return ids
-    end)
+    local listed = groups:map(function(list) return util.map(list, function(group) return group.key end) end)
     listed:on_change(function(now, before) way:set(#now < #(before or {}) and "up" or "down") end)
     return computed({ pulse(listed:map(table.concat), ms), way }, function(on, to) return on and to or "" end, "")
 end

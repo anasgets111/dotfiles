@@ -220,7 +220,8 @@ local function message(notification, ui, context)
             return cell(content, colour, theme.font.sm, {
                 bold = bold,
                 width = "fill",
-                wrap = "word",
+                -- A long word after the cut would end a title far too early.
+                wrap = bold and most == 1 and "none" or "word",
                 -- `0` is no limit.
                 max_lines = most or 0,
                 elided = most and clipped,
@@ -416,11 +417,8 @@ local function message(notification, ui, context)
         background = in_history and util.choose(hovered, plate and theme.with_opacity(theme.RED, 0.36) or theme.FILL,
             plate and theme.RED_FILL or theme.CLEAR) or nil,
         opacity = 1,
-        animate = {
-            background = theme.motion.hover,
-            -- A popup's card closes up at once: a leaving message would hold its room, over the one that takes it.
-            exit = in_history and FADE or nil,
-        },
+        -- No exit: a leaving message would hold its room, over the one that takes it.
+        animate = { background = theme.motion.hover },
         -- With nothing to open, a click shows what the row holds. Inert while it is answered; only the cross dismisses.
         on_click = util.on_left(function()
             if ui.reply_active_id:get() == id or ui.replying:get()[tostring(id)] then
