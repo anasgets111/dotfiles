@@ -10,6 +10,7 @@ local store = require("lib.store")
 local cell = require("components.cell")
 local glyph = require("components.glyph")
 local fade = require("components.fade")
+local menu = require("components.menu")
 local panel_header = require("components.panel_header")
 local panel_empty_state = require("components.panel_empty_state")
 local action_button = require("components.action_button")
@@ -152,47 +153,13 @@ local DND = { { "off", "Off" }, { "sharing", "While sharing" }, { "on", "On" } }
 local dnd = computed({ mantle.notifications, store.notifications_dnd_while_sharing }, function(payload, sharing)
     return payload.dnd and "on" or sharing and "sharing" or "off"
 end, "sharing")
-local menu_open = disclosure.state("clock_dnd_menu", false)
-
 local function set_dnd(mode)
     mantle.notifications:set_dnd(mode == "on")
     -- "On" keeps the sharing rule for when it is turned off again.
     if mode ~= "on" then
         store:set("notifications_dnd_while_sharing", mode == "sharing")
     end
-    menu_open:set(false)
 end
-
-local dnd_menu = column {
-    align_v = "end",
-    width = theme.control_width_lg * 4,
-    margin = { bottom = theme.control.md + theme.spacing.xs },
-    padding = theme.spacing.xs,
-    radius = theme.radius.md,
-    background = theme.POP,
-    shadows = { { color = theme.with_opacity(theme.CRUST, 0.6), blur = theme.spacing.xl, offset = { x = 0, y = theme.spacing.sm } } },
-    visible = menu_open,
-    opacity = 1,
-    animate = { opacity = { duration = theme.motion.tooltip_open, from = 0 } },
-    children = util.map(DND, function(choice)
-        local hovered = hover("clock-dnd-" .. choice[1])
-        local chosen = util.is(dnd, choice[1])
-        return row {
-            width = "fill",
-            height = theme.control.md,
-            padding = { left = theme.spacing.sm, right = theme.spacing.sm },
-            radius = theme.radius.sm,
-            hover = hovered,
-            background = util.choose(hovered, theme.FILL_HOVER, theme.CLEAR),
-            animate = { background = theme.motion.hover },
-            on_click = util.on_left(function() set_dnd(choice[1]) end),
-            children = {
-                cell(choice[2], util.choose(chosen, theme.ACCENT, theme.FG), theme.font.sm, { width = "fill", align_v = "center" }),
-                glyph(icons.check, theme.ACCENT, theme.icon.sm, { align_v = "center", visible = chosen }),
-            },
-        }
-    end),
-}
 
 local function foot_button(slot, width, selected, on_activate, children)
     local hovered = hover(slot)
@@ -208,7 +175,9 @@ local function foot_button(slot, width, selected, on_activate, children)
             return on and theme.ACCENT_LIGHT or hot and theme.FILL_HOVER or theme.FILL
         end),
         animate = { background = theme.motion.hover },
-        on_click = util.on_left(on_activate),
+        on_click = function(rect, mouse_button)
+            if mouse_button == "left" then on_activate(rect) end
+        end,
         children = children,
     }
 end
@@ -220,7 +189,18 @@ local foot = row {
     spacing = theme.spacing.sm,
     margin = { top = theme.spacing.lg },
     children = {
-        foot_button("clock-dnd", "fill", false, function() menu_open:set(not menu_open:get()) end, {
+        foot_button("clock-dnd", "fill", false, function(rect)
+            menu.toggle(rect, {
+                id = "clock-dnd",
+                options = util.map(DND, function(choice)
+                    return {
+                        label = choice[2],
+                        active = dnd:get() == choice[1],
+                        run = function() set_dnd(choice[1]) end,
+                    }
+                end)
+            })
+        end, {
             glyph(icons.bell_off, theme.FG, theme.icon.sm, { align_v = "center" }),
             cell("Do Not Disturb", theme.FG, theme.font.sm, { align_v = "center" }),
             cell(dnd:map(function(mode)
@@ -255,19 +235,14 @@ return {
     width = theme.notification_panel_width,
     keyboard = "on_demand",
     spacing = 0,
-    body = { rect { width = "fill", children = {
-        column { width = "fill", children = {
-            clock_masthead,
-            rect {
-                width = "fill",
-                height = theme.clock_view_height,
-                margin = { top = theme.spacing.md },
-                children = ui.shown_view:map(function(name) return { views[name] } end),
-            },
-            foot,
-        } },
-        -- Under the menu: a click beside it only closes it.
-        rect { width = "fill", height = "fill", visible = menu_open, on_click = function() menu_open:set(false) end },
-        dnd_menu,
-    } } },
+    body = {
+        clock_masthead,
+        rect {
+            width = "fill",
+            height = theme.clock_view_height,
+            margin = { top = theme.spacing.md },
+            children = ui.shown_view:map(function(name) return { views[name] } end),
+        },
+        foot,
+    },
 }
