@@ -50,16 +50,15 @@ for _, section in pairs(sections) do
         exit = { duration = theme.motion.tooltip_close, opacity = 0 },
     }
 end
-local last_height = {}
-local kind_before = delay(ui_state.panel_kind, theme.motion.resize.duration)
-local shown_section = rect {
+-- In a row, which gives its child the row's own height: a content-sized parent would keep a leaving panel's room
+-- and snap once it is gone. This way the glass eases to the next panel from the first frame.
+local shown_section = row {
     width = "fill",
-    -- A leaving panel keeps its room and the glass snaps once it is gone, so a switch goes straight to the
-    -- next panel's last height. Its rect is empty until it is drawn again.
-    max_height = computed({ ui_state.panel_kind, kind_before }, function(kind, before)
-        return kind ~= before and last_height[kind] or nil
-    end),
-    children = ui_state.panel_kind:map(function(kind) return { sections[kind] } end),
+    children = { rect {
+        width = "fill",
+        height = "fill",
+        children = ui_state.panel_kind:map(function(kind) return { sections[kind] } end),
+    } },
 }
 
 local card_width = ui_state.panel_kind:map(function(kind)
@@ -102,7 +101,6 @@ local card_height = ui_state.panel_kind:map(function(kind)
     if not rect or rect.height <= 0 then
         return nil
     end
-    last_height[kind] = rect.height
     return rect.height + CARD_PADDING * 2
 end)
 -- Not offset: the bar's edge would cut the shadow that much too low. A closed card hides its reach as well.

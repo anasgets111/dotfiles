@@ -10,12 +10,12 @@ One part per job, all from `components/`. Read the file's header for its options
 | A line | `panel_row`: 39 px, 48 px with a second line. `value` at the right, `hint` and `aside` only under the pointer |
 | More about a line | `panel_row { expanded, details }`. It unfolds in place, never a view swap |
 | On or off | `toggle`, which says On or Off |
-| One of a few | `segmented` for words, `hug = true` where they are of unlike length, such as tabs; `tile` for pictures and devices |
+| One of a few | `segmented` for words, `hug = true` where they are of unlike length, such as tabs; `tile` for pictures and devices, `size = "slim"` where the names are long |
 | One of many, or a choice inside a row | `menu.toggle(rect, { id, title, options })`, one floating list for the whole shell |
 | A short fact or a key | `chip` |
 | A verb | `action_button`: `main` for the one thing the panel is for, `danger` for ending something or what cannot be undone, plain for the rest, `size = "small"` inside a row |
 | An action that cannot be undone | `action_button { confirm = "Forget?" }`: the first click asks in its place |
-| A level | `slider`; the track is 100%, and `split_at` fills it again in peach past that. `line` keeps a tall drag target round a thin track, `thumb` is a dot for a level with a neutral middle |
+| A level | `slider`; the track is its whole range. A volume runs to 150 with a `tick` at 100, and the fill turns peach past it, in the volume card too (`level_tick`). `line` keeps a tall drag target round a thin track, `thumb` is a dot for a level with a neutral middle |
 | More rows than fit | `section_list`: whole rows, 28 px of the next one, a fade only on the edge that hides more |
 | Typing | `input`: the ring is focus, red and one line under it say what is wrong. The words stay in the field, except a password, which Lua never sees and Enter empties |
 | What a dialog asks | `dialog_title`: 28 px while it fits a line, else 16 |
@@ -30,9 +30,9 @@ One part per job, all from `components/`. Read the file's header for its options
 - A panel tints its glass by returning `glass`, a signal; only media does, with the cover's hue.
 - Text and icons sit on the panel's edge. A row's ground reaches `spacing.md` past it, so a card around rows needs that much padding.
 - Peach means look here, red means wrong or ending, accent means chosen. Everything else is `FG` or `DIM`.
-- A panel keeps its height while it is used: an open fold takes its room from the list, in whole rows.
+- A panel keeps its height while it is used: an open fold takes its room from the list, in whole rows, give or take the peek.
 - Say what a click does and what went wrong, in words. Never only an icon colour.
-- `section_list` counts rows to end between them: pass `row_height`, or `height` on the item, for any row that is not 39 px.
+- `section_list` counts rows to end between them: pass `row_height`, or `height` on the item, for any row that is not 39 px, and `extra` for what an open row adds. The fade counts the same rows.
 
 ## Bar
 
@@ -46,7 +46,7 @@ One part per job, all from `components/`. Read the file's header for its options
 - `theme.motion` holds it: `open`, `close`, `resize` (folds, switching panels), `plate` (what slides to the chosen option), `hover` and the tooltip pair. Pass the entry whole.
 - A plate slides, it never fades out here and in there.
 - Do not drive a fold from `geometry`: its readers wait until every running size has settled, so the fold starts late. Leave `height` unset while open and animate it (`components/reveal.lua`).
-- A leaving child keeps its room in a content-sized parent, which then snaps. Cap the parent with `max_height` or keep the exit near 80 ms.
+- A leaving child keeps its room in a content-sized parent, which then snaps. Give that parent `height = "fill"` inside a `row` (`modules/shell/panel_host.lua`), so it closes up at once and the glass eases.
 
 ## Modals
 

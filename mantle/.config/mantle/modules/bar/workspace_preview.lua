@@ -1,4 +1,4 @@
--- The card of live window pictures under a hovered workspace or special workspace circle. It stays
+-- The card of windows, as live pictures or as names where the compositor gives none, under a hovered workspace or special workspace circle. It stays
 -- while the pointer is on it, and a click on a picture focuses that window.
 local theme = require("config.theme")
 local util = require("lib.util")
@@ -88,10 +88,11 @@ M.holds_strip = computed({ shown, slot }, function(open, name)
 end)
 
 ---@param window WindowEntry
-local function tile(window)
+---@param width Length
+local function button(window, width)
     local hovered = hover("workspace-preview-" .. window.id)
-    return window_tile.new(window, {
-        width = theme.preview_tile_width,
+    return {
+        width = width,
         hover = hovered,
         radius = theme.radius.md,
         background = util.choose(hovered, theme.FILL, theme.CLEAR),
@@ -100,20 +101,46 @@ local function tile(window)
             M.dismiss()
             mantle.windows:focus(window.id)
         end),
-    })
+    }
+end
+
+---@param window WindowEntry
+local function picture_tile(window)
+    return window_tile.new(window, button(window, theme.preview_tile_width))
+end
+
+---@param window WindowEntry
+local function name_row(window)
+    local props = button(window, "fill")
+    props.height = theme.control.md
+    props.align_v = "center"
+    props.spacing = theme.spacing.sm
+    props.padding = { left = theme.spacing.sm, right = theme.spacing.sm }
+    props.accessible_name = window.title ~= "" and window.title or window.app_id
+    props.children = {
+        icon { name = util.app_icon(window, "application-x-executable"), size = theme.icon.lg, align_v = "center" },
+        cell(props.accessible_name, theme.FG, theme.font.sm, { max_width = theme.title_width, align_v = "center" }),
+    }
+    return row(props)
 end
 
 local title = cell(content:map(function(card) return card.title end), theme.FG, theme.font.sm, { bold = true })
--- Over the pictures, which sit inside their tiles.
+-- Over what the tiles hold, which sits inside them.
 title.margin = { left = theme.spacing.sm }
 
 local card = panel_card({
     title,
     list {
-        items = content:map(function(card) return util.chunk(card.windows, COLUMNS) end),
-        key = function(windows) return windows[1].id end,
-        each = function(windows)
-            return row { children = util.map(windows, tile) }
+        items = computed({ content, mantle.workspaces }, function(card, workspaces)
+            local pictured = window_tile.pictured(workspaces)
+            return util.map(util.chunk(card.windows, pictured and COLUMNS or 1), function(windows)
+                return { windows = windows, pictured = pictured }
+            end)
+        end, {}),
+        key = function(line) return line.windows[1].id end,
+        each = function(line)
+            if not line.pictured then return name_row(line.windows[1]) end
+            return row { children = util.map(line.windows, picture_tile) }
         end,
     },
 }, {

@@ -211,6 +211,16 @@ local app_icon = icon {
 }
 local artist = cell(credit, theme.DIM, theme.font.sm, { width = "fill", align_v = "center", visible = credited })
 
+-- The chooser stands here, not on the title's line, to leave the title its room.
+local credit_line = row {
+    width = "fill",
+    min_height = theme.icon.lg,
+    spacing = theme.spacing.sm,
+    align_v = "center",
+    visible = computed({ credited, several }, function(named, many) return named or many end),
+    children = { app_icon, artist, switch },
+}
+
 local under_cover = column {
     width = "fill",
     children = {
@@ -219,21 +229,13 @@ local under_cover = column {
             width = "fill",
             margin = { top = theme.spacing.lg },
             spacing = theme.spacing.xs,
-            children = { title, switch, raise },
+            children = { title, raise },
         },
-        row {
-            width = "fill",
-            height = theme.icon.lg,
-            margin = { top = theme.spacing.xs },
-            spacing = theme.spacing.sm,
-            align_v = "center",
-            visible = credited,
-            children = { app_icon, artist },
-        },
+        rect { width = "fill", margin = { top = theme.spacing.xs }, children = { credit_line } },
     },
 }
 
--- Without a cover the note is a small square, and the chooser goes a line down to leave the title its room.
+-- Without a cover the note is a small square.
 local beside_note = row {
     width = "fill",
     spacing = theme.spacing.md,
@@ -252,13 +254,7 @@ local beside_note = row {
             spacing = theme.spacing.xs,
             children = {
                 row { width = "fill", spacing = theme.spacing.xs, children = { title, raise } },
-                row {
-                    width = "fill",
-                    spacing = theme.spacing.sm,
-                    align_v = "center",
-                    visible = computed({ credited, several }, function(named, many) return named or many end),
-                    children = { app_icon, artist, switch },
-                },
+                credit_line,
             },
         },
     },

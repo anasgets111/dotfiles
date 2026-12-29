@@ -46,7 +46,7 @@ end
 
 function network.signal_tier(strength)
     local percent = strength or 0
-    return percent >= 95 and 4 or percent >= 80 and 3 or percent >= 50 and 2 or 1
+    return percent >= 75 and 4 or percent >= 50 and 3 or percent >= 25 and 2 or 1
 end
 
 local STRENGTH = { "weak", "fair", "good", "strong" }

@@ -277,7 +277,11 @@ end)
 
 -- Something other than the unnamed fold to pick.
 local named = rows:map(function(out) return out[1] ~= nil and out[1].count == nil end)
-local listed = computed({ powered, rows }, function(on, out) return on and #out > 0 end, false)
+local listed = rows:map(function(out) return #out > 0 end)
+local nearby = computed({ rows, named, discovering }, function(out, choice, looking)
+    return choice and "Pick a device below" or looking and "Looking for devices"
+        or #out > 0 and "No named devices nearby" or "No devices nearby"
+end, "")
 
 local body = {
     panel_header {
@@ -295,17 +299,17 @@ local body = {
     column {
         width = "fill",
         visible = powered,
-        children = computed({ connected, named }, function(devices, choice)
+        children = connected:map(function(devices)
             if #devices == 1 then return {} end
             return { hero {
                 icon = #devices > 0 and icons.bt_conn or icons.bt_on,
                 title = #devices > 0 and #devices .. " connected" or "Not connected",
                 detail = #devices > 0 and table.concat(util.map(devices, function(device) return device.name end), ", ")
-                    or choice and "Pick a device below" or "No named devices nearby",
+                    or nearby,
                 glow = arrived,
                 bottom = #devices == 0 and 0 or nil,
             } }
-        end, {}),
+        end),
     },
     list {
         width = "fill",
@@ -317,10 +321,14 @@ local body = {
         width = "fill",
         visible = powered,
         children = {
-            section_header("Devices", { top = theme.spacing.xl }),
-            section_list(rows, LIST, device_row, { max_height = list_height, visible = listed }),
-            panel_empty_state(util.choose(discovering, "Looking for devices", "No other devices found"),
-                util.choose(listed, false, true)),
+            column {
+                width = "fill",
+                visible = listed,
+                children = {
+                    section_header("Devices", { top = theme.spacing.xl }),
+                    section_list(rows, LIST, device_row, { max_height = list_height }),
+                },
+            },
             -- Lets devices find this one; the agent asks before any pairs.
             panel_row {
                 icon = icons.bt_visible,
