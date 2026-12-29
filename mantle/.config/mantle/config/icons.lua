@@ -128,10 +128,8 @@ icons.device           = {
     generic    = icons.bt_on,
 }
 
--- `idle` means nothing holds the system awake, `idle_held` an app's hold, and `awake` the coffee cup
--- of a manual hold.
+-- The cup is keeping awake.
 icons.idle             = "\u{E1F9}" -- bedtime
-icons.idle_held        = "\u{E291}" -- bedtime_off
 icons.awake            = "\u{EFEF}" -- coffee
 
 icons.copy             = "\u{E14D}" -- content_copy

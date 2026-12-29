@@ -64,7 +64,7 @@ local function lighten(hex, amount)
 end
 
 -- The ink with the higher WCAG contrast on `hex`, compositing a translucent `hex` over `BG` first.
--- Alone, the swatch reads light-purple `ON_HOVER` at 45% as bright, yet it reaches the screen dark.
+-- Alone, the swatch reads a light purple at 45% as bright, yet it reaches the screen dark.
 -- `dark_text` and `light_text` replace black and white, so a scheme's own inks can stand in.
 -- A `CLEAR` ground is a flat bar item, which sits on the capsule's glass.
 function theme.text_contrast(hex, dark_text, light_text)
@@ -105,13 +105,6 @@ theme.opacity = {
     muted    = 0.7,
 }
 
--- Both role sources end the same way: the hover tint is the accent at a middle tone.
-local function with_hover(roles, dark)
-    local primary = palette.hct(roles.primary)
-    roles.on_hover = palette.from_hct { hue = primary.hue, chroma = primary.chroma, tone = dark and 60 or 50 }
-    return roles
-end
-
 -- Light mode caps a text colour at tone 55: Latte's yellow, peach and green read under 3:1 on a light
 -- ground, tone 55 reads 3.5:1. Anything already dark enough keeps its exact hex.
 local function readable(hex, dark)
@@ -135,7 +128,7 @@ function theme.roles(seed, dark, variant, contrast)
     for _, name in ipairs({ "red", "peach", "yellow", "green", "teal", "blue" }) do
         roles[name] = readable(palette.harmonize(status[name], seed), dark)
     end
-    return with_hover(roles, dark)
+    return roles
 end
 
 ---The same roles from a `config/colour_presets.lua` palette and one of its accent names; an unknown
@@ -149,7 +142,7 @@ function theme.preset_roles(name, dark, accent)
     local p = preset[dark and "dark" or "light"]
     local primary = readable(p[accent] or p[preset.default_accent], dark)
     local hct = palette.hct(primary)
-    return with_hover({
+    return {
         primary = primary,
         -- A light accent (Latte's yellow) takes dark text in either mode.
         on_primary = theme.text_contrast(primary, dark and p.base or p.text, dark and p.text or p.base),
@@ -178,7 +171,7 @@ function theme.preset_roles(name, dark, accent)
         green = readable(p.green, dark),
         teal = readable(p.teal, dark),
         blue = readable(p.blue, dark),
-    }, dark)
+    }
 end
 
 ---The roles of one colour choice: `{ seed, variant, contrast }` from the wallpaper, or `{ preset, accent }`.
@@ -215,7 +208,6 @@ theme.RED                      = roles.red
 theme.BLUE                     = roles.blue
 theme.TEAL                     = roles.teal
 theme.INACTIVE                 = roles.outline_variant
-theme.ON_HOVER                 = roles.on_hover
 theme.CLEAR                    = "#00000000"
 
 -- Derived steps from the swatches, so a scheme swap edits only those.
@@ -283,7 +275,6 @@ theme.font                     = {
     xxl = s(47, 32),
 }
 theme.weight                   = 600
-theme.band_font_size           = s(9, 7)
 
 -- 8 inside a control, 11 for a control or a row, 17 for a sheet of glass.
 theme.radius                   = {
@@ -333,19 +324,22 @@ theme.title_width              = theme.font.sm * ((MAIN_WIDTH / math.max(1, MAIN
 -- The wave visualizer's colours, left to right.
 theme.SPECTRUM                 = { theme.BLUE, theme.TEAL, theme.GREEN, theme.YELLOW, theme.PEACH }
 
--- A third of the screen while media is up, so the spectrum has a span to fill.
-theme.center_zone_width        = math.floor(MAIN_WIDTH / 3)
+theme.visualizer_width         = s(375, 280)
 
+-- 32 for a bar capsule, 27 by 24 for a button in one, 28 for a workspace's circle and 4 between two.
 theme.item_height              = s(34, 20)
-theme.item_width               = s(34, 20)
 theme.item_radius              = s(18, 6)
+theme.bar_button_width         = s(29, 18)
+theme.bar_button_height        = s(26, 16)
+theme.workspace_size           = s(30, 18)
+theme.workspace_pitch          = theme.workspace_size + theme.spacing.xs
 -- Drag-preview shadows keep their output-pixel sizes.
 theme.workspace_drag_shadow    = "#000000aa"
 theme.workspace_drag_icon_blur = 8
 theme.workspace_drag_text_blur = 6
 theme.workspace_drag_shadow_y  = 2
--- The hovered volume control holds "150%" plus a drag track.
-theme.volume_expanded_width    = s(220, 140)
+-- Holds "Muted" and "150%", so a changing volume moves nothing beside it.
+theme.volume_value_width       = s(42, 36)
 -- Backdrop blur sigmas: a glass card, a dimmed full-screen wallpaper, the niri overview.
 theme.blur                     = { card = 16, wallpaper = 24, overview = 32 }
 -- Milliseconds for a node's `animate` table; the engine eases `in_out_quad` by default.
@@ -408,9 +402,9 @@ theme.system_spark_height      = s(16, 14)
 -- Two named sliders and a mixer.
 theme.audio_panel_width        = s(380, 300)
 
--- An application's own words need more room than the shell's. The 340px card elides
--- "Preferences and settings".
-theme.tray_menu_width          = s(300, 240)
+-- As wide as its longest entry, between these.
+theme.tray_menu_min_width      = s(150, 120)
+theme.tray_menu_width          = s(250, 200)
 -- A guard against runaway menus, not a list budget: an ordinary menu never scrolls its Quit away.
 theme.tray_menu_height         = s(560, 420)
 theme.idle_modal_width         = s(820, 640)
@@ -437,20 +431,10 @@ theme.panel_empty_height       = s(118, 90)
 theme.notification_width       = s(380, 300)
 -- A notification card's sender icon and thumbnail.
 theme.notification_app_icon    = s(40, 32)
--- Fixed, because a glyph, a bar and a percentage never change length, and a card resizing under a
--- held volume key would be the only thing moving on screen.
-theme.osd_width                = s(300, 240)
--- The toggle layout has no bar and holds whatever the system said, so it is content-sized; this
--- floor keeps "num lock on" from drawing a card as narrow as the words.
-theme.osd_toggle_min           = s(220, 176)
-theme.osd_height               = s(80, 60)
-theme.osd_tile                 = s(48, 36)
-theme.osd_track                = s(12, 8)
--- Fits "100%" beside the bar, so the bar never jumps as the number changes length.
-theme.osd_value_width          = s(52, 40)
--- A short settle, not a swoop: the card acknowledges a key already pressed, dozens of times a day.
-theme.osd_slide                = s(12, 8)
-theme.osd_bottom_margin        = s(132, 90)
+-- The level popup: fixed, so a held volume key moves nothing but the fill, with room for "Muted".
+theme.osd_width                = s(283, 220)
+theme.osd_height               = s(51, 40)
+theme.osd_value_width          = s(47, 38)
 -- The polkit and lock cards, narrower than the launcher because each holds a line or two and one field.
 theme.dialog_width             = s(450, 360)
 -- A dialog that is not a modal sits this far below the top edge, clear of the bar.
@@ -476,6 +460,7 @@ theme.launcher_tile_height     = s(106, 84)
 theme.launcher_icon            = s(48, 36)
 -- One window in the workspace preview card.
 theme.window_tile_width        = s(240, 180)
+theme.preview_tile_width       = s(163, 130)
 theme.launcher_tooltip_width   = s(110, 90)
 theme.launcher_shadow_blur     = s(24, 16)
 theme.launcher_shadow_y        = s(7, 5)
