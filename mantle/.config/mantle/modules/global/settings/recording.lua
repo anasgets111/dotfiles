@@ -110,6 +110,7 @@ local detail = computed({ mode, files }, function(now, list)
 end)
 
 local stop = row {
+    align_v = "center",
     spacing = theme.spacing.sm,
     children = {
         action_button("Cancel", recorder.stop, "settings-recorder-cancel", { visible = util.is(mode, "starting") }),
@@ -152,7 +153,7 @@ local running = row {
     padding = { left = theme.spacing.xl, right = theme.spacing.xl },
     spacing = theme.spacing.lg,
     radius = theme.radius.md,
-    background = theme.FILL,
+    background = theme.WELL,
     align_v = "center",
     visible = util.choose(idle, false, true),
     children = {
@@ -161,6 +162,7 @@ local running = row {
             local what = label:find("^Region") and label or "Screen"
             return what .. ", " .. (SOUND[held.audio] or SOUND.desktop):lower()
         end), theme.DIM, theme.font.sm, { width = "fill", align_v = "center" }),
+        stop,
     },
 }
 
@@ -170,7 +172,7 @@ return {
             string.format("%s, %d fps", util.humanize(held.quality or "high"), math.floor(held.fps or 60)) or
             headline:get()
     end),
-    node = parts.page(PAGE, { title = headline, detail = detail, action = stop }, {
+    node = parts.page(PAGE, { title = headline, detail = detail }, {
         callout(recorder.failure, {
             visible = computed({ mode, recorder.failure },
                 function(now, failure) return now == "idle" and failure ~= "" end),

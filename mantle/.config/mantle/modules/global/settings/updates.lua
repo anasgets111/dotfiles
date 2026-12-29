@@ -15,6 +15,7 @@ local meter = require("components.meter")
 local toggle = require("components.toggle")
 local callout = require("components.callout")
 local segmented = require("components.segmented")
+local panel_row = require("components.panel_row")
 local action_button = require("components.action_button")
 local panel_action_icon = require("components.panel_action_icon")
 local parts = require("modules.global.settings.parts")
@@ -59,8 +60,12 @@ local words = computed({ phase, look, mantle.updates, service.progress, names, s
             return { model.plural(count, "update"), tools_words(runnable) or "", count .. " waiting" }
         elseif now == "running" then
             local at = progress.count
-            local step = at ~= "" and (run.stage == "tools" and "Developer tool " or "Installing ") .. at
-            return { "Updating now", step or "Getting ready", step or "Updating" }
+            if at == "" then return { "Updating now", seen.hero.detail, "Updating" } end
+            local in_tools, planned = run.stage == "tools", #(run.plan or {})
+            local step = (in_tools and "Developer tool " or "Package ") .. at
+            -- The bar counts the tools too.
+            local after = not in_tools and planned > 0 and ", then " .. model.plural(planned, "tool") or ""
+            return { "Updating now", step .. after, step }
         elseif updates.reboot_required and (now == "done" or now == "idle") then
             return { "Updated", "Restart to finish", "Restart to finish" }
         end
@@ -123,18 +128,7 @@ local function package_row(package)
     }
 end
 
-local function tool_row(tool)
-    return row {
-        width = "fill",
-        height = ROW_HEIGHT,
-        align_v = "center",
-        spacing = theme.spacing.sm,
-        children = {
-            cell(tool.name, theme.FG, theme.font.sm, { width = "fill", align_v = "center" }),
-            cell(tool.about, theme.DIM, theme.font.sm, { align_v = "center" }),
-        },
-    }
-end
+local function show_tab(name) settings.tabs:set(util.with(settings.tabs:get(), PAGE, name)) end
 
 local list_content = geometry("settings_packages-content")
 local package_list = fade(column {
@@ -151,16 +145,14 @@ local package_list = fade(column {
                 width = "fill", items = packages, each = package_row,
                 key = function(package) return package.name or "?" end,
             },
-            parts.section("Developer tools", { visible = names:map(function(list) return #list > 0 end) }),
-            list {
-                width = "fill",
-                items = names:map(function(list)
-                    return util.map(list, function(name)
-                        return util.find(dev_tools, function(tool) return tool.name == name end)
-                    end)
-                end),
-                key = function(tool) return tool.name end,
-                each = tool_row,
+            panel_row {
+                slot = "settings-updates-tools",
+                title = "Developer tools",
+                value = names:map(function(list) return #list .. ", chosen in " .. SOURCES end),
+                top = theme.spacing.md,
+                chevron = true,
+                visible = names:map(function(list) return #list > 0 end),
+                on_activate = function() show_tab(SOURCES) end,
             },
         },
     } },
@@ -211,8 +203,9 @@ local log = rect {
     } },
 }
 
--- What is being installed; the count is in the title's line.
-local subject = computed({ look, mantle.updates }, function(seen, updates)
+-- What is being installed; the count is in the title's line, which says it all until there is one.
+local subject = computed({ look, mantle.updates, service.progress }, function(seen, updates, progress)
+    if progress.count == "" then return "" end
     local package = updates.install_current_package or ""
     return seen.hero.detail == "Installing " .. package and package or seen.hero.detail
 end, "")
@@ -319,7 +312,7 @@ local tabs = segmented {
     slot = "settings-updates-tab",
     options = first_tab:map(function(first) return { first, SOURCES } end),
     value = tab,
-    on_select = function(name) settings.tabs:set(util.with(settings.tabs:get(), PAGE, name)) end,
+    on_select = show_tab,
     width = theme.settings_sidebar_width * 0.72 // 1,
 }
 
