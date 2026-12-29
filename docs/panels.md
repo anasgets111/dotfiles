@@ -10,7 +10,7 @@ One part per job, all from `components/`. Read the file's header for its options
 | A line | `panel_row`: 39 px, 48 px with a second line. `value` at the right, `hint` and `aside` only under the pointer |
 | More about a line | `panel_row { expanded, details }`. It unfolds in place, never a view swap |
 | On or off | `toggle`, which says On or Off |
-| One of a few | `segmented` for words, `tile` for pictures and devices |
+| One of a few | `segmented` for words, `hug = true` where they are of unlike length, such as tabs; `tile` for pictures and devices |
 | A short fact or a key | `chip` |
 | A verb | `action_button`: `main` for the one thing the panel is for, `danger` for ending something or what cannot be undone, plain for the rest, `size = "small"` inside a row |
 | An action that cannot be undone | `action_button { confirm = "Forget?" }`: the first click asks in its place |
@@ -39,7 +39,10 @@ One part per job, all from `components/`. Read the file's header for its options
 
 ## Modals
 
-- The same parts in a `modal` card with a 20 px title, `lg` padding and one scroll area. A search modal's search bar is its title.
+- The launcher and Settings share one glass, which `modules/global/modal_host.lua` draws and grows from one to the other. Such a module returns `{ kind, width, height, body, keyboard }` and stands in the host's `modals`. `body` is its children: a header, one scroll area, a footer.
+- Two `kind`s with one `id` are one page, as the launcher and its Wallpapers tab are, so each has its own key.
+- `clear` leaves the desktop sharp where it is what the page changes. `overlay` is for a menu, which the glass would cut.
+- Any other modal is a `modal` card with a 20 px title, `lg` padding and one scroll area.
 
 ## Interaction checks, every iteration
 

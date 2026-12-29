@@ -23,7 +23,7 @@ mantle/.config/mantle/
   components/   Reusable widgets with no domain state; hover, press and drag state is keyed by `slot` or `name`, so keep those unique
   lib/          Node-free domain logic and state; ui_state owns navigation, disclosure owns panel resets
   modules/      bar/{indicators,panels}, global/, notification/, osd/, shell/panel_host.lua
-  shaders/      `.frag` sources compiled by the engine at runtime: wallpaper transitions, the launcher rail and glass cards, the media visualizer, the clock panel's sky
+  shaders/      `.frag` sources compiled by the engine at runtime: wallpaper transitions, the glass cards, the media visualizer, the clock panel's sky
   templates/    App colour files `lib/app_colours.lua` fills from the wallpaper
 ```
 
@@ -35,7 +35,8 @@ mantle/.config/mantle/
 | Hydration | `:get()` and `on_change`'s `previous` read `nil` until a capability's first push. `:map(fn, before)` and `computed(deps, fn, before)` skip `fn` and hold `before` until every capability they list has pushed, so pass `before` instead of guarding. A map over a derived signal still gets that signal's `nil` |
 | Actions | `mantle.audio:set_volume(id, 50)` returns nothing. Observe state for the outcome |
 | Keybinds | Navigation state lives in `lib/ui_state.lua`; domain state stays with its owning `lib/` module; `action(name, fn)` backs `mantle call`. A rename also updates `hypr/.config/hypr/config/keybinds.lua` and `niri/.config/niri/config.kdl` |
-| Transient UI | Bar panels share the always-shown `bar` surface, so `reset_on_close` never fires there: declare a disclosure with `disclosure.state` from `lib/disclosure.lua`, which resets on every panel open. A modal resets its state in `ui_state.on_modal_close`, or on open where the fade-out would show it (the launcher), and lists its scrolls in `modal { reset_on_close }` |
+| Transient UI | Bar panels share the always-shown `bar` surface, so `reset_on_close` never fires there: declare a disclosure with `disclosure.state` from `lib/disclosure.lua`, which resets on every panel open. A modal resets its state in `ui_state.on_modal_close`, or on open where the fade-out would show it (the launcher), and lists its scrolls in `reset_on_close` |
+| Actions to search for | `lib/actions.lua`: a name, the words people look for it by, its state and what it runs. The launcher draws them; `open_settings(page)` is the one way to a settings page |
 | Persistence | One `persistent_table` in `lib/store.lua` (`~/.local/state/mantle/state.json`). Add keys to its `defaults` |
 | Processes | `process.run` dies with the generation, `process.detach` outlives the shell, `session_process` survives reloads |
 | Compositor | Per-compositor commands go in `lib/compositor.lua`; behavior reads `mantle.workspaces:get().compositor` |

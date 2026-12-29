@@ -25,7 +25,7 @@ https://github.com/user-attachments/assets/038ee763-d7b6-4df9-9f79-2f131d4f0dcd
 | --- | --- |
 | Bar | Workspaces, Hyprland scratchpads, active window, keyboard layout, tray, clock, weather, privacy, battery, volume, network, Bluetooth, updates, recording |
 | Panels | Audio mixer, network, Bluetooth, media, calendar, notification history, system info, pacman and dev-tool updates, recording, power |
-| Launcher | Fuzzy app search, arithmetic, currency conversion |
+| Launcher | One search for apps, open windows, actions, settings, sums, currency and the web; a tab each for apps, windows, actions and wallpapers |
 | Overlays | Notifications, OSD, polkit agent, Bluetooth pairing, lock screen |
 | Idle | Displays off, lock, suspend, with a settings modal. Replaces Hyprlock, Hypridle, Swaylock, and Swayidle |
 | Wallpaper | Per output, shader transitions (`disc`, `pixelate`, `portal`, `stripes`, `wipe`), picker, Niri overview backdrop |
