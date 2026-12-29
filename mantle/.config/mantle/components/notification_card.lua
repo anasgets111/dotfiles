@@ -351,39 +351,30 @@ local function message(notification, ui, context)
     end
     local title = words(notification.summary, theme.FG, limit, true,
         either(opened, fold and fold.open), either(shown, fold and fold.shown), clipped)
-    -- Whether the words need their second line, for the list that adds up its rows.
-    local second = first and #body > 0 and not thumbnail and rect {
-        width = "fill", height = 0, clip = "box", opacity = 0,
-        children = { cell(body, theme.DIM, theme.font.sm,
-            { width = "fill", wrap = "word", max_lines = 1, elided = elided("notification-second-" .. key) }) },
-    } or nil
-    local content = row {
+    local lines = { row {
         width = "fill",
         spacing = theme.spacing.sm,
-        children = { context.icon, column { width = "fill", children = util.concat({
-            row {
+        children = {
+            rect {
                 width = "fill",
-                spacing = theme.spacing.sm,
-                children = {
-                    rect {
-                        width = "fill",
-                        padding = { top = INSET, bottom = INSET },
-                        children = { title },
-                    },
-                    row {
-                        spacing = theme.spacing.sm,
-                        children = util.concat(behind, { rect { children = { time, cross } } }),
-                    },
-                    rect {
-                        -- Kept without a chevron in the panel, so the times stay in one column.
-                        width = theme.control.xs,
-                        visible = in_history or foldable,
-                        margin = { top = (ICON - theme.control.xs) / 2, right = -theme.spacing.xs },
-                        children = { chevron },
-                    },
-                },
+                padding = { top = INSET, bottom = INSET },
+                children = { title },
             },
-        }, util.concat({ (#body > 0 or thumbnail) and row {
+            row {
+                spacing = theme.spacing.sm,
+                children = util.concat(behind, { rect { children = { time, cross } } }),
+            },
+            rect {
+                -- Kept without a chevron in the panel, so the times stay in one column.
+                width = theme.control.xs,
+                visible = in_history or foldable,
+                margin = { top = (ICON - theme.control.xs) / 2, right = -theme.spacing.xs },
+                children = { chevron },
+            },
+        },
+    } }
+    if #body > 0 or thumbnail then
+        lines[2] = row {
             width = "fill",
             spacing = theme.spacing.sm,
             children = {
@@ -400,9 +391,22 @@ local function message(notification, ui, context)
                     height = picture_size,
                 } or nil,
             },
-        } or nil }, util.concat({ second }, {
-            answer and cell("You: " .. answer.answer, theme.DIM, theme.font.sm, { width = "fill" }) or nil,
-        }))) } },
+        }
+    end
+    -- Whether the words need their second line, for the list that adds up its rows.
+    if first and #body > 0 and not thumbnail then
+        lines[#lines + 1] = rect { width = "fill", height = 0, clip = "box", opacity = 0,
+            children = { cell(body, theme.DIM, theme.font.sm,
+                { width = "fill", wrap = "word", max_lines = 1, elided = elided("notification-second-" .. key) }) },
+        }
+    end
+    if answer then
+        lines[#lines + 1] = cell("You: " .. answer.answer, theme.DIM, theme.font.sm, { width = "fill" })
+    end
+    local content = row {
+        width = "fill",
+        spacing = theme.spacing.sm,
+        children = { context.icon, column { width = "fill", children = lines } },
     }
     if in_history and controls then
         local any = #notification.actions > 0
