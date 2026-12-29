@@ -294,10 +294,10 @@ local function lane(profile, name)
 end
 
 -- ## The state in words
-local function plan_words(plan)
+local function plan_words(plan, with_sleep)
     local words = {}
     for _, entry in ipairs(plan.list) do
-        if entry.key ~= "suspend" then
+        if with_sleep or entry.key ~= "suspend" then
             words[#words + 1] = MARKS[entry.key].verb .. " after " .. idle.words(entry.at)
         end
     end
@@ -318,7 +318,6 @@ local function capital(text) return (text:gsub("^%l", string.upper)) end
 local words = computed(
     { idle.settings, idle.schedule, idle.arming, idle.manual, idle.reasons, idle.inhibited, idle.stale },
     function(settings, plan, arming, manual, reasons, held, stale)
-        local after = plan_words(plan)
         if manual then
             return { "Always awake", settings.enabled and "The times below wait until you turn this off" or
             "Until you turn this off", "Always awake" }
@@ -328,6 +327,7 @@ local words = computed(
                 "Kept awake by " ..
                 (HOLDERS[reasons[1]] or reasons[1]) .. (more > 0 and string.format(" and %d more", more) or "")
                 or held and "Kept awake by an app" or "Kept awake"
+            local after = plan_words(plan, true)
             local detail = not settings.enabled and "Without it: never sleeps by itself"
                 or "Without it: " .. (after ~= "" and after or "stays on")
             if not reasons[1] then
@@ -339,7 +339,8 @@ local words = computed(
             return { "Never sleeps by itself", "Locking and screen off are off too, so the times below are not used",
                 "Never sleeps" }
         end
-        local sleep
+        -- The title says when it sleeps.
+        local after, sleep = plan_words(plan, false), nil
         for _, entry in ipairs(plan.list) do
             if entry.key == "suspend" then sleep = "Sleeps after " .. idle.words(entry.at) end
         end
