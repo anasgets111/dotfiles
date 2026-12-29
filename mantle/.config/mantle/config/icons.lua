@@ -124,7 +124,6 @@ icons.device           = {
 
 -- The cup is keeping awake.
 icons.idle             = "\u{E1F9}" -- bedtime
-icons.idle_held        = "\u{E291}" -- bedtime_off
 icons.awake            = "\u{EFEF}" -- coffee
 
 icons.copy             = "\u{E14D}" -- content_copy

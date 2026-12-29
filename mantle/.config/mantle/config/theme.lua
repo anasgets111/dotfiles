@@ -334,8 +334,6 @@ theme.title_width              = theme.font.sm * ((MAIN_WIDTH / math.max(1, MAIN
 -- The wave visualizer's colours, left to right.
 theme.SPECTRUM                 = { theme.BLUE, theme.TEAL, theme.GREEN, theme.YELLOW, theme.PEACH }
 
--- A third of the screen while media is up, so the spectrum has a span to fill.
-theme.center_zone_width        = math.floor(MAIN_WIDTH / 3)
 theme.visualizer_width         = s(375, 280)
 
 -- 32 for a bar capsule, 27 by 24 for a button in one, 28 for a workspace's circle and 4 between two.
