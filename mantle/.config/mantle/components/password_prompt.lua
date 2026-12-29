@@ -56,7 +56,6 @@ local MARKS = {
 ---@field slot string Unique per output.
 ---@field idle? string Feedback while waiting for input.
 ---@field status? fun(state: table?): string? A message that outranks the default feedback.
----@field on_cancel? fun() Escape in the field.
 ---@field badge table Centred in the round badge.
 ---@field title string|Bound Bold.
 ---@field title_size number
@@ -156,7 +155,6 @@ return function(opts)
                         accessible_name = "Password",
                         mask_slots = MARKS,
                         secure_submit = { capability = opts.capability, action = "authenticate" },
-                        on_cancel = opts.on_cancel,
                         font_size = theme.font.md,
                         foreground = theme.FG,
                         align_v = "center",
