@@ -7,6 +7,10 @@ local theme = require("config.theme")
 local util = require("lib.util")
 local cell = require("components.cell")
 
+-- A light tint, so Off stands out on glass, on a hovered row and on the selected plate alike.
+local OFF, OFF_HOVER = theme.with_opacity(theme.FG, theme.opacity.subtle),
+    theme.with_opacity(theme.FG, theme.opacity.light)
+
 ---@param on Signal<boolean>
 ---@param set fun(on: boolean)
 ---@param slot string A `hover` slot unique to this switch.
@@ -23,7 +27,7 @@ return function(on, set, slot, opts)
         radius = theme.control.sm / 2,
         visible = opts and opts.visible,
         hover = hovered,
-        background = util.tint(on, hovered)(theme.ACCENT_MEDIUM, theme.ACCENT_LIGHT, theme.FILL_HOVER, theme.FILL),
+        background = util.tint(on, hovered)(theme.ACCENT_MEDIUM, theme.ACCENT_LIGHT, OFF_HOVER, OFF),
         animate = { background = theme.motion.hover },
         on_click = util.on_left(function() set(not on:get()) end),
         children = { cell(words or util.choose(on, "On", "Off"), util.choose(on, theme.ACCENT, theme.DIM), theme.font.xs, {
