@@ -1,10 +1,10 @@
--- One modal card and its motion, for `modules/global/modal_host.lua` to stack under one scrim.
+-- One modal card and its motion, for `modules/global/modal_host.lua` to stack over one dim.
 local theme = require("config.theme")
 local ui_state = require("lib.ui_state")
 local card_motion = require("components.card_motion")
 
 ---@class ModalOpts
----@field kind string The `modal` state value that shows this one, e.g. `"launcher"`.
+---@field kind string The `modal` state value that shows this one, e.g. `"idle_settings"`.
 ---@field card table The card node, placed by its own aligns in the screen below the bar.
 ---@field showing? Signal<boolean> What shows it, for a card on its own surface; `modal_showing(kind)` by default.
 ---@field reset_on_close? ScrollSignal[] Scrolls `modal_host` returns to the top once it closes.
