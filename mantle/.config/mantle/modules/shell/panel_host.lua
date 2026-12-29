@@ -201,6 +201,11 @@ local host = panel {
         end
         return wants or "none"
     end),
+    -- Reaches here only from a panel that has the keyboard. Its own `on_escape` returns true to stay open.
+    on_escape = function()
+        local panel_item = by_kind[ui_state.panel_kind:get()]
+        if not (panel_item and panel_item.on_escape and panel_item.on_escape()) then ui_state.close_panel() end
+    end,
     -- Input follows drawn nodes, so a closed panel leaves only the bar and its corners clickable.
     child = function(output)
         local here = computed({ ui_state.panel_open, ui_state.panel_output }, function(open, on)

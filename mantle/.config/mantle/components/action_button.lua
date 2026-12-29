@@ -21,7 +21,7 @@ local TONES = {
 ---@param label? string|Bound
 ---@param on_activate? fun() Absent on a `submits_secure` button, whose click is the field's Enter.
 ---@param slot string A `hover` slot unique to this button; two buttons sharing one light up together.
----@param opts? { icon?: string, glyph?: string|Bound, tone?: "plain"|"main"|"selected"|"danger"|"text"|"text_danger", size?: "small", width?: integer|"fill", height?: integer, max_lines?: integer, visible?: boolean|Bound, disabled?: Signal, spinning?: Signal, submits_secure?: boolean|Bound, confirm?: string } `small` is 26 px, for a row. `confirm` is the question a first click asks in the button's place, in red; the second click acts and leaving takes it back.
+---@param opts? { icon?: string, glyph?: string|Bound, filled?: boolean, tone?: "plain"|"main"|"selected"|"danger"|"text"|"text_danger", size?: "small", width?: integer|"fill", height?: integer, max_lines?: integer, visible?: boolean|Bound, disabled?: Signal, spinning?: Signal, submits_secure?: boolean|Bound, confirm?: string } `small` is 26 px, for a row. `confirm` is the question a first click asks in the button's place, in red; the second click acts and leaving takes it back.
 return function(label, on_activate, slot, opts)
     opts = opts or {}
     local small = opts.size == "small"
@@ -47,6 +47,7 @@ return function(label, on_activate, slot, opts)
     if opts.glyph then
         children[#children + 1] = glyph(opts.glyph, foreground, theme.icon.sm, {
             align_v = "center",
+            font_variations = opts.filled and theme.symbol_axes.filled or nil,
             visible = util.choose(asked or opts.spinning, false, true),
         })
     end

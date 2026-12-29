@@ -422,12 +422,13 @@ theme.idle_bar_width           = s(440, 340)
 theme.idle_picker_width        = s(220, 170)
 theme.idle_row_height          = s(60, 46)
 theme.update_list_height       = s(360, 260)
--- Fixed, so versions align down the table; wide enough for `6.1.0.r4.gc8f50c4-1`.
-theme.update_version_width     = s(116, 88)
--- Package name plus installed and available versions.
 theme.update_panel_width       = s(520, 400)
--- Keep the log shorter than the package list; its last dozen lines explain a failure.
-theme.update_log_height        = s(200, 150)
+-- Fixed, so versions align down the table.
+theme.update_version_width     = s(58, 46)
+-- The last nine lines of a run.
+theme.update_log_height        = s(188, 146)
+theme.update_log_line          = s(18, 14)
+theme.recording_thumb          = { width = s(69, 54), height = s(43, 34) }
 -- A traceback's paths wrap; its log scrolls rather than filling the screen.
 theme.rescue_modal_width       = s(720, 560)
 theme.rescue_log_height        = s(320, 240)

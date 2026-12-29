@@ -100,6 +100,14 @@ function M.close_modal(kind)
     end
 end
 
+-- The settings window at `page`, and at `tab` where that page has tabs.
+local settings_page, settings_tabs = state("settings_page", "appearance"), state("settings_tabs", {})
+function M.open_settings(page, tab)
+    settings_page:set(page)
+    if tab then settings_tabs:set(util.with(settings_tabs:get(), page, tab)) end
+    M.active_modal:set("settings")
+end
+
 function M.toggle_modal(kind)
     M.active_modal:set(M.active_modal:get() == kind and "" or kind)
 end

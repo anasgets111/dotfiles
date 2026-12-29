@@ -135,6 +135,7 @@ icons.idle_held        = "\u{E291}" -- bedtime_off
 icons.awake            = "\u{EFEF}" -- coffee
 
 icons.copy             = "\u{E14D}" -- content_copy
+icons.log              = "\u{E26C}" -- notes
 icons.trash            = "\u{E872}" -- delete
 
 -- The WMO code bucketed into six glyphs.
