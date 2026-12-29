@@ -150,10 +150,11 @@ return {
         name = "Battery",
         content = {
             picture,
-            glyph(mantle.battery:map(function(battery)
-                local device = battery.peripherals[1]
+            glyph(battery_panel.lowest:map(function(device)
                 return device and icons.device[device.kind] or icons.device.generic
-            end, ""), theme.FG, theme.icon.md, { align_v = "center", visible = util.choose(present, false, true) }),
+            end), battery_panel.lowest:map(function(device)
+                return device and battery_panel.charge_ink(device) or theme.FG
+            end), theme.icon.md, { align_v = "center", visible = util.choose(present, false, true) }),
         },
         on = { left = open, right = open },
         open = showing,

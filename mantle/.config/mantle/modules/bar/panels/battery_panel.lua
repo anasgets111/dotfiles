@@ -240,8 +240,9 @@ end
 
 -- Green while it charges, coloured when low.
 local LEVELS = { critical = battery_lib.thresholds.critical, low = battery_lib.thresholds.low }
+local function percent_of(device) return device.percent or LEVELS[device.level] end
 local function charge_ink(device)
-    local percent = device.percent or LEVELS[device.level]
+    local percent = percent_of(device)
     return device.state == "charging" and theme.GREEN or percent and battery_lib.tint(percent) or nil
 end
 
@@ -273,6 +274,15 @@ return {
     spacing = 0,
     charge_end = charge_end,
     charge_of = charge_of,
+    charge_ink = charge_ink,
+    -- The device nearest to empty, or nil.
+    lowest = peripherals:map(function(items)
+        local found
+        for _, device in ipairs(items) do
+            if not found or (percent_of(device) or 100) < (percent_of(found) or 100) then found = device end
+        end
+        return found
+    end),
     body = {
         panel_header { title = "Battery", bottom = theme.spacing.lg },
         charge,
