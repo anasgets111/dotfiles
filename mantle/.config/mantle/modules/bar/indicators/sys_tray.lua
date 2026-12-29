@@ -38,9 +38,7 @@ local function artwork(item)
     return item.icon_name or item.icon_path
 end
 
--- One slot per item, the icon plus `spacing.sm`; equal slots keep the row even under fallback
--- letters.
-local ITEM_WIDTH = theme.icon.md + theme.spacing.sm
+local ITEM_WIDTH = theme.bar_button_width
 
 -- Hide `passive`: the spec treats it as no presentation, so disabling an application's tray icon
 -- removes it.
@@ -55,14 +53,12 @@ end)
 -- more scroll rather than take the zone; the row does not shrink children, so it needs the cap.
 local items = list {
     max_width = 6 * ITEM_WIDTH,
-    -- Full height: a content-height row hangs the card 8px above every other tooltip's, and gives
-    -- the pointer a shorter target.
     height = "fill",
     direction = "horizontal",
     align_v = "center",
     scroll = scroll("sys_tray"),
     animate = { scroll = theme.scroll_ease },
-    visible = has_items,
+    hover = hover(SLOT),
     items = visible_items,
     each = function(item)
         -- The sender's artwork, else the installed app's icon, else two letters. The app icon is a signal, not
@@ -70,13 +66,14 @@ local items = list {
         local icon_name = artwork(item) or util.app_icon({ app_id = item.name })
         local has_icon = util.lift(icon_name, function(name) return name ~= "" end)
         local rest = 0
+        local slot = SLOT .. "-" .. tostring(item.id)
         -- Right opens a menu, left activates, middle is secondary activation. `item_is_menu` makes
         -- a left click open the menu instead of becoming a no-op.
         return rect {
             width = ITEM_WIDTH,
             height = "fill",
             align_v = "center",
-            hover = hover(SLOT .. "-" .. tostring(item.id)),
+            hover = hover(slot),
             on_hover = util.track_hover(hovered_id, item.id),
             accessible_name = mantle.applications:map(function(applications)
                 return item_label(item, applications)
@@ -113,8 +110,14 @@ local items = list {
                 end
             end,
             children = {
-                -- Without `align_h`, artwork sits at the square's left edge and the first icon lands
-                -- under the pill's corner radius.
+                rect {
+                    width = "fill",
+                    height = theme.bar_button_height,
+                    align_v = "center",
+                    radius = theme.bar_button_height / 2,
+                    background = util.choose(hover(slot), theme.FILL_HOVER, theme.CLEAR),
+                    animate = { background = theme.motion.hover },
+                },
                 icon {
                     name = icon_name,
                     size = theme.icon.md,
@@ -123,7 +126,6 @@ local items = list {
                     foreground = theme.FG,
                     visible = has_icon,
                 },
-                -- Two 9px `DIM` letters beside 22px glyphs read as a rendering fault, so match the icon weight.
                 cell(util.first_letters(item.name, 2), theme.FG, theme.font.sm, {
                     align = "center",
                     align_v = "center",
@@ -137,31 +139,14 @@ local items = list {
     end,
 }
 
--- `cell` takes no opacity, so the muted level is folded into the colour.
-local empty_label = cell("No tray items", theme.TEXT_MUTED, theme.font.xs, {
-    align_v = "center",
-    visible = has_items:map(function(any)
-        return not any
-    end),
-})
-
-local indicator = row {
-    height = theme.item_height,
-    align_v = "center",
-    hover = hover(SLOT),
-    -- With the capsule's own half, this adds up to `xs`.
-    padding = { left = theme.spacing.xs / 2, right = theme.spacing.xs / 2 },
-    -- Both children stay here; an invisible one takes no width, position or gap, so the pill
-    -- measures whichever is showing.
-    children = { items, empty_label },
-}
-
 local tray_tooltip = tooltip({
     slot = SLOT,
     -- One card for every icon: gone between them, and on the last one while it fades.
-    hovered = computed({ hover(SLOT), hovered_id }, function(inside, id) return inside and id ~= "" end),
+    hovered = computed({ hover(SLOT), hovered_id, tray_menu.shown }, function(inside, id, menu)
+        return inside and id ~= "" and not menu
+    end),
     anchor_rect = last_id:map(function(id) return hover_rect(SLOT .. "-" .. id):get() end),
     lines = lines,
 })
 
-return { indicator = indicator, tooltips = { tray_tooltip } }
+return { indicator = items, shown = has_items, tooltips = { tray_tooltip, tray_menu.popup } }

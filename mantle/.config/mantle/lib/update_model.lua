@@ -322,14 +322,14 @@ function M.look(phase, u, run, ctx)
         look.tone = "peach"
     end
     hero.title, hero.detail = hero.title or look.title, hero.detail or look.detail
-    -- In the bar, a restart and unmerged files outrank a plain "Up to date" or "Updated".
+    -- In the bar, whose dot says a restart is due, that and unmerged files outrank a plain "Up to date" or "Updated".
     local quiet = phase == "idle" or phase == "done"
     local restart = u and u.reboot_required and phase ~= "running"
     if (phase == "failed" or phase == "issues") and u and #u.packages > 0 then
         extras[1] = M.plural(#u.packages, "update") .. " waiting"
     end
     if restart and quiet then
-        look.glyph, look.tone, look.title, look.detail = "restart", "peach", "Updated", "Restart to finish"
+        look.glyph, look.tone, look.title, look.detail = "check_circle", "green", "Updated", "Restart to finish"
         hero.title = "Updated"
     elseif restart then
         extras[#extras + 1] = "Restart to finish the last update"

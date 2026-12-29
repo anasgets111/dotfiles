@@ -11,12 +11,14 @@ One part per job, all from `components/`. Read the file's header for its options
 | More about a line | `panel_row { expanded, details }`. It unfolds in place, never a view swap |
 | On or off | `toggle`, which says On or Off |
 | One of a few | `segmented` for words, `tile` for pictures and devices |
+| One of many, or a choice inside a row | `menu.toggle(rect, { id, title, options })`, one floating list for the whole shell |
 | A short fact or a key | `chip` |
 | A verb | `action_button`: `main` for the one thing the panel is for, `danger` for ending something or what cannot be undone, plain for the rest, `size = "small"` inside a row |
 | An action that cannot be undone | `action_button { confirm = "Forget?" }`: the first click asks in its place |
-| A level | `slider`; the track is 100%, and `split_at` fills it again in peach past that |
+| A level | `slider`; the track is 100%, and `split_at` fills it again in peach past that. `line` keeps a tall drag target round a thin track, `thumb` is a dot for a level with a neutral middle |
 | More rows than fit | `section_list`: whole rows, 28 px of the next one, a fade only on the edge that hides more |
 | Typing | `input`: the ring is focus, red and one line under it say what is wrong. The words stay in the field, except a password, which Lua never sees and Enter empties |
+| What a dialog asks | `dialog_title`: 28 px while it fits a line, else 16 |
 | Something about to happen | `countdown`, with a way to do it now and a way out |
 | Nothing to show | `panel_empty_state`: what is missing, and the button that fixes it |
 
@@ -24,11 +26,19 @@ One part per job, all from `components/`. Read the file's header for its options
 
 - Type: 11 labels and small facts, 13 everything, 16 titles, 20 modal titles, 28 heroes, 44 the one big number. Weight 600 for titles and names in use, 400 elsewhere. Sentence case.
 - Grounds: glass for the panel, `FILL` for controls, `WELL` for fields, `ACCENT_MEDIUM` for the selected plate, `RED_FILL` for danger. No outline on a card, a button or a list. A ring is focus.
+- A panel tints its glass by returning `glass`, a signal; only media does, with the cover's hue.
 - Text and icons sit on the panel's edge. A row's ground reaches `spacing.md` past it, so a card around rows needs that much padding.
 - Peach means look here, red means wrong or ending, accent means chosen. Everything else is `FG` or `DIM`.
 - A panel keeps its height while it is used: an open fold takes its room from the list, in whole rows.
 - Say what a click does and what went wrong, in words. Never only an icon colour.
 - `section_list` counts rows to end between them: pass `row_height`, or `height` on the item, for any row that is not 39 px.
+
+## Bar
+
+- Every button is `modules/bar/button.lua`: a 24 px pill, clickable over the bar's whole height. Pass `open` and the shared plate slides to it; a button never draws its own selected ground. What differs between screens is a function of the output, with the output in its `geometry` name.
+- Left click opens a panel or does the one thing the button is for, right click does the same or opens its settings. A click only a tooltip can teach is named in its second line.
+- Icons say what is, in `FG`: outlined, or filled while on. Peach asks for a look, and `dot` marks something waiting.
+- `tooltip { text, detail }`: a bold line, then dim ones. Give it `panel`, so it stays away while that panel says more. Volume has none; the button widens to its number.
 
 ## Motion
 

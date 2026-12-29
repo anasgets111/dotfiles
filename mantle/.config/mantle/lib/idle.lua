@@ -286,11 +286,6 @@ idle.reasons = computed({ own_reasons, idle.settings, mantle.idle, mantle.applic
         return reasons
     end, {})
 
---- Only the compositor's old answer remains; no current holder is named.
-idle.unconfirmed = computed({ idle.stale, idle.reasons }, function(stale, reasons)
-    return stale and #reasons == 0
-end)
-
 --- Sentence naming the holders. `inhibited` outruns [`idle.reasons`], which left an empty list: our
 --- own hold is excluded from `mantle.idle.inhibitors`, and a surface inhibitor names nothing.
 --- @param reasons string[]

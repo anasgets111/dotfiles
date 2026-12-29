@@ -64,7 +64,7 @@ local function lighten(hex, amount)
 end
 
 -- The ink with the higher WCAG contrast on `hex`, compositing a translucent `hex` over `BG` first.
--- Alone, the swatch reads light-purple `ON_HOVER` at 45% as bright, yet it reaches the screen dark.
+-- Alone, the swatch reads a light-purple `ON_HOVER` at 45% as bright, yet it reaches the screen dark.
 -- `dark_text` and `light_text` replace black and white, so a scheme's own inks can stand in.
 -- A `CLEAR` ground is a flat bar item, which sits on the capsule's glass.
 function theme.text_contrast(hex, dark_text, light_text)
@@ -103,6 +103,7 @@ theme.opacity = {
     medium   = 0.35,
     disabled = 0.5,
     muted    = 0.7,
+    glass    = 0.81,
 }
 
 -- Both role sources end the same way: the hover tint is the accent at a middle tone.
@@ -225,7 +226,7 @@ theme.ELEVATED                 = dark and lighten(theme.BG, 0.12) or roles.surfa
 theme.TEXT_MUTED               = theme.with_opacity(theme.DIM, theme.opacity.muted)
 
 -- One sheet of glass for the bar, panels, cards and popups; its alpha reaches the compositor, which blurs what is behind.
-theme.GLASS                    = theme.with_opacity(theme.BG, 0.81)
+theme.GLASS                    = theme.with_opacity(theme.BG, theme.opacity.glass)
 -- What sits on glass: a control or card, the same under the pointer, a level's track, a field cut into
 -- the glass, a hairline, and red for danger. A menu or a tooltip over a panel is opaque.
 local control_hover            = theme.mix(theme.INACTIVE, theme.FG, 0.14)
@@ -333,19 +334,23 @@ theme.title_width              = theme.font.sm * ((MAIN_WIDTH / math.max(1, MAIN
 -- The wave visualizer's colours, left to right.
 theme.SPECTRUM                 = { theme.BLUE, theme.TEAL, theme.GREEN, theme.YELLOW, theme.PEACH }
 
--- A third of the screen while media is up, so the spectrum has a span to fill.
-theme.center_zone_width        = math.floor(MAIN_WIDTH / 3)
+theme.visualizer_width         = s(375, 280)
 
+-- 32 for a bar capsule, 27 by 24 for a button in one, 28 for a workspace's circle and 4 between two.
 theme.item_height              = s(34, 20)
-theme.item_width               = s(34, 20)
 theme.item_radius              = s(18, 6)
+theme.item_width               = s(34, 20)
+theme.bar_button_width         = s(29, 18)
+theme.bar_button_height        = s(26, 16)
+theme.workspace_size           = s(30, 18)
+theme.workspace_pitch          = theme.workspace_size + theme.spacing.xs
 -- Drag-preview shadows keep their output-pixel sizes.
 theme.workspace_drag_shadow    = "#000000aa"
 theme.workspace_drag_icon_blur = 8
 theme.workspace_drag_text_blur = 6
 theme.workspace_drag_shadow_y  = 2
--- The hovered volume control holds "150%" plus a drag track.
-theme.volume_expanded_width    = s(220, 140)
+-- Holds "Muted" and "150%", so a changing volume moves nothing beside it.
+theme.volume_value_width       = s(42, 36)
 -- Backdrop blur sigmas: a glass card, a dimmed full-screen wallpaper, the niri overview.
 theme.blur                     = { card = 16, wallpaper = 24, overview = 32 }
 -- Milliseconds for a node's `animate` table; the engine eases `in_out_quad` by default.
@@ -387,8 +392,6 @@ theme.list_peek                = s(30, 24)
 theme.panel_list_height        = theme.control.lg * 6 + theme.list_peek
 -- A drag track, so a list of them can be cut between rows.
 theme.slider_height            = s(16, 12)
--- The audio panel's device sliders, taller so the label inside stays readable.
-theme.audio_slider_height      = s(20, 16)
 theme.meter_height             = s(6, 4)
 theme.section_header_height    = s(20, 16)
 -- Where a closed panel sits before `geometry` has measured it; after that it uses `-height`.
@@ -405,14 +408,15 @@ theme.system_value_width       = s(58, 48)
 theme.system_graph_height      = s(28, 24)
 theme.system_spark_height      = s(16, 14)
 
--- Two named sliders and a mixer.
-theme.audio_panel_width        = s(380, 300)
-
--- An application's own words need more room than the shell's. The 340px card elides
--- "Preferences and settings".
-theme.tray_menu_width          = s(300, 240)
+-- As wide as its longest entry, between these.
+theme.tray_menu_min_width      = s(150, 120)
+theme.tray_menu_width          = s(250, 200)
 -- A guard against runaway menus, not a list budget: an ordinary menu never scrolls its Quit away.
 theme.tray_menu_height         = s(560, 420)
+-- The battery panel's "60% | 80% | Full".
+theme.battery_limit_width      = s(193, 150)
+-- `components/menu.lua` under a button narrower than this: a player's name, its state and the check.
+theme.menu_width               = s(260, 200)
 theme.idle_modal_width         = s(820, 640)
 -- Leave room for the masthead, card padding and an outer margin below the bar.
 theme.idle_body_height         = math.min(s(480, 360), MAIN_HEIGHT - theme.bar_height - theme.control.lg
@@ -436,20 +440,10 @@ theme.panel_empty_height       = s(118, 90)
 theme.notification_width       = s(380, 300)
 -- A notification card's sender icon and thumbnail.
 theme.notification_app_icon    = s(40, 32)
--- Fixed, because a glyph, a bar and a percentage never change length, and a card resizing under a
--- held volume key would be the only thing moving on screen.
-theme.osd_width                = s(300, 240)
--- The toggle layout has no bar and holds whatever the system said, so it is content-sized; this
--- floor keeps "num lock on" from drawing a card as narrow as the words.
-theme.osd_toggle_min           = s(220, 176)
-theme.osd_height               = s(80, 60)
-theme.osd_tile                 = s(48, 36)
-theme.osd_track                = s(12, 8)
--- Fits "100%" beside the bar, so the bar never jumps as the number changes length.
-theme.osd_value_width          = s(52, 40)
--- A short settle, not a swoop: the card acknowledges a key already pressed, dozens of times a day.
-theme.osd_slide                = s(12, 8)
-theme.osd_bottom_margin        = s(132, 90)
+-- The level popup: fixed, so a held volume key moves nothing but the fill, with room for "Muted".
+theme.osd_width                = s(283, 220)
+theme.osd_height               = s(51, 40)
+theme.osd_value_width          = s(47, 38)
 -- The polkit and lock cards, narrower than the launcher because each holds a line or two and one field.
 theme.dialog_width             = s(450, 360)
 -- A dialog that is not a modal sits this far below the top edge, clear of the bar.
@@ -459,10 +453,6 @@ theme.calendar_day             = s(30, 24)
 
 -- The lock screen's clock, set on the wallpaper as the one large thing on it.
 theme.lock_clock               = s(160, 96)
-
--- Wider than the shared card, because the artwork sits beside the title and transport rows.
-theme.media_panel_width        = s(460, 380)
-theme.media_artwork            = s(96, 80)
 
 theme.launcher_width           = s(760, 480)
 theme.launcher_top_margin      = s(205, 125)
@@ -475,6 +465,7 @@ theme.launcher_tile_height     = s(106, 84)
 theme.launcher_icon            = s(48, 36)
 -- One window in the workspace preview card.
 theme.window_tile_width        = s(240, 180)
+theme.preview_tile_width       = s(163, 130)
 theme.launcher_tooltip_width   = s(110, 90)
 theme.launcher_shadow_blur     = s(24, 16)
 theme.launcher_shadow_y        = s(7, 5)

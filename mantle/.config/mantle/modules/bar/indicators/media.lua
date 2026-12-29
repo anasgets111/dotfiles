@@ -1,5 +1,5 @@
--- Cava's spectrum on one `shader` quad: glowing waves or bars, as the media panel chose. At rest
--- `lib/cava` holds zeros and both draw a flat line.
+-- Cava's spectrum behind the title, as waves or bars. It fades out towards its ends and the bar's lower edge,
+-- and is gone while nothing plays.
 local theme = require("config.theme")
 local cava = require("lib.cava")
 local store = require("lib.store")
@@ -12,27 +12,28 @@ for index, color in ipairs(theme.SPECTRUM) do
 end
 
 return rect {
-    width = theme.center_zone_width,
+    width = theme.visualizer_width,
     height = "fill",
-    padding = theme.spacing.xs,
+    opacity = cava.playing:map(function(on) return on and 1 or 0 end),
+    animate = { opacity = theme.animation_ms },
     children = { shader {
         width = "fill",
         height = "fill",
         source = store.media_visualizer:map(function(kind)
             return mantle.config_dir .. (kind == "bars" and "/shaders/cava_bars.frag" or "/shaders/cava_wave.frag")
         end),
-        params = computed({ cava.levels, cava.playing }, function(levels, on)
+        params = cava.levels:map(function(levels)
             return {
                 levels = levels,
                 -- Bars.
                 count = cava.BARS,
                 gap = theme.border_width,
                 min_height = theme.border_width_medium,
-                color = theme.rgba(on and theme.ACCENT_MEDIUM or theme.ACCENT_SUBTLE),
+                color = theme.rgba(theme.ACCENT_MEDIUM),
                 -- Waves.
                 phase = levels.frame or 0,
                 -- A backdrop to the title, never brighter than it.
-                strength = on and theme.opacity.medium or theme.opacity.subtle,
+                strength = theme.opacity.medium,
                 stops = SPECTRUM,
             }
         end),

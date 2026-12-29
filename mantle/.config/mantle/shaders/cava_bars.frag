@@ -5,6 +5,12 @@ uniform float gap; // px between bars
 uniform float min_height; // px, the flat row at rest
 uniform vec4 color; // premultiplied, from `theme.rgba`
 
+// Gone at both ends and over the bar's lower half, so no edge of the box shows.
+float fade() {
+    float y = v_uv.y * u_size.y;
+    return smoothstep(0.0, 0.2, v_uv.x) * smoothstep(1.0, 0.8, v_uv.x) * (1.0 - smoothstep(16.0, 32.0, y));
+}
+
 void main() {
     float slot = v_uv.x * count;
     int index = min(int(slot), int(count) - 1);
@@ -20,5 +26,5 @@ void main() {
     float yw = 0.5 * fwidth(v_uv.y);
     coverage *= smoothstep(-yw, yw, v_uv.y - (1.0 - level));
 
-    fragColor = color * coverage;
+    fragColor = color * coverage * fade();
 }

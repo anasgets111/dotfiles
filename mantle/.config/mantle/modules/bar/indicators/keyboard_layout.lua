@@ -1,13 +1,13 @@
 local theme = require("config.theme")
-local icons = require("config.icons")
-local icon_button = require("components.icon_button")
+local cell = require("components.cell")
+local button = require("modules.bar.button")
 local tooltip = require("components.tooltip")
 
 local SLOT = "keyboard_layout"
 
 -- "EN" from the engine's short name, else the first two letters of the layout's display name.
 local function layout_short(keyboard)
-    local short = keyboard and (keyboard.active_layout_short or keyboard.active_layout:gsub("[^%a]", ""):sub(1, 2))
+    local short = keyboard.active_layout_short or keyboard.active_layout:gsub("[^%a]", ""):sub(1, 2)
     return (short or "?"):upper()
 end
 
@@ -19,31 +19,23 @@ local function next_layout()
     mantle.keyboard:switch_layout((keyboard.active_layout_index + 1) % keyboard.layout_count)
 end
 
-local indicator = icon_button(mantle.keyboard:map(layout_short, layout_short()), next_layout, {
-    slot = SLOT,
-    accessible_name = "Keyboard layout",
-    flat = true,
-    reveal = 0,
-    icon_size = theme.font.sm,
-    foreground = mantle.keyboard:map(function(keyboard)
-        return keyboard.caps_lock and theme.PEACH or theme.FG
-    end, theme.FG),
-    badge = mantle.keyboard:map(function(keyboard)
-        return keyboard.caps_lock and icons.caps_lock or ""
-    end, ""),
-    -- One configured layout has nothing to switch to.
-    visible = mantle.keyboard:map(function(keyboard)
-        return keyboard.layout_count >= 2
-    end, false),
-})
+local caps = mantle.keyboard:map(function(keyboard) return keyboard.caps_lock end, false)
 
-local layout_tooltip = tooltip({
-    slot = SLOT,
-    text = mantle.keyboard:map(function(keyboard)
-        local layout = keyboard.active_layout ~= "" and keyboard.active_layout or "Keyboard layout unavailable"
-        return keyboard.caps_lock and layout .. " · Caps Lock on" or layout
-    end, "Keyboard layout unavailable"),
-    actions = { "click for the next layout" },
-})
-
-return { indicator = indicator, tooltips = { layout_tooltip } }
+return {
+    indicator = button.new {
+        slot = SLOT,
+        name = "Keyboard layout",
+        content = { cell(mantle.keyboard:map(layout_short, "?"), theme.FG, theme.font.sm, { align_v = "center" }) },
+        dot = caps,
+        on = { left = next_layout },
+        -- One configured layout has nothing to switch to.
+        visible = mantle.keyboard:map(function(keyboard) return keyboard.layout_count >= 2 end, false),
+    },
+    tooltips = { tooltip {
+        slot = SLOT,
+        text = mantle.keyboard:map(function(keyboard)
+            return (keyboard.active_layout ~= "" and keyboard.active_layout or "Unknown layout") .. ", click to change"
+        end, ""),
+        detail = caps:map(function(on) return on and "Caps Lock is on" or "" end),
+    } },
+}

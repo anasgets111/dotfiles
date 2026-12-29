@@ -14,13 +14,14 @@ local glyph = require("components.glyph")
 ---@field disabled? Signal<boolean>
 ---@field visible? boolean|Bound
 ---@field width? Length Default "fill", an equal share of its row.
----@field size? "tall"|"side" "tall" is 110 px with a 16 px word, "side" 72 px with the word beside the picture. Default 72 px with a small word.
+---@field size? "tall"|"side"|"plain" "tall" is 110 px with a 16 px word, "side" 72 px with the word beside the picture, "plain" 72 px with a word in body text. Default 72 px with a small word.
 
 ---@param opts TileOpts
 return function(opts)
     local hovered = hover(opts.slot)
     local tall, side = opts.size == "tall", opts.size == "side"
     local big = tall or side
+    local plain = opts.size == "plain"
     local ink = util.choose(opts.selected or false, theme.ACCENT, theme.FG)
     local picture = opts.picture or glyph(opts.icon, ink, tall and theme.icon.xl or theme.icon.lg, { align = "center" })
     if side then picture.align_v = "center" else picture.align_h = "center" end
@@ -40,8 +41,8 @@ return function(opts)
         on_click = util.on_left(function()
             if not (opts.disabled and opts.disabled:get()) then opts.on_activate() end
         end),
-        children = { picture, cell(opts.label, ink, big and theme.font.md or theme.font.xs, {
-            bold = true, align = "center", align_v = side and "center" or nil,
+        children = { picture, cell(opts.label, ink, big and theme.font.md or plain and theme.font.sm or theme.font.xs, {
+            bold = not plain, align = "center", align_v = side and "center" or nil,
         }) },
     }
 end

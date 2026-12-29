@@ -99,17 +99,16 @@ local function package_line(item)
 end
 
 local package_tooltip = tooltip {
-    id = "updates_package_tooltip",
+    slot = "updates-package",
     in_panel = true,
     anchor_rect = last_cut:map(function(name) return hover_rect(PACKAGE .. name):get() end),
     hovered = computed({ cut_package, ui.panel_showing(service.KIND) }, function(text, showing)
         return showing and text ~= ""
     end),
-    text = computed({ last_cut, packages }, function(name, list)
+    text = last_cut,
+    detail = computed({ last_cut, packages }, function(name, list)
         local item = util.find(list, function(entry) return entry.key == name end)
-        return item and
-            string.format("%s, %s → %s", name, item.package.old_version or "", item.package.new_version or "")
-            or name
+        return item and (item.package.old_version or "") .. " → " .. (item.package.new_version or "") or ""
     end),
 }
 

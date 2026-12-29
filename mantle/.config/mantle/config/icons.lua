@@ -8,7 +8,7 @@ icons.power            = "\u{E8AC}" -- power_settings_new
 icons.restart          = "\u{F053}" -- restart_alt
 icons.logout           = "\u{E9BA}" -- logout
 icons.lock             = "\u{E88D}" -- lock
-icons.sleep            = "\u{F037}" -- mode_standby
+icons.sleep            = "\u{E1F9}" -- bedtime
 icons.settings         = "\u{E8B8}" -- settings
 icons.launcher         = "\u{E5C3}" -- apps
 icons.windows          = "\u{E6FA}" -- select_window
@@ -31,7 +31,7 @@ icons.battery_pending  = "\u{F67D}" -- battery_status_good
 icons.battery_levels   = { "\u{EBD9}", "\u{EBE0}", "\u{EBE2}", "\u{EBD2}", "\u{E1A4}" }
 -- battery_charging_20, _30, _50, _60, _80, _90, _full.
 icons.battery_charging = { "\u{F0A2}", "\u{F0A3}", "\u{F0A4}", "\u{F0A5}", "\u{F0A6}", "\u{F0A7}", "\u{E1A3}" }
-icons.charge_limit     = "\u{F24B}" -- battery_android_frame_shield
+icons.charge_limit     = "\u{EBDC}" -- battery_0_bar, an empty outline
 icons.charge_full      = "\u{EA0B}" -- bolt
 icons.battery_health   = "\u{F6E9}" -- ecg_heart
 
@@ -43,7 +43,6 @@ icons.num_lock         = "\u{E0BC}" -- dialpad
 icons.speaker          = "\u{E32D}" -- speaker
 icons.check            = "\u{E5CA}" -- check
 icons.check_circle     = "\u{E86C}" -- check_circle
-icons.auto             = "\u{E028}" -- autorenew, an app that follows the default device
 icons.music_note       = "\u{E3A1}" -- music_note
 icons.media            = icons.music_note
 -- The bar's media visualizers, for the panel button that switches to one.
@@ -51,7 +50,6 @@ icons.waveform         = "\u{E1B8}" -- graphic_eq
 icons.chart_bar        = "\u{E26B}" -- bar_chart
 icons.headphones       = "\u{E310}" -- headphones
 icons.headset          = "\u{E311}" -- headset_mic
-icons.phone            = "\u{E0B0}" -- call
 icons.television       = "\u{E333}" -- tv
 icons.usb              = "\u{E1E0}" -- usb
 icons.webcam           = "\u{E04B}" -- videocam
@@ -81,13 +79,11 @@ icons.bt_on            = "\u{E1A7}" -- bluetooth
 icons.bt_conn          = "\u{E1A8}" -- bluetooth_connected
 -- Discoverable on and off.
 icons.bt_visible       = "\u{E417}" -- visibility
-icons.bt_hidden        = "\u{E8F5}" -- visibility_off
 
--- KDE Connect: the bar glyph with or without a linked phone, signal bars 0..4, and the row actions.
+-- KDE Connect: the bar glyph with or without a linked phone, and the row actions.
 icons.phone_link       = "\u{E0D4}" -- smartphone
 icons.phone_link_off   = "\u{E201}" -- mobile_off
 icons.phone_charging   = "\u{F19D}" -- mobile_charge
-icons.cellular         = { [0] = "\u{F0A8}", "\u{F0A9}", "\u{F0AA}", "\u{F0AB}", "\u{E1C8}" }
 icons.ring             = "\u{E0D1}" -- ring_volume
 icons.clipboard_send   = "\u{EA8E}" -- content_paste_go
 icons.folder_open      = "\u{E2C8}" -- folder_open
@@ -106,12 +102,10 @@ icons.previous         = "\u{E045}" -- skip_previous
 icons.next             = "\u{E044}" -- skip_next
 icons.stop             = "\u{E047}" -- stop
 icons.shuffle          = "\u{E043}" -- shuffle
-icons.repeat_all       = "\u{E9D6}" -- repeat_on
-icons.repeat_one       = "\u{E9D7}" -- repeat_one_on
-icons.repeat_off       = "\u{E040}" -- repeat
+icons.repeat_one       = "\u{E041}" -- repeat_one
+icons.repeat_all       = "\u{E040}" -- repeat
 icons.raise            = "\u{E895}" -- open_in_new
-icons.player_switch    = "\u{E8D4}" -- swap_horiz
-icons.queue            = "\u{E03D}" -- queue_music
+icons.player_switch    = "\u{E8D4}" -- swap_horiz, the login screen's other accounts
 icons.cpu              = "\u{E322}" -- memory
 icons.gpu              = "\u{E30D}" -- developer_board
 icons.disk             = "\u{F80E}" -- hard_drive
@@ -128,10 +122,8 @@ icons.device           = {
     generic    = icons.bt_on,
 }
 
--- `idle` means nothing holds the system awake, `idle_held` an app's hold, and `awake` the coffee cup
--- of a manual hold.
+-- The cup is keeping awake.
 icons.idle             = "\u{E1F9}" -- bedtime
-icons.idle_held        = "\u{E291}" -- bedtime_off
 icons.awake            = "\u{EFEF}" -- coffee
 
 icons.copy             = "\u{E14D}" -- content_copy
