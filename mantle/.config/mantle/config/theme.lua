@@ -421,8 +421,6 @@ theme.idle_body_height         = math.min(s(480, 360), MAIN_HEIGHT - theme.bar_h
 theme.idle_bar_width           = s(440, 340)
 theme.idle_picker_width        = s(220, 170)
 theme.idle_row_height          = s(60, 46)
-theme.update_list_height       = s(360, 260)
-theme.update_panel_width       = s(520, 400)
 -- Fixed, so versions align down the table.
 theme.update_version_width     = s(58, 46)
 -- The last nine lines of a run.

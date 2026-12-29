@@ -23,11 +23,40 @@ local AUDIO = {
     mic = { "-a", "default_output|default_input", "-ac", "aac" },
 }
 
+-- What a recording can be set to, for the panel and Settings. A `fallback` repeats `lib/store.lua`'s default,
+-- because an older `state.json` can lack a key.
+local OPTIONS = {
+    audio = {
+        fallback = "desktop",
+        values = { "off", "desktop", "mic" },
+        labels = { off = "No sound", desktop = "Desktop sound", mic = "Desktop and mic" },
+    },
+    quality = { fallback = "high", values = { "low", "medium", "high" }, format = util.humanize },
+    fps = { fallback = 60, values = { 30, 60, 120 }, format = function(rate) return string.format("%d fps", rate) end },
+    container = { fallback = "mp4", values = { "mp4", "mkv" }, format = string.upper },
+}
+-- The value of `key` in use; `nil` for a saved one that is not an option.
+local function setting(key)
+    local option = OPTIONS[key]
+    return store.screen_recorder:map(function(settings)
+        local saved = settings[key] or option.fallback
+        return util.find(option.values, function(value) return value == saved end)
+    end)
+end
+-- "High, 60 fps".
+local summary = computed({ setting("quality"), setting("fps") }, function(quality, fps)
+    local words = { quality and OPTIONS.quality.format(quality) }
+    words[#words + 1] = fps and OPTIONS.fps.format(fps)
+    return table.concat(words, ", ")
+end)
+
 -- View facts the Supervisor cannot know, having been handed an argv: what the panel calls this
 -- capture, and the file being written.
 local capture_label = state("recorder_label", "")
 local output_path = state("recorder_path", "")
 local saved_path = state("recorder_saved_path", "")
+-- A picture from it, one file for the session.
+local thumbnail = state("recorder_thumbnail", "")
 
 -- The capture being asked for: `"starting"` from the press until the recorder answers, `slurp` included;
 -- `"cancelled"` once a stop is asked for in that time, obeyed as soon as there is something to stop; else
@@ -267,14 +296,12 @@ end
 
 -- Every end, not only a requested one: a recorder that died on its own still wrote a file. Exit zero
 -- means the index was written and there is something to offer; anything else is a refusal that would
--- otherwise announce a missing file. `-A default=Play` arms the popup body and draws no second
--- button; `notify-send` blocks until the popup expires and prints the chosen key.
+-- otherwise announce a missing file. `-A default=Play` arms the popup body; `notify-send` blocks until the popup expires and prints the chosen key.
 local function announce_saved(exit_code)
     local path = output_path:get()
     if path == "" then
         return
     end
-    local name = path:match("[^/]+$")
 
     -- `nil` is a signal: killed or crashed, so the file has no index.
     if exit_code ~= 0 then
@@ -291,6 +318,11 @@ local function announce_saved(exit_code)
     end
 
     saved_path:set(path)
+    thumbnail:set("")
+    local picture = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/mantle-recording.png"
+    process.run("ffmpegthumbnailer", { "-i", path, "-o", picture, "-s", "256" }, function() end, function(code)
+        if code == 0 and saved_path:get() == path then thumbnail:set(picture) end
+    end)
     local duration = util.clock(elapsed_of(mantle.clock:now(), began_at:get(), paused_at:get()))
     process.capture("notify-send", {
         "-a", "Screen Recorder",
@@ -299,12 +331,15 @@ local function announce_saved(exit_code)
         "-e",
         "-A", "default=Play",
         "-A", "play=Play",
-        "Recording saved",
-        string.format("%s · %s", duration, name),
+        "-A", "folder=Open folder",
+        "Recording saved, " .. duration,
+        "In " .. (path:match("([^/]+)/[^/]+$") or "your home folder"),
     }, function(chosen)
         local key = util.trim(chosen or "")
         if key == "default" or key == "play" then
             process.detach("xdg-open", { path })
+        elseif key == "folder" then
+            process.detach("xdg-open", { path:match("^(.*)/") })
         end
     end)
 end
@@ -345,6 +380,10 @@ return {
     capture_label = capture_label,
     failure = failure,
     saved_path = saved_path,
+    thumbnail = thumbnail,
+    OPTIONS = OPTIONS,
+    setting = setting,
+    summary = summary,
     dismiss_failure = function() failure:set("") end,
     monitor = monitor,
     directory = directory,
