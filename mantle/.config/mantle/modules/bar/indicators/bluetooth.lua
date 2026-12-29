@@ -1,62 +1,43 @@
 local icons = require("config.icons")
 local util = require("lib.util")
-local icon_button = require("components.icon_button")
+local button = require("modules.bar.button")
 local tooltip = require("components.tooltip")
 local ui_state = require("lib.ui_state")
 local bluetooth_panel = require("modules.bar.panels.bluetooth_panel")
 
 local SLOT = "bluetooth"
-
-local function by_state(off, connected, on)
-    return mantle.bluetooth:map(function(bluetooth)
-        if not bluetooth.enabled then
-            return off
-        end
-        return #bluetooth.connected_devices > 0 and connected or on
-    end, off)
-end
-
 local open = ui_state.panel_toggler(bluetooth_panel.kind)
 
-local bluetooth_module = icon_button(by_state(icons.bt_off, icons.bt_conn, icons.bt_on), nil, {
-    slot = SLOT,
-    accessible_name = "Bluetooth",
-    on_buttons = { left = open, right = open, middle = open },
-    selected = ui_state.panel_showing(bluetooth_panel.kind),
-    flat = true,
-    -- Powered with nothing connected is not news: it dims like off, and its glyph still differs.
-    state = by_state("off", "on", "off"),
-})
+local function words(device)
+    local name = device.name ~= "" and device.name or device.mac
+    return device.battery and string.format("%s, %d%%", name, device.battery) or name
+end
 
 local function lines_of(bluetooth)
     if not bluetooth.available then
-        return { "Bluetooth: unavailable" }
+        return { "No Bluetooth adapter" }
     elseif not bluetooth.enabled then
-        return { "Bluetooth: off" }
+        return { "Bluetooth is off" }
     end
-    local devices = util.sorted_by_name(bluetooth.connected_devices)
-    local first = devices[1]
-    if first then
-        local battery = first.battery and string.format(" · Battery: %d%%", first.battery) or ""
-        local name = first.name ~= "" and first.name or first.mac
-        return {
-            string.format("Bluetooth: connected (%d)", #devices),
-            string.format("Top: %s%s", name, battery),
-            #devices > 1 and string.format("Others: %d more", #devices - 1) or nil,
-        }
+    local devices = util.map(util.sorted_by_name(bluetooth.connected_devices), words)
+    if #devices == 0 then
+        return { "No device connected", bluetooth.discovering and "Looking for devices" or "Click to pick one" }
     end
-    local paired = #bluetooth.paired_devices
-    return {
-        "Bluetooth: on",
-        bluetooth.discovering and "Discovering devices…"
-        or paired > 0 and string.format("Paired: %d", paired) or "No devices connected",
-    }
+    return { devices[1], table.concat(devices, "\n", 2) }
 end
 
-local bluetooth_tooltip = tooltip({
-    slot = SLOT,
-    lines = mantle.bluetooth:map(lines_of, { "Bluetooth: unavailable" }),
-    actions = { "click for devices" },
-})
-
-return { indicator = bluetooth_module, tooltips = { bluetooth_tooltip } }
+return {
+    indicator = button.new {
+        slot = SLOT,
+        name = "Bluetooth",
+        glyph = mantle.bluetooth:map(function(bluetooth)
+            return not bluetooth.enabled and icons.bt_off or #bluetooth.connected_devices > 0 and icons.bt_conn or
+                icons.bt_on
+        end, icons.bt_off),
+        on = { left = open, right = open, middle = open },
+        open = ui_state.panel_showing(bluetooth_panel.kind),
+    },
+    tooltips = { tooltip {
+        slot = SLOT, panel = bluetooth_panel.kind, lines = mantle.bluetooth:map(lines_of, { "Bluetooth" }),
+    } },
+}

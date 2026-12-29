@@ -1,32 +1,51 @@
 local theme = require("config.theme")
+local util = require("lib.util")
+local button = require("modules.bar.button")
 local center = require("modules.bar.center_side")
 local workspaces = require("modules.bar.indicators.workspace_strip")
 
--- A nested list is one capsule: its items drop their own circles and share one ground.
--- The workspace strip ends the left side, so its hover expansion grows into free space and moves nothing.
+-- A nested list is one capsule. The workspace strip ends the left side, so its hover expansion grows into
+-- free space and moves nothing.
 local LEFT = {
-    "rescue", "power_menu",
+    { "rescue" }, { "power" },
     { "updates", "idle_inhibitor", "wallpaper_button", "screen_recorder" },
     "special_workspaces", "workspace_strip",
 }
 local RIGHT = {
-    "privacy",
+    { "privacy" },
     { "volume",  "network", "bluetooth", "phone", "keyboard_layout", "battery" },
-    { "sys_tray" }, "date_time",
+    { "sys_tray" }, { "date_time" },
 }
-local tooltips = {}
+local tooltips = { center.tooltip }
+
+-- An indicator may colour its capsule with `ground`, and hide it with `shown`.
+local function capsule(names, collect)
+    local children = collect(names, {})
+    local owner = require("modules.bar.indicators." .. names[1])
+    -- A lone glyph's capsule is a circle.
+    local edge = names[1] == "power" and (theme.item_height - theme.bar_button_width) / 2 or theme.spacing.xs
+    return rect {
+        height = "fill",
+        visible = owner.shown and util.linger(owner.shown, theme.animation_ms),
+        children = {
+            rect {
+                width = "fill",
+                height = theme.item_height,
+                align_v = "center",
+                radius = theme.item_radius,
+                background = owner.ground or theme.FILL,
+                opacity = owner.shown and util.choose(owner.shown, 1, 0),
+                animate = { opacity = theme.animation_ms },
+            },
+            row { height = "fill", padding = { left = edge, right = edge }, children = children },
+        },
+    }
+end
 
 local function collect(names, into)
     for _, module in ipairs(names) do
         if type(module) == "table" then
-            into[#into + 1] = row {
-                height = theme.item_height,
-                align_v = "center",
-                padding = { left = theme.spacing.xs / 2, right = theme.spacing.xs / 2 },
-                radius = theme.item_radius,
-                background = theme.FILL,
-                children = collect(module, {}),
-            }
+            into[#into + 1] = capsule(module, collect)
         else
             local indicator = require("modules.bar.indicators." .. module)
             into[#into + 1] = indicator.indicator
@@ -43,17 +62,22 @@ local function side(names, name, align)
     return row {
         width = "fill", height = "fill", align_h = align, align_v = "center",
         children = { row {
-            geometry = geometry("bar-" .. name), height = "fill", align_v = "center",
+            geometry = geometry("bar-" .. name), hover = hover("bar-" .. name), height = "fill", align_v = "center",
             spacing = theme.spacing.sm, children = collect(names, {}),
         } },
     }
 end
 
-local indicator = row {
+local contents = row {
+    width = "fill", height = "fill",
+    padding = { left = theme.spacing.md, right = theme.spacing.md },
+    children = { side(LEFT, "left", "start"), center.indicator, side(RIGHT, "right", "end") },
+}
+
+local indicator = rect {
     width = "fill", height = theme.bar_height,
     background = theme.GLASS, compositor_blur = true,
-    padding = { left = theme.spacing.md, right = theme.spacing.md },
-    children = { side(LEFT, "left", "start"), center, side(RIGHT, "right", "end") },
+    children = { button.plate(), contents },
 }
 
 return { indicator = indicator, tooltips = tooltips, drag_ghost = workspaces.drag_ghost }

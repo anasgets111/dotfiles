@@ -1,97 +1,60 @@
--- Hidden while the KDE Connect daemon is absent. The ring is the first linked device's battery below 100%.
+-- Hidden while the KDE Connect daemon is absent. Yellow for a phone waiting to pair, which times out on the
+-- phone, and the battery's own colour once the phone runs low.
 local theme = require("config.theme")
 local icons = require("config.icons")
 local util = require("lib.util")
-local icon_button = require("components.icon_button")
+local battery_lib = require("lib.battery")
+local button = require("modules.bar.button")
 local tooltip = require("components.tooltip")
 local ui_state = require("lib.ui_state")
 local phone_panel = require("modules.bar.panels.phone_panel")
 
 local SLOT = "phone"
 local android = mantle.android_connect
+local open = ui_state.panel_toggler(phone_panel.kind)
 
 local function requested(state)
     return util.find(state.devices, function(device) return device.pairing_requested end) ~= nil
 end
 
-local open = ui_state.panel_toggler(phone_panel.kind)
+local function words(device)
+    return device.battery and string.format("%s, %d%%", device.name, device.battery) or device.name
+end
 
-local first = android:map(function(state) return phone_panel.linked(state)[1] or false end, false)
-local linked = first:map(function(device) return device ~= false end)
--- The first linked phone's charge, as a ring around the glyph; a full battery leaves it bare.
-local charge = first:map(function(device)
-    return device and device.battery and device.battery < 100 and device.battery or 0
-end)
-local charging = first:map(function(device) return device and device.charging == true end)
-local RING = theme.control.sm
-local LAP = math.pi * RING
-
--- The bolt says charging in shape, not only in the ring's colour.
-local button = icon_button(computed({ charging, linked, android }, function(is_charging, is_linked, state)
-    if is_charging then return icons.phone_charging end
-    return (is_linked or requested(state)) and icons.phone_link or icons.phone_link_off
-end, icons.phone_link_off), nil, {
-    slot = SLOT,
-    accessible_name = "Phone",
-    on_buttons = { left = open, right = open, middle = open },
-    selected = ui_state.panel_showing(phone_panel.kind),
-    flat = true,
-    state = util.choose(linked, "on", "off"),
-    -- A waiting pairing request outranks everything, since it times out on the phone.
-    foreground = computed({ android, linked }, function(state, is_linked)
-        return requested(state) and theme.YELLOW or is_linked and theme.FG or theme.DIM
-    end, theme.DIM),
-})
-
-local phone_module = rect {
-    width = RING,
-    height = RING,
-    align_v = "center",
-    visible = android:map(function(state) return state.available end, false),
-    children = {
-        button,
-        rect {
-            width = RING,
-            height = RING,
-            radius = RING / 2,
-            hittable = false,
-            visible = charge:map(function(level) return level > 0 end),
-            border_width = theme.border_width * 2,
-            border_color = computed({ charge, charging }, function(level, plugged)
-                return phone_panel.battery_colour(level, plugged, theme.FG)
-            end),
-            border_dash = charge:map(function(level)
-                return { LAP * level / 100, LAP }
-            end),
-            animate = { border_dash = theme.animation_ms, border_color = theme.animation_ms },
-        },
-    },
-}
+local SIGNAL = { [0] = "no signal", "weak signal", "fair signal", "good signal", "strong signal" }
 
 local function lines_of(state)
     local devices = phone_panel.linked(state)
     local first = devices[1]
-    if first == nil then
-        return { "Phone: none linked", requested(state) and "Pairing request waiting" or nil }
+    if requested(state) then
+        return { "A phone wants to pair", "Click to answer" }
+    elseif first == nil then
+        return { "No phone", "Click to link one" }
     end
-    local parts = {}
-    if first.battery then
-        parts[#parts + 1] = string.format("Battery: %d%%%s", first.battery, first.charging and " (charging)" or "")
-    end
-    if first.signal_strength then
-        parts[#parts + 1] = string.format("Signal: %d/4", first.signal_strength)
-    end
-    return {
-        first.name,
-        table.concat(parts, " · "),
-        #devices > 1 and string.format("Others: %d more", #devices - 1) or nil,
-    }
+    local facts = {}
+    if first.charging then facts[1] = "charging" end
+    facts[#facts + 1] = first.signal_strength and SIGNAL[first.signal_strength]
+    local others = util.map({ table.unpack(devices, 2) }, words)
+    return { words(first), table.concat(util.concat({ util.humanize(table.concat(facts, ", ")) }, others), "\n") }
 end
 
-local phone_tooltip = tooltip({
-    slot = SLOT,
-    lines = android:map(lines_of, { "Phone: initializing…" }),
-    actions = { "click for devices" },
-})
-
-return { indicator = phone_module, tooltips = { phone_tooltip } }
+return {
+    indicator = button.new {
+        slot = SLOT,
+        name = "Phone",
+        glyph = android:map(function(state)
+            local first = phone_panel.linked(state)[1]
+            return first and first.charging and icons.phone_charging
+                or (first or requested(state)) and icons.phone_link or icons.phone_link_off
+        end, icons.phone_link_off),
+        color = android:map(function(state)
+            local first = phone_panel.linked(state)[1]
+            return requested(state) and theme.YELLOW
+                or first and first.battery and not first.charging and battery_lib.tint(first.battery) or theme.FG
+        end, theme.FG),
+        on = { left = open, right = open, middle = open },
+        open = ui_state.panel_showing(phone_panel.kind),
+        visible = android:map(function(state) return state.available end, false),
+    },
+    tooltips = { tooltip { slot = SLOT, panel = phone_panel.kind, lines = android:map(lines_of, { "Phone" }) } },
+}

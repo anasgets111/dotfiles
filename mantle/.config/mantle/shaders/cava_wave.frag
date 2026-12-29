@@ -33,6 +33,12 @@ vec4 palette(float x) {
     return mix(stops[i], stops[i + 1], s - float(i));
 }
 
+// Gone at both ends and over the bar's lower half, so no edge of the box shows.
+float fade() {
+    float y = v_uv.y * u_size.y;
+    return smoothstep(0.0, 0.2, v_uv.x) * smoothstep(1.0, 0.8, v_uv.x) * (1.0 - smoothstep(16.0, 32.0, y));
+}
+
 void main() {
     float x = v_uv.x;
     // Square-rooted: music averages about 0.12, which drew a near-flat line. Tapered at both ends so
@@ -49,5 +55,5 @@ void main() {
         float d = abs(dy) / max(length(vec2(dFdx(dy), dFdy(dy))), 1e-4);
         light += (smoothstep(0.9, 0.0, d) + 0.22 * exp(-d / 2.5)) * (0.45 + 0.55 * f);
     }
-    fragColor = palette(x) * min(light, 1.0) * strength;
+    fragColor = palette(x) * min(light, 1.0) * strength * fade();
 }

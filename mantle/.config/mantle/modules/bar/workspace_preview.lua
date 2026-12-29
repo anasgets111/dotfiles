@@ -9,10 +9,13 @@ local window_tile = require("components.window_tile")
 
 local SLOT = "workspace_preview"
 local COLUMNS = 4
--- Opens only once the pointer has stayed on the circles, and gives it time to cross from the circle to the card.
-local HOLD_MS = 250
+-- Gives the pointer time to cross from the circle to the card.
+local HOLD_MS = 120
 
 local M = {}
+
+--- Set once the pointer moves over the expanded strip, which slides circles under a still one.
+M.awake = state("workspace_strip_awake", false)
 
 -- The hovered circle's hover slot, `"workspace-<id>"` or `"special-<name>"`, else `""`. Read from the
 -- hover signals, since `on_hover` stays silent when the expanding strip slides a circle under a still pointer.
@@ -70,7 +73,9 @@ local content = computed({ slot, mantle.windows, mantle.workspaces }, function(n
     }
 end, { title = "", windows = {} })
 
-local wanted = computed({ pointed, card_hover }, function(name, on_card) return name ~= "" or on_card end)
+local wanted = computed({ pointed, card_hover, M.awake }, function(name, on_card, awake)
+    return on_card or name:match("^special%-") ~= nil or name ~= "" and awake
+end)
 local shown = computed({ delay(wanted, HOLD_MS), dismissed, content, state("workspace_drag_from", nil),
     ui_state.panel_open, ui_state.active_modal }, function(held, closed, card, dragging, panel_open, modal)
     return held == true and not closed and dragging == nil and not panel_open and modal == ""
@@ -86,7 +91,7 @@ end)
 local function tile(window)
     local hovered = hover("workspace-preview-" .. window.id)
     return window_tile.new(window, {
-        width = theme.window_tile_width,
+        width = theme.preview_tile_width,
         hover = hovered,
         radius = theme.radius.md,
         background = util.choose(hovered, theme.FILL, theme.CLEAR),
@@ -98,9 +103,12 @@ local function tile(window)
     })
 end
 
+local title = cell(content:map(function(card) return card.title end), theme.FG, theme.font.sm, { bold = true })
+-- Over the pictures, which sit inside their tiles.
+title.margin = { left = theme.spacing.sm }
+
 local card = panel_card({
-    cell(util.bold(content:map(function(card) return card.title end)), theme.FG, theme.font.sm,
-        { align = "center" }),
+    title,
     list {
         items = content:map(function(card) return util.chunk(card.windows, COLUMNS) end),
         key = function(windows) return windows[1].id end,
@@ -110,9 +118,14 @@ local card = panel_card({
     },
 }, {
     opacity = util.choose(shown, 1, 0),
-    animate = { opacity = { duration = theme.animation_ms, from = 0 } },
+    animate = {
+        opacity = {
+            duration = util.choose(shown, theme.motion.tooltip_open, theme.motion.tooltip_close), from = 0,
+        }
+    },
     background = theme.GLASS,
     compositor_blur = true,
+    radius = theme.radius.md,
     padding = theme.spacing.sm,
 })
 card.hover = card_hover
@@ -125,9 +138,9 @@ M.popup = popup {
     anchor_rect = slot:map(function(name)
         local id = name:match("^workspace%-(.+)")
         local rect = (id and geometry("workspace-btn-" .. id) or hover_rect(name)):get()
-        return { x = rect.x, y = rect.y, width = math.max(1, rect.width), height = math.max(1, rect.height) }
+        return { x = rect.x, y = 0, width = math.max(1, rect.width), height = theme.bar_height }
     end),
-    visible = util.linger(shown, theme.animation_ms),
+    visible = util.linger(shown, theme.motion.tooltip_close),
     grab = false,
     anchor = "bottom",
     gravity = "bottom",

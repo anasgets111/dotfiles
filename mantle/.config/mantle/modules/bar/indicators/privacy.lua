@@ -1,22 +1,12 @@
+-- What is watching or listening. A muted microphone stays, so it can be unmuted from here; the other two
+-- only tell.
 local theme = require("config.theme")
 local icons = require("config.icons")
 local util = require("lib.util")
 local audio_lib = require("lib.audio")
-local icon_button = require("components.icon_button")
+local button = require("modules.bar.button")
 local tooltip = require("components.tooltip")
 
-local function alert(glyph, field, slot)
-    return icon_button(glyph, nil, {
-        slot = slot,
-        state = "override",
-        reveal = theme.spacing.sm,
-        background = theme.RED,
-        visible = mantle.privacy:map(function(privacy) return #privacy[field] > 0 end, false),
-    })
-end
-
--- The microphone shows while active or muted, so a muted one stays reachable to unmute. Muted is
--- peach with a struck-through glyph, live is red with the plain one.
 local mic_muted = mantle.audio:map(function(audio)
     local source = audio_lib.active_device(audio.sources)
     return source ~= nil and source.muted
@@ -25,53 +15,41 @@ local mic_shown = computed({ mantle.privacy, mic_muted }, function(privacy, mute
     return #privacy.microphone_users > 0 or muted
 end, false)
 
--- Held past the last alert, so its exit can play.
-local any_now = computed({ mantle.privacy, mic_shown }, function(privacy, mic)
-    return mic or #privacy.camera_users > 0 or #privacy.screencast_users > 0
-end, false)
-local any_shown = util.linger(any_now, theme.animation_ms)
-
-local mic_tooltip = tooltip({
-    slot = "privacy_microphone",
-    text = mic_muted:map(function(muted)
-        return muted and "Microphone muted" or "Microphone in use"
-    end),
-})
-
-local camera_tooltip = tooltip({ slot = "privacy_camera", text = "Camera in use" })
-
-local screenshare_tooltip = tooltip({
-    slot = "privacy_screenshare", text = "Screen sharing in progress",
-})
-
--- Camera and screencast circles are readouts. The microphone circle toggles source mute, which does
--- not end capture, so it stays up.
-local indicator = row {
-    align_v = "center",
-    spacing = theme.spacing.sm,
-    -- Invisible children leave layout, but the row still takes the bar's gap, so the group
-    -- hides itself. Keyed on `mic_shown`: a muted microphone appears without a user.
-    visible = any_shown,
-    children = {
-        alert(icons.camera, "camera_users", "privacy_camera"),
-        icon_button(util.choose(mic_muted, icons.mic_muted, icons.mic), function()
-            local source = audio_lib.active_device((mantle.audio:get() or {}).sources)
-            if source then
-                mantle.audio:toggle_mute(source.id)
-            end
-        end, {
-            slot = "privacy_microphone",
-            accessible_name = "Microphone",
-            state = "override",
-            reveal = theme.spacing.sm,
-            background = util.choose(mic_muted, theme.PEACH, theme.RED),
-            visible = mic_shown,
-        }),
-        alert(icons.screenshare, "screencast_users", "privacy_screenshare"),
-    },
-}
+local function alert(slot, name, glyph, visible, on)
+    return button.new {
+        slot = slot, name = name, glyph = glyph, filled = true, color = theme.PEACH, visible = visible, on = on,
+    }
+end
+local function used(field)
+    return mantle.privacy:map(function(privacy) return #privacy[field] > 0 end, false)
+end
 
 return {
-    indicator = indicator,
-    tooltips = { camera_tooltip, mic_tooltip, screenshare_tooltip },
+    shown = computed({ mantle.privacy, mic_shown }, function(privacy, mic)
+        return mic or #privacy.camera_users > 0 or #privacy.screencast_users > 0
+    end, false),
+    ground = theme.with_opacity(theme.PEACH, theme.opacity.light),
+    indicator = row {
+        height = "fill",
+        children = {
+            alert("privacy_camera", "Camera in use", icons.camera, used("camera_users")),
+            -- Muting does not end the capture, so the button stays up.
+            alert("privacy_microphone", "Microphone", util.choose(mic_muted, icons.mic_muted, icons.mic), mic_shown, {
+                left = function()
+                    local source = audio_lib.active_device((mantle.audio:get() or {}).sources)
+                    if source then mantle.audio:toggle_mute(source.id) end
+                end,
+            }),
+            alert("privacy_screenshare", "Screen sharing in progress", icons.screenshare, used("screencast_users")),
+        },
+    },
+    tooltips = {
+        tooltip { slot = "privacy_camera", text = "Camera in use" },
+        tooltip {
+            slot = "privacy_microphone",
+            text = util.choose(mic_muted, "Microphone muted", "Microphone in use"),
+            detail = util.choose(mic_muted, "Click to unmute", "Click to mute"),
+        },
+        tooltip { slot = "privacy_screenshare", text = "Screen sharing in progress" },
+    },
 }
