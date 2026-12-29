@@ -44,14 +44,11 @@ function M.open_panel(kind, rect)
     M.panel_output:set(screen and screen.name or "")
     M.panel_peek:set(false)
     local was_open = M.panel_open:get()
-    if was_open and M.panel_kind:get() == kind then
-        M.popup_anchor:set(rect)
-        return
-    end
+    M.popup_anchor:set(rect)
+    if was_open and M.panel_kind:get() == kind then return end
     disclosure.reset()
     -- A panel and a modal never share the screen.
     M.active_modal:set("")
-    M.popup_anchor:set(rect)
     M.panel_kind:set(kind)
     if not was_open then
         M.panel_instance:set(M.panel_instance:get() + 1)

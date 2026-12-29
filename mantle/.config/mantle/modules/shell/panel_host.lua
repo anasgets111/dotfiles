@@ -39,15 +39,12 @@ for _, panel_item in ipairs(panels) do
         width = "fill",
         spacing = panel_item.spacing or theme.spacing.md,
         geometry = rect,
+        opacity = 1,
+        animate = {
+            opacity = { duration = theme.motion.resize.duration, from = 0 },
+            exit = { duration = theme.motion.tooltip_close // 2, opacity = 0 },
+        },
         children = panel_item.body,
-    }
-end
-
-for _, section in pairs(sections) do
-    section.opacity = 1
-    section.animate = {
-        opacity = { duration = theme.motion.resize.duration, from = 0 },
-        exit = { duration = theme.motion.tooltip_close // 2, opacity = 0 },
     }
 end
 -- In a row, which gives its child the row's own height: a content-sized parent would keep a leaving panel's room
@@ -89,18 +86,12 @@ end
 -- the *next* card's height; an unmeasured section falls back to the slide distance and snaps once.
 -- The card is content-sized, so `animate.height` eases every switch and disclosure in place.
 local CARD_PADDING = theme.spacing.lg
--- A `:get()` inside a map is tracked, so these follow the shown panel's own signal.
-local card_height = ui_state.panel_kind:map(function(kind)
-    local rect = section_rects[kind] and section_rects[kind]:get()
-    if not rect or rect.height <= 0 then
-        return nil
-    end
-    return rect.height + CARD_PADDING * 2
-end)
 -- Not offset: the bar's edge would cut the shadow that much too low. A closed card hides its reach as well.
 local SHADOW = theme.spacing.xl
-local hidden_top = card_height:map(function(height)
-    return height and -(height + SHADOW) or -theme.panel_slide
+-- A `:get()` inside a map is tracked, so this follows the shown panel's own signal.
+local hidden_top = ui_state.panel_kind:map(function(kind)
+    local rect = section_rects[kind] and section_rects[kind]:get()
+    return rect and rect.height > 0 and -(rect.height + CARD_PADDING * 2 + SHADOW) or -theme.panel_slide
 end)
 local card_margin = computed({ hidden_top, ui_state.panel_open }, function(hidden, open)
     return { top = open and 0 or hidden }
@@ -195,7 +186,7 @@ local panel_body = rect {
         column {
             width = card_width,
             hover = hover("panel-card"),
-            -- Content-sized, never `card_height`: a set height squeezes the
+            -- Content-sized, never the section's measured height: a set height squeezes the
             -- scrolling feed, whose geometry then feeds back the cut height.
             animate = {
                 width = theme.motion.resize,
@@ -236,7 +227,7 @@ local host = panel {
         local wants = open and by_kind[kind] and by_kind[kind].keyboard
         if type(wants) == "userdata" then
             ---@cast wants Signal
-            -- Tracked, as for `card_height`.
+            -- Tracked, as for `hidden_top`.
             wants = wants:get()
         end
         return wants or "none"

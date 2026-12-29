@@ -148,13 +148,11 @@ local read = computed({ at, shown }, function(point, now)
 end)
 local reading = read:map(function(index) return index > 0 end)
 
-local function slot(index, make)
-    local place = (index - 1) * 3 + 2
-    return make(shown:map(function(now) return now.day[place] or false end))
-end
 local function each_slot(make)
     local out = {}
-    for index = 1, SLOTS do out[index] = slot(index, function(item) return make(item, index) end) end
+    for index = 1, SLOTS do
+        out[index] = make(shown:map(function(now) return now.day[index * 3 - 1] or false end), index)
+    end
     return out
 end
 
