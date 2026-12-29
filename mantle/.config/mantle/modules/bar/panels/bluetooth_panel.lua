@@ -80,10 +80,9 @@ local failed_mac = disclosure.state("bluetooth_failed", "")
 
 local function failed_device(bluetooth, previous)
     local function dropped(list, action)
+        local trying = util.filter(previous[list], function(device) return device.busy == action end)
         return util.find(bluetooth[list], function(device)
-            return not device.busy and util.find(previous[list], function(before)
-                return before.mac == device.mac and before.busy == action
-            end) ~= nil
+            return not device.busy and util.find(trying, function(before) return before.mac == device.mac end) ~= nil
         end)
     end
     return dropped("discovered_devices", "pairing") or dropped("paired_devices", "connecting")
@@ -100,9 +99,7 @@ mantle.bluetooth:on_change(function(bluetooth, previous)
     local failed = previous and bluetooth.enabled and failed_device(bluetooth, previous)
     if failed then
         failed_mac:set(failed.mac)
-    elseif not util.find(util.concat(bluetooth.paired_devices, bluetooth.discovered_devices), function(device)
-            return device.mac == failed_mac:get() and not device.busy
-        end) then
+    elseif linked(bluetooth, failed_mac:get()) then
         failed_mac:set("")
     end
     if previous and util.find(bluetooth.connected_devices, function(device) return not linked(previous, device.mac) end) then
@@ -250,7 +247,13 @@ local function device_row(item)
     local device, mac = item.device, item.device.mac
     local slot = "bluetooth-device-" .. mac
     local nameless = not item.paired and unnamed(device)
-    local function pair() mantle.bluetooth:pair(mac) end
+    local function try(action)
+        return function()
+            failed_mac:set("")
+            mantle.bluetooth[action](mantle.bluetooth, mac)
+        end
+    end
+    local pair = try("pair")
     local function forget(visible)
         return action_button(nil, function() mantle.bluetooth:forget(mac) end, slot .. "-forget",
             { size = "small", tone = "text", glyph = icons.trash, confirm = "Forget?", visible = visible })
@@ -275,7 +278,7 @@ local function device_row(item)
     elseif item.paired then
         props.value, props.hint = "Paired", "Connect"
         props.aside = forget()
-        props.on_activate = function() mantle.bluetooth:connect(mac) end
+        props.on_activate = try("connect")
     else
         props.trailing = action_button("Pair", pair, slot .. "-pair")
         props.on_activate = pair
