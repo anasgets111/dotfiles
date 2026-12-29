@@ -35,7 +35,7 @@ local WINDOW_LINE = theme.line_height(theme.font.sm)
 -- Apps and pictures to a line.
 local TILES, PICTURES = 7, 4
 
-local M = { WIDE = WIDE, FRAME = FRAME, TILES = TILES }
+local M = { WIDE = WIDE, TILES = TILES }
 
 local Sheet = {}
 Sheet.__index = Sheet
@@ -88,8 +88,7 @@ function Sheet:grid(items, columns, look, left, width, height, gap, aside)
                     x = math.floor(left + (at - 1) * (width + (aside or 0)) + 0.5),
                     y = 0,
                     width = math.floor(width),
-                    height =
-                        height
+                    height = height,
                 })
         end
     end
@@ -111,7 +110,8 @@ function Sheet:pictures(items)
 end
 
 -- With pictures, fewer than five windows on the tab get two to a line, so a few do not leave the window empty.
----@param groups { title?: string, items: table[] }[] One to a workspace. One that fits whole beside those before it shares their line.
+-- A group that fits whole beside those before it shares their line.
+---@param groups { title?: string, items: table[] }[] One to a workspace.
 function Sheet:windows(groups, pictured)
     local count, noted = 0, false
     for _, group in ipairs(groups) do
@@ -140,39 +140,20 @@ function Sheet:windows(groups, pictured)
 end
 
 function Sheet:pairs(items)
-    for _, row in ipairs(util.chunk(items, 2)) do
-        local line = self:line("pair:" .. row[1].id .. "\n" .. (row[2] and row[2].id or ""), ROW)
-        for at, item in ipairs(row) do
-            self:place(line,
-                {
-                    item = item,
-                    look = "row",
-                    x = (at - 1) * (HALF + GUTTER),
-                    y = 0,
-                    width = HALF + 2 * REACH,
-                    height =
-                        ROW
-                })
-        end
-    end
+    self:grid(items, 2, "row", 0, HALF + 2 * REACH, ROW, 0, GUTTER - 2 * REACH)
 end
 
 -- The best match, larger, over the rest.
 function Sheet:results(items)
-    for index, item in ipairs(items) do
-        local top = index == 1
-        local height = top and theme.top_result_height or ROW
-        local line = self:line((top and "top:" or "row:") .. item.id,
-            height + (top and #items > 1 and theme.spacing.sm or 0))
-        self:place(line, { item = item, look = top and "top" or "row", x = 0, y = 0, width = WIDE, height = height })
-    end
+    local best, height = items[1], theme.top_result_height
+    if not best then return end
+    self:place(self:line("top:" .. best.id, height + (#items > 1 and theme.spacing.sm or 0)),
+        { item = best, look = "top", x = 0, y = 0, width = WIDE, height = height })
+    self:rows({ table.unpack(items, 2) })
 end
 
 function Sheet:rows(items)
-    for _, item in ipairs(items) do
-        self:place(self:line("row:" .. item.id, ROW),
-            { item = item, look = "row", x = 0, y = 0, width = WIDE, height = ROW })
-    end
+    self:grid(items, 1, "row", 0, WIDE, ROW, 0)
 end
 
 -- The room between a column's groups. Where the window would cut a row to the top of its icon, the groups over it
@@ -213,9 +194,8 @@ function Sheet:columns(columns)
                         x = x,
                         y = y,
                         width = HALF + 2 * REACH,
-                        height =
-                            ROW,
-                        column = column
+                        height = ROW,
+                        column = column,
                     }
                     y = y + ROW
                 end
