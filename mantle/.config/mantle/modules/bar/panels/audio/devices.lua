@@ -153,25 +153,33 @@ end
 
 -- ## Output
 local output_level = default_level(OUTPUT, "Output")
+-- The end of the slab that mutes.
+local MUTE_WIDTH = theme.icon.md + 2 * theme.spacing.sm
 local output_live = rows.live(output_level)
 local outputs = choices_of(OUTPUT)
 
+local mute_hover = hover("audio-mute-" .. output_level.key)
 local slab = rows.track(output_level, output_live, {
     height = theme.control.sm,
     label = function(under)
+        local ink = util.lift(under, function(ground) return theme.text_contrast(ground, theme.BG, theme.FG) end)
         return row {
-            width = "fill",
+            width = MUTE_WIDTH,
             height = "fill",
             padding = { left = theme.spacing.sm },
-            children = { glyph(mantle.audio:map(audio_lib.volume_glyph, audio_lib.volume_glyph()),
-                util.lift(under, function(ground) return theme.text_contrast(ground, theme.BG, theme.FG) end),
-                theme.icon.md, { align_v = "center", font_variations = theme.symbol_axes.filled }) },
+            background = computed({ mute_hover, ink }, function(hot, color)
+                return hot and theme.with_opacity(color, theme.opacity.subtle) or theme.CLEAR
+            end),
+            animate = { background = theme.motion.hover },
+            children = { glyph(mantle.audio:map(audio_lib.volume_glyph, audio_lib.volume_glyph()), ink, theme.icon.md,
+                { align_v = "center", font_variations = theme.symbol_axes.filled }) },
         }
     end,
 })
 slab.children[#slab.children + 1] = rect {
-    width = theme.control.sm + theme.spacing.sm,
+    width = MUTE_WIDTH,
     height = "fill",
+    hover = mute_hover,
     accessible_name = util.choose(output_live.muted, "Unmute output", "Mute output"),
     on_click = util.on_left(function() rows.toggle_mute(output_level) end),
 }
@@ -192,7 +200,8 @@ local output_buttons = list {
             width = "fill",
             homogeneous = true,
             spacing = theme.spacing.sm,
-            children = util.map(line, function(item)
+            -- A short last line keeps its columns.
+            children = util.concat(util.map(line, function(item)
                 return tile {
                     slot = "audio-output-" .. output_key(item),
                     size = "slim",
@@ -203,7 +212,7 @@ local output_buttons = list {
                         if not item.active then choose(OUTPUT, item) end
                     end,
                 }
-            end),
+            end), #line < COLUMNS and { rect { width = "fill" } } or {}),
         }
     end,
 }
@@ -311,7 +320,10 @@ local output_hero = hero {
     number_color = computed({ output_live.muted, output_live.value }, function(muted, value)
         return not muted and value and value > 100 and theme.PEACH or theme.FG
     end),
-    detail = util.label(mantle.audio, function(audio) return audio_lib.device_name(active(audio, OUTPUT)) end),
+    -- The lit button names it where there is a choice.
+    detail = computed({ mantle.audio, choosable(outputs) }, function(audio, choice)
+        return not choice and audio_lib.device_name(active(audio, OUTPUT)) or ""
+    end, ""),
     bottom = theme.spacing.md,
 }
 

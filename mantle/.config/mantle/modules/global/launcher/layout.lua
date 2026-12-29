@@ -30,7 +30,7 @@ local LABEL = theme.section_header_height
 local ROW = theme.control.lg
 -- Where the full window cuts a sheet that starts with its first line.
 local FOLD = theme.window_height - theme.modal_header - theme.modal_footer - theme.spacing.lg
-local WINDOW_TEXT = 2 * math.floor(theme.font.sm * 1.375 + 0.5)
+local WINDOW_LINE = math.floor(theme.font.sm * 1.375 + 0.5)
 
 local M = { WIDE = WIDE, FRAME = FRAME }
 
@@ -61,15 +61,23 @@ function Sheet:label(text)
     line.labels[1] = { text = text, x = REACH, y = above, width = INNER }
 end
 
--- `columns` cells to a line, `gap` between lines.
-function Sheet:grid(items, columns, look, left, width, height, gap)
+-- `columns` cells to a line, `gap` between lines and `aside` between the cells of one.
+function Sheet:grid(items, columns, look, left, width, height, gap, aside)
     local rows = util.chunk(items, columns)
     for index, row in ipairs(rows) do
         local ids = table.concat(util.map(row, function(item) return item.id end), "\n")
         local line = self:line(look .. ":" .. ids, height + (index < #rows and gap or 0))
         for at, item in ipairs(row) do
             self:place(line,
-                { item = item, look = look, x = left + (at - 1) * width, y = 0, width = width, height = height })
+                {
+                    item = item,
+                    look = look,
+                    x = left + (at - 1) * (width + (aside or 0)),
+                    y = 0,
+                    width = width,
+                    height =
+                        height
+                })
         end
     end
 end
@@ -83,16 +91,17 @@ function Sheet:pictures(items)
     self:grid(items, 4, "picture", REACH - FRAME, width, math.floor((width - 2 * FRAME) * 0.62 + 0.5) + 2 * FRAME, 0)
 end
 
--- With pictures, fewer than five windows get two to a line, so a few do not leave the window empty.
-function Sheet:windows(items, pictured)
+-- With pictures, fewer than five windows on the tab get two to a line, so a few do not leave the window empty.
+function Sheet:windows(items, pictured, count)
     if not pictured then
-        return self:grid(items, 2, "card", REACH - FRAME, (INNER + 2 * FRAME) / 2, theme.settings_nav_height + 2 * FRAME,
-            0)
+        return self:grid(items, 2, "card", REACH, (INNER - 2 * FRAME) / 2, theme.settings_nav_height, 2 * FRAME,
+            2 * FRAME)
     end
-    local columns = #items < 5 and 2 or 3
+    local columns = count < 5 and 2 or 3
     local width = (INNER + 2 * FRAME) / columns
+    local lines = util.find(items, function(item) return item.where end) and 2 or 1
     self:grid(items, columns, "window", REACH - FRAME, width,
-        math.floor((width - 2 * FRAME) / 1.6 + 0.5) + WINDOW_TEXT + 3 * FRAME, theme.spacing.md)
+        math.floor((width - 2 * FRAME) / 1.6 + 0.5) + lines * WINDOW_LINE + 3 * FRAME, theme.spacing.md)
 end
 
 function Sheet:pairs(items)
@@ -140,11 +149,13 @@ function Sheet:columns(columns)
         for _, group in ipairs(groups) do
             if #group.items > 0 then
                 y = y + (y > 0 and theme.spacing.lg or 0)
-                -- A heading without a whole row under it waits for the scroll.
+                -- A heading without a whole row under it waits for the scroll, and so does a row that would show
+                -- only the top of its icon.
                 if y < FOLD and y + LABEL + ROW > FOLD then y = FOLD end
                 labels[#labels + 1] = { text = group.title, x = x + REACH, y = y, width = HALF }
                 y = y + LABEL
                 for _, item in ipairs(group.items) do
+                    if y < FOLD and y + ROW / 2 > FOLD then y = FOLD end
                     placed[#placed + 1] = {
                         item = item,
                         look = "row",

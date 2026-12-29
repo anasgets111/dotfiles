@@ -45,7 +45,7 @@ end
 -- scalar output suppresses downstream layout invalidation, and read the cached list from an upvalue
 -- so the second `:map` does not subscribe directly to `mantle.updates`.
 -- What a version column holds.
-local ROOM = 6.5
+local ROOM = 8
 local latest_packages = {}
 local packages = mantle.updates:map(function(updates)
     latest_packages = updates.packages or {}
@@ -170,11 +170,12 @@ local function copy_log(slot)
     end, { slot = slot, visible = has_log })
 end
 
--- One height from the first line to the last, the newest at the bottom.
-local function log_well()
+-- The newest line at the bottom.
+---@param height? integer Default: its lines, up to `theme.update_log_height`.
+local function log_well(height)
     return rect {
         width = "fill",
-        height = theme.update_log_height,
+        height = height,
         padding = theme.spacing.md,
         radius = theme.radius.md,
         background = theme.WELL,
@@ -185,7 +186,7 @@ local function log_well()
             -- Whatever has scrolled off the top fades out there.
             rect {
                 width = "fill",
-                height = "fill",
+                height = height and "fill",
                 visible = has_log,
                 mask = LOG_SCROLL:map(function(offset)
                     return {
@@ -215,11 +216,11 @@ local function log_well()
     }
 end
 
-local function output(slot)
+local function output(slot, height)
     local label = section_header("Output", { top = theme.spacing.xl, trailing = at_edge(copy_log(slot)) })
     -- The copy button comes with the first line; its room is there before.
     label.min_height = theme.control.sm + theme.spacing.xs
-    return column { width = "fill", children = { label, log_well() } }
+    return column { width = "fill", children = { label, log_well(height) } }
 end
 
 -- ## Shared by the views
@@ -376,7 +377,8 @@ local running = view("running", {
         radius = theme.radius.sm,
         indeterminate = service.progress:map(function(progress) return progress.count == "" end),
     }),
-    output("updates-copy-running"),
+    -- One height from the first line to the last.
+    output("updates-copy-running", theme.update_log_height),
 })
 
 local function answers(label, on_activate, slot)

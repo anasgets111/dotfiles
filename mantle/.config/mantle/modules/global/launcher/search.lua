@@ -29,12 +29,13 @@ end
 function M.prepare(entry, name, words, weight)
     entry.search_name = normal(name)
     entry.search_squashed = squash(entry.search_name)
-    entry.search_words = util.map(words, normal)
     entry.weight = weight
-    entry.search_tokens = {}
-    for token in (entry.search_name .. " " .. table.concat(entry.search_words, " ")):gmatch("[^%s%-_/,:]+") do
-        table.insert(entry.search_tokens, token)
-    end
+    -- All the words as one text, which costs less than a call for each.
+    local text = normal(table.concat(words, "\n"))
+    local parts, tokens = {}, {}
+    for word in text:gmatch("%s*([^\n]+)") do parts[#parts + 1] = word end
+    for token in (entry.search_name .. " " .. text):gmatch("[^%s%-_/,:]+") do tokens[#tokens + 1] = token end
+    entry.search_words, entry.search_tokens = parts, tokens
     return entry
 end
 

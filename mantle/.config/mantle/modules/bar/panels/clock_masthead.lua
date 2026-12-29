@@ -9,16 +9,17 @@ local glyph = require("components.glyph")
 local weather_ink = require("modules.bar.panels.weather").ink
 
 -- `ink` answers with the accent while the view is open, else with the colour given.
-local function tab(view, name, children)
+local function tab(view, name, width, children)
     local open = util.is(ui.shown_view, view)
     local hovered = hover("clock-tab-" .. view)
     local function ink(colour)
         return computed({ open, colour }, function(on, own) return on and theme.ACCENT or own end)
     end
     return row {
+        width = width,
         height = theme.clock_tab_height,
         padding = { left = theme.spacing.md, right = theme.spacing.md },
-        spacing = theme.spacing.md,
+        spacing = theme.spacing.sm,
         radius = theme.radius.md,
         accessible_name = name,
         hover = hovered,
@@ -35,8 +36,9 @@ local known = weather.status:map(function(status) return status == "ok" or statu
 
 return row {
     width = "fill",
+    spacing = theme.spacing.sm,
     children = {
-        tab("month", "Calendar", function(ink)
+        tab("month", "Calendar", "fill", function(ink)
             return {
                 cell(util.label(util.today, function(noon) return tostring(os.date("*t", noon).day) end), ink(theme.FG),
                     theme.font.xxl, { bold = true, align_v = "center" }),
@@ -48,25 +50,21 @@ return row {
                 } },
             }
         end),
-        rect { width = "fill" },
-        tab("weather", "Weather", function(ink)
-            local night = computed({ weather.daily, util.minute }, function(daily, minute)
-                return weather.night(daily, minute * 60)
-            end)
+        tab("weather", "Weather", theme.clock_side_width, function(ink)
             return {
-                glyph(computed({ known, weather.code, night }, function(on, code, dark)
+                glyph(computed({ known, weather.code, weather.night }, function(on, code, dark)
                     return on and weather.glyph(code, dark) or icons.weather_cloud
                 end), ink(computed({ known, weather.code }, function(on, code)
                     return on and weather_ink(code) or theme.DIM
                 end)), theme.icon.xl, { align_v = "center", font_variations = theme.symbol_axes.filled }),
-                column { align_v = "center", children = {
+                column { width = "fill", align_v = "center", children = {
                     cell(computed({ known, weather.temperature }, function(on, celsius)
                         return on and string.format("%d°", celsius) or "Weather"
                     end), ink(theme.FG), util.choose(known, theme.font.lg, theme.font.md), { bold = true, line_height = 1.1 }),
                     cell(computed({ weather.status, weather.code }, function(status, code)
                         return status == "loading" and "Updating" or status == "none" and "Not available"
                             or weather.info(code).desc
-                    end), ink(theme.DIM), theme.font.sm),
+                    end), ink(theme.DIM), theme.font.sm, { width = "fill" }),
                 } },
             }
         end),

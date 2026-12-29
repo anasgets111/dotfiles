@@ -27,8 +27,6 @@ end
 local function capsule(names, collect)
     local children = collect(names, {})
     local owner = require("modules.bar.indicators." .. names[1])
-    -- A lone glyph's capsule is a circle.
-    local edge = names[1] == "power" and (theme.item_height - theme.bar_button_width) / 2 or theme.spacing.xs
     local visible = owner.shown and util.linger(owner.shown, theme.animation_ms)
     return function(output)
         return rect {
@@ -44,7 +42,7 @@ local function capsule(names, collect)
                     opacity = owner.shown and util.choose(owner.shown, 1, 0),
                     animate = { opacity = theme.animation_ms },
                 },
-                row { height = "fill", padding = { left = edge, right = edge }, children = on(output, children) },
+                row { height = "fill", padding = { left = theme.spacing.xs, right = theme.spacing.xs }, children = on(output, children) },
             },
         }
     end

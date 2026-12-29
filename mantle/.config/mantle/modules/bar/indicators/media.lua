@@ -1,5 +1,5 @@
 -- Cava's spectrum behind the title, as waves or bars. It fades out towards its ends and the bar's lower edge,
--- and is gone while nothing plays.
+-- and is gone while nothing sounds.
 local theme = require("config.theme")
 local cava = require("lib.cava")
 local store = require("lib.store")
@@ -14,7 +14,8 @@ end
 return rect {
     width = theme.visualizer_width,
     height = "fill",
-    opacity = cava.playing:map(function(on) return on and 1 or 0 end),
+    -- Silence carries no frame count.
+    opacity = cava.levels:map(function(levels) return levels.frame and 1 or 0 end),
     animate = { opacity = theme.animation_ms },
     children = { shader {
         width = "fill",

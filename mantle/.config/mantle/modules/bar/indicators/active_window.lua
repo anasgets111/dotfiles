@@ -1,8 +1,11 @@
--- The centre of the bar: the track while one plays, else the focused window's icon and title.
+-- The centre of the bar: the track while one plays, else the focused window's icon and title, with a note after it
+-- while a track is paused.
 -- `workspaces` carries no window list, but `active_client` is in every snapshot.
 local theme = require("config.theme")
 local util = require("lib.util")
+local icons = require("config.icons")
 local cell = require("components.cell")
+local glyph = require("components.glyph")
 local media = require("lib.media")
 
 -- This node is anchored unconditionally; hiding it moves the midpoint when the last window closed.
@@ -39,6 +42,7 @@ local caption = computed({ mantle.applications, focused, focused_before, media.s
 
 local icon_name = caption:map(function(shown) return shown.icon end)
 local title = caption:map(function(shown) return shown.title end)
+local paused = media.selected:map(function(player) return player ~= false and player.play_state == "paused" end)
 local key_of_caption = caption:map(function(shown) return shown.key end)
 
 local content = geometry("active_window")
@@ -73,6 +77,7 @@ return rect {
                     align_v = "center",
                 },
                 cell(title, theme.FG, theme.font.sm, { bold = true, max_width = theme.title_width, align_v = "center" }),
+                glyph(icons.music_note, theme.DIM, theme.icon.sm, { align_v = "center", visible = paused }),
             },
         } }
     end),

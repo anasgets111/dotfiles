@@ -8,6 +8,9 @@ local ui_state = require("lib.ui_state")
 local WAIT_MS = 250
 local rested = util.map({ "bar-left", "bar-right", "bar-center" }, function(name) return delay(hover(name), WAIT_MS) end)
 
+-- Clear room beside the card: the compositor slides a tooltip only as far as the screen's edge.
+local EDGE = theme.spacing.sm
+
 ---@class TooltipOpts
 ---@field slot string The `hover` slot it shows over and hangs from.
 ---@field id? string Default `slot .. "_tooltip"`.
@@ -53,12 +56,12 @@ return function(opts)
         parent = "bar",
         anchor_rect = opts.anchor_rect or hover_rect(opts.slot),
         visible = util.linger(shown, theme.motion.tooltip_close),
-        width = opts.width,
         grab = false,
         anchor = "bottom",
         gravity = "bottom",
         offset = { x = 0, y = theme.spacing.xs },
-        child = panel_card(opts.children or words(opts), {
+        child = rect { padding = { left = EDGE, right = EDGE }, children = { panel_card(opts.children or words(opts), {
+            width = opts.width,
             opacity = util.choose(shown, 1, 0),
             animate = { opacity = {
                 duration = util.choose(shown, theme.motion.tooltip_open, theme.motion.tooltip_close), from = 0,
@@ -74,6 +77,6 @@ return function(opts)
                 right = theme.spacing.md,
                 left = theme.spacing.md,
             },
-        }),
+        }) } },
     }
 end

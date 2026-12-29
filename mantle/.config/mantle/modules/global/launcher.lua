@@ -82,6 +82,9 @@ local menu_id = state("launcher_menu", "")
 local menu_at = state("launcher_menu_at", 1)
 local search_focus = focus_target("launcher_search")
 local SCROLL = scroll("launcher_results")
+-- A new list starts where it belongs; only moves within it are eased.
+local starts = state("launcher_starts", 0)
+local JUMP_MS = 100
 
 local trimmed = query:map(util.trim)
 local typed = trimmed:map(function(text) return text ~= "" end)
@@ -91,28 +94,37 @@ local showing = ui_state.active_modal:map(function(kind) return OURS[kind] == tr
 -- What there is to find.
 local app_index = mantle.applications:map(apps.index, {})
 local recent_apps = computed({ app_index, store.app_usage }, apps.recent, {})
-local workspace_names = mantle.workspaces:map(function(workspaces)
+-- "Workspace 2", or a named one's own name, such as "Stash".
+local places = mantle.workspaces:map(function(workspaces)
     local names = {}
     for _, output in ipairs(workspaces.outputs) do
         for _, workspace in ipairs(output.workspaces) do
-            names[workspace.id] = workspace.name or workspace.number and tostring(workspace.number)
+            local name = workspace.name or tostring(workspace.number)
+            names[workspace.id] = name:match("^%d+$") and "Workspace " .. name or util.humanize(name)
         end
     end
     return names
 end, {})
-local windows = computed({ mantle.windows, mantle.applications, workspace_names }, function(open, applications, names)
+local here = computed({ mantle.workspaces, places }, function(workspaces, names)
+    local output = util.find(workspaces.outputs, function(item) return item.focused_workspace ~= nil end)
+    return output and names[output.focused_workspace] or ""
+end, "")
+local windows = computed({ mantle.windows, mantle.applications, places }, function(open, applications, names)
     return util.map(open.windows, function(window)
         local app = util.app_entry(applications, window.app_id)
         local app_name = app and app.name or window.app_id
-        local place = names[window.workspace_id]
         local name = window.title ~= "" and window.title or app_name
+        -- Most titles end in the app's name.
+        local note = not name:lower():find(app_name:lower(), 1, true) and app_name or nil
+        local place = names[window.workspace_id]
         return search.prepare({
             id = "window:" .. window.id,
             window = window,
             name = name,
-            -- Most titles end in it.
-            note = not name:lower():find(app_name:lower(), 1, true) and app_name or nil,
-            place = place and "Workspace " .. place,
+            note = note,
+            place = place,
+            -- The line under its title on the Windows tab: "Files, workspace 2".
+            where = note and place and note .. ", " .. place:gsub("^Workspace", "workspace") or note or place,
         }, window.title, { app_name }, 0.3)
     end)
 end, {})
@@ -143,7 +155,7 @@ end
 
 local LEFT = { "Power", "Screen", "Settings" }
 local RIGHT = { "Quick switches", "Look", "System", "Phone" }
-local QUICK = { "stop-recording", "record-region", "screenshot-region", "lock", "dnd", "awake", "mute", "screenshot",
+local QUICK = { "stop-recording", "screenshot-region", "record-region", "screenshot", "lock", "dnd", "awake", "mute",
     "random-wallpaper" }
 
 local function web_item(answer)
@@ -179,7 +191,7 @@ local function pictures(folder, needle)
     local out = {}
     for _, entry in ipairs(folder.entries) do
         if needle == "" or entry.name:lower():find(needle, 1, true) then
-            out[#out + 1] = { id = "picture:" .. entry.path, path = entry.path, name = entry.name }
+            out[#out + 1] = { id = "picture:" .. entry.path, path = entry.path, name = entry.name:gsub("%.%w+$", "") }
         end
     end
     return out
@@ -225,7 +237,24 @@ function FILL.apps(sheet, text, found)
 end
 
 function FILL.windows(sheet, text, found)
-    sheet:windows(text == "" and found.windows or (search.rank(found.windows, text)), found.pictured)
+    if text ~= "" then
+        local fitting = search.rank(found.windows, text)
+        return sheet:windows(fitting, found.pictured, #fitting)
+    end
+    -- One group to a workspace, the current one first.
+    local titles, groups = {}, {}
+    for _, item in ipairs(found.windows) do
+        local title = item.place or "Other windows"
+        if not groups[title] then
+            groups[title] = {}
+            table.insert(titles, title == found.here and 1 or #titles + 1, title)
+        end
+        table.insert(groups[title], util.with(item, "where", item.note))
+    end
+    for _, title in ipairs(titles) do
+        sheet:label(title)
+        sheet:windows(groups[title], found.pictured, #found.windows)
+    end
 end
 
 function FILL.actions(sheet, text, found)
@@ -234,7 +263,7 @@ function FILL.actions(sheet, text, found)
     end
     local fitting, late = search.rank(
         util.map(util.filter(found.actions, function(action) return action.group ~= "" end),
-            function(action) return action_items[action.id] end), text)
+            function(action) return (action.kind == "page" and action_items or plain_items)[action.id] end), text)
     sheet:rows(util.concat(fitting, late))
 end
 
@@ -244,8 +273,8 @@ end
 
 local sheet = computed(
     { tab, trimmed, app_index, recent_apps, windows, actions.available, wallpaper.folder, store.currency_rates,
-        store.currency_updated_at, util.today, pictured },
-    function(current, text, index, recent, open, available, folder, rates, updated_at, today, live)
+        store.currency_updated_at, util.today, pictured, here },
+    function(current, text, index, recent, open, available, folder, rates, updated_at, today, live, current_place)
         local out = layout.sheet()
         FILL[current](out, text, {
             apps = index,
@@ -257,6 +286,7 @@ local sheet = computed(
             updated_at = updated_at,
             today = today,
             pictured = live,
+            here = current_place,
         })
         return out:done()
     end, layout.sheet())
@@ -276,6 +306,32 @@ local place = computed({ sheet, selected_id, tab, wallpaper.current, typed },
         or on_pictures and not searching and 0 or 1]
     end)
 local selected = place:map(function(now) return now and now.item.id or "" end)
+
+local nothing = sheet:map(function(now) return #now.cells == 0 end)
+-- Only a search shrinks the window, once the typing rests.
+local natural = computed({ sheet, nothing }, function(now, none)
+    local content = none and theme.panel_empty_height + 2 * theme.spacing.lg or now.height
+    return math.min(theme.window_height, theme.modal_header + content + theme.modal_footer)
+end)
+local height = computed({ typed, delay(natural, SETTLE_MS) }, function(searching, settled)
+    return searching and settled or theme.window_height
+end)
+
+-- What the list has of it: worked out, since a measured size is late while the window grows.
+local view_height = height:map(function(total) return total - theme.modal_header - theme.modal_footer end)
+
+-- Keeps the chosen cell clear of both faded edges, from `top` or where the list stands.
+local function reveal(now, top)
+    local room = theme.spacing.xl
+    top = top or SCROLL:get()
+    local shown = view_height:get()
+    if now.y + now.height > top + shown - room then
+        SCROLL:scroll_to(now.y + now.height - shown + room)
+    elseif now.y < top + room then
+        -- The first line comes with its label.
+        SCROLL:scroll_to(now.y > theme.section_header_height + 2 * room and now.y - room or 0)
+    end
+end
 
 local function disarm()
     armed:set("")
@@ -331,7 +387,11 @@ local function start_over(target, text)
     tab:set(target)
     query:set(text)
     selected_id:set("")
+    starts:set(starts:get() + 1)
     SCROLL:scroll_to(0)
+    -- The wallpaper in use may be far down.
+    local now = place:get()
+    if now then reveal(now, 0) end
 end
 
 local function choose_tab(target)
@@ -489,31 +549,6 @@ local function run_offer(app, offer)
     end
     count_launch(app.id)
     close()
-end
-
-local nothing = sheet:map(function(now) return #now.cells == 0 end)
--- Only a search shrinks the window, once the typing rests.
-local natural = computed({ sheet, nothing }, function(now, none)
-    local content = none and theme.panel_empty_height + 2 * theme.spacing.lg or now.height
-    return math.min(theme.window_height, theme.modal_header + content + theme.modal_footer)
-end)
-local height = computed({ typed, delay(natural, SETTLE_MS) }, function(searching, settled)
-    return searching and settled or theme.window_height
-end)
-
--- What the list has of it: worked out, since a measured size is late while the window grows.
-local view_height = height:map(function(total) return total - theme.modal_header - theme.modal_footer end)
-
--- Keeps the chosen cell clear of both faded edges.
-local function reveal(now)
-    local room, top = theme.spacing.xl, SCROLL:get()
-    local shown = view_height:get()
-    if now.y + now.height > top + shown - room then
-        SCROLL:scroll_to(now.y + now.height - shown + room)
-    elseif now.y < top + room then
-        -- The first line comes with its label.
-        SCROLL:scroll_to(now.y > theme.section_header_height + 2 * room and now.y - room or 0)
-    end
 end
 
 local rest_timer
@@ -721,7 +756,7 @@ local results = list {
     width = "fill",
     height = "fill",
     scroll = SCROLL,
-    animate = { scroll = theme.scroll_ease },
+    animate = util.choose(pulse(starts, JUMP_MS), {}, { scroll = theme.scroll_ease }),
     items = sheet:map(function(now) return now.lines end),
     each = line_node,
     key = function(line) return line.key end,
@@ -756,7 +791,7 @@ local plate = rect {
             width = plate_of("width", 0),
             height = plate_of("height", 0),
             radius = place:map(function(now)
-                return (now and (now.look == "window" or now.look == "card" or now.look == "picture")) and
+                return (now and (now.look == "window" or now.look == "picture")) and
                     theme.radius.md + theme.spacing.xs or
                     theme.radius.md
             end),
@@ -776,15 +811,15 @@ local EMPTY = {
 local loading = computed({ tab, wallpaper.folder }, function(current, folder)
     return current == "wallpapers" and not folder.ready
 end)
-local empty_words = computed({ tab, typed, wallpaper.folder }, function(current, searching, folder)
+local empty = computed({ tab, typed, wallpaper.folder }, function(current, searching, folder)
     if current == "wallpapers" and folder.error then
-        return string.format("Cannot read %s: %s", wallpaper.FOLDER, folder.error)
+        return { icon = icons.warning, words = string.format("Cannot read %s: %s", wallpaper.FOLDER, folder.error) }
     elseif current == "wallpapers" and #folder.entries == 0 then
-        return "No pictures in " .. wallpaper.FOLDER
+        return { icon = icons.wallpaper, words = "No pictures in " .. wallpaper.FOLDER }
     elseif current == "windows" and not searching then
-        return "No open windows"
+        return { icon = icons.windows, words = "No open windows" }
     end
-    return EMPTY[current] or ""
+    return { icon = icons.search, words = EMPTY[current] or "" }
 end)
 
 local function verb_of(item)
@@ -803,7 +838,7 @@ local function verb_of(item)
     elseif item.window then
         return "Switch to " .. item.name
     elseif item.path then
-        return item.path == wallpaper.current:get() and "In use" or "Keep " .. item.name
+        return item.path == wallpaper.current:get() and item.name .. " is in use" or "Keep " .. item.name
     end
     return item.payload and "Copy " .. item.name or item.verb or "Show wallpapers"
 end
@@ -850,7 +885,9 @@ local footer = row {
                     align_v = "center",
                     spacing = theme.spacing.sm,
                     children = {
-                        chip("Enter", "key", { visible = verb:map(function(words) return words ~= "In use" end) }),
+                        chip("Enter", "key", { visible = computed({ place, wallpaper.current }, function(now, in_use)
+                            return not now or now.item.path ~= in_use
+                        end) }),
                         cell(verb, theme.FG, nil, { align_v = "center", max_width = math.floor(theme.modal_width / 2) }),
                     },
                 },
@@ -913,8 +950,11 @@ local body = {
         padding = { left = theme.spacing.xl - theme.spacing.md, right = theme.spacing.xl - theme.spacing.md },
         children = {
             area,
-            panel_empty_state(empty_words, computed({ nothing, loading }, function(none, busy) return none and not busy end),
-                { icon = icons.search }),
+            panel_empty_state(empty:map(function(now) return now.words end), computed({ nothing, loading }, function(
+                    none, busy)
+                    return none and not busy
+                end),
+                { icon = empty:map(function(now) return now.icon end) }),
             panel_empty_state("Loading wallpapers…", loading, { icon = spinner(loading, theme.icon.xl) }),
         },
     },
@@ -955,7 +995,8 @@ local function menu_node(now)
             local top = glass.y + theme.modal_header + now.y - offset
             local below = top + now.height + theme.spacing.xs
             return {
-                x = glass.x + theme.spacing.xl - theme.spacing.md + now.x,
+                -- At the end of a line, clear of the footer's Enter hint.
+                x = glass.x + theme.spacing.xl - theme.spacing.md + now.x + math.max(0, now.width - MENU_WIDTH),
                 y = below + tall <= host.y + host.height and below or top - tall - theme.spacing.xs,
             }
         end),

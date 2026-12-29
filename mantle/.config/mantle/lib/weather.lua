@@ -95,13 +95,13 @@ function weather.today_index(daily, now)
     end
 end
 
----Whether the sun is down at `now`.
----@return boolean
-function weather.night(daily, now)
+-- Whether the sun is down now.
+weather.night = computed({ weather.daily, util.minute }, function(daily, minute)
+    local now = minute * 60
     local index = weather.today_index(daily, now)
     local rise, set = epoch((daily.sunrise or {})[index]), epoch((daily.sunset or {})[index])
     return rise ~= nil and set ~= nil and (now < rise or now >= set)
-end
+end, false)
 
 ---"6:50 AM to 5:04 PM", or "" without times, as in a polar winter.
 function weather.daylight(daily, index)

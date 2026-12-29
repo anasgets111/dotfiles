@@ -47,9 +47,15 @@ local function first_nonempty(...)
     return ""
 end
 
-local function player_name(player)
-    return first_nonempty(player.identity, player.desktop_entry, player.id:match("^[^.]+"))
+-- The app's name as Sound has it, before the player's own.
+local function player_name(player, applications)
+    local app = util.app_entry(applications, player.desktop_entry)
+    return first_nonempty(app and app.name, player.identity, player.desktop_entry, player.id:match("^[^.]+"))
 end
+
+local selected_name = computed({ selected, mantle.applications }, function(player, applications)
+    return player and player_name(player, applications) or ""
+end, "")
 
 -- A player without `LoopStatus`, such as a browser, ignores shuffle too. The buttons stay, dimmed,
 -- so the row keeps one shape across players.
@@ -164,7 +170,7 @@ local switch = row {
             title = "Control",
             options = util.map((mantle.mpris:get() or {}).players, function(player)
                 return {
-                    label = player_name(player),
+                    label = player_name(player, mantle.applications:get()),
                     detail = util.humanize(player.play_state),
                     active = current and player.id == current.id,
                     run = function() media.choose(player.id) end,
@@ -173,7 +179,7 @@ local switch = row {
         })
     end,
     children = {
-        cell(selected:map(function(player) return player and player_name(player) or "" end), theme.FG, theme.font.sm,
+        cell(selected_name, theme.FG, theme.font.sm,
             { max_width = theme.control.lg * 2 + theme.spacing.xl, align_v = "center" }),
         glyph(icons.chevron_down, theme.DIM, theme.icon.sm, { align_v = "center" }),
     },
@@ -188,17 +194,17 @@ raise.align_v = "start"
 raise.margin = { right = -theme.spacing.xs }
 
 -- An empty title is normal between tracks, not a failure.
-local title = cell(util.label(selected, function(player)
-    return first_nonempty(player and player.title, player and player.identity, "Unknown track")
-end), theme.FG, theme.font.lg, { bold = true, width = "fill", wrap = "word", max_lines = 2 })
+local title = cell(computed({ selected, selected_name }, function(player, name)
+    return first_nonempty(player and player.title, name, "Unknown track")
+end, ""), theme.FG, theme.font.lg, { bold = true, width = "fill", wrap = "word", max_lines = 2 })
 
 -- The player's name stands in for an artist only where neither the title nor the chooser says it.
-local credit = computed({ selected, several }, function(player, many)
+local credit = computed({ selected, several, selected_name }, function(player, many, name)
     if not player then return "" end
     if player.artist ~= "" and player.album ~= "" then
         return player.artist .. ", " .. player.album
     end
-    return first_nonempty(player.artist, player.album, not many and player.title ~= "" and player_name(player))
+    return first_nonempty(player.artist, player.album, not many and player.title ~= "" and name)
 end, "")
 local credited = credit:map(function(text) return text ~= "" end)
 local app_icon = icon {
@@ -412,11 +418,11 @@ local level = row {
             foreground = util.choose(muted, theme.RED, theme.FG),
         }),
         -- Only where nothing above has said it.
-        cell(selected:map(function(player) return player and player_name(player) or "" end), theme.FG, theme.font.sm, {
+        cell(selected_name, theme.FG, theme.font.sm, {
             align_v = "center",
             max_width = theme.control.lg * 2,
-            visible = computed({ selected, several, credit }, function(player, many, text)
-                return player ~= false and not many and player.title ~= "" and text ~= player_name(player)
+            visible = computed({ selected, several, credit, selected_name }, function(player, many, text, name)
+                return player ~= false and not many and player.title ~= "" and text ~= name
             end),
         }),
         slider {
