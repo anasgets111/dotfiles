@@ -29,7 +29,7 @@ function M.servers(profile)
     return util.concat(servers(profile, "ipv4"), servers(profile, "ipv6"))
 end
 
--- One line for the card: the servers the device uses, else the saved ones until it reports. IPv4
+-- The start of the Details line: the servers the device uses, else the saved ones until it reports. IPv4
 -- first, as it is the shorter, else IPv6.
 function M.summary(profile, live)
     local by_family = { {}, {} }
@@ -39,9 +39,9 @@ function M.summary(profile, live)
     end
     local shown = #by_family[1] > 0 and by_family[1] or by_family[2]
     if #shown > 0 then
-        return table.concat(shown, " · ")
+        return "Uses " .. table.concat(shown, ", ")
     end
-    return profile and profile.ipv4 and profile.ipv4.ignore_auto_dns and "None" or "From router"
+    return profile and profile.ipv4 and profile.ipv4.ignore_auto_dns and "No DNS server" or "Uses the router's DNS"
 end
 
 -- NetworkManager refuses servers for a family with one of these methods.

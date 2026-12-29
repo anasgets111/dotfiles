@@ -1,30 +1,35 @@
--- The two radios as cards, then the networks in reach. Joining one that asks for a name or a password
--- goes through `network/sheet.lua`.
-local section_list = require("components.section_list")
+-- The link in use as the panel's hero, its details in a fold, then the networks in reach. A password is asked
+-- under the row it is for, a hidden network in the fold at the end.
 local theme = require("config.theme")
 local icons = require("config.icons")
 local util = require("lib.util")
 local network_lib = require("lib.network")
+local network_dns = require("lib.network_dns")
 local disclosure = require("lib.disclosure")
+local join = require("lib.network_join")
+local ui = require("lib.ui_state")
+local cell = require("components.cell")
 local glyph = require("components.glyph")
 local toggle = require("components.toggle")
 local panel_header = require("components.panel_header")
-local connection_card = require("components.connection_card")
+local hero = require("components.hero")
+local section_header = require("components.section_header")
+local section_list = require("components.section_list")
 local panel_row = require("components.panel_row")
 local panel_action_icon = require("components.panel_action_icon")
 local panel_empty_state = require("components.panel_empty_state")
+local action_button = require("components.action_button")
 local callout = require("components.callout")
-local ui = require("lib.ui_state")
-local join = require("lib.network_join")
-local sheet = require("modules.bar.panels.network.sheet")
-local network_dns = require("lib.network_dns")
-local dns = require("modules.bar.panels.network.dns")
 local segmented = require("components.segmented")
+local details = require("modules.bar.panels.network.details")
+local hidden = require("modules.bar.panels.network.hidden")
+local password = require("modules.bar.panels.network.password")
 
 local KIND = "network"
+local LIST = "network_aps"
 
 -- The device the list and actions target: the pick while it exists, else the primary (first).
--- `nil` without Wi-Fi hardware, where the flat actions report it.
+-- `nil` without Wi-Fi hardware.
 local picked = state("network_device", "")
 local device = computed({ mantle.network, picked }, function(network, id)
     local devices = network.wifi_devices
@@ -32,61 +37,37 @@ local device = computed({ mantle.network, picked }, function(network, id)
         return candidate.id == id
     end) or devices[1]
 end)
-
-local function detail_line(first, second)
-    return first and second and (first .. " · " .. second) or first or second or ""
-end
+local joined = device:map(network_lib.active_access_point)
+local wired = mantle.network:map(function(network) return network.networking_enabled and network.ethernet_enabled end,
+    false)
+local wifi_on = mantle.network:map(function(network)
+    return network.networking_enabled and network.wifi_present and network.wifi_enabled
+end, false)
+-- The Wi-Fi link takes the hero, or a row of its own under a wired one.
+local wifi_leads = computed({ wired, joined }, function(cable, ap) return not cable and ap ~= nil end, false)
+local wifi_follows = computed({ wired, joined }, function(cable, ap) return cable and ap ~= nil end, false)
 
 -- NetworkManager reports Mb/s, `nil` when unknown.
 local function speed_text(mbps)
-    return mbps and (mbps >= 1000 and string.format("%g Gb/s", mbps / 1000) or string.format("%d Mb/s", mbps))
+    return mbps and (mbps >= 1000 and string.format("%g Gbit/s", mbps / 1000) or string.format("%d Mbit/s", mbps))
+        or "Connected"
 end
 
-local STRENGTH = { "Weak", "Fair", "Good", "Strong" }
+local STRENGTH = { "weak", "fair", "good", "strong" }
 
-local function radio_on(network)
-    return network ~= nil and network.networking_enabled and network.wifi_present and network.wifi_enabled
+local function link_text(ap)
+    local signal = STRENGTH[network_lib.signal_tier(ap.strength)] .. " signal"
+    return ap.band ~= "" and ap.band .. ", " .. signal or util.humanize(signal)
 end
 
--- Header subtitle, in priority order: an off stack speaks before its radios. No payload means
--- NetworkManager never answered.
-local function state_line(network, target)
-    if network == nil then
-        return "Unavailable"
-    end
-    if not network.networking_enabled then
-        return "Off"
-    end
-    local joining = network_lib.joining_text(network.wifi_devices)
-    if joining then
-        return joining
-    end
-    if network.ssid == "Ethernet" then
-        return "Ethernet connected"
-    end
-    if network.ssid then
-        return "Connected to " .. network.ssid
-    end
-    if not network.wifi_enabled then
-        return "Wi-Fi off"
-    end
-    return target and target.scanning and "Scanning…" or "Not connected"
+local function fan(ap)
+    return icons.wifi[network_lib.signal_tier(ap.strength)]
 end
 
-local function header_glyph(network)
-    if network == nil or not network.networking_enabled then
-        return icons.wifi_off
-    end
-    if network.ssid == "Ethernet" then
-        return icons.ethernet
-    end
-    return network.wifi_enabled and icons.wifi[4] or icons.wifi_off
-end
-
--- The scanned list and the hidden-network row share one condition.
-local radio_up_and_idle = computed({ mantle.network, join.hidden_join }, function(network, joining)
-    return radio_on(network) and not joining
-end, false)
+-- ## Joins
+-- Counts the joins that worked, so the hero lights up once for each.
+local arrivals = state("network_arrivals", 0)
+local arrived = pulse(arrivals, 1400)
 
 mantle.network:on_change(function(network, previous)
     if previous == nil then
@@ -96,19 +77,21 @@ mantle.network:on_change(function(network, previous)
         -- An aborted join also clears `connecting_ssid` with no error, so success is the joining radio
         -- now holding that network, not the spinner stopping.
         local radio = util.find(previous.wifi_devices, function(candidate) return candidate.connecting_ssid ~= nil end)
-        local joined = network_lib.active_access_point(radio and util.find(network.wifi_devices, function(candidate)
+        local now = network_lib.active_access_point(radio and util.find(network.wifi_devices, function(candidate)
             return candidate.id == radio.id
         end))
-        if joined ~= nil and joined.ssid == previous.connecting_ssid and ui.panel_is(KIND) then
-            ui.close_panel()
+        if now ~= nil and now.ssid == previous.connecting_ssid then
+            join.clear()
+            arrivals:set(arrivals:get() + 1)
         end
     end
 end)
 
--- Connected, saved, then available. Within each, sort by tier, not
--- raw strength, so scan jitter cannot swap rows under the pointer.
+-- Saved first. Within each, by tier, not raw strength, so scan jitter cannot swap rows under the pointer.
 local function before(left, right)
-    if left.tier ~= right.tier then
+    if left.ap.saved ~= right.ap.saved then
+        return left.ap.saved
+    elseif left.tier ~= right.tier then
         return left.tier > right.tier
     end
     return left.sort_name < right.sort_name
@@ -117,157 +100,213 @@ end
 local rows = computed({ mantle.network, device }, function(network, target)
     local connecting = network.connecting_ssid
     local joining = target and network_lib.wifi_joining(target)
-    local sections = { saved = {}, available = {} }
-    -- The joined network has the Wi-Fi card above the list. A hidden one is scanned under an empty name.
-    for _, ap in ipairs(util.filter(target and target.available_networks, function(ap)
+    -- The joined network is above the list. A hidden one is scanned under an empty name.
+    local out = util.map(util.filter(target and target.available_networks, function(ap)
         return not ap.active and ap.ssid ~= ""
-    end)) do
-        local group = ap.saved and sections.saved or sections.available
-        group[#group + 1] = {
+    end), function(ap)
+        return {
             ap = ap,
-            key = "ap-" .. tostring(ap.ssid),
+            key = "ap-" .. ap.ssid,
             tier = network_lib.signal_tier(ap.strength),
-            sort_name = tostring(ap.ssid):lower(),
+            sort_name = ap.ssid:lower(),
             connecting = joining == ap.ssid,
             blocked = connecting ~= nil and connecting ~= ap.ssid,
         }
-    end
-    local out = {}
-    for _, label in ipairs({ "saved", "available" }) do
-        table.sort(sections[label], before)
-        util.add_section(out, label, sections[label])
-    end
+    end)
+    table.sort(out, before)
     return out
 end, {})
 
--- The full fan as a track, since the tier glyphs' hairline outline vanishes at this size.
-local function fan(tier, color)
-    local box = connection_card.leading(icons.wifi[#icons.wifi], theme.INACTIVE, theme.wifi_fan_size)
-    box.children[2] = glyph(util.lift(tier, function(level) return icons.wifi[level] end), color,
-        theme.wifi_fan_size, connection_card.CENTRED)
-    return box
-end
+-- The row whose password is asked. A network that is not in the list, or was typed, is asked for in the hidden fold.
+local asked_row = computed({ join.asked, join.hidden_ssid, rows }, function(ssid, typed, listed)
+    return ssid ~= "" and ssid ~= typed and util.find(listed, function(entry) return entry.ap.ssid == ssid end) and ssid or
+        ""
+end)
+local asked_in_fold = computed({ join.asked, asked_row },
+    function(ssid, row_ssid) return ssid ~= "" and row_ssid == "" end)
+asked_in_fold:on_change(function(asking)
+    if asking and join.hidden_ssid:get() == "" then
+        join.hidden_ssid:set(join.asked:get())
+        join.hidden_draft:set(join.asked:get())
+        join.hidden_open:set(true)
+    end
+end)
 
 local function access_point_row(entry)
-    local ap, tier = entry.ap, entry.tier
-    local slot = "network-ap-" .. tostring(ap.ssid)
-    -- Only the faster bands are news; 2.4 GHz is the baseline every router has.
-    local news = ap.band ~= "" and ap.band ~= "2.4 GHz" and ap.band or nil
-    local subtitle
+    local ap = entry.ap
+    local ssid = ap.ssid
+    local slot = "network-ap-" .. ssid
+    local asking = util.is(asked_row, ssid)
+    local open = not ap.secure
+    local trailing
     if entry.connecting then
-        subtitle = "Connecting…"
-    elseif not ap.secure then
-        subtitle = { { text = detail_line("Open · no password", news), color = theme.PEACH } }
-    elseif ap.saved then
-        subtitle = detail_line(news, STRENGTH[tier])
-    else
-        subtitle = news
+        -- The field's own button cancels.
+        trailing = action_button("Cancel", join.cancel, slot .. "-cancel", { visible = util.choose(asking, false, true) })
+    elseif not ap.saved and not open then
+        trailing = glyph(icons.lock, theme.DIM, theme.icon.sm)
     end
-
-    return panel_row {
+    local line = panel_row {
         slot = slot,
-        leading = fan(tier, theme.FG),
-        title = ap.ssid,
-        subtitle = subtitle,
+        icon = fan(ap),
+        title = ssid,
+        -- Only the faster bands are news; 2.4 GHz is the baseline every router has.
+        note = hover(slot):map(function(hot) return hot and ap.band ~= "2.4 GHz" and ap.band or "" end),
+        value = entry.connecting and "Connecting" or ap.saved and "Saved" or open and "Open" or nil,
+        value_color = not entry.connecting and not ap.saved and open and theme.PEACH or nil,
+        hint = not entry.connecting and (ap.saved or open) and "Connect" or nil,
         opacity = entry.blocked and theme.opacity.disabled or nil,
-        trailing = ap.saved and panel_action_icon(icons.trash, function()
-            mantle.network:forget(ap.ssid)
-        end, { slot = "network-forget-" .. tostring(ap.ssid), tint = theme.RED, visible = hover(slot) }) or nil,
+        aside = ap.saved and not entry.connecting and action_button(nil, function()
+            mantle.network:forget(ssid)
+        end, "network-forget-" .. ssid, { size = "small", tone = "text", glyph = icons.trash, confirm = "Forget?" }) or nil,
+        trailing = trailing,
         on_activate = not entry.blocked and function()
             -- A second connect would stop the join and start over.
-            if entry.connecting then return end
+            if entry.connecting then
+                return
+            elseif asking:get() then
+                join.clear()
+                return
+            end
+            join.clear()
             -- `hidden` is required; scanned `available_networks` entries are not hidden.
-            mantle.network:connect_device(ap.ssid, false, device:get().id)
+            mantle.network:connect_device(ssid, false, device:get().id)
         end or nil,
+    }
+    return column {
+        width = "fill",
+        children = asking:map(function(here) return here and { line, password } or { line } end),
     }
 end
 
--- `radio` prefixes its `_present`/`_enabled` fields and `set_*_enabled`; the card gets its power switch.
-local function radio_card(radio, opts)
-    opts.slot = "network-" .. radio .. "-card"
-    opts.visible = mantle.network:map(function(network)
-        return network.networking_enabled and network[radio .. "_present"]
-    end, false)
-    opts.trailing = toggle(mantle.network:map(function(network)
-        return network[radio .. "_enabled"]
-    end, false), function(on)
-        mantle.network["set_" .. radio .. "_enabled"](mantle.network, on)
-    end, opts.slot .. "-power")
-    return connection_card.card(opts)
+-- ## Details
+local wifi_open = disclosure.state("network_details_open", false)
+local wired_open = disclosure.state("network_wired_open", false)
+local wifi_rows, wired_rows = details.rows("wifi", wifi_open), details.rows("ethernet", wired_open)
+
+local wifi_details = details.fold("wifi", {
+    profile = computed({ mantle.network_profiles, joined }, function(state, ap)
+        return ap and network_dns.active_profile(state, "wifi", ap.ssid)
+    end),
+    dns = device:map(function(target) return target and target.dns or {} end),
+    facts = joined:map(function(ap)
+        return ap and string.format("%s, signal %d%%", ap.secure and "secured" or "open to anyone", ap.strength) or ""
+    end),
+    forget = function()
+        local ap = joined:get()
+        if ap then
+            mantle.network:forget(ap.ssid)
+        end
+    end,
+}, wifi_rows)
+local wired_details = details.fold("ethernet", {
+    profile = mantle.network_profiles:map(function(state)
+        return network_dns.active_profile(state, "ethernet")
+    end),
+    dns = mantle.network:map(function(network) return network.ethernet_dns end),
+}, wired_rows)
+
+local function disconnect_wifi()
+    mantle.network:disconnect_wifi_device(device:get().id)
 end
 
-local joined = device:map(network_lib.active_access_point)
-local function joined_text(read, fallback)
-    return computed({ joined, mantle.network }, function(ap, network)
-        return ap and read(ap, network_lib.signal_tier(ap.strength)) or fallback and fallback(network) or ""
-    end, "")
+local ip = device:map(function(target) return target and target.wifi_ip or "" end)
+
+-- One node, under the hero or under its own row on a wired link, so both rows measure it by one name.
+local WIFI_FOLD = "network-wifi-details"
+local function details_row(expanded, fold, value, slot)
+    return panel_row { slot = slot, title = "Details", value = value, expanded = expanded, details = fold }
 end
 
-local wifi_dns = dns.group("wifi", computed({ mantle.network_profiles, joined }, function(state, ap)
-    return ap and network_dns.active_profile(state, "wifi", ap.ssid)
-end), device:map(function(target) return target and target.dns or {} end))
+-- An association still getting an address is joined but not yet connected.
+local function settling(ap, target)
+    return ap ~= nil and network_lib.wifi_joining(target) == ap.ssid
+end
 
-local wifi_card = radio_card("wifi", {
-    leading = fan(joined:map(function(ap) return network_lib.signal_tier(ap and ap.strength or 0) end),
-        joined:map(function(ap) return ap and theme.ACCENT or theme.DIM end)),
-    title = joined_text(function(ap) return ap.ssid end, function() return "Wi-Fi" end),
-    -- An association still getting an address is joined but not yet connected.
-    subtitle = computed({ joined_text(function(ap, tier)
-        return detail_line(detail_line("Wi-Fi", ap.band ~= "" and ap.band or nil), STRENGTH[tier])
-    end, function(network)
-        return network.wifi_enabled and "Not connected" or "Off"
-    end), device }, function(text, target)
-        return network_lib.joining_text({ target }) or text
+local wired_hero = {
+    hero {
+        icon = icons.ethernet,
+        title = "Ethernet",
+        detail = mantle.network:map(function(network) return speed_text(network.ethernet_speed) end),
+        action = action_button("Disconnect", function() mantle.network:set_ethernet_enabled(false) end, "network-wired-disconnect"),
+    },
+    details_row(wired_open, wired_details, mantle.network:map(function(network) return network.ethernet_ip or "" end),
+        "network-wired-details"),
+    section_header("Wi-Fi networks", {
+        top = theme.spacing.md,
+        trailing = toggle(wifi_on, function(on) mantle.network:set_wifi_enabled(on) end, "network-wifi-power"),
+    }),
+    cell("Turn on to see networks", theme.DIM, theme.font.sm, { visible = util.choose(wifi_on, false, true) }),
+}
+wired_hero[3].visible = mantle.network:map(function(network) return network.wifi_present end, false)
+wired_hero[4].visible = mantle.network:map(
+    function(network) return network.wifi_present and not network.wifi_enabled end, false)
+
+local wifi_row = panel_row {
+    slot = WIFI_FOLD,
+    icon = joined:map(function(ap) return ap and fan(ap) or icons.wifi_none end),
+    title = joined:map(function(ap) return ap and ap.ssid or "" end),
+    value = computed({ joined, device }, function(ap, target)
+        return settling(ap, target) and "Getting an address" or target and target.wifi_ip or "Connected"
     end),
-    connected = joined:map(function(ap) return ap ~= nil end),
-    expanded = disclosure.state("network_details_open", false),
-    -- Band and strength are in the subtitle already.
-    details = {
-        connection_card.facts({
-            { "Signal",     joined_text(function(ap) return ap.strength .. "%" end) },
-            { "Security",   joined_text(function(ap) return ap.secure and "Secured" or "Open" end) },
-            { "IP address", device:map(function(target) return target and target.wifi_ip or "--" end) },
-        }),
-        wifi_dns,
-    },
-    actions = {
-        forget = function()
-            local ap = joined:get()
-            if ap then
-                mantle.network:forget(ap.ssid)
-            end
-        end,
-        disconnect = function()
-            mantle.network:disconnect_wifi_device(device:get().id)
-        end,
-    },
-})
+    trailing = action_button("Disconnect", disconnect_wifi, "network-wifi-row-disconnect"),
+    expanded = wifi_open,
+    details = wifi_details,
+}
 
-local wired = mantle.network:map(function(network)
-    return network.ethernet_enabled and {
-        ip = network.ethernet_ip or "--",
-        speed = speed_text(network.ethernet_speed) or "--",
-    } or nil
-end)
-local ethernet_dns = dns.group("ethernet", mantle.network_profiles:map(function(state)
-    return network_dns.active_profile(state, "ethernet")
-end), mantle.network:map(function(network) return network.ethernet_dns end))
-local ethernet_card = radio_card("ethernet", {
-    leading = connection_card.leading(icons.ethernet, util.choose(wired, theme.ACCENT, theme.DIM)),
-    title = "Ethernet",
-    subtitle = wired:map(function(link)
-        return link and detail_line("Connected", link.speed) or "Not connected"
-    end),
-    connected = wired:map(function(link) return link ~= nil end),
-    expanded = disclosure.state("network_wired_open", false),
-    details = {
-        connection_card.facts({ { "IP address", wired:map(function(link) return link and link.ip or "--" end) } }),
-        ethernet_dns,
+local wifi_hero = {
+    hero {
+        icon = joined:map(function(ap) return ap and fan(ap) or icons.wifi_none end),
+        title = joined:map(function(ap) return ap and ap.ssid or "" end),
+        detail = computed({ joined, device }, function(ap, target)
+            return settling(ap, target) and "Getting an address" or ap and link_text(ap) or ""
+        end),
+        action = action_button("Disconnect", disconnect_wifi, "network-disconnect"),
+        glow = arrived,
     },
-})
+    details_row(wifi_open, wifi_details, ip, WIFI_FOLD),
+    section_header("Networks", { top = theme.spacing.xl }),
+}
 
-local error_message = util.label(mantle.network, function(network)
-    return network.connect_error and network.connect_error.message or ""
+local no_hero = {
+    hero {
+        icon = icons.wifi_none,
+        title = "Not connected",
+        detail = device:map(function(target) return network_lib.joining_text({ target }) or "Pick a network below" end),
+        bottom = 0,
+    },
+    section_header("Networks", { top = theme.spacing.xl }),
+}
+
+-- ## Panel
+-- Picked by `children`, not `visible`: one Wi-Fi fold serves two of them.
+local top = column {
+    width = "fill",
+    children = computed({ wired, wifi_leads, wifi_follows, wifi_on }, function(cable, leads, follows, radio)
+        if cable then
+            return follows and util.concat(wired_hero, { wifi_row }) or wired_hero
+        end
+        return leads and wifi_hero or radio and no_hero or {}
+    end, {}),
+}
+
+-- The list gives up what an open fold takes, in whole rows, so the panel keeps its height and the next row still peeks.
+local list_height = computed({ wired, joined, wifi_rows, wired_rows, join.hidden_open, asked_in_fold },
+    function(cable, ap, wifi_taken, wired_taken, typing, asking)
+        local taken = (cable and wired_taken or 0) + (ap and wifi_taken or 0) + (typing and (asking and 4 or 3) or 0)
+        -- Without a link there is no Details row, and a Wi-Fi link under a wired one adds its own.
+        taken = taken + (cable and ap and 1 or not cable and not ap and -1 or 0)
+        return math.max(theme.control.lg + theme.list_peek, theme.panel_list_height - taken * theme.control.lg)
+    end, theme.panel_list_height)
+
+local offset, view = disclosure.scroll(LIST), geometry(LIST .. "-view")
+asked_row:on_change(function(ssid)
+    for index, entry in ipairs(rows:get()) do
+        if ssid ~= "" and entry.ap.ssid == ssid then
+            -- The field's bottom, clear of the fade.
+            local bottom = (index + 1) * theme.control.lg + theme.spacing.xl
+            offset:scroll_to(math.max(offset:get(), bottom - view:get().height))
+        end
+    end
 end)
 
 -- An open scans now and every 10 s after; a close cancels. Cancelling first keeps a quick close and
@@ -275,9 +314,9 @@ end)
 ---@type TimerHandle?
 local rescan = nil
 
-local function tick()
+local function scan()
     local target = device:get()
-    if target and radio_on(mantle.network:get()) then
+    if target and wifi_on:get() then
         mantle.network:scan_device(target.id)
     end
 end
@@ -288,30 +327,44 @@ ui.panel_showing(KIND):on_change(function(showing)
         rescan = nil
     end
     if showing then
-        rescan = interval(10000, tick)
-        tick()
+        rescan = interval(10000, scan)
+        scan()
     else
-        join.clear_network_prompts()
+        join.clear()
     end
 end)
 
-local networking = mantle.network:map(function(network) return network.networking_enabled end, false)
+-- The pill is the Wi-Fi radio's, or all networking's on a wired link or without a radio.
+local power = computed({ mantle.network, wired, wifi_on }, function(network, cable, radio)
+    return radio or network.networking_enabled and (cable or not network.wifi_present)
+end, false)
+local function set_power(on)
+    local network = mantle.network:get()
+    if not network then return end
+    if not on then
+        if wired:get() or not network.wifi_present then
+            mantle.network:set_networking_enabled(false)
+        else
+            mantle.network:set_wifi_enabled(false)
+        end
+        return
+    end
+    if not network.networking_enabled then mantle.network:set_networking_enabled(true) end
+    if network.wifi_present and not network.wifi_enabled then mantle.network:set_wifi_enabled(true) end
+end
+
+local scanning = util.shown_when(device, function(target) return target.scanning end)
 
 local body = {
     panel_header {
         title = "Network",
-        icon = mantle.network:map(header_glyph, header_glyph()),
-        active = networking,
-        subtitle = computed({ mantle.network, device }, state_line, state_line()),
+        bottom = theme.spacing.lg,
         trailing = {
-            -- Controls the whole stack; off hides the radio cards.
-            toggle(networking, function(new_value)
-                mantle.network:set_networking_enabled(new_value)
-            end, "network-power"),
+            panel_action_icon(icons.refresh, scan, { slot = "network-scan", spinning = scanning, visible = wifi_on }),
+            toggle(power, set_power, "network-power"),
         },
     },
-    wifi_card,
-    ethernet_card,
+    top,
     -- Two or more adapters only: the list and its actions follow the chosen interface.
     segmented {
         slot = "network-device",
@@ -324,61 +377,57 @@ local body = {
         on_select = function(id)
             picked:set(id)
         end,
-        visible = mantle.network:map(function(network)
-            return network.networking_enabled and #network.wifi_devices > 1
+        visible = computed({ mantle.network, wifi_on }, function(network, radio)
+            return radio and #network.wifi_devices > 1
         end, false),
     },
-    -- The cross clears the error in the engine. Yields to the sheet so a failure never shows twice.
-    callout(error_message, {
-        visible = computed({ mantle.network, join.credential_step }, function(network, current)
-            return current == "" and network.connect_error ~= nil and network.connecting_ssid == nil
+    -- The cross clears the error in the engine. A password field says its own.
+    callout(util.label(mantle.network, function(network)
+        local failed = network.connect_error
+        return failed and string.format("Couldn't join %s. %s", failed.ssid, util.sentence(failed.message)) or ""
+    end), {
+        visible = computed({ mantle.network, join.asked }, function(network, asked)
+            return asked == "" and network.connect_error ~= nil and network.connecting_ssid == nil
         end, false),
-        on_dismiss = function() mantle.network:cancel_connect() end,
+        on_dismiss = join.clear,
         slot = "network-error-dismiss",
     }),
-    sheet(device, error_message),
-    -- The sheet replaces the list during a hidden join rather than stacking above it.
-    section_list(rows, "network_aps", access_point_row, {
-        visible = radio_up_and_idle,
-        busy = { available = util.shown_when(device, function(target) return target.scanning end) },
+    section_list(rows, LIST, access_point_row, {
+        max_height = list_height,
+        visible = computed({ wifi_on, rows }, function(radio, listed) return radio and #listed > 0 end),
     }),
-    -- The list skips networks broadcasting no SSID, so this row stands in for them and asks for the
-    -- name. It leaves with the list while the sheet is asking.
-    panel_row {
-        slot = "network-hidden",
-        leading = connection_card.leading(icons.plus, theme.DIM),
-        title = "Join hidden network…",
-        color = theme.DIM,
-        visible = radio_up_and_idle,
-        on_activate = join.open_hidden_prompt,
-    },
+    panel_empty_state(util.choose(scanning, "Looking for networks", "No other networks found"),
+        computed({ wifi_on, rows }, function(radio, listed) return radio and #listed == 0 end)),
+    -- The list skips networks broadcasting no SSID, so this row stands in for them and asks for the name.
+    hidden(device, asked_in_fold, wifi_on),
     panel_empty_state(
-        computed({ mantle.network, device }, function(network, target)
-            if not network.networking_enabled then
-                return "Turn on networking to see networks"
-            elseif not network.wifi_present then
-                return "No Wi-Fi adapter found"
-            elseif not network.wifi_enabled then
-                return "Turn on Wi-Fi to see networks"
-            elseif target and target.scanning then
-                return "Looking for networks…"
-            end
-            return "No networks found"
+        mantle.network:map(function(network)
+            return network.networking_enabled and not network.wifi_present and "No Wi-Fi adapter found" or
+                "Turn on to see networks"
         end, "NetworkManager is not responding"),
         -- A wired desktop with no Wi-Fi has nothing to report.
-        computed({ mantle.network, rows, joined, join.hidden_join }, function(network, listed, ap, joining)
-            if not network.wifi_present and network.ethernet_enabled then
-                return false
-            end
-            return not radio_on(network) or (not joining and #listed == 0 and not ap)
-        end, true)
+        computed({ wired, wifi_on }, function(cable, radio) return not cable and not radio end, true),
+        { icon = icons.wifi_off }
     ),
+    -- A cable that was disconnected here, or has none in it.
+    panel_row {
+        slot = "network-wired-connect",
+        icon = icons.ethernet,
+        title = "Ethernet",
+        value = "Not connected",
+        hint = "Connect",
+        visible = mantle.network:map(function(network)
+            return network.networking_enabled and network.ethernet_present and not network.ethernet_enabled
+        end, false),
+        on_activate = function() mantle.network:set_ethernet_enabled(true) end,
+    },
 }
 
 return {
     kind = KIND,
-    keyboard = computed({ join.credential_step, dns.editing }, function(step, editing)
-        return (step ~= "" or editing ~= "") and "exclusive" or "none"
+    spacing = 0,
+    keyboard = computed({ join.asked, join.hidden_open, details.editing }, function(asked, typing, editing)
+        return (asked ~= "" or typing or editing ~= "") and "exclusive" or "none"
     end),
     body = body,
 }
