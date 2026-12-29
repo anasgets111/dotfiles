@@ -164,6 +164,12 @@ function util.initials(name)
     return letters ~= "" and letters or "U"
 end
 
+-- The name of the screen being worked on, or "": only its output carries `focused_workspace`.
+function util.focused_output(workspaces)
+    local output = util.find(workspaces and workspaces.outputs, function(item) return item.focused_workspace ~= nil end)
+    return output and output.name or ""
+end
+
 -- Desktop IDs, toplevel app IDs and tray IDs vary in case; the index keys are folded.
 function util.app_entry(applications, app_id)
     local by_app_id = applications and applications.by_app_id

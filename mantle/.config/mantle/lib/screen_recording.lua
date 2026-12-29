@@ -56,11 +56,8 @@ local mode = computed({ recording, paused_at, attempt }, function(up, open_since
     return up and (open_since > 0 and "paused" or "recording") or trying ~= "" and "starting" or "idle"
 end)
 
--- The default output: only the focused monitor carries `focused_workspace`.
-local monitor = mantle.workspaces:map(function(workspaces)
-    local focused = util.find(workspaces.outputs, function(output) return output.focused_workspace ~= nil end)
-    return focused and focused.name or ""
-end, "")
+-- The default output.
+local monitor = mantle.workspaces:map(util.focused_output, "")
 
 -- A config has no XDG lookup, so ask the tool, once per session. Watching the folder lets a new
 -- file's number count past the ones already there.

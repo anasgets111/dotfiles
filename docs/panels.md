@@ -44,7 +44,7 @@ One part per job, all from `components/`. Read the file's header for its options
 
 - The launcher and Settings share one glass, which `modules/global/modal_host.lua` draws and grows from one to the other. Such a module returns `{ kind, width, height, body, keyboard }` and stands in the host's `modals`. `body` is its children: a header, one scroll area, a footer.
 - Two `kind`s with one `id` are one page, as the launcher and its Wallpapers tab are, so each has its own key.
-- `clear` leaves the desktop sharp where it is what the page changes. `overlay` is for a menu, which the glass would cut.
+- `clear` leaves the desktop sharp where it is what the page changes. `overlay` is for a menu, which the glass would cut. `focus` is the field that gets the typing back after a click on the glass; a click on anything else must ask for it itself.
 - Any other modal is a `modal` card with a 20 px title, `lg` padding and one scroll area.
 
 ## Interaction checks, every iteration
