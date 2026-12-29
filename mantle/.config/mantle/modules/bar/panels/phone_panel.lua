@@ -253,8 +253,12 @@ local function linked_phone(item)
     }
 end
 
--- With no phone, or several, the hero counts them.
 local starting = util.is(flash, "start")
+local function start()
+    flash_for("start", 10000)
+    process.detach("sh", { "-c", WITH_CARGO .. "exec kdeconnect-service" })
+end
+-- With no phone, or several, the hero counts them.
 local summary = column {
     width = "fill",
     children = computed({ available, items }, function(running, devices)
@@ -263,10 +267,7 @@ local summary = column {
                 icon = icons.phone_link_off,
                 title = "No phone",
                 detail = util.choose(starting, "Starting KDE Connect", "KDE Connect is not running"),
-                action = action_button("Start", function()
-                    flash_for("start", 10000)
-                    process.detach("sh", { "-c", WITH_CARGO .. "exec kdeconnect-service" })
-                end, "phone-start", { visible = util.choose(starting, false, true) }),
+                action = action_button("Start", start, "phone-start", { visible = util.choose(starting, false, true) }),
                 bottom = 0,
             } }
         elseif #devices == 0 then
@@ -394,4 +395,6 @@ return {
     body = body,
     linked = linked,
     usable = usable,
+    start = start,
+    starting = starting,
 }

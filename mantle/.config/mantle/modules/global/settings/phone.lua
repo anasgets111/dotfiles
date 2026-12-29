@@ -13,6 +13,7 @@ local segmented = require("components.segmented")
 local panel_row = require("components.panel_row")
 local action_button = require("components.action_button")
 local parts = require("modules.global.settings.parts")
+local daemon = require("modules.bar.panels.phone_panel")
 
 local PAGE = "phone"
 local android = mantle.android_connect
@@ -61,10 +62,15 @@ local function with_phone(run)
     end
 end
 
+local stopped = computed({ daemon.starting, daemon.usable }, function(starting, usable)
+    return starting and "Starting KDE Connect" or usable and "KDE Connect is not running"
+        or "Install kdeconnect-service to link a phone"
+end)
+
 -- ## The state in words: `{ title, detail, live }`.
-local words = computed({ android, phone, linked, away }, function(state, device, list, lost)
+local words = computed({ android, phone, linked, away, stopped }, function(state, device, list, lost, why)
     if not state.available then
-        return { "No phone", "KDE Connect is off. Start kdeconnect-service to link a phone.", "KDE Connect is off" }
+        return { "No phone", why, "KDE Connect is off" }
     elseif lost then
         return { lost.name, "Out of reach. Open KDE Connect on it to link again", lost.name .. ", out of reach" }
     elseif not device then
@@ -333,7 +339,10 @@ local commands_section = parts.lit("Phone commands", column {
                 return table.concat(
                     util.map(two, function(command) return command.id .. command.name end), "|")
             end,
-            each = function(two) return parts.pair(command_row(two[1]), two[2] and command_row(two[2])) end,
+            each = function(two)
+                local first = command_row(two[1])
+                return two[2] and parts.pair(first, command_row(two[2])) or first
+            end,
         },
         command_form,
     },
@@ -345,6 +354,12 @@ return {
         title = words:map(function(held) return held[1] end),
         detail = words:map(function(held) return held[2] end),
         action = row { spacing = theme.spacing.sm, children = {
+            action_button("Start", daemon.start, "settings-phone-start", {
+                tone = "main",
+                visible = computed({ available, daemon.usable, daemon.starting }, function(up, usable, starting)
+                    return usable and not up and not starting
+                end),
+            }),
             action_button("Search again", function() android:broadcast() end, "settings-phone-search",
                 { visible = computed({ any, available }, function(on, up) return up and not on end) }),
             action_button("Forget", function()
@@ -368,7 +383,6 @@ return {
                     return device and device.name or ""
                 end,
                 on_select = function(id) picked:set(id) end,
-                width = linked:map(function(list) return math.min(4, math.max(1, #list)) * theme.tile_width end),
             } },
         },
         callout(
