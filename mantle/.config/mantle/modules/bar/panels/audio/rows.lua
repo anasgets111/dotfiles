@@ -118,7 +118,7 @@ end
 ---@param opts LevelRowOpts
 function rows.level_row(opts)
     local live = rows.live(opts)
-    local mute_hover = hover("audio-mute-" .. opts.key)
+    local mute_hover, name_hover = hover("audio-mute-" .. opts.key), hover("audio-name-" .. opts.key)
     local off = glyph(opts.is_input and icons.mic_muted or icons.vol_muted, theme.RED, theme.icon.lg,
         { align = "center", align_v = "center" })
     local leading = opts.leading
@@ -128,6 +128,9 @@ function rows.level_row(opts)
         on = glyph(leading, theme.FG, theme.icon.lg, { align = "center", align_v = "center" })
     end
     local choosable = opts.choosable or false
+    local chevron = glyph(icons.chevron_down, theme.DIM, theme.icon.sm, { align_v = "center", visible = choosable })
+    -- In line with `panel_row`'s.
+    chevron.margin = { right = -theme.spacing.xs }
     return column {
         width = "fill",
         padding = { top = theme.spacing.xs, bottom = theme.spacing.xs },
@@ -156,8 +159,15 @@ function rows.level_row(opts)
                     row {
                         width = "fill",
                         height = "fill",
+                        -- The ground reaches past the words, as `panel_row`'s does.
+                        margin = { left = -theme.spacing.sm, right = -theme.spacing.sm },
+                        padding = { left = theme.spacing.sm, right = theme.spacing.sm },
                         spacing = theme.spacing.sm,
                         align_v = "center",
+                        radius = theme.radius.sm,
+                        hover = name_hover,
+                        background = util.tint(choosable, name_hover)(theme.FILL_HOVER, theme.CLEAR, theme.CLEAR, theme.CLEAR),
+                        animate = { background = theme.motion.hover },
                         cursor = util.choose(choosable, "pointer", "default"),
                         on_click = function(rect, button)
                             if button ~= "left" or not opts.choices then return end
@@ -168,15 +178,14 @@ function rows.level_row(opts)
                         end,
                         children = {
                             -- One text, so a long name cuts the note before it reaches the level.
-                            cell({ { text = opts.title }, {
+                            cell({ { text = util.name(opts.title) }, {
                                 text = util.lift(opts.note or "", function(note)
                                     return note ~= "" and "  " .. note or ""
                                 end),
                                 color = opts.note_color or theme.DIM,
                             } }, theme.FG, theme.font.sm, { width = "fill", align_v = "center" }),
                             cell(live.text, theme.DIM, theme.font.sm, { align = "end", align_v = "center" }),
-                            glyph(icons.chevron_down, theme.DIM, theme.icon.sm,
-                                { align_v = "center", visible = choosable }),
+                            chevron,
                         },
                     },
                 },

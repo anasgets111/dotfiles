@@ -174,7 +174,7 @@ local function page(id, words)
         words = words,
         group = "Settings",
         kind = "page",
-        verb = "Open settings",
+        verb = "Open " .. info.name .. " settings",
         run = function(query)
             local entry = util.find(settings.find(query), function(found) return found.page == id end)
             settings.open(id, entry and entry.row and entry.name or nil, entry and entry.tab)
