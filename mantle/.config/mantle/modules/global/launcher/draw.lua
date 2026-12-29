@@ -142,7 +142,7 @@ local function arming(item, hands, node, hero)
             label = item.action.danger .. " in",
             seconds = hands.seconds,
             total = hands.total,
-            size = hero and "hero" or nil,
+            size = hero and "hero" or "row",
             on_now = function()
                 hands.run(item)
                 hands.typing()
@@ -191,11 +191,9 @@ function M.row(item, _, hands)
         on_activate = function() end,
     }
     node.on_click = clicks(item, hands)
-    return rect {
-        width = "fill",
-        padding = { left = theme.spacing.md, right = theme.spacing.md },
-        children = arming(item, hands, node),
-    }
+    -- Its place already reaches past the text, and so does what it turns into.
+    node.margin = nil
+    return rect { width = "fill", children = arming(item, hands, node) }
 end
 
 ---@param hands LauncherHands
@@ -249,8 +247,11 @@ function M.card(item, _, hands)
             height = "fill",
             align_v = "center",
             radius = theme.radius.md,
-            background = util.choose(hovered, theme.FILL_HOVER, theme.FILL),
-            animate = { background = theme.motion.hover },
+            -- The plate is its ground while it is selected.
+            background = computed({ hovered, hands.selected }, function(hot, id)
+                return id == item.id and theme.CLEAR or hot and theme.FILL_HOVER or theme.FILL
+            end),
+            animate = { background = theme.motion.plate },
             padding = { left = theme.spacing.md, right = theme.spacing.md },
             spacing = theme.spacing.md,
             children = {

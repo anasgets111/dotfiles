@@ -58,7 +58,7 @@ for _, modal in ipairs(modals) do
             opacity = 1,
             animate = {
                 opacity = { duration = theme.motion.resize.duration, from = 0 },
-                exit = { duration = theme.motion.tooltip_close, opacity = 0 },
+                exit = { duration = theme.motion.tooltip_open, opacity = 0 },
             },
             children = modal.body,
         }
