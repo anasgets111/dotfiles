@@ -36,6 +36,21 @@ local powered = mantle.bluetooth:map(function(bluetooth) return bluetooth.enable
 local discovering = mantle.bluetooth:map(function(bluetooth) return bluetooth.enabled and bluetooth.discovering end,
     false)
 
+-- BlueZ ends it after `DiscoverableTimeout`. The clock it began at, 0 when it was already on.
+local VISIBLE_SECONDS = 180
+local visible = mantle.bluetooth:map(function(bluetooth) return bluetooth.discoverable end, false)
+local visible_since = state("bluetooth_visible_since", 0)
+mantle.bluetooth:on_change(function(bluetooth, previous)
+    if previous and bluetooth.discoverable ~= previous.discoverable then
+        visible_since:set(bluetooth.discoverable and mantle.clock:now() or 0)
+    end
+end)
+local visible_words = computed({ visible, visible_since, mantle.clock }, function(on, since, system)
+    local left = since + VISIBLE_SECONDS - system.monotonic
+    return on and left > 0 and "Turns off in " .. util.clock(math.ceil(left)) or on and "Turns off by itself"
+        or "For 3 minutes at a time"
+end, "")
+
 local function device_icon(device)
     return icons.device[device.category or "generic"] or icons.device.generic
 end
@@ -368,9 +383,9 @@ local body = {
             panel_row {
                 icon = icons.bt_visible,
                 title = "Visible to others",
+                subtitle = visible_words,
                 top = theme.spacing.md,
-                trailing = toggle(mantle.bluetooth:map(function(bluetooth) return bluetooth.discoverable end, false),
-                    function(on) mantle.bluetooth:set_discoverable(on) end, "bluetooth-visible"),
+                trailing = toggle(visible, function(on) mantle.bluetooth:set_discoverable(on) end, "bluetooth-visible"),
             },
         },
     },
