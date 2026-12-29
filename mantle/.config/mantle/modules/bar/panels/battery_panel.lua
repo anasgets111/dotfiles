@@ -7,6 +7,7 @@ local util = require("lib.util")
 local battery_lib = require("lib.battery")
 local asusd = require("lib.asusd")
 local ui_state = require("lib.ui_state")
+local settings = require("lib.settings")
 local cell = require("components.cell")
 local hero = require("components.hero")
 local toggle = require("components.toggle")
@@ -293,7 +294,7 @@ return {
             title = "Sleep and power settings",
             chevron = true,
             top = theme.spacing.md,
-            on_activate = function() ui_state.toggle_modal("idle_settings") end,
+            on_activate = function() settings.toggle("sleep") end,
         },
     },
 }

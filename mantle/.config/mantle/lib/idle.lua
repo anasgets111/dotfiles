@@ -298,28 +298,6 @@ idle.reasons = computed({ own_reasons, idle.settings, mantle.idle, mantle.applic
         return reasons
     end, {})
 
---- Only the compositor's old answer remains; no current holder is named.
-idle.unconfirmed = computed({ idle.stale, idle.reasons }, function(stale, reasons)
-    return stale and #reasons == 0
-end)
-
---- Sentence naming the holders. `inhibited` outruns [`idle.reasons`], which left an empty list: our
---- own hold is excluded from `mantle.idle.inhibitors`, and a surface inhibitor names nothing.
---- @param reasons string[]
---- @param inhibited boolean
---- @param stale boolean
---- @return string
-function idle.held_text(reasons, inhibited, stale)
-    if #reasons > 0 then
-        -- A list, not a sentence: a holder's own `why` is a clause, and reads as one after a colon.
-        return "Held awake by: " .. table.concat(reasons, ", ")
-    end
-    if stale then
-        return "Compositor hold last seen · checking after input stops"
-    end
-    return inhibited and "Held awake by something that did not name itself" or "Nothing is holding this awake"
-end
-
 --- Anything holding the session awake, unnamed holders included: `inhibited` and `sleep_inhibited`
 --- are the authoritative `BlockInhibited` gates, so an unreadable `who` still stops the countdown.
 idle.inhibited = computed({ idle.reasons, idle.sleep_held, mantle.idle }, function(reasons, sleep_held, foreign)

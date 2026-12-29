@@ -49,6 +49,14 @@ function network.signal_tier(strength)
     return percent >= 95 and 4 or percent >= 80 and 3 or percent >= 50 and 2 or 1
 end
 
+local STRENGTH = { "weak", "fair", "good", "strong" }
+
+--- "5 GHz, good signal", or "Good signal" without a band.
+function network.link_text(ap)
+    local signal = STRENGTH[network.signal_tier(ap.strength)] .. " signal"
+    return ap.band ~= "" and ap.band .. ", " .. signal or util.humanize(signal)
+end
+
 -- Band metadata lives in the AP list; wired links have no entry.
 ---@param device WifiDeviceInfo?
 ---@return AccessPointInfo? # The associated access point, or `nil`.

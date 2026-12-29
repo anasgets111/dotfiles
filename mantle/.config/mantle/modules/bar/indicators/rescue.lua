@@ -1,37 +1,31 @@
--- First on the bar so a config error cannot be pushed off its edge; it occupies no width unless
--- configuration failed, and matches its glyph neighbours so a failed bar keeps its shape.
---
--- Hover names the failure; click opens the whole log in `modules/global/rescue_details.lua`.
+-- A config error, first on the bar so nothing can push it off the edge. A click opens the whole log in
+-- `modules/global/rescue_details.lua`.
 local theme = require("config.theme")
 local icons = require("config.icons")
-local icon_button = require("components.icon_button")
+local button = require("modules.bar.button")
 local tooltip = require("components.tooltip")
 local ui_state = require("lib.ui_state")
 local error_log = require("lib.rescue")
 
 local SLOT = "rescue"
+local shown = error_log:map(function(text) return text ~= "" end)
 
-local indicator = icon_button(icons.warning, function()
-    ui_state.toggle_modal("rescue")
-end, {
-    slot = SLOT,
-    accessible_name = "Shell error",
-    state = "override",
-    reveal = theme.spacing.sm,
-    background = theme.RED,
-    selected = ui_state.modal_showing("rescue"),
-    visible = error_log:map(function(text)
-        return text ~= ""
-    end),
-})
-
-local rescue_tooltip = tooltip({
-    slot = SLOT,
-    text = error_log:map(function(text)
-        return text:match("^[^\n]*")
-    end),
-    max_width = theme.title_width,
-    actions = { "click for the full error" },
-})
-
-return { indicator = indicator, tooltips = { rescue_tooltip } }
+return {
+    shown = shown,
+    ground = theme.RED,
+    indicator = button.new {
+        slot = SLOT,
+        name = "Shell error",
+        glyph = icons.warning,
+        filled = true,
+        color = theme.text_contrast(theme.RED, theme.BG, theme.FG),
+        on = { left = function() ui_state.toggle_modal("rescue") end },
+        visible = shown,
+    },
+    tooltips = { tooltip {
+        slot = SLOT,
+        text = error_log:map(function(text) return text:match("^[^\n]*") end),
+        max_width = theme.title_width,
+        detail = "Click for the full error",
+    } },
+}

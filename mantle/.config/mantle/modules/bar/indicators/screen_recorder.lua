@@ -1,52 +1,46 @@
+-- A ring; while recording a red dot with the time beside it, peach while paused.
 local theme = require("config.theme")
-local icons = require("config.icons")
-local icon_button = require("components.icon_button")
+local cell = require("components.cell")
+local button = require("modules.bar.button")
 local tooltip = require("components.tooltip")
 local ui_state = require("lib.ui_state")
 local recorder = require("lib.screen_recording")
 local screen_recorder_panel = require("modules.bar.panels.screen_recorder_panel")
 
 local SLOT = "screen_recorder"
+local open = ui_state.panel_toggler(screen_recorder_panel.kind)
+local INK = { recording = theme.RED, paused = theme.PEACH }
 
-local function live(icon, ground, label)
-    return { icon = icon, state = "override", ink = theme.text_contrast(ground), ground = ground, label = label }
-end
-local LOOKS = {
-    recording = live(icons.stop, theme.RED, "Recording"),
-    paused = live(icons.record_paused, theme.PEACH, "Paused at"),
-}
--- Filled but dim: a solid dot is the record mark, a ring would read as a radio. A capture still
--- starting shows it too.
-local IDLE = { icon = icons.record_start, state = "on", ink = theme.DIM, ground = theme.CLEAR }
-local look = recorder.mode:map(function(mode) return LOOKS[mode] or IDLE end)
-
-local screen_recorder_module = icon_button(look:map(function(now) return now.icon end), nil, {
-    slot = SLOT,
-    accessible_name = "Screen recorder",
-    flat = true,
-    state = look:map(function(now) return now.state end),
-    foreground = look:map(function(now) return now.ink end),
-    background = look:map(function(now) return now.ground end),
-    selected = ui_state.panel_showing(screen_recorder_panel.kind),
-    on_buttons = {
-        right = ui_state.panel_toggler(screen_recorder_panel.kind),
-        left = recorder.toggle,
-        middle = function() recorder.start() end,
+return {
+    indicator = button.new {
+        slot = SLOT,
+        name = "Screen recorder",
+        content = {
+            rect { width = theme.icon.md, height = theme.icon.md, align_v = "center", children = { rect {
+                width = theme.spacing.lg,
+                height = theme.spacing.lg,
+                align_h = "center",
+                align_v = "center",
+                radius = theme.spacing.lg / 2,
+                border_width = theme.border_width_medium,
+                border_color = recorder.mode:map(function(mode) return INK[mode] or theme.FG end),
+                background = recorder.mode:map(function(mode) return INK[mode] or theme.CLEAR end),
+                animate = { background = theme.motion.hover, border_color = theme.motion.hover },
+            } } },
+            cell(recorder.elapsed_text, theme.FG, theme.font.sm, {
+                bold = true, align = "end", align_v = "center", visible = recorder.recording,
+            }),
+        },
+        on = { left = open, right = open, middle = function() recorder.start() end },
+        open = ui_state.panel_showing(screen_recorder_panel.kind),
     },
-})
-
--- Two lines, state then actions: three buttons on one `font.xs` line is 400px wide.
-local screen_recorder_tooltip = tooltip({
-    slot = SLOT,
-    text = computed({ look, recorder.elapsed_text }, function(now, elapsed)
-        return now.label and now.label .. " " .. elapsed or "Not recording"
-    end),
-    actions = recorder.recording:map(function(up)
-        if up then
-            return { "click to stop", "right-click for options", "Shift+Print" }
-        end
-        return { "click to record a region", "middle-click for this screen", "right-click for options", "Shift+Print" }
-    end),
-})
-
-return { indicator = screen_recorder_module, tooltips = { screen_recorder_tooltip } }
+    tooltips = { tooltip {
+        slot = SLOT,
+        panel = screen_recorder_panel.kind,
+        lines = recorder.mode:map(function(mode)
+            return mode == "recording" and { "Recording", "Click to pause or stop" }
+                or mode == "paused" and { "Recording paused", "Click to go on or stop" }
+                or { "Record the screen", "Middle-click to record all of it now" }
+        end),
+    } },
+}

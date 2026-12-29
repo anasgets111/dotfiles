@@ -93,17 +93,6 @@ end
 -- `mantle call settings.toggle sleep`
 action("settings.toggle", M.toggle)
 
--- ponytail: the old modal's name, until the bar's cup and the battery panel call `toggle("sleep")`.
-ui_state.active_modal:on_change(function(kind, before)
-    if kind ~= "idle_settings" then
-        return
-    elseif before == M.KIND and M.page:get() == "sleep" then
-        ui_state.active_modal:set("")
-    else
-        M.open("sleep")
-    end
-end)
-
 --- What a person calls a screen, by its connector: "Laptop screen", its model, or the connector.
 ---@param connector string
 ---@param description? string

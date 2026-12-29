@@ -8,7 +8,7 @@ icons.power            = "\u{E8AC}" -- power_settings_new
 icons.restart          = "\u{F053}" -- restart_alt
 icons.logout           = "\u{E9BA}" -- logout
 icons.lock             = "\u{E88D}" -- lock
-icons.sleep            = "\u{F037}" -- mode_standby
+icons.sleep            = "\u{E1F9}" -- bedtime
 icons.settings         = "\u{E8B8}" -- settings
 icons.launcher         = "\u{E5C3}" -- apps
 icons.windows          = "\u{E6FA}" -- select_window
@@ -122,10 +122,8 @@ icons.device           = {
     generic    = icons.bt_on,
 }
 
--- `idle` means nothing holds the system awake, `idle_held` an app's hold, and `awake` the coffee cup
--- of a manual hold.
+-- The cup is keeping awake.
 icons.idle             = "\u{E1F9}" -- bedtime
-icons.idle_held        = "\u{E291}" -- bedtime_off
 icons.awake            = "\u{EFEF}" -- coffee
 
 icons.copy             = "\u{E14D}" -- content_copy

@@ -1,5 +1,5 @@
 -- A card for two seconds on a system change. Push-driven, so a volume key, `wpctl` and the bar
--- button share it. `level` selects the shape (track versus glyph tile); `modules/osd/popup.lua`
+-- button share it. `level` selects the shape (track versus glyph and words); `modules/osd/popup.lua`
 -- only draws. A less important card is dropped while a higher-priority one shows, which is what
 -- keeps the charger edge's brightness step from replacing "charger connected".
 local theme = require("config.theme")
@@ -30,7 +30,7 @@ osd.entry = state("osd_entry", { kind = "", glyph = "", text = "" })
 local osd_seq = state("osd_seq", 0)
 osd.visible = pulse(osd_seq, 2000)
 
--- `entry` is `{ glyph, text, level?, color? }`; `level` in 0..100 selects the track layout.
+-- `entry` is `{ glyph, text, level?, color? }`; `level` selects the track layout: 0..100, and up to 150 in a second peach fill.
 function osd.show(kind, entry)
     local current = osd.entry:get()
     if osd.visible:get() and current.kind ~= kind and (PRIORITY[kind] or 9) > (PRIORITY[current.kind] or 9) then
@@ -41,7 +41,7 @@ function osd.show(kind, entry)
     osd_seq:set(osd_seq:get() + 1)
 end
 
--- An off state greys the tile, so "Caps lock off" and "Caps lock on" differ before the words.
+-- An off state greys the glyph, so "Caps lock off" and "Caps lock on" differ before the words.
 local function toggle(kind, on, what, glyph_on, glyph_off)
     osd.show(kind, {
         glyph = not on and glyph_off or glyph_on,
@@ -68,8 +68,8 @@ mantle.audio:on_change(function(audio, previous)
         osd.show("volume", {
             glyph = audio_lib.volume_glyph(audio),
             text = sink.muted and "Muted" or string.format("%d%%", percent),
-            level = percent / audio_lib.MAX_VOLUME * 100,
-            color = sink.muted and theme.DIM or theme.ACCENT,
+            level = sink.muted and math.min(percent, 100) or percent,
+            color = sink.muted and theme.DIM or nil,
         })
     end
     if sink and sink.name ~= (previous_sink and previous_sink.name) then
@@ -100,7 +100,7 @@ end)
 
 mantle.notifications:on_change(function(notifications, previous)
     if previous and notifications.dnd ~= previous.dnd then
-        toggle("dnd", notifications.dnd, "Do not disturb", icons.bell_off, icons.bell)
+        toggle("dnd", notifications.dnd, "Do Not Disturb", icons.bell_off, icons.bell)
     end
 end)
 
@@ -115,13 +115,13 @@ mantle.keyboard:on_change(function(keyboard, previous)
         osd.show("layout", { glyph = icons.keyboard, text = keyboard.active_layout })
     end
     if keyboard.caps_lock ~= previous.caps_lock then
-        toggle("locks", keyboard.caps_lock, "Caps lock", icons.caps_lock)
+        toggle("locks", keyboard.caps_lock, "Caps Lock", icons.caps_lock)
     end
     if keyboard.num_lock ~= previous.num_lock then
-        toggle("locks", keyboard.num_lock, "Num lock", icons.num_lock)
+        toggle("locks", keyboard.num_lock, "Num Lock", icons.num_lock)
     end
     if keyboard.scroll_lock ~= previous.scroll_lock then
-        toggle("locks", keyboard.scroll_lock, "Scroll lock", icons.keyboard)
+        toggle("locks", keyboard.scroll_lock, "Scroll Lock", icons.keyboard)
     end
     if keyboard.backlight_percent and keyboard.backlight_percent ~= previous.backlight_percent
         and not blank_edge:get() then

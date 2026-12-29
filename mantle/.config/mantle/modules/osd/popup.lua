@@ -1,93 +1,73 @@
--- Bottom-centred glass card, two layouts chosen by the entry's `level`, fed by
--- `modules/osd/service.lua` and lingering so the fade-out plays before the unmap. One panel with
--- two switched rows: separate surfaces would overlap at the same position.
+-- One card for what `modules/osd/service.lua` reports: a level as a slab with its glyph inside and the number
+-- beside it, or a glyph and words. It lingers so the fade-out plays before the unmap.
 local theme = require("config.theme")
 local util = require("lib.util")
 local glyph = require("components.glyph")
 local cell = require("components.cell")
-local meter = require("components.meter")
 local osd = require("modules.osd.service")
 
-local SLIDE = theme.osd_slide
--- Exit is quicker. A card whose two seconds are up is not news.
-local RISE_MS = theme.animation_ms
-local FALL_MS = theme.animation_fast_ms
+local RISE, FALL = theme.motion.open, theme.motion.close
+local SLIDE = theme.spacing.md
 
--- Both layouts inset their content by the same amount.
-local PADDING = theme.spacing.xl
+local FILLED = { font_variations = theme.symbol_axes.filled, align_v = "center" }
+local entry_glyph = osd.entry:map(function(entry) return entry.glyph end)
+local text = osd.entry:map(function(entry) return entry.text or "" end)
+local is_level = osd.entry:map(function(entry) return entry.level ~= nil end)
+local fill_color = osd.entry:map(function(entry) return entry.color or theme.FG end)
 
-local entry_glyph = osd.entry:map(function(entry)
-    return entry.glyph
-end)
-local entry_text = osd.entry:map(function(entry)
-    return { { text = entry.text or "", bold = true } }
-end)
--- The tile and the fill share one colour, so brightness is yellow end to end.
-local level_color = osd.entry:map(function(entry)
-    return entry.color or theme.ACCENT
-end)
-
--- The glyph on a tinted tile leads both layouts, so the card is one shape whose trailing half changes.
-local function tile()
+local function fill(width, color)
     return rect {
-        width = theme.osd_tile,
-        height = theme.osd_tile,
-        align_v = "center",
-        background = util.lift(level_color, function(value)
-            return theme.with_opacity(value, theme.opacity.light)
-        end),
-        border_width = theme.border_width,
-        border_color = util.lift(level_color, function(value)
-            return theme.with_opacity(value, theme.opacity.medium)
-        end),
-        radius = theme.radius.md,
-        children = { glyph(entry_glyph, level_color, theme.font.lg, { align = "center", align_v = "center" }) },
+        width = width,
+        height = "fill",
+        radius = theme.radius.sm,
+        background = color,
+        -- A held key retargets every few frames: a spring keeps its speed where an ease starts over.
+        animate = { width = theme.spring_tracking },
     }
 end
 
--- Slider layout: tile, filling track, bold readout.
-local level_row = row {
-    -- A track has no intrinsic width, so this layout states one. The toggle row measures instead;
-    -- only one is visible, and an invisible child takes no space.
-    width = theme.osd_width,
-    height = "fill",
+local slab = rect {
+    width = "fill",
+    height = theme.control.sm,
     align_v = "center",
-    spacing = theme.spacing.lg,
-    padding = { left = PADDING, right = PADDING },
-    visible = osd.entry:map(function(entry)
-        return entry.level ~= nil
-    end),
+    radius = theme.radius.sm,
+    clip = "rounded",
+    background = theme.TRACK,
     children = {
-        tile(),
-        -- A held volume key retargets every few frames: easing restarts from a standstill and
-        -- trails the number, a spring keeps its velocity.
-        meter(osd.entry:map(function(entry) return entry.level or 0 end), level_color, theme.osd_track,
-            { motion = theme.spring_tracking }),
-        cell(entry_text, theme.FG, theme.font.md, {
-            width = theme.osd_value_width, align = "end", align_v = "center",
-        }),
+        fill(osd.entry:map(function(entry) return util.percent((entry.level or 0) / 100) end), fill_color),
+        fill(osd.entry:map(function(entry) return util.percent(((entry.level or 0) - 100) / 50) end), theme.PEACH),
+        row {
+            height = "fill",
+            padding = { left = theme.spacing.xs + 1 },
+            -- On the fill, or on the track once the fill is too short to hold it.
+            children = { glyph(entry_glyph, osd.entry:map(function(entry)
+                return (entry.level or 0) < 8 and theme.FG or
+                    theme.text_contrast(entry.color or theme.FG, theme.BG, theme.FG)
+            end), theme.icon.md, FILLED) },
+        },
     },
 }
 
--- Toggle layout: the tile and bold text beside it, centred.
-local fact_row = row {
-    -- No `width`: the card is these words. `theme.osd_toggle_min` is their floor; `align_h`
-    -- centres the pair on a card sized by that floor rather than by the text.
-    min_width = theme.osd_toggle_min,
+local level_row = row {
+    width = theme.osd_width,
     height = "fill",
-    align_h = "center",
-    align_v = "center",
-    spacing = theme.spacing.lg,
-    -- Half of `spacing.lg` more each side, or the words reach the card edge and can run past it.
-    padding = { left = PADDING + theme.spacing.lg / 2, right = PADDING + theme.spacing.lg / 2 },
-    visible = osd.entry:map(function(entry)
-        return entry.level == nil
-    end),
+    spacing = theme.spacing.md,
+    padding = { left = theme.spacing.md, right = theme.spacing.md },
+    visible = is_level,
     children = {
-        tile(),
-        -- No `width`, so it sizes to its own words and everything above measures it.
-        cell(entry_text, theme.FG, theme.font.md, { align_v = "center" }),
+        slab,
+        cell(text, osd.entry:map(function(entry) return (entry.level or 0) > 100 and theme.PEACH or theme.FG end),
+            theme.font.sm, { bold = true, width = theme.osd_value_width, align = "end", align_v = "center" }),
     },
+}
+
+local fact_row = row {
+    height = "fill",
+    spacing = theme.spacing.sm,
+    padding = { left = theme.spacing.lg, right = theme.spacing.lg },
+    visible = util.choose(is_level, false, true),
+    children = { glyph(entry_glyph, fill_color, theme.icon.lg, FILLED), cell(text, theme.FG, theme.font.sm,
+        { bold = true, align_v = "center", max_width = theme.title_width }) },
 }
 
 return panel {
@@ -100,41 +80,27 @@ return panel {
     -- empty sides claim no input.
     anchor = { bottom = true, left = true, right = true },
     -- `SLIDE` taller and that much lower, so the rise stays inside the surface that clips it.
-    margin = { bottom = theme.osd_bottom_margin - SLIDE },
+    margin = { bottom = theme.spacing.xl - SLIDE },
     height = theme.osd_height + SLIDE,
-    -- Map until exit completes at `FALL_MS`; holding it for the entry's beat left an idle overlay.
-    visible = util.linger(osd.visible, FALL_MS),
+    visible = util.linger(osd.visible, FALL.duration),
     child = column {
-        -- No `width`: the card is its content.
         height = theme.osd_height,
         align_h = "center",
         -- Cuts the outgoing layout to the easing edge.
         clip = "rounded",
         -- `translate` is paint-only, so the card is solved once; easing `margin` re-ran the solver.
-        translate = osd.visible:map(function(shown)
-            return { y = shown and 0 or SLIDE }
-        end),
+        translate = osd.visible:map(function(shown) return { y = shown and 0 or SLIDE } end),
         opacity = util.choose(osd.visible, 1, 0),
-        -- A signal lets entry decelerate and exit accelerate with separate curves.
         animate = osd.visible:map(function(shown)
-            local duration = shown and RISE_MS or FALL_MS
+            local motion = shown and RISE or FALL
             return {
-                opacity = { duration = duration, from = 0 },
-                translate = {
-                    duration = duration,
-                    easing = shown and "out_cubic" or "in_quad",
-                    from = { y = SLIDE },
-                },
-                -- A new entry eases the card to its new content width.
-                width = { duration = theme.animation_ms, easing = "out_cubic" },
+                opacity = { duration = motion.duration, from = 0 },
+                translate = { duration = motion.duration, easing = motion.easing, from = { y = SLIDE } },
+                width = theme.motion.resize,
             }
         end),
-        -- The same sheet and edge as a notification card: both float over wallpaper.
-        background = theme.GLASS,
-        compositor_blur = true,
-        radius = theme.radius.md,
-        border_width = theme.border_width_medium,
-        border_color = theme.GLASS_BORDER,
+        background = theme.POP,
+        radius = theme.radius.lg,
         children = { level_row, fact_row },
     },
 }

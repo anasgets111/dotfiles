@@ -1,84 +1,40 @@
--- One control holds the notification state and clock. Date and time share one cell, since two read
--- as two modules, and seconds are omitted: a per-second clock re-resolves for a digit nobody reads.
--- Twelve-hour with AM/PM is fixed, because a config has no locale to ask.
+-- One button holds the bell, the weather and the clock. Seconds are omitted: a per-second clock re-resolves
+-- for a digit nobody reads. Twelve-hour is fixed, because a config has no locale to ask.
 local theme = require("config.theme")
 local util = require("lib.util")
+local icons = require("config.icons")
 local cell = require("components.cell")
 local glyph = require("components.glyph")
+local swap = require("components.swap")
 local tooltip = require("components.tooltip")
+local button = require("modules.bar.button")
 local calendar = require("modules.bar.panels.minimal_calendar")
 local weather = require("lib.weather")
-
-local icons = require("config.icons")
 local ui_state = require("lib.ui_state")
 local notifications = require("lib.notifications")
 local notification_history = require("modules.bar.panels.notification_history")
-local icon_button = require("components.icon_button")
-local swap = require("components.swap")
 
 local SLOT = "clock"
 
--- Time is the bar's one always-on readout, so it alone is bold; the date steps back and the weather,
--- once there is a reading (`weather.code` holds `-1` until then), leads as a tinted glyph.
-local INK = theme.text_contrast(theme.FILL)
+local function words(content, opts)
+    return cell(content, theme.FG, theme.font.sm, util.with(opts, "align_v", "center"))
+end
+
+-- `weather.code` holds -1 until there is a reading.
 local TINT = { weather_sunny = theme.YELLOW, weather_rain = theme.BLUE, weather_storm = theme.PEACH }
-local has_weather = weather.code:map(function(code) return code >= 0 end)
-local weather_glyph = glyph(weather.code:map(weather.glyph), weather.code:map(function(code)
-    return TINT[weather.info(code).glyph] or theme.DIM
-end), theme.icon.md, {
+local weather_now = row {
     align_v = "center",
-    font_variations = theme.symbol_axes.filled,
-    visible = has_weather,
-})
-local temperature = cell(weather.temperature:map(function(celsius)
-    return string.format("%d°", celsius)
-end), INK, theme.font.sm, { align_v = "center", visible = has_weather })
-local date = cell(util.label(util.today, function(noon)
-    return os.date("%a %d %b", noon)
-end), INK, theme.font.sm, { align_v = "center" })
-local time = cell(util.label(util.minute, function(minute)
-    return {
-        { text = os.date("%I:%M", minute * 60), bold = true },
-        { text = os.date(" %p", minute * 60) },
-    }
-end), INK, theme.font.sm, { align_v = "center" })
-
-local clock_tooltip = tooltip({
-    slot = SLOT,
-    width = calendar.width + theme.spacing.sm * 2,
-    -- The date line carries no air of its own, and shared `xs` left it against the border.
-    padding_v = theme.spacing.md,
+    spacing = theme.spacing.xs,
+    visible = weather.code:map(function(code) return code >= 0 end),
     children = {
-        -- Two runs in one cell, not a row: this tip declares its width, and "Thunderstorm: Slight
-        -- or moderate in Giza, Egypt" is half again wider than a month grid, so it must elide.
-        cell(computed({ weather.code, weather.location }, function(code, where)
-            if code < 0 then
-                return ""
-            end
-            local place = where.place_name or ""
-            return {
-                { text = weather.info(code).desc },
-                { text = place ~= "" and (" in " .. place) or "", color = theme.DIM },
-            }
-        end), theme.FG, theme.font.sm, { width = "fill", align = "center" }),
-        cell(computed({ weather.updated_at, mantle.clock }, function(at, system)
-            return at > 0 and ("Last updated " .. util.ago(at, system.time)) or ""
-        end, ""), theme.DIM, theme.font.xs, { width = "fill", align = "center" }),
-        cell(util.label(util.today, function(noon)
-            return os.date("%A %d %B %Y", noon)
-        end), theme.FG, theme.font.sm, { width = "fill", align = "center" }),
-        calendar.node,
-        cell("Click for notifications", theme.DIM, theme.font.xs, { width = "fill", align = "center" }),
-        cell("Middle-click for Do Not Disturb", theme.DIM, theme.font.xs, { width = "fill", align = "center" }),
+        glyph(weather.code:map(weather.glyph), weather.code:map(function(code)
+            return TINT[weather.info(code).glyph] or theme.DIM
+        end), theme.icon.md, { align_v = "center", font_variations = theme.symbol_axes.filled }),
+        words(weather.temperature:map(function(celsius) return string.format("%d°", celsius) end)),
     },
-})
-
--- Do-not-disturb wins over the waiting count.
-local BELL_STYLE = {
-    [icons.bell] = { INK, theme.symbol_axes.outline },
-    [icons.bell_off] = { theme.DIM, theme.symbol_axes.outline },
-    [icons.bell_active] = { theme.ACCENT, theme.symbol_axes.filled },
 }
+
+-- Do Not Disturb wins over the waiting count.
 local inbox = mantle.notifications:map(function(payload)
     local count = payload.dnd and 0 or #notifications.history(payload)
     return {
@@ -88,50 +44,72 @@ local inbox = mantle.notifications:map(function(payload)
 end, { glyph = icons.bell, count = 0 })
 local bell = row {
     align_v = "center",
-    spacing = theme.spacing.xs / 2,
+    spacing = theme.spacing.xs,
     children = {
         swap(inbox:map(function(look) return look.glyph end), function(shown)
-            local style = BELL_STYLE[shown]
-            return glyph(shown, style[1], theme.icon.md, { align_v = "center", font_variations = style[2] })
+            return glyph(shown, theme.FG, theme.icon.md, {
+                font_variations = shown == icons.bell_active and theme.symbol_axes.filled or theme.symbol_axes.outline,
+            })
         end, { align_v = "center" }),
-        cell(util.bold(inbox:map(function(look) return tostring(look.count) end)), theme.ACCENT, theme.font.sm, {
-            align_v = "center",
-            visible = inbox:map(function(look) return look.count > 0 end),
+        words(inbox:map(function(look) return tostring(look.count) end), {
+            bold = true, visible = inbox:map(function(look) return look.count > 0 end),
         }),
     },
 }
 
+local date_and_time = words(util.label(util.minute, function(minute)
+    local at = minute * 60
+    return {
+        { text = os.date("%a %d %b ", at):gsub(" 0", " ") },
+        { text = (os.date("%I:%M", at):gsub("^0", "")),   bold = true },
+        { text = os.date(" %p", at) },
+    }
+end))
+
 local open = ui_state.panel_toggler(notification_history.kind)
 
--- Bell and clock share one click target; calendar detail stays in the clock tooltip.
-local clock_pill = icon_button(nil, nil, {
-    slot = SLOT,
-    accessible_name = "Clock and notifications",
-    radius = theme.item_radius,
-    selected = ui_state.panel_showing(notification_history.kind),
-    on_buttons = {
-        left = open,
-        right = open,
-        middle = function()
-            local inbox = mantle.notifications:get()
-            mantle.notifications:set_dnd(not (inbox and inbox.dnd))
-        end,
-    },
-    content = row {
-        height = "fill",
-        align_v = "center",
-        spacing = theme.spacing.sm,
-        -- Without this inset, bell and minutes run under the pill's radius.
-        padding = { left = theme.spacing.sm, right = theme.spacing.md },
-        children = {
-            bell,
-            row { align_v = "center", spacing = theme.spacing.xs, children = { weather_glyph, temperature } },
-            rect { width = theme.border_width, height = theme.icon.md, align_v = "center", background = theme.GLASS_BORDER },
-            date,
-            time,
+return {
+    indicator = button.new {
+        slot = SLOT,
+        name = "Clock and notifications",
+        content = { row {
+            align_v = "center",
+            spacing = theme.spacing.sm,
+            padding = { left = theme.spacing.xs, right = theme.spacing.xs },
+            children = { bell, weather_now, date_and_time },
+        } },
+        on = {
+            left = open,
+            right = open,
+            middle = function()
+                local payload = mantle.notifications:get()
+                mantle.notifications:set_dnd(not (payload and payload.dnd))
+            end,
         },
+        open = ui_state.panel_showing(notification_history.kind),
     },
-})
-
-
-return { indicator = clock_pill, tooltips = { clock_tooltip } }
+    tooltips = { tooltip {
+        slot = SLOT,
+        panel = notification_history.kind,
+        width = calendar.width + theme.spacing.md * 2,
+        children = {
+            cell(util.label(util.today, function(noon) return (os.date("%A %d %B", noon):gsub(" 0", " ")) end), theme.FG,
+                theme.font.sm, { width = "fill", bold = true }),
+            -- "Thunderstorm: Slight or moderate in Giza, Egypt" is wider than a month.
+            cell(computed({ weather.code, weather.location, weather.updated_at, mantle.clock },
+                function(code, where, at, system)
+                    local place = where.place_name or ""
+                    return code < 0 and "" or weather.info(code).desc .. (place ~= "" and " in " .. place or "")
+                        .. (at > 0 and ", updated " .. util.ago(at, system.time) or "")
+                end, ""), theme.DIM, theme.font.xs, {
+                width = "fill", wrap = "word", max_lines = 2, visible = weather.code:map(function(code) return code >= 0 end),
+            }),
+            column {
+                width = "fill",
+                padding = { top = theme.spacing.sm, bottom = theme.spacing.sm },
+                children = { calendar.node },
+            },
+            cell("Middle-click for Do Not Disturb", theme.DIM, theme.font.xs, { width = "fill" }),
+        },
+    } },
+}

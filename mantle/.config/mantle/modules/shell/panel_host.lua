@@ -9,7 +9,6 @@ local panel_card = require("components.panel_card")
 local ui_state = require("lib.ui_state")
 local menu = require("components.menu")
 local bar_mod = require("modules.bar")
-local bar = bar_mod.indicator
 local drag_ghost = bar_mod.drag_ghost
 
 local network_panel = require("modules.bar.panels.network_panel")
@@ -18,13 +17,13 @@ local notification_history = require("modules.bar.panels.notification_history")
 local update_panel = require("modules.bar.panels.update_panel")
 local audio_panel = require("modules.bar.panels.audio_panel")
 local media_panel = require("modules.bar.panels.media_panel")
-local tray_menu = require("modules.bar.panels.tray_menu")
 local screen_recorder_panel = require("modules.bar.panels.screen_recorder_panel")
 local phone_panel = require("modules.bar.panels.phone_panel")
 local battery_panel = require("modules.bar.panels.battery_panel")
+local power_panel = require("modules.bar.panels.power_panel")
 
 local panels = { network_panel, bluetooth_panel, notification_history, update_panel, audio_panel,
-    media_panel, tray_menu, screen_recorder_panel, phone_panel, battery_panel }
+    media_panel, screen_recorder_panel, phone_panel, battery_panel, power_panel }
 
 local by_kind = {}
 local tooltips = util.concat(bar_mod.tooltips, { menu.popup })
@@ -41,8 +40,6 @@ for _, panel_item in ipairs(panels) do
         width = "fill",
         spacing = panel_item.spacing or theme.spacing.md,
         geometry = rect,
-        hover = panel_item.hover,
-        on_hover = panel_item.on_hover,
         children = panel_item.body,
     }
 end
@@ -210,6 +207,11 @@ local host = panel {
         end
         return wants or "none"
     end),
+    -- Reaches here only from a panel that has the keyboard. Its own `on_escape` returns true to stay open.
+    on_escape = function()
+        local panel_item = by_kind[ui_state.panel_kind:get()]
+        if not (panel_item and panel_item.on_escape and panel_item.on_escape()) then ui_state.close_panel() end
+    end,
     -- Input follows drawn nodes, so a closed panel leaves only the bar and its corners clickable.
     child = function(output)
         local here = computed({ ui_state.panel_open, ui_state.panel_output }, function(open, on)
@@ -260,7 +262,7 @@ local host = panel {
                     end),
                 },
                 -- Last, so it paints over the catcher and hit-testing reaches its indicators first.
-                bar,
+                bar_mod.indicator(output),
                 drag_ghost,
             },
         }

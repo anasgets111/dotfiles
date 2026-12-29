@@ -6,10 +6,10 @@ local cell = require("components.cell")
 local glyph = require("components.glyph")
 local action_button = require("components.action_button")
 
-local DRAIN = { width = { duration = 1000, easing = "linear" } }
+local DRAIN = { width = { duration = 1000, easing = "linear", from = "100%" } }
 
 ---@class CountdownOpts
----@field slot string
+---@field slot string Also names the hover of the red part.
 ---@field icon string|Bound
 ---@field label string|Bound The words before the number, such as "Restarting in".
 ---@field seconds Signal<integer> What is left.
@@ -36,6 +36,7 @@ return function(opts)
                 radius = theme.radius.md,
                 clip = "rounded",
                 background = theme.with_opacity(theme.RED, 0.18),
+                hover = hover(opts.slot),
                 on_click = util.on_left(opts.on_now),
                 children = {
                     -- Heads for where this second ends, so it never stands still.

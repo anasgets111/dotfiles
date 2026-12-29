@@ -1,55 +1,49 @@
--- One circle shows session holds and adds a manual hold on click; right-click opens
--- `modules/global/idle_settings.lua`. The glyph swaps on the manual hold, since the cup means "I asked
--- for this". Only that manual hold takes the accent ground; an app's hold fills the glyph, and a tint
--- marks an old compositor answer.
+-- The cup: outlined while the PC may sleep, filled while something keeps it awake, in the accent when that
+-- is you.
 local theme = require("config.theme")
 local icons = require("config.icons")
-local icon_button = require("components.icon_button")
-local tooltip = require("components.tooltip")
-local ui_state = require("lib.ui_state")
-local idle = require("lib.idle")
 local util = require("lib.util")
+local button = require("modules.bar.button")
+local tooltip = require("components.tooltip")
+local settings = require("lib.settings")
+local idle = require("lib.idle")
 
 local SLOT = "idle"
-local mode = computed({ idle.manual, idle.inhibited }, function(manual, held)
-    return manual and "override" or held and "on" or "off"
-end)
 
--- The cup is a hold you made, the struck moon one an app made, the moon the screen sleeping as usual.
-local GLYPH = { override = icons.awake, on = icons.idle_held, off = icons.idle }
-local indicator = icon_button(mode:map(function(current) return GLYPH[current] end), nil, {
-    slot = SLOT,
-    accessible_name = "Keep awake",
-    selected = ui_state.modal_showing("idle_settings"),
-    flat = true,
-    state = mode,
-    background = computed({ mode, idle.unconfirmed }, function(current, uncertain)
-        return uncertain and theme.ACCENT_SUBTLE or current == "override" and theme.ACCENT or theme.CLEAR
-    end),
-    on_buttons = {
-        right = function() ui_state.toggle_modal("idle_settings") end,
-        left = function() idle.manual:set(not idle.manual:get()) end,
+local function holders(reasons, held, stale)
+    if #reasons == 1 then
+        return reasons[1] .. " is keeping this PC awake"
+    elseif #reasons > 1 then
+        return string.format("%s and %d more keep this PC awake", reasons[1], #reasons - 1)
+    end
+    return (held or stale) and "Something is keeping this PC awake" or nil
+end
+
+return {
+    indicator = button.new {
+        slot = SLOT,
+        name = "Keep awake",
+        glyph = icons.awake,
+        filled = idle.inhibited,
+        color = util.choose(idle.manual, theme.ACCENT, theme.FG),
+        on = {
+            left = function() idle.manual:set(not idle.manual:get()) end,
+            right = function() settings.toggle("sleep") end,
+        },
+        open = settings.showing("sleep"),
     },
-})
-
--- What holds it, then what happens next if nothing does.
-local idle_tooltip = tooltip({
-    slot = SLOT,
-    text = computed({ idle.reasons, idle.inhibited, idle.stale }, idle.held_text),
-    detail = computed({ idle.schedule, idle.arming, idle.manual, idle.enabled }, function(plan, arming, manual, on)
-        if not on or plan.total == 0 then
-            return ""
-        end
-        if manual then
-            return "Held by you"
-        end
-        local entry = util.find(plan.list, function(stage) return stage.key == arming.key end)
-        return entry and string.format("%s in %s", entry.title, idle.clock(arming.left))
-            or "Nothing is counting down"
-    end),
-    actions = idle.manual:map(function(manual)
-        return { manual and "click to drop the hold" or "click to keep awake", "right-click for settings", "Super+Ctrl+P" }
-    end),
-})
-
-return { indicator = indicator, tooltips = { idle_tooltip } }
+    tooltips = { tooltip {
+        slot = SLOT,
+        text = computed({ idle.manual, idle.reasons, idle.inhibited, idle.stale, idle.schedule, idle.arming, idle.enabled },
+            function(manual, reasons, held, stale, plan, arming, enabled)
+                if manual then return "Always awake, until you click" end
+                local next_up = enabled and util.find(plan.list, function(stage) return stage.key == arming.key end)
+                return holders(reasons, held, stale)
+                    or next_up and string.format("%s in %s", next_up.title, idle.clock(next_up.delay - arming.elapsed))
+                    or "Nothing is keeping this PC awake"
+            end),
+        detail = idle.manual:map(function(manual)
+            return (manual and "Click to let it sleep" or "Click to always keep awake") .. ", right-click for settings"
+        end),
+    } },
+}
