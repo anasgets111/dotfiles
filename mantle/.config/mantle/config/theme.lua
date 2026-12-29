@@ -26,6 +26,15 @@ local function s(base, min)
     return math.max(min or 0, math.floor(base * SCALE + 0.5))
 end
 
+-- Surface geometry, shared so a module and its opener cannot disagree.
+theme.bar_height = s(42, 28)
+
+-- A box centred in the bar is sharp only when both heights are odd or both even.
+local function in_bar(base, min)
+    local size = s(base, min)
+    return size + (theme.bar_height - size) % 2
+end
+
 -- Colour helpers speak the engine's `#RRGGBB`/`#RRGGBBAA` strings, so results feed `background`.
 -- `channels` gives red, green and blue bytes plus alpha as a fraction; missing alpha means opaque.
 local function channels(hex)
@@ -320,9 +329,6 @@ theme.border_width             = 1
 -- Twice the hairline, for cards floating over wallpaper.
 theme.border_width_medium      = 2
 
--- Surface geometry, shared so a module and its opener cannot disagree.
-theme.bar_height               = s(42, 28)
-
 -- `control` sizes panel contents; `item` sizes bar controls.
 -- `title_width` caps a content-sized caption (about 47 or 74 characters), so the centre zone stays
 -- content-sized and its midpoint is the bar's.
@@ -333,13 +339,14 @@ theme.SPECTRUM                 = { theme.BLUE, theme.TEAL, theme.GREEN, theme.YE
 
 theme.visualizer_width         = s(375, 280)
 
--- 32 for a bar capsule, 27 by 24 for a button in one, 28 for a workspace's circle and 4 between two.
-theme.item_height              = s(34, 20)
+-- 33 for a bar capsule, 27 by 25 for a button in one, 29 for a workspace's circle and 4 between two, 21 for the title's icon.
+theme.item_height              = in_bar(34, 20)
 theme.item_radius              = s(18, 6)
 theme.bar_button_width         = s(29, 18)
-theme.bar_button_height        = s(26, 16)
-theme.workspace_size           = s(30, 18)
+theme.bar_button_height        = in_bar(26, 16)
+theme.workspace_size           = in_bar(30, 18)
 theme.workspace_pitch          = theme.workspace_size + theme.spacing.xs
+theme.bar_title_icon           = in_bar(21.4, 16)
 -- Drag-preview shadows keep their output-pixel sizes.
 theme.workspace_drag_shadow    = "#000000aa"
 theme.workspace_drag_icon_blur = 8

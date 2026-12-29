@@ -51,10 +51,17 @@ end
 
 local STRENGTH = { "weak", "fair", "good", "strong" }
 
---- "5 GHz, good signal", or "Good signal" without a band.
-function network.link_text(ap)
+-- Joined, but nothing answers past the router. Without NetworkManager's check only a missing route tells.
+function network.no_internet(state)
+    return not state.connected
+        or state.connectivity_check and (state.connectivity == "limited" or state.connectivity == "portal")
+end
+
+--- "5 GHz, good signal", "No internet, good signal", or "Good signal" without a band.
+function network.link_text(ap, state)
     local signal = STRENGTH[network.signal_tier(ap.strength)] .. " signal"
-    return ap.band ~= "" and ap.band .. ", " .. signal or util.humanize(signal)
+    local lead = network.no_internet(state) and "No internet" or ap.band
+    return lead ~= "" and lead .. ", " .. signal or util.humanize(signal)
 end
 
 -- Band metadata lives in the AP list; wired links have no entry.

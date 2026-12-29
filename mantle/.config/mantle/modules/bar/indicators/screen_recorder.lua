@@ -9,6 +9,8 @@ local screen_recorder_panel = require("modules.bar.panels.screen_recorder_panel"
 
 local SLOT = "screen_recorder"
 local open = ui_state.panel_toggler(screen_recorder_panel.kind)
+-- Odd or even as the ring round it, or it blurs on half pixels.
+local DOT = theme.spacing.xs + (theme.spacing.lg - theme.spacing.xs) % 2
 local INK = { recording = theme.RED, paused = theme.PEACH }
 
 return {
@@ -27,11 +29,11 @@ return {
                 background = recorder.mode:map(function(mode) return INK[mode] or theme.CLEAR end),
                 animate = { background = theme.motion.hover, border_color = theme.motion.hover },
                 children = { rect {
-                    width = theme.spacing.xs,
-                    height = theme.spacing.xs,
+                    width = DOT,
+                    height = DOT,
                     align_h = "center",
                     align_v = "center",
-                    radius = theme.spacing.xs / 2,
+                    radius = DOT / 2,
                     background = recorder.mode:map(function(mode) return INK[mode] or theme.FG end),
                     animate = { background = theme.motion.hover },
                 } },
