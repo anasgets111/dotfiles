@@ -72,6 +72,15 @@ M.month = disclosure.state("clock_month", 0)
 -- By group key: `true` open, "closing" while its members fold away, else absent.
 M.expanded_groups = disclosure.state("notification_expanded_groups", {})
 M.expanded_messages = disclosure.state("notification_expanded_messages", {})
+-- With those still folding. Not in the row, which can be rebuilt halfway: a new `delay` forgets.
+M.shown_messages = computed({ M.expanded_messages, delay(M.expanded_messages, theme.motion.resize.duration) },
+    function(now, was)
+        local shown = {}
+        for _, messages in ipairs({ now, was }) do
+            for key, on in pairs(type(messages) == "table" and messages or {}) do shown[key] = shown[key] or on end
+        end
+        return shown
+    end)
 local group_timers = {}
 
 -- One native field buffer; the ID keeps Send on A from sending B's draft.

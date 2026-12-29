@@ -294,7 +294,16 @@ local function message(notification, ui, context)
         spacing = theme.spacing.sm,
         children = util.concat({
             context.icon,
-            column { width = "fill", min_height = ICON, align_v = #lines == 1 and "center" or nil, children = lines },
+            column {
+                width = "fill",
+                min_height = ICON,
+                align_v = #lines == 1 and "center" or nil,
+                -- The words and the buttons each ease their own height, so what is below one moves with it: easing
+                -- the whole row would put all of it in place at once and slide only the cut.
+                clip = "box",
+                animate = { height = theme.motion.resize },
+                children = lines,
+            },
         }, util.concat({ thumbnail and image {
             source = thumbnail,
             async = true,
@@ -306,19 +315,27 @@ local function message(notification, ui, context)
             children = { rect { width = "fill", children = { time, cross } }, more },
         } })),
     } }
-    if controls then
+    local content = column { width = "fill", children = children }
+    if controls and in_history then
         local rows
-        local function open_foot()
-            rows = rows or foot(notification, ui, in_history)
-            return rows
-        end
+        local shown = ui.shown_messages:map(function(messages) return messages[tostring(id)] == true end)
+        content = reveal(content, column {
+            width = "fill",
+            spacing = theme.spacing.sm,
+            padding = { left = INDENT, top = theme.spacing.sm },
+            -- Made as it opens, so the field takes the keys then.
+            children = shown:map(function(on)
+                if not on then return {} end
+                rows = rows or foot(notification, ui, true)
+                return rows
+            end),
+        }, opened, { slot = "notification-foot-" .. key, spacing = 0, shown = shown })
+    elseif controls then
         children[2] = column {
             width = "fill",
             spacing = theme.spacing.sm,
-            padding = { left = in_history and INDENT or 0,
-                top = in_history and util.choose(opened, theme.spacing.sm, 0) or theme.spacing.md },
-            -- Made as it opens, so the field takes the keys then.
-            children = in_history and opened:map(function(on) return on and open_foot() or {} end) or open_foot(),
+            padding = { top = theme.spacing.md },
+            children = foot(notification, ui, false),
         }
     end
     local plate = in_history and critical
@@ -337,7 +354,6 @@ local function message(notification, ui, context)
             plate and theme.RED_FILL or theme.CLEAR) or nil,
         opacity = 1,
         animate = {
-            height = theme.motion.resize,
             background = theme.motion.hover,
             exit = FADE,
         },
@@ -353,7 +369,7 @@ local function message(notification, ui, context)
                 toggle()
             end
         end),
-        children = children,
+        children = { content },
     }
 end
 
