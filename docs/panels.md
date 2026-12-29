@@ -30,6 +30,13 @@ One part per job, all from `components/`. Read the file's header for its options
 - Say what a click does and what went wrong, in words. Never only an icon colour.
 - `section_list` counts rows to end between them: pass `row_height`, or `height` on the item, for any row that is not 39 px.
 
+## Bar
+
+- Every button is `modules/bar/button.lua`: a 24 px pill, clickable over the bar's whole height. Pass `open` and the shared plate slides to it; a button never draws its own selected ground.
+- Left click opens a panel or does the one thing the button is for, right click does the same or opens its settings. A click only a tooltip can teach is named in its second line.
+- Icons say what is, in `FG`: outlined, or filled while on. Peach asks for a look, and `dot` marks something waiting.
+- `tooltip { text, detail }`: a bold line, then dim ones. Give it `panel`, so it stays away while that panel says more. Volume has none; the button widens to its number.
+
 ## Motion
 
 - `theme.motion` holds it: `open`, `close`, `resize` (folds, switching panels), `plate` (what slides to the chosen option), `hover` and the tooltip pair. Pass the entry whole.
