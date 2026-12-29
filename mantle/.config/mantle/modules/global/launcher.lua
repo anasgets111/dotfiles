@@ -177,7 +177,7 @@ local function find_settings(text)
                 name = entry.name,
                 icon = entry.icon,
                 note = "Settings, " .. settings.PAGES[entry.page].name,
-                verb = entry.run and entry.name or "Open settings",
+                verb = entry.run and entry.name or "Open " .. settings.PAGES[entry.page].name .. " settings",
                 setting = entry,
             }
             out[#out + 1] = item

@@ -47,8 +47,7 @@ function M.claims(input)
         return nil
     end
     -- Twelve significant digits; `%g` drops trailing zeros.
-    local result = value == math.floor(value) and util.thousands(string.format("%.0f", value))
-        or string.format("%.12g", value)
+    local result = util.thousands(string.format(value == math.floor(value) and "%.0f" or "%.12g", value))
     return {
         icon = icons.calc,
         name = result,
