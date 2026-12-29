@@ -135,7 +135,7 @@ local pictures = row {
     width = "fill",
     align_h = "center",
     spacing = theme.spacing.sm,
-    margin = { bottom = theme.spacing.md },
+    margin = several:map(function(more) return { bottom = more and theme.spacing.xl or theme.spacing.md } end),
     children = screens:map(function(list)
         local wide, tall = 0, 1
         for _, item in ipairs(list) do

@@ -140,22 +140,38 @@ function Sheet:rows(items)
     end
 end
 
+-- The room between a column's groups. Where the window would cut a row to the top of its icon, the groups over it
+-- stand further apart, so that row starts under the cut and no gap opens inside a group.
+local function gap_of(groups)
+    local y, gaps = 0, -1
+    for _, group in ipairs(groups) do
+        if #group.items > 0 then
+            gaps = gaps + 1
+            local top = y + gaps * theme.spacing.lg + LABEL
+            local shown = (FOLD - top) % ROW
+            if top + ROW <= FOLD and top + #group.items * ROW > FOLD then
+                return theme.spacing.lg + (gaps > 0 and shown < ROW / 2 and math.ceil(shown / gaps) or 0)
+            end
+            y = y + LABEL + #group.items * ROW
+        end
+    end
+    return theme.spacing.lg
+end
+
 ---Two columns of titled groups, side by side in one line since their rows do not meet.
 ---@param columns { title: string, items: table[] }[][]
 function Sheet:columns(columns)
     local tallest, placed, labels = 0, {}, {}
     for column, groups in ipairs(columns) do
-        local x, y = (column - 1) * (HALF + GUTTER), 0
+        local x, y, gap = (column - 1) * (HALF + GUTTER), 0, gap_of(groups)
         for _, group in ipairs(groups) do
             if #group.items > 0 then
-                y = y + (y > 0 and theme.spacing.lg or 0)
-                -- A heading without a whole row under it waits for the scroll, and so does a row that would show
-                -- only the top of its icon.
+                y = y + (y > 0 and gap or 0)
+                -- A heading without a whole row under it waits for the scroll.
                 if y < FOLD and y + LABEL + ROW > FOLD then y = FOLD end
                 labels[#labels + 1] = { text = group.title, x = x + REACH, y = y, width = HALF }
                 y = y + LABEL
                 for _, item in ipairs(group.items) do
-                    if y < FOLD and y + ROW / 2 > FOLD then y = FOLD end
                     placed[#placed + 1] = {
                         item = item,
                         look = "row",

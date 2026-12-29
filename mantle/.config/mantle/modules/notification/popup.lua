@@ -30,10 +30,12 @@ local held_places = state("notification_popup_held", {})
 -- Keys of the last cards shown, so one filling a freed place enters at once.
 local on_screen = {}
 
--- The newest unseen cards. One signal, so `visible` and the list cannot disagree.
+-- The newest unseen cards. One signal, so `visible` and the list cannot disagree. A closing panel still
+-- covers the corner.
 local visible_groups = computed(
-    { mantle.notifications, notification_state.popup_seen, navigation.panel_open, mantle.lock, mantle.applications,
-        notification_state.sharing, held_places, notification_state.elsewhere },
+    { mantle.notifications, notification_state.popup_seen, util.linger(navigation.panel_open, theme.animation_ms),
+        mantle.lock, mantle.applications, notification_state.sharing, held_places,
+        util.linger(notification_state.elsewhere, theme.animation_ms) },
     function(service, seen, panel_open, lock, applications, is_sharing, places, elsewhere)
         -- A panel shares this corner, and a popup over the lock screen is readable without a
         -- password. Neither marks the card seen, so it returns unless its countdown expires first.

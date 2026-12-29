@@ -18,6 +18,8 @@ function M.claims(input)
     local typed = input
     input = input:lower():gsub("([%d%)])%s*x%s*%f[%d%(%.]", "%1*"):gsub("×", "*"):gsub("÷", "/")
         :gsub("^([%d%.]+)%s*%%%s*of%s+", "%1%%*")
+        -- An operator still waiting for its number, so "12*7+" keeps showing 84.
+        :gsub("[%s%+%-%*/%^%(x]+$", "")
     if not input:match(ALLOWED) or not input:match("%d") or not input:match("[%+%-%*/%^%%]") then
         return nil
     end

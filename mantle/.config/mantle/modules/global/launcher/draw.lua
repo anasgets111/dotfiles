@@ -29,7 +29,7 @@ local window_tile = require("components.window_tile")
 
 local ROW_ICON = theme.icon.lg + theme.spacing.xs
 
-local KINDS = { action = "Action", panel = "Panel", page = "Settings" }
+local KINDS = { action = "Action", panel = "On the bar", page = "Settings" }
 
 ---The dim words beside a name.
 local function note_of(item)
@@ -100,18 +100,20 @@ local function question(item, hands, hero)
         width = "fill",
         spacing = theme.spacing.sm,
         children = {
-            column {
+            row {
                 width = "fill",
                 height = height,
                 align_v = "center",
                 radius = theme.radius.md,
                 padding = { left = theme.spacing.md, right = theme.spacing.md },
+                spacing = theme.spacing.lg,
                 background = theme.RED_FILL,
-                children = {
+                -- A line has no room for the icon beside two buttons.
+                children = util.concat(hero and { picture_of(item, theme.launcher_icon, theme.icon.xxl) }, { column { width = "fill", align_v = "center", children = {
                     cell(power.blocked_by_update:map(function(why) return why or "" end), theme.FG, hero and theme.font.xl or theme.font.sm,
                         { bold = true, width = "fill" }),
                     cell(item.name .. " anyway?", theme.DIM, hero and theme.font.sm or theme.font.xs, { width = "fill" }),
-                },
+                } } }),
             },
             action_button(item.name, function()
                 hands.run(item)

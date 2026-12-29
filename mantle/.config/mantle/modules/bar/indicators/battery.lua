@@ -48,9 +48,26 @@ local PLUG = {
     { op = "L", points = { 1, 3 } }, { op = "Z", points = {} },
 }
 
+local showing = ui_state.panel_showing(battery_panel.kind)
+-- The open plate is too light for words on a light ground.
+local empty = util.choose(showing, theme.with_opacity(theme.BG, 0.26), EMPTY)
+
 local percent = mantle.battery:map(function(battery) return battery.percent end, 0)
 -- Three figures fill it.
 local marked = computed({ plugged, percent }, function(on, level) return on and level < 100 end)
+-- Where the level ends: on a whole pixel, and beside a figure it would cut. A figure of this weight is 0.64 of its size wide.
+local MARK, GAP, FIGURE = 6, 3, 0.64 * theme.font.xs
+local level_end = computed({ percent, marked }, function(level, mark)
+    -- At least a sliver that reads as the battery's end, not a stray line.
+    local at, figures = math.max(3, math.floor(WIDTH * level / 100 + 0.5)), #tostring(level)
+    local from = (WIDTH - figures * FIGURE - (mark and MARK + GAP or 0)) / 2
+    for index = mark and 0 or 1, figures do
+        local to = from + (index == 0 and MARK or FIGURE)
+        if at > from and at < to then return math.floor(at - from < to - at and from or to) end
+        from = to + (index == 0 and GAP or 0)
+    end
+    return at
+end, 0)
 local function words(color)
     return rect {
         width = WIDTH,
@@ -58,9 +75,9 @@ local function words(color)
         children = { row {
             align_h = "center",
             align_v = "center",
-            spacing = 3,
+            spacing = GAP,
             children = {
-                path { width = 6, height = 11, align_v = "center", fill = color, visible = marked,
+                path { width = MARK, height = 12 - ODD, align_v = "center", fill = color, visible = marked,
                     commands = util.choose(charging, BOLT, PLUG) },
                 cell(percent:map(tostring), color, theme.font.xs, { bold = true, align_v = "center" }),
             },
@@ -88,12 +105,12 @@ local picture = row {
             height = HEIGHT,
             radius = 5,
             clip = "rounded",
-            background = EMPTY,
+            background = empty,
             children = {
                 words(ink),
                 -- The same words in dark, cut where the level ends.
                 rect {
-                    width = percent:map(function(level) return WIDTH * level / 100 end),
+                    width = level_end,
                     height = "fill",
                     clip = "box",
                     background = ink,
@@ -106,7 +123,10 @@ local picture = row {
             height = 4 + ODD,
             radius = 1,
             align_v = "center",
-            background = percent:map(function(level) return level == 100 and theme.FG or EMPTY end),
+            background = computed({ percent, ink, empty }, function(level, color, rest)
+                if level == 100 then return color end
+                return rest
+            end, EMPTY),
         },
     },
 }
@@ -132,12 +152,11 @@ return {
             end, ""), theme.FG, theme.icon.md, { align_v = "center", visible = util.choose(present, false, true) }),
         },
         on = { left = open, right = open },
-        open = ui_state.panel_showing(battery_panel.kind),
+        open = showing,
         visible = mantle.battery:map(function(battery) return battery.present or #battery.peripherals > 0 end, false),
     },
     tooltips = { tooltip {
         slot = SLOT,
-        panel = battery_panel.kind,
         text = computed({ mantle.battery, battery_panel.charge_end }, function(battery, limit)
             if not battery.present then
                 return table.concat(util.map(battery.peripherals, function(device)

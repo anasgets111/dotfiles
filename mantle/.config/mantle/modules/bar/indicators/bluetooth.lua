@@ -38,6 +38,6 @@ return {
         open = ui_state.panel_showing(bluetooth_panel.kind),
     },
     tooltips = { tooltip {
-        slot = SLOT, panel = bluetooth_panel.kind, lines = mantle.bluetooth:map(lines_of, { "Bluetooth" }),
+        slot = SLOT, lines = mantle.bluetooth:map(lines_of, { "Bluetooth" }),
     } },
 }

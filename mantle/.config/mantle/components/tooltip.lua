@@ -18,7 +18,6 @@ local EDGE = theme.spacing.sm
 ---@field detail? string|Bound Dim lines under it, `""` for none.
 ---@field lines? Signal<string[]> Both at once: `{ text, detail }`.
 ---@field children? Node[] In place of the words.
----@field panel? string The panel its own button opens, which says more than the tooltip.
 ---@field in_panel? boolean Over a control inside a panel.
 ---@field hovered? Signal<boolean> In place of `slot`'s.
 ---@field anchor_rect? Bound In place of `slot`'s.
@@ -46,10 +45,10 @@ end
 return function(opts)
     local over = opts.hovered or hover(opts.slot)
     local shown = computed(
-        { over, ui_state.panel_open, ui_state.panel_kind, ui_state.active_modal, table.unpack(rested) },
-        function(is_hovered, panel_open, panel_kind, active_modal, left, right, center)
+        { over, ui_state.panel_open, ui_state.active_modal, table.unpack(rested) },
+        function(is_hovered, panel_open, active_modal, left, right, center)
             return is_hovered and active_modal == "" and (opts.in_panel
-                or (left == true or right == true or center == true) and not (panel_open and panel_kind == opts.panel))
+                or (left == true or right == true or center == true) and not panel_open)
         end)
     return popup {
         id = opts.id or opts.slot .. "_tooltip",

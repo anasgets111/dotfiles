@@ -239,6 +239,12 @@ local function result(item)
             control and rect {
                 align_v = "center",
                 visible = control.shown,
+                -- A grey control is lost on the plate without a dark ground; an accent one is lost with it.
+                radius = control.node.radius,
+                background = util.lift(control.node.background or theme.CLEAR, function(ground)
+                    return (ground == theme.FILL or ground == theme.FILL_HOVER) and theme.WELL or theme.CLEAR
+                end),
+                animate = { background = theme.motion.hover },
                 cursor = "default",
                 on_click = function() end,
                 children = { control.node },

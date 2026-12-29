@@ -17,5 +17,5 @@ return {
         on = { left = open, right = open },
         open = ui_state.panel_showing(KIND),
     },
-    tooltips = { tooltip { slot = KIND, panel = KIND, text = "Power" } },
+    tooltips = { tooltip { slot = KIND, text = "Power" } },
 }

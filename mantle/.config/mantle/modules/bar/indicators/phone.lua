@@ -65,5 +65,5 @@ return {
         open = ui_state.panel_showing(phone_panel.kind),
         visible = phone_panel.usable,
     },
-    tooltips = { tooltip { slot = SLOT, panel = phone_panel.kind, lines = android:map(lines_of, { "Phone" }) } },
+    tooltips = { tooltip { slot = SLOT, lines = android:map(lines_of, { "Phone" }) } },
 }

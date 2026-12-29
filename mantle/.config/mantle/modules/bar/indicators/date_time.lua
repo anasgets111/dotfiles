@@ -90,7 +90,6 @@ return {
     },
     tooltips = { tooltip {
         slot = SLOT,
-        panel = notification_history.kind,
         width = calendar.width + theme.spacing.md * 2,
         children = {
             cell(util.label(util.today, function(noon) return (os.date("%A %d %B", noon):gsub(" 0", " ")) end), theme.FG,
