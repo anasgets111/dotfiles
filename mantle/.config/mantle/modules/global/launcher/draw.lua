@@ -203,7 +203,7 @@ end
 function M.top(item, _, hands)
     local hovered = hover("launcher-" .. item.id)
     local action = item.action
-    local lines = { cell(item.name, theme.FG, theme.font.xl, { bold = true, width = "fill" }) }
+    local lines = { cell(util.name(item.name), theme.FG, theme.font.xl, { bold = true, width = "fill" }) }
     local note = note_of(item)
     if note then lines[2] = cell(note, theme.DIM, theme.font.sm, { width = "fill" }) end
     return rect {
@@ -233,8 +233,8 @@ end
 ---@param hands LauncherHands
 function M.card(item, _, hands)
     local hovered = hover("launcher-" .. item.id)
-    local lines = { cell(item.name, theme.FG, theme.font.sm, { width = "fill" }) }
-    if item.where then lines[2] = cell(item.where, theme.DIM, theme.font.sm, { width = "fill" }) end
+    local lines = { cell(util.name(item.name), theme.FG, theme.font.sm, { width = "fill" }) }
+    if item.where then lines[2] = cell(util.name(item.where), theme.DIM, theme.font.sm, { width = "fill" }) end
     return row {
         hover = hovered,
         width = "fill",
@@ -277,13 +277,13 @@ function M.window(item, place, hands)
                 spacing = theme.spacing.sm,
                 children = {
                     icon { name = util.app_icon(item.window, "application-x-executable"), size = theme.icon.sm, align_v = "center" },
-                    cell(item.name, theme.FG, theme.font.sm, { width = "fill" }),
+                    cell(util.name(item.name), theme.FG, theme.font.sm, { width = "fill" }),
                 },
             },
             rect {
                 width = "fill",
                 padding = { left = theme.icon.sm + theme.spacing.sm },
-                children = { cell(item.where or "", theme.DIM, theme.font.sm, { width = "fill" }) },
+                children = { cell(util.name(item.where or ""), theme.DIM, theme.font.sm, { width = "fill" }) },
             },
         },
     }
