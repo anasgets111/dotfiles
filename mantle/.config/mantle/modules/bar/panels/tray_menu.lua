@@ -1,19 +1,19 @@
--- A tray icon's DBusMenu, opened by right-clicking it. `mantle.tray` carries the whole tree from one
+-- A tray icon's DBusMenu, a floating menu under the icon. `mantle.tray` carries the whole tree from one
 -- `GetLayout(0, -1)` at registration, so a submenu needs no `tray:menu_will_show` round trip. That
 -- command stays for applications that populate menus lazily.
 --
--- Submenus expand in place, since a popup per submenu would be a surface per level. Depth follows
--- the application up to the Supervisor's `MAX_MENU_DEPTH`.
+-- Submenus expand in place, since a popup per submenu would be a surface per level.
 local theme = require("config.theme")
 local util = require("lib.util")
+local icons = require("config.icons")
 local cell = require("components.cell")
+local glyph = require("components.glyph")
 local ui_state = require("lib.ui_state")
 
-local KIND = "tray_menu"
-
--- Every tray item shares one card and one `panel_host` section, so its id travels beside
--- `panel_kind`. `expanded` is a set of open submenu paths, so descendants stay open when an ancestor
--- collapses.
+-- Every tray item shares this menu. `expanded` is a set of open submenu paths, so descendants stay open when
+-- an ancestor collapses.
+local shown = state("tray_menu_open", false)
+local anchor = state("tray_menu_anchor", { x = 0, y = 0, width = 1, height = 1 })
 local item_id = state("tray_menu_item", "")
 local expanded = state("tray_menu_expanded", {})
 
@@ -45,16 +45,15 @@ local rows = computed({ mantle.tray, item_id, expanded }, function(tray, id, ope
     return out
 end, {})
 
--- Plain characters, not `config/icons.lua` glyphs, draw what the application's toolkit would. A
--- submenu marker outranks a check mark; off and indeterminate toggles draw nothing.
+-- A submenu marker outranks a check mark; off and indeterminate toggles draw nothing.
 local function marker(entry)
     if #entry.children > 0 then
-        return "\u{203A}"
+        return icons.chevron_right
     end
     if entry.toggle_state ~= 1 then
         return ""
     end
-    return entry.toggle_type == "radio" and "\u{25CF}" or "\u{2713}"
+    return entry.toggle_type == "radio" and icons.record_start or icons.check
 end
 
 -- DBusMenu marks a mnemonic with `_`, so `"_Quit"` arrives with the underscore. This panel takes no
@@ -62,6 +61,10 @@ end
 -- Underline it once the key works. `__` escapes a real underscore.
 local function strip_mnemonics(label)
     return ((label or ""):gsub("__", "\0"):gsub("_", ""):gsub("%z", "_"))
+end
+
+local function close()
+    shown:set(false)
 end
 
 local function activate(entry, path)
@@ -78,11 +81,11 @@ local function activate(entry, path)
     -- nothing rather than closing the menu.
     if entry.enabled then
         mantle.tray:activate_menu_item(item_id:get(), entry.id)
-        ui_state.close_panel()
+        close()
     end
 end
 
-local SEPARATOR_HEIGHT = theme.spacing.sm
+local SEPARATOR_HEIGHT = theme.spacing.sm + theme.border_width
 
 local function row_for(row_entry)
     local entry = row_entry.entry
@@ -93,7 +96,7 @@ local function row_for(row_entry)
             height = SEPARATOR_HEIGHT,
             children = { rect {
                 width = "fill", height = theme.border_width, align_v = "center",
-                margin = { left = pad, right = theme.spacing.sm }, background = theme.GLASS_BORDER,
+                margin = { left = pad, right = theme.spacing.sm }, background = theme.LINE,
             } },
         }
     end
@@ -112,20 +115,22 @@ local function row_for(row_entry)
         }
     end
     children[#children + 1] = cell(strip_mnemonics(entry.label), theme.FG, theme.font.sm, {
-        width = "fill",
         align_v = "center",
+        max_width = theme.tray_menu_width,
     })
     local trailing = marker(entry)
     if trailing ~= "" then
-        children[#children + 1] = cell(trailing, theme.FG, theme.font.sm, { align_v = "center" })
+        children[#children + 1] = rect { width = "fill" }
+        children[#children + 1] = glyph(trailing, #entry.children > 0 and theme.DIM or theme.ACCENT, theme.icon.sm, {
+            align_v = "center", font_variations = theme.symbol_axes.filled,
+        })
     end
     return row {
         width = "fill",
         height = theme.control.md,
-        radius = theme.radius.md,
+        radius = theme.radius.sm,
         hover = hovered,
-        -- `panel_row`'s hover, so a menu reads like the panels it opens beside.
-        background = util.choose(hovered, theme.FILL, theme.CLEAR),
+        background = util.choose(hovered, entry.enabled and theme.FILL_HOVER or theme.CLEAR, theme.CLEAR),
         opacity = entry.enabled and 1 or theme.opacity.disabled,
         on_click = util.on_left(function() activate(entry, row_entry.path) end),
         spacing = theme.spacing.sm,
@@ -154,22 +159,49 @@ local body = item_id:map(function(id)
     } }
 end)
 
--- An app that quits takes its menu along.
+-- An app that quits takes its menu along, and one thing is open at a time.
 mantle.tray:on_change(function(tray)
-    if ui_state.panel_is(KIND) and not menu_of(tray, item_id:get()) then
-        ui_state.close_panel()
-    end
+    if shown:get() and not menu_of(tray, item_id:get()) then close() end
 end)
+ui_state.panel_open:on_change(function(open) if open then close() end end)
+ui_state.active_modal:on_change(function(kind) if kind ~= "" then close() end end)
 
--- `item`'s menu, anchored under its icon. The same icon again closes it, like every other panel.
-local function open(item, anchor)
-    if ui_state.panel_is(KIND) and item_id:get() == item.id then
-        return ui_state.close_panel()
-    end
+-- `item`'s menu, under its icon. The same icon again closes it: the engine drops that press after the grab
+-- ends on it.
+local function open(item, rect_)
+    ui_state.close_panel()
     item_id:set(item.id)
     expanded:set({})
     scroll("tray_menu"):scroll_to(0)
-    ui_state.open_panel(KIND, anchor)
+    anchor:set(rect_)
+    shown:set(true)
 end
 
-return { kind = KIND, width = theme.tray_menu_width, body = body, open = open, spacing = theme.spacing.xs }
+local card = column {
+    min_width = theme.tray_menu_min_width,
+    padding = theme.spacing.xs,
+    radius = theme.radius.md,
+    background = theme.POP,
+    opacity = util.choose(shown, 1, 0),
+    animate = { opacity = {
+        duration = util.choose(shown, theme.motion.tooltip_open, theme.motion.tooltip_close), from = 0,
+    } },
+    children = body,
+}
+
+return {
+    open = open,
+    shown = shown,
+    popup = popup {
+        id = "tray_menu",
+        parent = "bar",
+        anchor_rect = anchor,
+        visible = util.linger(shown, theme.motion.tooltip_close),
+        anchor = "bottom_right",
+        gravity = "bottom_left",
+        offset = { x = 0, y = theme.spacing.xs },
+        on_dismiss = close,
+        on_escape = close,
+        child = card,
+    },
+}

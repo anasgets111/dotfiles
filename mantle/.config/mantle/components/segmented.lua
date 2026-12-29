@@ -9,7 +9,6 @@ local cell = require("components.cell")
 ---@field value Signal The chosen value; one outside `options` hides the plate.
 ---@field labels? table<any, string> The text of each value.
 ---@field format? fun(value: any): string The text of a value, where no fixed table holds it. Default `tostring`.
----@field swatch? boolean The values are colours, each drawn as a chip instead of text.
 ---@field on_select fun(value: any)
 ---@field width? Length
 ---@field hug? boolean Segments as wide as their words, for tabs of unlike names. Default equal shares of `width`.
@@ -34,14 +33,7 @@ return function(opts)
             geometry = opts.hug and geometry(opts.slot .. "-at-" .. tostring(value)) or nil,
             hover = hovered,
             on_click = util.on_left(function() opts.on_select(value) end),
-            children = { opts.swatch and rect {
-                width = "fill",
-                height = "fill",
-                radius = theme.radius.sm,
-                background = value,
-                scale = util.choose(chosen, 1, 0.7),
-                animate = { scale = theme.motion.plate },
-            } or cell(format(value), computed({ chosen, hovered }, function(on, hot)
+            children = { cell(format(value), computed({ chosen, hovered }, function(on, hot)
                 return on and theme.ACCENT or hot and theme.FG or theme.DIM
             end), opts.font_size or theme.font.sm, {
                 bold = chosen, width = "fill", align = "center", align_v = "center", animate = { foreground = theme.motion.hover },

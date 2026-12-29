@@ -3,7 +3,7 @@
 local theme = require("config.theme")
 local icons = require("config.icons")
 local util = require("lib.util")
-local actions = require("lib.actions")
+local power = require("lib.power")
 local wallpaper = require("lib.wallpaper")
 local cell = require("components.cell")
 local glyph = require("components.glyph")
@@ -104,7 +104,7 @@ local function question(item, hands, hero)
                 padding = { left = theme.spacing.md, right = theme.spacing.md },
                 background = theme.RED_FILL,
                 children = {
-                    cell(actions.blocked_by_update:map(actions.update_warning), theme.FG, hero and theme.font.xl or theme.font.sm,
+                    cell(power.blocked_by_update:map(function(why) return why or "" end), theme.FG, hero and theme.font.xl or theme.font.sm,
                         { bold = true, width = "fill" }),
                     cell(item.name .. " anyway?", theme.DIM, hero and theme.font.sm or theme.font.xs, { width = "fill" }),
                 },

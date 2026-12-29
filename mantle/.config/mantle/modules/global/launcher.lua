@@ -10,6 +10,8 @@ local util = require("lib.util")
 local store = require("lib.store")
 local ui_state = require("lib.ui_state")
 local actions = require("lib.actions")
+local power = require("lib.power")
+local settings = require("lib.settings")
 local wallpaper = require("lib.wallpaper")
 local cell = require("components.cell")
 local chip = require("components.chip")
@@ -114,13 +116,15 @@ end, {})
 local action_items = {}
 for index, action in ipairs(actions.list) do
     local page = action.kind == "page"
+    local name = page and action.name .. " settings" or action.name
+    local words = search.words(action.words)
+    words[#words + 1] = name
     action_items[action.id] = search.prepare({
-            id = "action:" .. action.id,
-            action = action,
-            name = page and action.name .. " settings" or action.name,
-            careful = action.careful,
-        }, page and action.name .. " settings" or action.name, search.words(action.words),
-        page and 0.47 or 0.6 - index / 1000)
+        id = "action:" .. action.id,
+        action = action,
+        name = name,
+        careful = action.careful,
+    }, action.name, words, page and 0.47 or 0.6 - index / 1000)
 end
 local WALLPAPER_TAB = search.prepare(
     { id = "tab:wallpapers", name = "Wallpapers", note = "Pictures for the desktop", icon = icons.wallpaper },
@@ -277,7 +281,7 @@ mantle.lock:on_change(function(state)
     if state.active then disarm() end
 end)
 -- An update that ended has nothing left to ask about.
-actions.blocked_by_update:on_change(function(count)
+power.blocked_by_update:on_change(function(count)
     if not count and asking:get() then disarm() end
 end)
 
@@ -374,7 +378,7 @@ local function run_action(item)
     local action = item.action
     if action.danger then
         if armed:get() ~= item.id then
-            asking:set(actions.blocked_by_update:get() ~= false)
+            asking:set(power.blocked_by_update:get() ~= false)
             deadline:set(mantle.clock:now() + COUNTDOWN)
             armed:set(item.id)
             return
@@ -484,10 +488,10 @@ local nothing = sheet:map(function(now) return #now.cells == 0 end)
 -- Only a search shrinks the window, once the typing rests.
 local natural = computed({ sheet, nothing }, function(now, none)
     local content = none and theme.panel_empty_height + 2 * theme.spacing.lg or now.height
-    return math.min(theme.modal_height, theme.modal_header + content + theme.modal_footer)
+    return math.min(theme.window_height, theme.modal_header + content + theme.modal_footer)
 end)
 local height = computed({ typed, delay(natural, SETTLE_MS) }, function(searching, settled)
-    return searching and settled or theme.modal_height
+    return searching and settled or theme.window_height
 end)
 
 -- What the list has of it: worked out, since a measured size is late while the window grows.
@@ -879,7 +883,7 @@ local footer = row {
             search_focus:request()
         end, "launcher-undo", { visible = undo:map(function(held) return held.before ~= nil end) }),
         action_button(util.choose(on_wallpapers, "Appearance settings", "Settings"), function()
-            actions.open_settings(on_wallpapers:get() and "appearance" or nil)
+            settings.open(on_wallpapers:get() and "appearance" or settings.page:get())
         end, "launcher-settings", { glyph = icons.settings }),
     },
 }

@@ -36,13 +36,13 @@ mantle/.config/mantle/
 | Actions | `mantle.audio:set_volume(id, 50)` returns nothing. Observe state for the outcome |
 | Keybinds | Navigation state lives in `lib/ui_state.lua`; domain state stays with its owning `lib/` module; `action(name, fn)` backs `mantle call`. A rename also updates `hypr/.config/hypr/config/keybinds.lua` and `niri/.config/niri/config.kdl` |
 | Transient UI | Bar panels share the always-shown `bar` surface, so `reset_on_close` never fires there: declare a disclosure with `disclosure.state` from `lib/disclosure.lua`, which resets on every panel open. A modal resets its state in `ui_state.on_modal_close`, or on open where the fade-out would show it (the launcher), and lists its scrolls in `reset_on_close` |
-| Actions to search for | `lib/actions.lua`: a name, the words people look for it by, its state and what it runs. The launcher draws them; `open_settings(page)` is the one way to a settings page |
+| Actions to search for | `lib/actions.lua`: a name, the words people look for it by, its state and what it runs. The launcher draws them; `lib/settings.lua` `open(page, row)` is the one way to a settings page |
 | Persistence | One `persistent_table` in `lib/store.lua` (`~/.local/state/mantle/state.json`). Add keys to its `defaults` |
 | Processes | `process.run` dies with the generation, `process.detach` outlives the shell, `session_process` survives reloads |
 | Compositor | Per-compositor commands go in `lib/compositor.lua`; behavior reads `mantle.workspaces:get().compositor` |
 | Theme | `config/theme.lua` tokens and `config/icons.lua` glyphs. Never hardcode colours, sizes or spacing |
 | Type | Inter first in `fonts`, then the Nerd Font for the glyphs it lacks. `theme.mono_font` only for command output. `cell { bold = true }` is weight 600; a text run's `bold` is always 700 |
-| Shaders | A new `shaders/wallpaper_<name>.frag` shows in the picker as `<name>`; other `.frag` files stay out of it. Add a `lib/wallpaper.lua` row only for non-zero uniforms |
+| Shaders | A new `shaders/wallpaper_<name>.frag` shows under Settings, Transition as `<name>`; other `.frag` files stay out of it. Add a `lib/wallpaper.lua` row only for non-zero uniforms |
 
 ## Login screen
 

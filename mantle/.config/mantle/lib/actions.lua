@@ -4,7 +4,8 @@ local icons = require("config.icons")
 local util = require("lib.util")
 local store = require("lib.store")
 local ui_state = require("lib.ui_state")
-local compositor = require("lib.compositor")
+local power = require("lib.power")
+local settings = require("lib.settings")
 local audio = require("lib.audio")
 local idle = require("lib.idle")
 local asusd = require("lib.asusd")
@@ -40,19 +41,6 @@ local function detach(command, ...)
     process.detach(command, { ... })
 end
 
--- What a restart would cut short: "4 of 24", or `false`.
-local power = {
-    lock = function() mantle.lock:lock() end,
-    sleep = function() detach("systemctl", "suspend") end,
-    log_out = compositor.logout,
-    restart = function() detach("systemctl", "reboot") end,
-    power_off = function() detach("systemctl", "poweroff") end,
-    blocked_by_update = computed({ updates.phase, updates.progress }, function(phase, progress)
-        return phase == "running" and progress.count
-    end, false),
-}
-M.blocked_by_update = power.blocked_by_update
-
 -- Each panel by the name a person gives it: its `kind`, and the bar button it hangs from.
 local PANELS = {
     network = { "network", "network" },
@@ -79,21 +67,6 @@ local function open_panel(name)
     -- Where the search was typed, not where the pointer last met a bar.
     ui_state.pointer_output:set(focused)
     ui_state.open_panel(kind, rect)
-end
-
--- Where each settings page is until one window holds them all.
-local PAGES = {
-    appearance = function() ui_state.active_modal:set("appearance") end,
-    sleep = function() ui_state.active_modal:set("idle_settings") end,
-    updates = function() open_panel("updates") end,
-    recording = function() open_panel("recording") end,
-    phone = function() open_panel("phone") end,
-}
-
----Opens a settings page, or the first of them.
----@param page? "appearance"|"screens"|"sleep"|"updates"|"recording"|"phone"
-function M.open_settings(page)
-    PAGES[page or "appearance"]()
 end
 
 local function sink() return audio.default_sink(mantle.audio:get()) end
@@ -182,24 +155,34 @@ local function panel(id, name, icon, words, visible, open)
 end
 
 -- Another view of the clock's panel, set after the open, which folds everything.
-local function clock_view(set)
-    return function()
+local function clock_view(view)
+    return function(query)
         open_panel("clock")
-        set()
+        local views = notification_state --[[@as table]]
+        if views.view then
+            views.view:set(view)
+            views.weather_day:set(view == "weather" and query:lower():find("tomorrow", 1, true) and 1 or 0)
+        elseif view == "weather" then
+            views.forecast.expanded:set(true)
+        end
     end
 end
 
-local function page(id, name, icon, words)
+-- What was typed may name one setting of the page, which then lights up.
+local function page(id, words)
+    local info = settings.PAGES[id]
     return {
         id = "settings-" .. id,
-        name = name,
-        icon = icon,
+        name = info.name,
+        icon = info.icon,
         words = words,
         group = "Settings",
         kind = "page",
-        visible = PAGES[id] and true or false,
         verb = "Open settings",
-        run = function() M.open_settings(id) end,
+        run = function(query)
+            local entry = util.find(settings.find(query), function(found) return found.page == id end)
+            settings.open(id, entry and entry.row and entry.name or nil, entry and entry.tab)
+        end,
     }
 end
 
@@ -377,16 +360,8 @@ local list = {
         -- A machine without a backlight never pushes one.
         visible = mantle.brightness:map(function() return true end, false),
         value = mantle.brightness:map(function(state) return state.percent .. "%" end, ""),
-        verb = function()
-            local state = mantle.brightness:get()
-            return "Change to " .. (state and state.percent // 10 % 10 * 10 + 10 or 100) .. "%"
-        end,
-        run = function()
-            local state = mantle.brightness:get()
-            local percent = state and state.percent // 10 % 10 * 10 + 10 or 100
-            mantle.brightness:set(percent)
-            return "Brightness " .. percent .. "%"
-        end,
+        verb = "Change brightness",
+        run = function() settings.open("screens", "Brightness") end,
     },
 
     {
@@ -512,14 +487,13 @@ local list = {
         run = with_phone("sftp", nil, function(id) mantle.android_connect:browse(id) end),
     },
 
-    page("appearance", "Appearance", icons.wallpaper,
+    page("appearance",
         "theme settings, colours, look, style, theme, dark mode, light mode, accent, contrast, transition, picture fit, catppuccin, gruvbox, tokyo night, dracula"),
-    page("screens", "Screens", icons.display,
-        "display, monitor, resolution, second screen, external, refresh rate, scale"),
-    page("sleep", "Sleep and power", icons.awake, "power, idle, lock, sleep, timeout, screen timeout, timer, sleep timer"),
-    page("updates", "Updates", icons.updates, "update, upgrade, packages, aur, developer tools"),
-    page("recording", "Recording", icons.record_start, "record, capture, video, quality, frame rate"),
-    page("phone", "Phone", icons.phone_link, "kde connect, android"),
+    page("screens", "display, monitor, resolution, second screen, external, refresh rate, scale"),
+    page("sleep", "power, idle, lock, sleep, timeout, screen timeout, timer, sleep timer"),
+    page("updates", "update, upgrade, packages, aur, developer tools"),
+    page("recording", "record, capture, video, quality, frame rate"),
+    page("phone", "kde connect, android"),
 
     panel("sound", "Sound", icons.vol_high,
         "volume, audio, speakers, microphone, mic, output, outputs, headphones, headphone"),
@@ -530,8 +504,8 @@ local list = {
         mantle.mpris:map(function(state) return #state.players > 0 end, false)),
     panel("phone", "Phone", icons.phone_link, "kde connect", phones),
     panel("weather", "Weather", icons.weather_cloud, "forecast, tomorrow, rain, temperature, sun, wind", nil,
-        clock_view(function() notification_state.forecast.expanded:set(true) end)),
-    panel("calendar", "Calendar", icons.calendar, "clock, date, month, day", nil, clock_view(function() end)),
+        clock_view("weather")),
+    panel("calendar", "Calendar", icons.calendar, "clock, date, month, day", nil, clock_view("month")),
 }
 
 M.list = list
@@ -554,10 +528,5 @@ M.available = computed(gates, function(...)
         return open[at]
     end)
 end)
-
--- "4 of 24" as the reason to wait, or nothing where the count is not known yet.
-function M.update_warning(count)
-    return (count or "") ~= "" and "Updating, " .. count or "An update is running"
-end
 
 return M

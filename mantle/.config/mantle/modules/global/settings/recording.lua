@@ -1,0 +1,175 @@
+-- Starts a recording and sets up the next one. `lib/screen_recording.lua` does the work.
+local theme = require("config.theme")
+local icons = require("config.icons")
+local util = require("lib.util")
+local store = require("lib.store")
+local settings = require("lib.settings")
+local ui_state = require("lib.ui_state")
+local recorder = require("lib.screen_recording")
+local cell = require("components.cell")
+local glyph = require("components.glyph")
+local tile = require("components.tile")
+local callout = require("components.callout")
+local segmented = require("components.segmented")
+local action_button = require("components.action_button")
+local parts = require("modules.global.settings.parts")
+
+local PAGE = "recording"
+local WIDE = theme.panel_width
+local SOUND = { off = "No sound", desktop = "Desktop sound", mic = "Desktop and mic" }
+
+local mode = recorder.mode
+local idle = util.is(mode, "idle")
+local paused = util.is(mode, "paused")
+
+-- One setting of the next recording. `fallback` repeats `lib/store.lua`'s, since an older file can lack a key.
+local function option(name, key, fallback, options, labels, words, sub)
+    return parts.line(PAGE, name, segmented {
+        slot = "settings-recorder-" .. key,
+        options = options,
+        labels = labels,
+        value = store.screen_recorder:map(function(held)
+            return util.find(options, function(value) return value == (held[key] or fallback) end)
+        end),
+        on_select = function(value) recorder.set_setting(key, value) end,
+        width = WIDE,
+    }, { words = words, sub = sub })
+end
+
+-- ## Files
+-- The recorder's own names, `<screen>_<day>-<n>`, so other videos in the folder do not count.
+local files = computed({ mantle.folders, recorder.directory, recorder.recording }, function(folders, directory)
+    local folder = folders.watched[directory]
+    return util.filter(folder and folder.entries,
+        function(entry) return entry.name:find("_%d%d%d%d%d%d%d%d%-%d+%.m[pk][4v]$") ~= nil end)
+end, {})
+local newest = computed({ files, recorder.saved_path }, function(list, saved)
+    local best = { path = saved, modified = 0 }
+    for _, entry in ipairs(list) do
+        if entry.modified >= best.modified then best = entry end
+    end
+    return best.path
+end)
+
+local function space(bytes)
+    return bytes >= 1e9 and string.format("%.1f GB", bytes / 1e9) or string.format("%.0f MB", math.max(1, bytes / 1e6))
+end
+
+local HOME = os.getenv("HOME") or ""
+local folder_words = recorder.directory:map(function(directory)
+    return HOME ~= "" and directory:sub(1, #HOME) == HOME and "~" .. directory:sub(#HOME + 1) or directory
+end)
+
+local function leave(run)
+    return function()
+        ui_state.close_modal(settings.KIND)
+        run()
+    end
+end
+
+local last = parts.line(PAGE, "Last recording", nil, { sub = "Click to play, drag to share", words = "share, play" })
+table.insert(last.children, 1, rect {
+    width = theme.settings_nav_height + theme.spacing.md,
+    height = theme.control.lg,
+    align_v = "center",
+    radius = theme.radius.sm,
+    background = theme.WELL,
+    children = { glyph(icons.play, theme.FG, theme.icon.lg, { align = "center", align_v = "center", font_variations = theme.symbol_axes.filled }) },
+})
+last.visible = newest:map(function(path) return path ~= "" end)
+last.hover = hover("settings-last-recording")
+last.background = util.choose(last.hover, theme.FILL, theme.CLEAR)
+last.on_click = util.on_left(leave(function() process.detach("xdg-open", { newest:get() }) end))
+last.on_drag_out = function()
+    -- The window's catcher covers the screen, so it has to go before anything can take the drop.
+    ui_state.close_modal(settings.KIND)
+    return { files = { newest:get() } }
+end
+
+-- ## The state in words
+local headline = mode:map(function(now)
+    return now == "idle" and "Ready to record" or now == "starting" and "Starting" or now == "paused" and "Paused" or
+        "Recording now"
+end)
+local detail = computed({ mode, files }, function(now, list)
+    if now ~= "idle" then return "Stop it here or from the bar" end
+    local size = 0
+    for _, entry in ipairs(list) do size = size + entry.size end
+    return #list == 0 and "No recordings yet"
+        or string.format("%d %s, %s", #list, #list == 1 and "recording" or "recordings", space(size))
+end)
+
+local stop = row {
+    spacing = theme.spacing.sm,
+    children = {
+        action_button("Cancel", recorder.stop, "settings-recorder-cancel", { visible = util.is(mode, "starting") }),
+        action_button(util.choose(paused, "Resume", "Pause"), recorder.toggle_pause, "settings-recorder-pause",
+            { glyph = util.choose(paused, icons.play, icons.pause), visible = recorder.recording }),
+        action_button("Stop and save", leave(recorder.stop), "settings-recorder-stop",
+            { tone = "main", glyph = icons.stop, visible = recorder.recording }),
+    },
+}
+
+local start = parts.lit("Start recording", row {
+    width = "fill",
+    spacing = theme.spacing.sm,
+    radius = theme.radius.md,
+    visible = idle,
+    children = {
+        tile { slot = "settings-record-region", icon = icons.region, label = "Region", size = "tall",
+            on_activate = leave(function() recorder.start("selection") end) },
+        tile { slot = "settings-record-screen", icon = icons.screen, label = "Screen", size = "tall",
+            disabled = recorder.monitor:map(function(output) return output == "" end), on_activate = leave(recorder.start) },
+    },
+})
+settings.add(PAGE, "Start recording", "region, screen")
+
+local running = row {
+    width = "fill",
+    height = theme.tile_tall,
+    padding = { left = theme.spacing.xl, right = theme.spacing.xl },
+    spacing = theme.spacing.lg,
+    radius = theme.radius.md,
+    background = theme.FILL,
+    align_v = "center",
+    visible = util.choose(idle, false, true),
+    children = {
+        cell(recorder.elapsed_text:map(function(text) return text ~= "" and text or "0:00" end), theme.FG, theme.font.xxl, { bold = true, align_v = "center" }),
+        cell(computed({ recorder.capture_label, store.screen_recorder }, function(label, held)
+            local what = label:find("^Region") and label or "Screen"
+            return what .. ", " .. (SOUND[held.audio] or SOUND.desktop):lower()
+        end), theme.DIM, theme.font.sm, { width = "fill", align_v = "center" }),
+    },
+}
+
+return {
+    live = computed({ mode, store.screen_recorder }, function(now, held)
+        return now == "idle" and
+            string.format("%s, %d fps", util.humanize(held.quality or "high"), math.floor(held.fps or 60)) or
+            headline:get()
+    end),
+    node = parts.page(PAGE, { title = headline, detail = detail, action = stop }, {
+        callout(recorder.failure, {
+            visible = computed({ mode, recorder.failure },
+                function(now, failure) return now == "idle" and failure ~= "" end),
+            on_dismiss = recorder.dismiss_failure,
+            slot = "settings-recorder-failure",
+            bottom = theme.spacing.lg,
+        }),
+        start,
+        running,
+        parts.section("Next recording"),
+        option("Quality", "quality", "high", { "low", "medium", "high" },
+            { low = "Low", medium = "Medium", high = "High" }, "video"),
+        option("Frame rate", "fps", 60, { 30, 60, 120 }, nil, "fps"),
+        option("Format", "container", "mp4", { "mp4", "mkv" }, { mp4 = "MP4", mkv = "MKV" }, "file type",
+            "MKV survives a crash"),
+        option("Sound", "audio", "desktop", { "off", "desktop", "mic" }, SOUND, "recording sound, audio, microphone"),
+        parts.section("Files"),
+        parts.pair(
+            parts.line(PAGE, "Recordings folder",
+                action_button("Open", leave(recorder.open_directory), "settings-recordings-open"),
+                { sub = folder_words, words = "videos" }),
+            last),
+    }),
+}

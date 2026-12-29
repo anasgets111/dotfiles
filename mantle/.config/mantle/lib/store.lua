@@ -49,9 +49,9 @@ return persistent_table {
         screen_recorder = { audio = "desktop", quality = "high", fps = 60, container = "mp4" },
         -- Popups and sounds pause while an app captures the screen, so a chat never lands in a stream.
         notifications_dnd_while_sharing = true,
-        -- Two profiles keyed by mains state, sharing `order`. `lib/idle.lua` holds every default.
+        -- Two profiles keyed by mains state. `lib/idle.lua` holds every default.
         idle = {},
-        -- The bar's media visualizer: `"wave"` or `"bars"`, chosen in the media panel.
+        -- The bar's media visualizer: `"wave"` or `"bars"`, chosen in the media panel or Settings.
         media_visualizer = "wave",
     },
 }

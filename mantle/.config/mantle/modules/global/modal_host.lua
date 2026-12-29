@@ -2,7 +2,7 @@
 -- dim while cross-fading, and same-layer order is the compositor's, so a separate one ate clicks.
 --
 -- The launcher and Settings are pages of one glass, which grows from one to the other. Such a module returns
--- `{ kind, width, height, body, keyboard }`: `body` is the page's children, top to bottom, and sizes and
+-- `{ kind, width, height, body, keyboard }`: `body` is the page's children, top to bottom, and `height` and
 -- `keyboard` may be signals. Optional: `id`, the same for two kinds that are one page; `overlay`, children over the
 -- glass; `focus`, the field a click on the glass itself gives the typing back to; `clear`, true (or a signal) where the desktop is what is being changed, so it is left sharp.
 -- The other modals are `components/modal.lua` cards.
@@ -12,11 +12,20 @@ local wallpaper = require("lib.wallpaper")
 local ui_state = require("lib.ui_state")
 
 local launcher = require("modules.global.launcher")
-local wallpaper_picker = require("modules.global.wallpaper_picker")
-local idle_settings = require("modules.global.idle_settings")
+local settings = require("modules.global.settings")
 local rescue_details = require("modules.global.rescue_details")
 
-local modals = { launcher.search, launcher.wallpapers, wallpaper_picker, idle_settings, rescue_details }
+local modals = { launcher.search, launcher.wallpapers, settings, rescue_details }
+
+-- What the smallest screen leaves: a change on the Screens page can shrink one under the tokens.
+local room = mantle.screens:map(function(screens)
+    local width, height = math.huge, math.huge
+    for _, screen in ipairs(screens) do
+        width = math.min(width, screen.width - 2 * theme.spacing.lg)
+        height = math.min(height, screen.height - theme.bar_height - theme.window_top - theme.spacing.lg)
+    end
+    return { width = math.max(1, width), height = math.max(1, height) }
+end)
 
 local active = ui_state.active_modal
 local any_modal = active:map(function(kind) return kind ~= "" end)
@@ -42,8 +51,8 @@ for _, modal in ipairs(modals) do
         windows[modal.kind] = modal
         nodes[id] = nodes[id] or column {
             id = id,
-            -- Its own width, centred, so nothing in it moves while the glass around it grows.
-            width = modal.width,
+            -- Its own width, centred, so the page that comes in is laid out once, not on every frame the glass grows.
+            width = room:map(function(most) return math.min(modal.width, most.width) end),
             height = "fill",
             align_h = "center",
             opacity = 1,
@@ -97,15 +106,15 @@ local function fades(showing)
     end)
 end
 
-local previewing = util.is(active, "wallpaper_picker")
--- The picture being tried, over the windows as well. The surface starts under the bar, the picture at the
+local bare = computed({ windowed, clear }, function(on_glass, sharp) return on_glass and sharp end)
+-- The picture in use or being tried, over the windows as well. The surface starts under the bar, the picture at the
 -- screen's top.
 local desktop = rect {
     width = "fill",
     height = "fill",
     clip = "box",
-    opacity = util.choose(previewing, 1, 0),
-    animate = { opacity = fades(previewing) },
+    opacity = util.choose(bare, 1, 0),
+    animate = { opacity = fades(bare) },
     children = { image {
         id = "modal_desktop",
         source = wallpaper.focused_path,
@@ -118,9 +127,7 @@ local desktop = rect {
     } },
 }
 
-local dimmed = computed({ any_modal, windowed, clear }, function(open, on_glass, sharp)
-    return open and not (on_glass and sharp)
-end)
+local dimmed = computed({ any_modal, bare }, function(open, sharp) return open and not sharp end)
 local dim = rect {
     width = "fill",
     height = "fill",
@@ -134,13 +141,17 @@ local dim = rect {
 local size_motion = settled:map(function(up)
     return up and { width = theme.motion.resize, height = theme.motion.resize } or {}
 end)
-local glass_width, glass_height = of_page("width", theme.modal_width), of_page("height", theme.modal_height)
+local glass_width = computed({ of_page("width", theme.modal_width), room },
+    function(width, most) return math.min(width, most.width) end)
+local glass_height = computed({ of_page("height", theme.window_height), room }, function(height, most)
+    return math.min(height, most.height)
+end)
 
 local function glass(instance)
     return rect {
         id = "glass-" .. instance,
         align_h = "center",
-        margin = { top = theme.modal_top },
+        margin = { top = theme.window_top },
         -- A press on the window's own ground would walk up to the catcher and close it.
         on_click = function()
             local window = windows[page:get()]
@@ -166,7 +177,7 @@ local function glass(instance)
             background = theme.GLASS,
             compositor_blur = true,
             -- The compositor sees behind this surface, not the picture on it.
-            effect = previewing:map(function(on) return on and { backdrop = { blur = theme.blur.card } } or {} end),
+            effect = clear:map(function(on) return on and { backdrop = { blur = theme.blur.card } } or {} end),
             shadows = { {
                 color = theme.with_opacity(theme.CRUST, 0.6),
                 blur = 2 * theme.spacing.xl,

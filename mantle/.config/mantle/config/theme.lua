@@ -64,7 +64,7 @@ local function lighten(hex, amount)
 end
 
 -- The ink with the higher WCAG contrast on `hex`, compositing a translucent `hex` over `BG` first.
--- Alone, the swatch reads light-purple `ON_HOVER` at 45% as bright, yet it reaches the screen dark.
+-- Alone, the swatch reads a light-purple `ON_HOVER` at 45% as bright, yet it reaches the screen dark.
 -- `dark_text` and `light_text` replace black and white, so a scheme's own inks can stand in.
 -- A `CLEAR` ground is a flat bar item, which sits on the capsule's glass.
 function theme.text_contrast(hex, dark_text, light_text)
@@ -334,19 +334,23 @@ theme.title_width              = theme.font.sm * ((MAIN_WIDTH / math.max(1, MAIN
 -- The wave visualizer's colours, left to right.
 theme.SPECTRUM                 = { theme.BLUE, theme.TEAL, theme.GREEN, theme.YELLOW, theme.PEACH }
 
--- A third of the screen while media is up, so the spectrum has a span to fill.
-theme.center_zone_width        = math.floor(MAIN_WIDTH / 3)
+theme.visualizer_width         = s(375, 280)
 
+-- 32 for a bar capsule, 27 by 24 for a button in one, 28 for a workspace's circle and 4 between two.
 theme.item_height              = s(34, 20)
-theme.item_width               = s(34, 20)
 theme.item_radius              = s(18, 6)
+theme.item_width               = s(34, 20)
+theme.bar_button_width         = s(29, 18)
+theme.bar_button_height        = s(26, 16)
+theme.workspace_size           = s(30, 18)
+theme.workspace_pitch          = theme.workspace_size + theme.spacing.xs
 -- Drag-preview shadows keep their output-pixel sizes.
 theme.workspace_drag_shadow    = "#000000aa"
 theme.workspace_drag_icon_blur = 8
 theme.workspace_drag_text_blur = 6
 theme.workspace_drag_shadow_y  = 2
--- The hovered volume control holds "150%" plus a drag track.
-theme.volume_expanded_width    = s(220, 140)
+-- Holds "Muted" and "150%", so a changing volume moves nothing beside it.
+theme.volume_value_width       = s(42, 36)
 -- Backdrop blur sigmas: a glass card, a dimmed full-screen wallpaper, the niri overview.
 theme.blur                     = { card = 16, wallpaper = 24, overview = 32 }
 -- Milliseconds for a node's `animate` table; the engine eases `in_out_quad` by default.
@@ -372,8 +376,6 @@ theme.motion                   = {
 -- Notification travel: a card crosses its own width, so twice the base, with the tail of an
 -- `out_quint` settle. Derived so it follows the base rather than pinning 294.
 theme.notification_slide_ms    = theme.animation_ms * 2
--- How far a selected item's picture grows in the wallpaper picker.
-theme.selected_scale           = 1.1
 -- For a fill scrubbed by key repeat. An eased tween restarts from a standstill on every retarget and
 -- falls behind, and a spring carries its velocity across. 400/42 is critically
 -- damped, and a single press still lands in about a tenth of a second.
@@ -404,23 +406,24 @@ theme.system_value_width       = s(58, 48)
 theme.system_graph_height      = s(28, 24)
 theme.system_spark_height      = s(16, 14)
 
--- An application's own words need more room than the shell's. The 340px card elides
--- "Preferences and settings".
-theme.tray_menu_width          = s(300, 240)
+-- As wide as its longest entry, between these.
+theme.tray_menu_min_width      = s(150, 120)
+theme.tray_menu_width          = s(250, 200)
 -- A guard against runaway menus, not a list budget: an ordinary menu never scrolls its Quit away.
 theme.tray_menu_height         = s(560, 420)
+-- The launcher and Settings share one place on screen: this far under the bar, this tall.
+theme.window_top               = s(118, 60)
+theme.window_height            = math.min(s(651, 480),
+    MAIN_HEIGHT - theme.bar_height - theme.window_top - theme.spacing.lg)
+theme.settings_width           = s(921, 700)
+theme.settings_sidebar_width   = s(223, 170)
+theme.settings_nav_height      = s(60, 46)
+-- Between two settings that share a line.
+theme.settings_gap             = s(47, 32)
 -- The battery panel's "60% | 80% | Full".
 theme.battery_limit_width      = s(193, 150)
 -- `components/menu.lua` under a button narrower than this: a player's name, its state and the check.
 theme.menu_width               = s(260, 200)
-theme.idle_modal_width         = s(820, 640)
--- Leave room for the masthead, card padding and an outer margin below the bar.
-theme.idle_body_height         = math.min(s(480, 360), MAIN_HEIGHT - theme.bar_height - theme.control.lg
-    - theme.spacing.lg * 4 - theme.spacing.md)
--- Duration bars and the AC/battery picker.
-theme.idle_bar_width           = s(440, 340)
-theme.idle_picker_width        = s(220, 170)
-theme.idle_row_height          = s(60, 46)
 theme.update_list_height       = s(360, 260)
 -- Fixed, so versions align down the table; wide enough for `6.1.0.r4.gc8f50c4-1`.
 theme.update_version_width     = s(116, 88)
@@ -437,20 +440,10 @@ theme.panel_empty_height       = s(118, 90)
 theme.notification_width       = s(380, 300)
 -- A notification card's sender icon and thumbnail.
 theme.notification_app_icon    = s(40, 32)
--- Fixed, because a glyph, a bar and a percentage never change length, and a card resizing under a
--- held volume key would be the only thing moving on screen.
-theme.osd_width                = s(300, 240)
--- The toggle layout has no bar and holds whatever the system said, so it is content-sized; this
--- floor keeps "num lock on" from drawing a card as narrow as the words.
-theme.osd_toggle_min           = s(220, 176)
-theme.osd_height               = s(80, 60)
-theme.osd_tile                 = s(48, 36)
-theme.osd_track                = s(12, 8)
--- Fits "100%" beside the bar, so the bar never jumps as the number changes length.
-theme.osd_value_width          = s(52, 40)
--- A short settle, not a swoop: the card acknowledges a key already pressed, dozens of times a day.
-theme.osd_slide                = s(12, 8)
-theme.osd_bottom_margin        = s(132, 90)
+-- The level popup: fixed, so a held volume key moves nothing but the fill, with room for "Muted".
+theme.osd_width                = s(283, 220)
+theme.osd_height               = s(51, 40)
+theme.osd_value_width          = s(47, 38)
 -- The polkit and lock cards, narrower than the launcher because each holds a line or two and one field.
 theme.dialog_width             = s(450, 360)
 -- A dialog that is not a modal sits this far below the top edge, clear of the bar.
@@ -461,23 +454,18 @@ theme.calendar_day             = s(30, 24)
 -- The lock screen's clock, set on the wallpaper as the one large thing on it.
 theme.lock_clock               = s(160, 96)
 
--- The launcher's window, and the place it shares with Settings.
+-- The launcher's window, as tall as Settings and in its place.
 theme.modal_width              = s(733, 520)
-theme.modal_height             = s(651, 460)
-theme.modal_top                = s(118, 60)
 theme.modal_header             = s(61, 48)
 theme.modal_footer             = s(47, 38)
 -- The best match of a search.
 theme.top_result_height        = s(81, 64)
 
 theme.launcher_icon            = s(51, 38)
+-- A button with a picture over its words, where it shares no row by halves or thirds.
+theme.tile_width               = s(120, 84)
 -- One window in the workspace preview card.
 theme.window_tile_width        = s(240, 180)
-
--- The wallpaper picker is a fixed-width card of four columns, which size the tiles.
-theme.wallpaper_picker_width   = s(1180, 900)
-theme.wallpaper_picker_height  = s(880, 660)
-theme.wallpaper_sidebar_width  = s(250, 200)
-theme.wallpaper_columns        = 4
+theme.preview_tile_width       = s(163, 130)
 
 return theme
