@@ -409,10 +409,10 @@ theme.system_spark_height      = s(16, 14)
 theme.tray_menu_width          = s(300, 240)
 -- A guard against runaway menus, not a list budget: an ordinary menu never scrolls its Quit away.
 theme.tray_menu_height         = s(560, 420)
--- `components/menu.lua` under a button narrower than this.
 -- The battery panel's "60% | 80% | Full".
 theme.battery_limit_width      = s(193, 150)
-theme.menu_width               = s(150, 120)
+-- `components/menu.lua` under a button narrower than this: a player's name, its state and the check.
+theme.menu_width               = s(260, 200)
 theme.idle_modal_width         = s(820, 640)
 -- Leave room for the masthead, card padding and an outer margin below the bar.
 theme.idle_body_height         = math.min(s(480, 360), MAIN_HEIGHT - theme.bar_height - theme.control.lg

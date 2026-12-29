@@ -108,6 +108,7 @@ icons.shuffle          = "\u{E043}" -- shuffle
 icons.repeat_one       = "\u{E041}" -- repeat_one
 icons.repeat_all       = "\u{E040}" -- repeat
 icons.raise            = "\u{E895}" -- open_in_new
+icons.player_switch    = "\u{E8D4}" -- swap_horiz, the login screen's other accounts
 icons.cpu              = "\u{E322}" -- memory
 icons.gpu              = "\u{E30D}" -- developer_board
 icons.disk             = "\u{F80E}" -- hard_drive
