@@ -7,6 +7,7 @@ local theme = require("config.theme")
 local util = require("lib.util")
 local panel_card = require("components.panel_card")
 local ui_state = require("lib.ui_state")
+local menu = require("components.menu")
 local bar_mod = require("modules.bar")
 local bar = bar_mod.indicator
 local drag_ghost = bar_mod.drag_ghost
@@ -26,7 +27,7 @@ local panels = { network_panel, bluetooth_panel, notification_history, update_pa
     media_panel, screen_recorder_panel, phone_panel, battery_panel, power_panel }
 
 local by_kind = {}
-local tooltips = bar_mod.tooltips
+local tooltips = util.concat(bar_mod.tooltips, { menu.popup })
 local sections = {}
 local section_rects = {}
 
@@ -68,6 +69,12 @@ local shown_section = rect {
 local card_width = ui_state.panel_kind:map(function(kind)
     local panel = by_kind[kind]
     return (panel and panel.width) or theme.panel_width
+end)
+
+-- A panel may tint its glass, as media does with the cover's colour.
+local card_glass = ui_state.panel_kind:map(function(kind)
+    local panel = by_kind[kind]
+    return panel and panel.glass and panel.glass:get() or theme.GLASS
 end)
 
 local CORNER = theme.spacing.xl
@@ -112,7 +119,7 @@ end)
 -- A scooped box whose bottom corner point is this piece's, cut to one quadrant. `+ 2` keeps the
 -- box's other scoops off the visible quadrant. Blur is a second scoop 2px wider, so the region's
 -- pixel staircase then sits under the tint, not on the antialiased arc.
-local function inverted_corner(corner, glass_on_right)
+local function inverted_corner(corner, glass_on_right, ground)
     local function scoop(radius, glass)
         local size = radius * 2 + 2
         return rect {
@@ -121,7 +128,8 @@ local function inverted_corner(corner, glass_on_right)
             margin = { left = glass_on_right and 0 or corner - size, top = corner - size },
             radius = radius,
             corner_shape = "scoop",
-            background = glass and theme.GLASS or nil,
+            background = glass and (ground or theme.GLASS) or nil,
+            animate = { background = theme.motion.resize },
             compositor_blur = not glass,
         }
     end
@@ -157,7 +165,7 @@ local panel_body = row {
     margin = card_margin,
     animate = card_animate,
     children = {
-        inverted_corner(CORNER, true),
+        inverted_corner(CORNER, true, card_glass),
         panel_card({ shown_section }, {
             width = card_width,
             -- Content-sized, never `card_height`: a set height squeezes the
@@ -165,16 +173,17 @@ local panel_body = row {
             animate = {
                 width = theme.motion.resize,
                 height = theme.motion.resize,
+                background = theme.motion.resize,
             },
             -- Cuts the content while `height` eases, else the bottom rows paint past the glass.
             clip = "box",
-            background = theme.GLASS,
+            background = card_glass,
             compositor_blur = true,
             -- Square where it meets the bar.
             radius = { bottom_left = theme.radius.lg, bottom_right = theme.radius.lg },
             padding = CARD_PADDING,
         }),
-        inverted_corner(CORNER, false),
+        inverted_corner(CORNER, false, card_glass),
     },
 }
 

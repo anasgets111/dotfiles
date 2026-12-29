@@ -14,9 +14,9 @@ local GLOW = {
 
 ---@class HeroOpts
 ---@field icon? string|Bound A `config/icons.lua` glyph.
----@field number? string|Bound Drawn in place of `icon`, such as "70%"; `title` then takes the body size.
+---@field number? string|Bound Drawn in place of `icon`, such as "70%"; `title` then takes the body size and may be absent.
 ---@field number_color? Color|Bound
----@field title string|Bound
+---@field title? string|Bound
 ---@field detail? string|Bound
 ---@field action? Node A button at the far end.
 ---@field glow? Signal<boolean> Lights the ground once, for a subject that just changed.
@@ -32,8 +32,11 @@ return function(opts)
         lead = glyph(opts.icon, theme.FG, theme.icon.xxl, { align_v = "center" })
         lead.margin = { right = theme.spacing.xs }
     end
-    local lines = { cell(opts.title, theme.FG, big and theme.font.sm or theme.font.xl, { bold = true, width = "fill" }) }
-    if opts.detail then lines[2] = cell(opts.detail, theme.DIM, theme.font.sm, { width = "fill" }) end
+    local lines = {}
+    if opts.title then
+        lines[1] = cell(opts.title, theme.FG, big and theme.font.sm or theme.font.xl, { bold = true, width = "fill" })
+    end
+    if opts.detail then lines[#lines + 1] = cell(opts.detail, theme.DIM, theme.font.sm, { width = "fill" }) end
     if opts.action then opts.action.align_v = "center" end
     local out = theme.spacing.sm
     return row {

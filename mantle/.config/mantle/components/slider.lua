@@ -16,9 +16,9 @@ local theme = require("config.theme")
 ---@field max? number The full track's value. Default `1`.
 ---@field steps? number How many positions the track has across `0` to `max`. A drag lands on the nearest one and a wheel notch moves one. Default `20 * max`, 5% steps; `0` is continuous.
 ---@field split_at? number The value a full track stands for. Default `max`. Past it a second fill in `headroom_color` grows from the left, and a drag goes on past the right end.
----@field origin? number Bipolar: the fill runs from this value to the current one, so the origin reads as neutral, and `marker` sits here. Not with `split_at`.
+---@field thumb? boolean A dot at the value in place of a fill, for a level whose middle is neutral, such as balance.
+---@field line? integer Draws the track this thick in the middle of `height`, which stays the drag target.
 ---@field headroom_color? Color|Bound The fill past `split_at`. Default `theme.PEACH`.
----@field marker? boolean A 1px line at `origin`.
 ---@field color? Color|Bound The fill. Default accent.
 ---@field fill_visible? Signal<boolean> Fades the fill while keeping the track and input.
 ---@field width? Length|Bound
@@ -177,7 +177,7 @@ return function(opts)
         return rect {
             width = width,
             height = "fill",
-            radius = opts.radius or theme.radius.sm,
+            radius = opts.line and opts.line / 2 or opts.radius or theme.radius.sm,
             background = color,
             opacity = fill_opacity,
             animate = fill_animate,
@@ -197,42 +197,43 @@ return function(opts)
             },
         }
     end
-    local origin = opts.origin
     local track = opts.background or theme.TRACK
-    local children
-    if origin then
-        -- A gap from the left edge to the nearer end, then the fill out to the farther one.
-        children = {
-            row {
-                width = "fill",
-                height = "fill",
-                children = {
-                    rect { width = fill:map(function(value) return percent(math.min(value, origin)) end) },
-                    bar(fill:map(function(value) return percent(math.abs(value - origin)) end), opts.color or theme.ACCENT),
-                },
-            },
-        }
-    else
-        children = { bar(fill:map(percent), opts.color or theme.ACCENT) }
+    local children = {}
+    if not opts.thumb then
+        children[1] = bar(fill:map(percent), opts.color or theme.ACCENT)
         if full < max then
             children[2] = bar(fill:map(function(value)
                 return util.percent((value - full) / (max - full))
             end), opts.headroom_color or theme.PEACH)
         end
     end
-    if opts.marker then
-        children[#children + 1] = row {
-            width = "fill",
-            height = "fill",
-            children = {
-                rect { width = percent(origin or full) },
-                rect { width = 1, height = "fill", background = theme.with_opacity(theme.FG, theme.opacity.medium) },
-            },
-        }
-    end
     -- Under the bars, which cover it with their own copies.
     if opts.label then
         table.insert(children, 1, opts.label(track))
+    end
+    local line = opts.line
+    if line then
+        children = { rect {
+            width = "fill", height = line, align_v = "center", radius = line / 2, clip = "rounded", background = track, children = children,
+        } }
+    end
+    if opts.thumb then
+        -- Its share is of the track less the dot, so the dot stops at both ends.
+        children[#children + 1] = row {
+            width = "fill",
+            height = "fill",
+            padding = { right = theme.spacing.lg },
+            children = {
+                rect { width = fill:map(percent) },
+                rect {
+                    width = theme.spacing.lg,
+                    height = theme.spacing.lg,
+                    align_v = "center",
+                    radius = theme.spacing.lg / 2,
+                    background = opts.color or theme.FG,
+                },
+            },
+        }
     end
 
     return rect {
@@ -240,8 +241,8 @@ return function(opts)
         height = opts.height or theme.slider_height,
         align_v = opts.align_v,
         radius = opts.radius or theme.radius.sm,
-        clip = "rounded",
-        background = track,
+        clip = not line and "rounded" or nil,
+        background = not line and track or nil,
         border_width = opts.border_width,
         border_color = opts.border_color,
         animate = opts.animate,

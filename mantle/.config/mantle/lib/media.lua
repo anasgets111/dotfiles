@@ -18,17 +18,8 @@ media.selected = computed({ mantle.mpris, chosen }, function(mpris, id)
     return pick(mpris.players, id)
 end, false)
 
--- Chooses the next player in `players` order, wrapping.
-function media.next_player()
-    local mpris = mantle.mpris:get()
-    local players = (mpris and mpris.players) or {}
-    local current = media.selected:get()
-    for index, player in ipairs(players) do
-        if current and player.id == current.id then
-            chosen:set(players[index % #players + 1].id)
-            return
-        end
-    end
+function media.choose(id)
+    chosen:set(id)
 end
 
 local was_playing = {}

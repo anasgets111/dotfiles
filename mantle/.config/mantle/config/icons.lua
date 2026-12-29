@@ -31,7 +31,7 @@ icons.battery_pending  = "\u{F67D}" -- battery_status_good
 icons.battery_levels   = { "\u{EBD9}", "\u{EBE0}", "\u{EBE2}", "\u{EBD2}", "\u{E1A4}" }
 -- battery_charging_20, _30, _50, _60, _80, _90, _full.
 icons.battery_charging = { "\u{F0A2}", "\u{F0A3}", "\u{F0A4}", "\u{F0A5}", "\u{F0A6}", "\u{F0A7}", "\u{E1A3}" }
-icons.charge_limit     = "\u{F24B}" -- battery_android_frame_shield
+icons.charge_limit     = "\u{EBDC}" -- battery_0_bar, an empty outline
 icons.charge_full      = "\u{EA0B}" -- bolt
 icons.battery_health   = "\u{F6E9}" -- ecg_heart
 
@@ -43,7 +43,6 @@ icons.num_lock         = "\u{E0BC}" -- dialpad
 icons.speaker          = "\u{E32D}" -- speaker
 icons.check            = "\u{E5CA}" -- check
 icons.check_circle     = "\u{E86C}" -- check_circle
-icons.auto             = "\u{E028}" -- autorenew, an app that follows the default device
 icons.music_note       = "\u{E3A1}" -- music_note
 icons.media            = icons.music_note
 -- The bar's media visualizers, for the panel button that switches to one.
@@ -106,12 +105,10 @@ icons.previous         = "\u{E045}" -- skip_previous
 icons.next             = "\u{E044}" -- skip_next
 icons.stop             = "\u{E047}" -- stop
 icons.shuffle          = "\u{E043}" -- shuffle
-icons.repeat_all       = "\u{E9D6}" -- repeat_on
-icons.repeat_one       = "\u{E9D7}" -- repeat_one_on
-icons.repeat_off       = "\u{E040}" -- repeat
+icons.repeat_one       = "\u{E041}" -- repeat_one
+icons.repeat_all       = "\u{E040}" -- repeat
 icons.raise            = "\u{E895}" -- open_in_new
-icons.player_switch    = "\u{E8D4}" -- swap_horiz
-icons.queue            = "\u{E03D}" -- queue_music
+icons.player_switch    = "\u{E8D4}" -- swap_horiz, the login screen's other accounts
 icons.cpu              = "\u{E322}" -- memory
 icons.gpu              = "\u{E30D}" -- developer_board
 icons.disk             = "\u{F80E}" -- hard_drive
@@ -130,6 +127,7 @@ icons.device           = {
 
 -- The cup is keeping awake.
 icons.idle             = "\u{E1F9}" -- bedtime
+icons.idle_held        = "\u{E291}" -- bedtime_off
 icons.awake            = "\u{EFEF}" -- coffee
 
 icons.copy             = "\u{E14D}" -- content_copy
