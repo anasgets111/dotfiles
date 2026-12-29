@@ -1,17 +1,14 @@
--- The clock panel's system section. Its subtitle is the verdict; collapsed, four tiles glance at it;
--- expanded, activity draws the last minute as lines and capacity draws how full things are as bars.
+-- The clock panel's system view: two graphs of the last minute and how full things are. A graph with more than
+-- one thing to show turns to the next on a click, and a row says more under the pointer.
 local theme = require("config.theme")
 local util = require("lib.util")
-local icons = require("config.icons")
-local notification_state = require("lib.notification_state")
 local readings = require("lib.sysinfo")
 local cell = require("components.cell")
 local meter = require("components.meter")
-local panel_row = require("components.panel_row")
-local reveal = require("components.reveal")
-local section_header = require("components.section_header")
+local fade = require("components.fade")
+local disclosure = require("lib.disclosure")
+local clock_header = require("modules.bar.panels.clock_header")
 
-local expanded = notification_state.system.expanded
 local history, memory, boot = readings.history, readings.memory, readings.boot
 
 -- Quiet until it matters: peach, then red as a reading climbs.
@@ -38,6 +35,15 @@ end
 -- A scale's ceiling, whole numbers without their ".0".
 local function ceiling(bytes)
     return (rate(bytes):gsub("%.0 ", " "))
+end
+
+-- Two rates in the larger one's unit, so they fit beside a name.
+local function rates(first, second)
+    local size, unit = math.max(first, second), 1
+    while size >= 1024 and unit < 4 do size, unit = size / 1024, unit + 1 end
+    local step = 1024 ^ (unit - 1)
+    return (string.format("%.1f %.1f %s/s", first / step, second / step, ({ "B", "KiB", "MiB", "GiB" })[unit])
+        :gsub("(%d%d%d?)%.%d", "%1"))
 end
 
 -- ponytail: `gpu.mem_total` should be `nil` for a GPU that shares system memory, but nvtop reports
@@ -104,32 +110,27 @@ local faults = computed({ mantle.sysinfo, disk_volumes }, function(sysinfo, all)
     return util.concat(red, util.filter(out, function(fault) return fault.color ~= theme.RED end))
 end, {})
 
--- The two worst faults by name, the rest as a count, then the uptime that every state keeps.
-local subtitle = computed({ faults, mantle.clock, boot, expanded }, function(list, clock, info, open)
+-- What the header says: the two worst faults by name and the rest as a count, or that all is calm.
+local verdict = computed({ faults, util.minute, boot }, function(list, minute, info)
     local runs = {}
     for index = 1, math.min(2, #list) do
-        runs[#runs + 1] = index > 1 and { text = " · " } or nil
+        runs[#runs + 1] = index > 1 and { text = ", " } or nil
         runs[#runs + 1] = { text = list[index].text, color = list[index].color }
     end
-    if #list > 2 then runs[#runs + 1] = { text = string.format(" · +%d", #list - 2), color = list[3].color } end
+    if #list > 2 then runs[#runs + 1] = { text = string.format(", %d more", #list - 2), color = list[3].color } end
     if #runs == 0 then runs[1] = { text = "All calm" } end
     if info.started > 0 then
-        runs[#runs + 1] = { text = " · up " .. util.duration(clock.time - info.started) }
+        runs[#runs + 1] = { text = ", up " .. util.duration(minute * 60 - info.started):gsub(" 0 [hm]$", "") }
     end
-    if open and info.duration then runs[#runs + 1] = { text = " · booted in " .. info.duration } end
+    -- The faults need the room.
+    if #list == 0 and info.duration then runs[#runs + 1] = { text = ", booted in " .. info.duration } end
     return runs
-end, { { text = "System" } })
+end, { { text = "" } })
 
--- ## Drawing
-local TRACK = theme.TRACK
--- Graphs sit in a well below the panel's surface, so an empty stretch reads as time not yet drawn.
-local WELL = theme.with_opacity(theme.CRUST, 0.45)
--- WELL made opaque, so a ceiling label hides the trace under it.
-local BADGE = theme.mix(theme.BG, theme.CRUST, 0.45)
+-- ## Graphs
+local CARD = theme.system_graph_height
+local PLOT = math.floor(CARD * 0.585)
 local PARTNER = theme.with_opacity(theme.FG, theme.opacity.disabled)
-local LABEL = theme.system_label_width
-local VALUE = theme.system_value_width
-local GAP = theme.spacing.sm
 
 -- `values` across `box`, newest at the right edge, scaled from `low` to `high`. `closed` drops it to
 -- the baseline for the fill; the stroke stays open so a zero reads as no line at all.
@@ -154,212 +155,11 @@ local function trace(series, box, closed)
     return commands
 end
 
--- A line graph: `main` filled under its stroke, `partner` a thin line over it. Each is a signal of
--- `{ values, low, high }`; `top_label` names the top of the scale.
-local function graph(slot, height, colour, main, partner, top_label)
-    local box = geometry("sysinfo-graph-" .. slot)
-    local function commands(series, closed)
-        return computed({ series, box }, function(s, b) return trace(s, b, closed) end)
-    end
-    local children = {
-        rect { width = "fill", height = theme.border_width, align_v = "center", background = theme.LINE },
-        path { width = "fill", height = "fill", geometry = box, commands = commands(main, true),
-            fill = util.lift(colour, function(c) return theme.with_opacity(c, theme.opacity.light) end) },
-        path { width = "fill", height = "fill", commands = commands(main, false), stroke = colour,
-            stroke_width = theme.border_width * 1.5, stroke_join = "round", stroke_cap = "round" },
-    }
-    if partner then
-        children[#children + 1] = path { width = "fill", height = "fill", commands = commands(partner, false),
-            stroke = PARTNER, stroke_width = theme.border_width, stroke_join = "round", stroke_cap = "round" }
-    end
-    if top_label then
-        children[#children + 1] = row { padding = { top = theme.border_width, left = theme.border_width * 2 }, children = { row {
-            padding = { left = theme.spacing.xs, right = theme.spacing.xs },
-            radius = theme.radius.sm,
-            background = BADGE,
-            children = { cell(top_label, theme.TEXT_MUTED, theme.font.xs) },
-        } } }
-    end
-    return rect { width = "fill", height = height, radius = theme.radius.sm, clip = "rounded", background = WELL,
-        border_width = theme.border_width, border_color = theme.LINE, children = children }
-end
-
--- Bars from empty to full: `parts` are `{ fraction, colour }` in order, a signal of that list.
-local function bar(parts)
-    return row {
-        width = "fill",
-        height = theme.meter_height,
-        align_v = "center",
-        radius = theme.meter_height / 2,
-        clip = "rounded",
-        background = TRACK,
-        children = parts:map(function(list)
-            return util.map(list, function(part)
-                return rect { width = util.percent(part[1]), height = "fill", background = part[2] }
-            end)
-        end),
-    }
-end
-
-local function caption(content)
-    return cell(content, theme.DIM, theme.font.xs, { width = "fill", align_v = "center" })
-end
-
--- A line swatch for a graph's stroke, or with `block` a bar segment's, on the bar's track.
-local function swatch(colour, thin, block)
-    if block then
-        return rect { width = theme.spacing.md, height = theme.meter_height, radius = theme.meter_height / 2,
-            clip = "rounded", background = TRACK, align_v = "center",
-            children = { rect { width = "fill", height = "fill", background = colour } } }
-    end
-    return rect {
-        width = theme.spacing.md,
-        height = thin and theme.border_width or theme.border_width * 2,
-        background = colour,
-        align_v = "center",
-    }
-end
-
-local function legend(parts)
-    local children = {}
-    for _, part in ipairs(parts) do
-        children[#children + 1] = row { spacing = theme.spacing.xs, align_v = "center", children = {
-            part.swatch, cell(part.text, theme.DIM, theme.font.xs, { align_v = "center" }),
-        } }
-    end
-    return row { width = "fill", spacing = theme.spacing.sm, align_v = "center", children = children }
-end
-
--- One row of either section: name, a visual, then an optional bold primary over a dim secondary.
--- Wide readings go `below`, under the visual, so the value column stays narrow.
-local function line(name, visual, primary, secondary, tint, below)
-    local values = {}
-    if primary then
-        values[1] = cell(util.bold(primary), util.lift(tint, function(t) return t or theme.FG end), theme.font.sm,
-            { width = "fill", align = "end" })
-    end
-    if secondary then
-        values[#values + 1] = cell(secondary, theme.DIM, theme.font.xs, {
-            width = "fill",
-            align = "end",
-            visible = util.lift(secondary, function(text) return text ~= "" end)
-        })
-    end
-    local main = row {
-        width = "fill",
-        spacing = GAP,
-        align_v = "center",
-        children = {
-            cell(name, util.lift(tint, function(t) return t or theme.DIM end), theme.font.xs,
-                { width = LABEL, align_v = "center" }),
-            visual,
-            column { width = VALUE, align_v = "center", children = values },
-        },
-    }
-    if not below then return main end
-    return column { width = "fill", spacing = theme.border_width * 2, children = {
-        main,
-        row { width = "fill", padding = { left = LABEL + GAP, right = VALUE + GAP }, children = { below } },
-    } }
-end
-
-local function section(title, note, rows)
-    local children = { section_header(title, { trailing = note }) }
-    for _, item in ipairs(rows) do children[#children + 1] = item end
-    return column { width = "fill", spacing = theme.spacing.sm, children = children }
-end
-
--- ## Readings
 -- `high` may be a signal.
 local function series(key, low, high)
     return computed({ history, high }, function(h, top) return { values = h[key] or {}, low = low, high = top } end)
 end
 
-local function latest(key)
-    return history:map(function(h)
-        local list = h[key] or {}
-        return list[#list] or 0
-    end)
-end
-
-local cores = mantle.sysinfo:map(function(sysinfo) return sysinfo.temp_cores end, {})
-local temp_source = mantle.sysinfo:map(function(sysinfo) return sysinfo.temp_source end)
-local cpu_load = mantle.sysinfo:map(function(sysinfo) return sysinfo.cpu_percent end, 0)
-local cpu_temp = cores:map(peak)
--- A hot CPU speaks in degrees: its line and number switch from load to temperature together.
-local cpu_hot = cpu_temp:map(function(celsius) return heat_tint(celsius) ~= nil end)
-local cpu_tint = computed({ cpu_temp, cpu_load }, function(celsius, load)
-    return heat_tint(celsius) or load_tint(load)
-end)
-local cpu_series = computed({ cpu_hot, series("cpu", 0, 100), series("temp", 30, 105) }, function(hot, load, temp)
-    return hot and temp or load
-end)
-local cpu_colour = cpu_tint:map(function(t) return t or theme.ACCENT end)
-local cpu_value = computed({ cpu_hot, cpu_temp, cpu_load }, function(hot, celsius, load)
-    return hot and string.format("%d°", celsius) or string.format("%d%%", load)
-end)
-
-local has_gpu = mantle.sysinfo:map(function(sysinfo) return sysinfo.gpu ~= nil end, false)
-local gpu_load = mantle.sysinfo:map(function(sysinfo) return gpu_of(sysinfo, "util_percent") or 0 end, 0)
-local gpu_tint = mantle.sysinfo:map(function(sysinfo)
-    return heat_tint(gpu_of(sysinfo, "temp") or 0) or load_tint(gpu_of(sysinfo, "util_percent") or 0)
-end)
-local gpu_colour = gpu_tint:map(function(t) return t or theme.TEAL end)
-local gpu_value = gpu_load:map(function(p) return p .. "%" end)
-
-local function share(part, whole) return whole > 0 and part / whole or 0 end
-
--- The fullest volume, for the collapsed tile.
-local fullest = disk_volumes:map(function(all)
-    local best
-    each_volume(all, function(volume)
-        if not best or volume.percent > best.percent then best = volume end
-    end)
-    return best or { name = "Disk", percent = 0 }
-end)
-
--- ## Collapsed
-local SPARK = theme.system_spark_height
-
-local function tile(name, value, tint, visual)
-    return column {
-        width = "fill",
-        spacing = theme.spacing.xs,
-        children = {
-            row { width = "fill", spacing = theme.spacing.xs, align_v = "center", children = {
-                cell(name, theme.DIM, theme.font.xs, { width = "fill", align_v = "center" }),
-                cell(util.bold(value), util.lift(tint, function(t) return t or theme.FG end), theme.font.sm),
-            } },
-            column { width = "fill", height = SPARK, align_v = "end", children = { visual } },
-        },
-    }
-end
-
-local function fill_tile(name, percent)
-    local tint = percent:map(load_tint)
-    return tile(name, percent:map(function(p) return p .. "%" end), tint, meter(percent,
-        tint:map(function(t) return t or theme.ACCENT end), theme.spacing.sm))
-end
-
-local tiles_box = geometry("sysinfo-tiles")
-local tiles = row {
-    width = "fill",
-    geometry = tiles_box,
-    spacing = theme.spacing.xl,
-    padding = { left = theme.icon.md + theme.spacing.sm, right = theme.spacing.xs },
-    children = {
-        -- The subtitle already names a hot CPU's temperature, so the tile keeps its load.
-        tile("CPU", cpu_load:map(function(p) return p .. "%" end), cpu_tint,
-            graph("cpu-tile", SPARK, cpu_colour, series("cpu", 0, 100))),
-        rect { width = "fill", visible = has_gpu, children = {
-            tile("GPU", gpu_value, gpu_tint, graph("gpu-tile", SPARK, gpu_colour, series("gpu", 0, 100))),
-        } },
-        fill_tile("RAM", mantle.sysinfo:map(function(s) return s.ram_percent end, 0)),
-        fill_tile(fullest:map(function(v) return v.name end), fullest:map(function(v) return v.percent end)),
-    },
-}
-
--- ## Expanded: activity
 local IO_FLOOR = 16 * 1024 * 1024
 local NET_FLOOR = 1024 * 1024
 
@@ -379,211 +179,309 @@ local function traffic(main_key, partner_key, floor)
     return series(main_key, 0, scale), series(partner_key, 0, scale), scale
 end
 
+---@class GraphFace
+---@field name string
+---@field note? Signal Dim, right after the name.
+---@field value string|Bound
+---@field caption string|Bound The small line under them.
+---@field extra? Node Before `caption`.
+---@field tint Signal The colour of a reading past its threshold, or nil.
+---@field main Signal
+---@field partner? Signal A thin line over it.
+
+-- `turn` answers a click, when there is another face to show.
+---@param face GraphFace
+local function card(slot, face, turn, more)
+    local box = geometry("sysinfo-graph-" .. slot)
+    local function commands(source, closed)
+        return computed({ source, box }, function(s, b) return trace(s, b, closed) end)
+    end
+    local colour = util.lift(face.tint, function(tint) return tint or theme.FG end)
+    local hovered = hover("sysinfo-card-" .. slot)
+    local lines = {
+        path { width = "fill", height = "fill", geometry = box, commands = commands(face.main, true),
+            fill = util.lift(colour, function(c) return theme.with_opacity(c, theme.opacity.light) end) },
+        path { width = "fill", height = "fill", commands = commands(face.main), stroke = colour,
+            stroke_width = theme.border_width * 1.5, stroke_join = "round" },
+        face.partner and path { width = "fill", height = "fill", commands = commands(face.partner), stroke = PARTNER,
+            stroke_width = theme.border_width, stroke_join = "round" } or nil,
+    }
+    return rect {
+        width = "fill",
+        height = CARD,
+        radius = theme.radius.md,
+        clip = "rounded",
+        hover = hovered,
+        background = computed({ hovered, more }, function(hot, on) return hot and on and theme.FILL or theme.WELL end),
+        animate = { background = theme.motion.hover },
+        on_click = util.on_left(function() if more:get() then turn() end end),
+        children = {
+            rect { width = "fill", height = PLOT, align_v = "end", children = lines },
+            column {
+                width = "fill",
+                padding = { top = theme.spacing.sm, left = theme.spacing.md, right = theme.spacing.md },
+                children = {
+                    row { width = "fill", spacing = theme.spacing.sm, children = {
+                        cell({ { text = face.name }, { text = face.note and face.note:map(function(note)
+                            return "  " ..
+                                note
+                        end) or "",
+                            color = theme.DIM } }, theme.FG, theme.font.sm, { width = "fill" }),
+                        cell(face.value, colour, theme.font.sm, { bold = true }),
+                    } },
+                    row { width = "fill", spacing = theme.spacing.xs, children = util.concat({ face.extra }, {
+                        cell(face.caption, theme.DIM, theme.font.xs, { width = "fill", align_v = "center" }),
+                    }) },
+                },
+            },
+        },
+    }
+end
+
+local cores = mantle.sysinfo:map(function(sysinfo) return sysinfo.temp_cores end, {})
+local cpu_load = mantle.sysinfo:map(function(sysinfo) return sysinfo.cpu_percent end, 0)
+local cpu_temp = cores:map(peak)
+-- A hot CPU speaks in degrees: its line and number switch from load to temperature together.
+local cpu_hot = cpu_temp:map(function(celsius) return heat_tint(celsius) ~= nil end)
+
 -- One bar per core on a fixed 30-105° scale, tinted as the verdict tints.
-local function core_strip(count)
-    local bars = {}
-    for index = 1, count do
-        local celsius = cores:map(function(list) return list[index] or 0 end)
-        bars[index] = rect {
-            width = theme.border_width * 3,
-            height = "fill",
-            radius = theme.border_width,
-            background = TRACK,
-            clip = "rounded",
-            children = { rect {
+local core_strip = row {
+    height = theme.spacing.md,
+    spacing = theme.border_width,
+    align_v = "center",
+    children = cores:map(function(list) return #list end):map(function(count)
+        local bars = {}
+        for index = 1, count do
+            local celsius = cores:map(function(list) return list[index] or 0 end)
+            bars[index] = rect { width = theme.border_width * 2, height = "fill", children = { rect {
                 width = "fill",
                 height = celsius:map(function(c) return util.percent(math.max(0.15, (c - 30) / 75)) end),
                 align_v = "end",
                 background = celsius:map(function(c) return heat_tint(c) or theme.DIM end),
                 animate = { height = theme.animation_ms },
-            } },
-        }
-    end
-    return bars
-end
-
-local cpu_line = line("CPU", graph("cpu", theme.system_graph_height, cpu_colour, cpu_series, nil,
-        util.choose(cpu_hot, "105°", "100%")), cpu_value,
-    computed({ cpu_hot, cpu_temp, cpu_load }, function(hot, celsius, load)
-        return hot and string.format("load %d%%", load) or celsius > 0 and string.format("peak %d°", celsius) or ""
-    end), cpu_tint,
-    row { width = "fill", spacing = GAP, align_v = "center", children = {
-        row { height = theme.spacing.md + theme.spacing.xs, spacing = theme.border_width, align_v = "end",
-            children = cores:map(function(list) return #list end):map(core_strip) },
-        caption(computed({ cores, readings.core_count, temp_source }, function(list, physical, source)
-            if #list == 0 then return "Reading sensors…" end
-            local parts = { physical > 0 and physical .. " cores" or nil }
-            if source == "ccd" then parts[#parts + 1] = #list == 1 and "1 CCD" or #list .. " CCDs" end
-            local low, high = math.min(table.unpack(list)), peak(list)
-            parts[#parts + 1] = low == high and high .. "°" or string.format("%d–%d°", low, high)
-            return table.concat(parts, " · ")
-        end)),
-    } })
-
-local gpu_line = rect { width = "fill", visible = has_gpu, children = {
-    line("GPU", graph("gpu", theme.system_graph_height, gpu_colour, series("gpu", 0, 100), nil, "100%"), gpu_value,
-        mantle.sysinfo:map(function(s)
-            local temp = gpu_of(s, "temp")
-            return temp and temp .. "°" or ""
-        end, ""), gpu_tint,
-        caption(computed({ mantle.sysinfo, shared_gpu }, function(s, shared)
-            local name = gpu_of(s, "name") or ""
-            name = (name:match("%((.-)%)") or name):gsub("%s*Graphics", "")
-            local used = gpu_of(s, "mem_used")
-            return shared and used and string.format("%s · %s of RAM", name, util.bytes(used)) or name
-        end, ""))),
-} }
-
--- Each direction names its rate; an idle one dims.
-local function io_legend(main, main_key, partner, partner_key)
-    local function runs(label, key)
-        return latest(key):map(function(v)
-            return { { text = label .. " " }, { text = rate(v), color = v > 0 and theme.FG or theme.DIM } }
-        end)
-    end
-    return legend({
-        { swatch = swatch(theme.ACCENT),  text = runs(main, main_key) },
-        { swatch = swatch(PARTNER, true), text = runs(partner, partner_key) },
-    })
-end
-
-local disk_lines = list {
-    width = "fill",
-    spacing = theme.spacing.sm,
-    items = disk_volumes:map(function(all)
-        return util.map(all, function(disk) return disk.name end)
+            } } }
+        end
+        return bars
     end),
-    key = function(name) return name end,
-    each = function(name)
-        local read, write, scale = traffic("read:" .. name, "write:" .. name, IO_FLOOR)
-        local busy = mantle.sysinfo:map(function(s)
-            local disk = util.find(s.disks, function(d) return d.name == name end)
-            return disk and disk.busy_percent or 0
-        end, 0)
-        return line(disk_volumes:map(function(all) return #all == 1 and "Disk" or name end),
-            graph("read-" .. name, theme.system_graph_height, theme.ACCENT, read, write, scale:map(ceiling)),
-            busy:map(function(b) return b .. "%" end), "busy", nil,
-            io_legend("read", "read:" .. name, "write", "write:" .. name))
-    end,
 }
 
-local rx, tx, net_scale = traffic("rx", "tx", NET_FLOOR)
-local net_line = line("Network", graph("net", theme.system_graph_height, theme.ACCENT, rx, tx, net_scale:map(ceiling)),
-    nil, nil, nil, io_legend("down", "rx", "up", "tx"))
+local cpu = {
+    name = "CPU",
+    note = computed({ cpu_hot, cpu_temp, cpu_load }, function(hot, celsius, load)
+        return hot and string.format("load %d%%", load) or celsius > 0 and celsius .. "°" or ""
+    end),
+    value = computed({ cpu_hot, cpu_temp, cpu_load }, function(hot, celsius, load)
+        return hot and celsius .. "°" or load .. "%"
+    end),
+    tint = computed({ cpu_temp, cpu_load }, function(celsius, load) return heat_tint(celsius) or load_tint(load) end),
+    main = computed({ cpu_hot, series("cpu", 0, 100), series("temp", 30, 105) }, function(hot, load, temp)
+        return hot and temp or load
+    end),
+    extra = core_strip,
+    caption = computed({ cores, readings.core_count, mantle.sysinfo }, function(list, physical, sysinfo)
+        if #list == 0 then return "Reading sensors" end
+        local parts = { physical > 0 and physical .. " cores" or nil }
+        if sysinfo.temp_source == "ccd" then parts[#parts + 1] = #list == 1 and "1 CCD" or #list .. " CCDs" end
+        local low, high = math.min(table.unpack(list)), peak(list)
+        parts[#parts + 1] = low == high and high .. "°" or string.format("%d to %d°", low, high)
+        return table.concat(parts, ", ")
+    end, ""),
+}
 
-local axis = row {
+local gpu_tint = mantle.sysinfo:map(function(sysinfo)
+    return heat_tint(gpu_of(sysinfo, "temp") or 0) or load_tint(gpu_of(sysinfo, "util_percent") or 0)
+end)
+local gpu_load = mantle.sysinfo:map(function(sysinfo) return gpu_of(sysinfo, "util_percent") or 0 end, 0)
+local gpu_heat = mantle.sysinfo:map(function(sysinfo)
+    local temp = gpu_of(sysinfo, "temp")
+    return temp and temp .. "°" or ""
+end, "")
+local gpu_name = computed({ mantle.sysinfo, shared_gpu }, function(sysinfo, shared)
+    local name = gpu_of(sysinfo, "name") or ""
+    name = (name:match("%((.-)%)") or name):gsub("%s*Graphics", "")
+    local used = gpu_of(sysinfo, "mem_used")
+    return shared and used and string.format("%s, %s of memory", name, util.bytes(used)) or name
+end, "")
+local gpu = {
+    name = "Graphics",
+    note = gpu_heat,
+    value = gpu_load:map(function(load) return load .. "%" end),
+    tint = gpu_tint,
+    main = series("gpu", 0, 100),
+    caption = gpu_name,
+}
+
+-- Two directions as one face; `first` and `second` go before their numbers.
+local function flow(name, main_key, partner_key, floor, first, second)
+    local main, partner, scale = traffic(main_key, partner_key, floor)
+    return {
+        name = name,
+        value = history:map(function(h)
+            local a, b = h[main_key] or {}, h[partner_key] or {}
+            local x, y, unit = rates(a[#a] or 0, b[#b] or 0):match("^(%S+) (%S+) (.+)$")
+            return string.format("%s %s %s %s %s", first, x, second, y, unit)
+        end),
+        tint = computed({}, function() return nil end),
+        main = main,
+        partner = partner,
+        scale = scale,
+        caption = scale:map(function(top) return "Last 60 s, top " .. ceiling(top) end),
+    }
+end
+
+local disk_names = disk_volumes:map(function(all) return util.map(all, function(disk) return disk.name end) end)
+local left, right = disclosure.state("sysinfo_left", 0), disclosure.state("sysinfo_right", 0)
+local has_gpu = mantle.sysinfo:map(function(sysinfo) return sysinfo.gpu ~= nil end, false)
+local has_disk = disk_names:map(function(names) return #names > 0 end)
+
+local cpu_card = card("cpu", cpu, function() left:set(1) end, has_gpu)
+local gpu_card = card("gpu", gpu, function() left:set(0) end, has_gpu)
+local net_card = card("net", flow("Network", "rx", "tx", NET_FLOOR, "↓", "↑"), function() right:set(1) end, has_disk)
+
+local graphs = row {
     width = "fill",
-    padding = { left = LABEL + GAP, right = VALUE + GAP, top = theme.spacing.xs },
+    spacing = theme.spacing.sm,
+    homogeneous = true,
     children = {
-        cell("-60 s", theme.TEXT_MUTED, theme.font.xs, { width = "fill" }),
-        cell("-30 s", theme.TEXT_MUTED, theme.font.xs, { width = "fill", align = "center" }),
-        cell("now", theme.TEXT_MUTED, theme.font.xs, { width = "fill", align = "end" }),
+        rect { width = "fill", children = computed({ left, has_gpu }, function(at, on)
+            return { at == 1 and on and gpu_card or cpu_card }
+        end) },
+        rect { width = "fill", children = computed({ right, disk_names }, function(at, names)
+            local name = names[at]
+            if not name then return { net_card } end
+            local busy = mantle.sysinfo:map(function(sysinfo)
+                local disk = util.find(sysinfo.disks, function(d) return d.name == name end)
+                return disk and disk.busy_percent or 0
+            end, 0)
+            -- Read and written.
+            local face = flow("Disk", "read:" .. name, "write:" .. name, IO_FLOOR, "R", "W")
+            face.caption = computed({ busy, face.scale }, function(percent, top)
+                return string.format("%s%d%% busy, top %s", #names > 1 and name .. ", " or "", percent, ceiling(top))
+            end)
+            return { card("disk-" .. name, face, function() right:set((at + 1) % (#names + 1)) end, has_disk) }
+        end) },
     },
 }
 
-local activity = section("Activity", "last 60 s", { cpu_line, gpu_line, disk_lines, net_line, axis })
+-- ## Rows
+local ROW = theme.control.sm
+local function share(part, whole) return whole > 0 and part / whole or 0 end
 
--- ## Expanded: capacity
-local apps = memory:map(function(m) return share(m.total - m.available, m.total) end)
-local cache = memory:map(function(m) return share(m.available - m.free, m.total) end)
-local CACHE = theme.with_opacity(theme.ACCENT, theme.opacity.disabled)
-
-local apps_tint = apps:map(function(used) return load_tint(used * 100) end)
-local apps_colour = apps_tint:map(function(t) return t or theme.ACCENT end)
-
-local memory_line = line("Memory",
-    bar(computed({ apps, cache, apps_colour }, function(used, cached, colour)
-        return { { used, colour }, { cached, CACHE } }
-    end)),
-    apps:map(function(used) return math.floor(used * 100) .. "%" end), nil, apps_tint,
-    column { width = "fill", spacing = theme.border_width * 2, children = {
-        legend({
-            { swatch = swatch(apps_colour, false, true),
-                text = memory:map(function(m) return "apps " .. util.bytes(m.total - m.available) end) },
-            { swatch = swatch(CACHE, false, true),
-                text = memory:map(function(m) return "cache " .. util.bytes(m.available - m.free) end) },
-        }),
-        caption(memory:map(function(m) return util.bytes(m.available) .. " avail" end)),
-    } })
-
-local function capacity_line(name, used, total, visible)
-    local fraction = computed({ used, total }, share)
-    local tint = fraction:map(function(f) return load_tint(f * 100) end)
-    return rect { width = "fill", visible = visible, children = {
-        line(name, bar(computed({ fraction, tint }, function(f, t) return { { f, t or theme.ACCENT } } end)),
-            fraction:map(function(f) return math.floor(f * 100) .. "%" end), nil, tint,
-            caption(computed({ used, total }, function(u, t) return util.bytes(t - u) .. " free" end))),
-    } }
+-- `percent` is a number signal, `left` what remains and `detail` what the pointer asks for.
+---@param more? Signal<number> A second share of the bar, for what can be freed.
+local function line(slot, name, percent, room, detail, tint, more)
+    local hovered = hover("sysinfo-row-" .. slot)
+    local level = more and row {
+        width = "fill",
+        height = theme.meter_height,
+        align_v = "center",
+        radius = theme.meter_height / 2,
+        clip = "rounded",
+        background = theme.TRACK,
+        children = {
+            rect { width = percent:map(function(p) return util.percent(p / 100) end), height = "fill",
+                radius = theme.meter_height / 2, background = tint:map(function(t) return t or theme.FG end) },
+            rect { width = more:map(util.percent), height = "fill", background = theme.with_opacity(theme.FG, theme.opacity.light) },
+        },
+    } or meter(percent, tint:map(function(t) return t or theme.FG end))
+    return row {
+        width = "fill",
+        height = ROW,
+        spacing = theme.spacing.md,
+        hover = hovered,
+        children = {
+            cell(name, theme.FG, theme.font.sm, { width = theme.system_name_width, align_v = "center" }),
+            rect { width = "fill", height = "fill", children = {
+                row { width = "fill", height = "fill", spacing = theme.spacing.md, opacity = util.choose(hovered, 0, 1),
+                    animate = { opacity = theme.motion.hover }, children = {
+                    level,
+                    cell(room, theme.DIM, theme.font.sm, { width = theme.system_left_width, align = "end", align_v = "center" }),
+                } },
+                cell(detail, theme.DIM, theme.font.sm, { width = "fill", align_v = "center",
+                    visible = hovered }),
+            } },
+            cell(percent:map(function(p) return p .. "%" end), tint:map(function(t) return t or theme.FG end), theme.font.sm,
+                { bold = true, width = theme.system_percent_width, align = "end", align_v = "center" }),
+        },
+    }
 end
 
-local swap_line = capacity_line("Swap", memory:map(function(m) return m.swap_total - m.swap_free end),
-    memory:map(function(m) return m.swap_total end), memory:map(function(m) return m.swap_total > 0 end))
+local function used_line(slot, name, used, total, detail)
+    local percent = computed({ used, total }, function(u, t) return math.floor(share(u, t) * 100) end)
+    return line(slot, name, percent, computed({ used, total }, function(u, t) return util.bytes(t - u) .. " free" end),
+        detail or
+        computed({ used, total }, function(u, t) return util.bytes(u) .. " of " .. util.bytes(t) .. " used" end),
+        percent:map(load_tint))
+end
 
-local vram_line = capacity_line("VRAM", mantle.sysinfo:map(function(s) return gpu_of(s, "mem_used") or 0 end, 0),
-    mantle.sysinfo:map(function(s) return gpu_of(s, "mem_total") or 0 end, 0),
-    computed({ shared_gpu, mantle.sysinfo }, function(shared, s) return not shared and gpu_of(s, "mem_total") ~= nil end,
-        false))
-
--- Mounts only, so the list rebuilds when the layout changes; each row then follows its own reading.
-local volume_lines = list {
-    width = "fill",
-    spacing = theme.spacing.sm,
-    items = disk_volumes:map(function(all)
-        local out = {}
-        each_volume(all, function(volume) out[#out + 1] = volume.mounts end)
-        table.sort(out)
-        return out
-    end),
-    key = function(mounts) return mounts end,
-    each = function(mounts)
-        local reading = disk_volumes:map(function(all)
-            local found = { name = mounts, used = 0, total = 0 }
-            each_volume(all, function(volume) if volume.mounts == mounts then found = volume end end)
-            return found
-        end)
-        return capacity_line(reading:map(function(v) return v.name end), reading:map(function(v) return v.used end),
-            reading:map(function(v) return v.total end))
+local memory_used = memory:map(function(m) return math.floor(share(m.total - m.available, m.total) * 100) end)
+local ROWS = {
+    gpu = function() return line("gpu", "Graphics", gpu_load, gpu_heat, gpu_name, gpu_tint) end,
+    memory = function()
+        return line("memory", "Memory", memory_used,
+            memory:map(function(m) return util.bytes(m.available) .. " free" end),
+            memory:map(function(m)
+                return string.format("%s apps, %s cache", util.bytes(m.total - m.available),
+                    util.bytes(m.available - m.free))
+            end), memory_used:map(load_tint), memory:map(function(m) return share(m.available - m.free, m.total) end))
+    end,
+    swap = function()
+        return used_line("swap", "Swap", memory:map(function(m) return m.swap_total - m.swap_free end),
+            memory:map(function(m) return m.swap_total end))
+    end,
+    vram = function()
+        return used_line("vram", "VRAM", mantle.sysinfo:map(function(s) return gpu_of(s, "mem_used") or 0 end, 0),
+            mantle.sysinfo:map(function(s) return gpu_of(s, "mem_total") or 0 end, 0))
     end,
 }
+local function volume_row(mounts)
+    local reading = disk_volumes:map(function(all)
+        local found = { name = mounts, used = 0, total = 0 }
+        each_volume(all, function(volume) if volume.mounts == mounts then found = volume end end)
+        return found
+    end)
+    return used_line("volume-" .. mounts, reading:map(function(v) return v.name end),
+        reading:map(function(v) return v.used end),
+        reading:map(function(v) return v.total end),
+        reading:map(function(v) return string.format("%s of %s, %s", util.bytes(v.used), util.bytes(v.total), mounts) end))
+end
 
-local capacity = section("Capacity", computed({ memory, disk_volumes }, function(m, all)
-    local parts = { util.bytes(m.total) .. " RAM" }
-    for _, disk in ipairs(all) do
-        local total = 0
-        for _, volume in ipairs(disk.volumes) do total = total + volume.total end
-        parts[#parts + 1] = string.format("%s %s", disk.name, util.bytes(total))
-    end
-    return table.concat(parts, " · ")
-end), { memory_line, swap_line, vram_line, volume_lines })
+-- Names only, so the list rebuilds when the layout changes and each row follows its own reading.
+local rows = computed({ has_gpu, shared_gpu, mantle.sysinfo, memory, disk_volumes },
+    function(on, shared, sysinfo, m, all)
+        local out = { "memory" }
+        if on then table.insert(out, 1, "gpu") end
+        if m.swap_total > 0 then out[#out + 1] = "swap" end
+        if not shared and gpu_of(sysinfo, "mem_total") then out[#out + 1] = "vram" end
+        local mounts = {}
+        each_volume(all, function(volume) mounts[#mounts + 1] = "volume:" .. volume.mounts end)
+        table.sort(mounts)
+        return util.concat(out, mounts)
+    end, {})
 
-local detail = column {
-    width = "fill",
-    spacing = theme.spacing.md,
-    padding = { left = theme.icon.md + theme.spacing.sm, right = theme.spacing.xs, top = theme.spacing.xs },
-    children = { activity, rect { width = "fill", height = theme.border_width, background = theme.LINE },
-        capacity },
-}
-
-return column {
-    width = "fill",
-    spacing = theme.spacing.sm,
-    children = {
-        panel_row {
-            slot = notification_state.system.slot,
-            icon = icons.cpu,
-            icon_color = faults:map(function(list) return list[1] and list[1].color or theme.FG end),
-            title = "System",
-            subtitle = subtitle,
-            expanded = expanded,
+local LIST = "sysinfo_rows"
+local ROOM = theme.clock_view_height - theme.control.md - theme.spacing.sm - CARD - theme.spacing.xs
+return {
+    faults = faults,
+    view = column {
+        width = "fill",
+        children = {
+            clock_header("system", "System", { cell(verdict, theme.DIM, theme.font.sm,
+                { align_v = "center", max_width = theme.notification_panel_width * 0.6 }) }),
+            graphs,
+            fade(list {
+                width = "fill",
+                margin = { top = theme.spacing.xs },
+                -- Half a row says there are more.
+                max_height = rows:map(function(names)
+                    return #names * ROW <= ROOM and ROOM or (ROOM // ROW - 0.5) * ROW
+                end),
+                scroll = disclosure.scroll(LIST),
+                animate = { scroll = theme.scroll_ease },
+                items = rows,
+                key = function(name) return name end,
+                each = function(name) return ROWS[name] and ROWS[name]() or volume_row(name:sub(8)) end,
+            }, { name = LIST, content = rows:map(function(names) return #names * ROW end) }),
         },
-        -- The tiles fold away on the details' curve, so the pair trades height instead of jumping.
-        reveal(rect {
-            width = "fill",
-            height = computed({ expanded, tiles_box }, function(open, box) return open and 0 or box.height end),
-            clip = "box",
-            opacity = util.choose(expanded, 0, 1),
-            animate = { height = { duration = theme.animation_ms, easing = "out_cubic" }, opacity = theme.animation_ms },
-            children = { tiles },
-        }, detail, expanded, { slot = notification_state.system.slot, spacing = 0 }),
     },
 }

@@ -95,9 +95,10 @@ local function read_memory(key)
         })
     end)
 end
-local memory_key = computed({ notification_state.system.expanded, notifications_showing, mantle.sysinfo },
-    function(open, showing, sysinfo)
-        return open and showing and string.format("%d:%d", sysinfo.ram_percent, sysinfo.swap_percent) or false
+local memory_key = computed({ notification_state.view, notifications_showing, mantle.sysinfo },
+    function(view, showing, sysinfo)
+        return view == "system" and showing and string.format("%d:%d", sysinfo.ram_percent, sysinfo.swap_percent) or
+            false
     end, false)
 memory_key:on_change(read_memory)
 read_memory(memory_key:get())

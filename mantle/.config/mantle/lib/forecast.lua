@@ -1,0 +1,157 @@
+-- What the clock panel's weather view says and draws for one day, read from open-meteo's `hourly` and
+-- `daily` tables. No signals or nodes.
+local util = require("lib.util")
+
+local forecast = {}
+
+-- From 50% it counts as rain; from 20% it is worth drawing.
+local LIKELY = 50
+forecast.POSSIBLE = 20
+-- By how warm it feels, in degrees.
+local COAT, JACKET = 5, 14
+-- The line runs this many hours past both ends of the day, so it leaves by the panel's own edges.
+forecast.OVERRUN = 2
+
+---@class ForecastHour
+---@field hour integer 0 to 23.
+---@field temperature number
+---@field feels number
+---@field rain number Chance of rain or snow, 0 to 100.
+---@field wind number km/h
+---@field code integer
+---@field night boolean
+
+local function midnight(now, offset)
+    local day = os.date("*t", now)
+    return os.time({ year = day.year, month = day.month, day = day.day + offset, hour = 0 })
+end
+
+---@param offset integer Days from today.
+---@return string
+function forecast.date(now, offset)
+    return tostring(os.date("%Y-%m-%d", midnight(now, offset) + 43200))
+end
+
+-- One day of `hourly`: today's next 24 hours, any other day from midnight, with `OVERRUN` more on both sides.
+-- By time string: the arrays start yesterday, and a forecast stored before midnight one day earlier still.
+---@return ForecastHour[]
+function forecast.hours(hourly, daily, now, offset)
+    local start = offset == 0 and os.date("%Y-%m-%dT%H:00", now) or forecast.date(now, offset) .. "T00:00"
+    local times = hourly.time or {}
+    local first
+    for index, time in ipairs(times) do
+        if time == start then first = index end
+    end
+    if not first or (offset > 0 and not times[first + 23]) then return {} end
+    local light = {}
+    for index, date in ipairs(daily.time or {}) do
+        light[date] = { (daily.sunrise or {})[index] or "", (daily.sunset or {})[index] or "~" }
+    end
+    local out = {}
+    for step = -forecast.OVERRUN, 23 + forecast.OVERRUN do
+        local index = math.max(1, math.min(#times, first + step))
+        local time = times[index]
+        local sun = light[time:sub(1, 10)] or { "", "~" }
+        local function read(name, default) return (hourly[name] or {})[index] or default end
+        local temperature = read("temperature_2m", 0)
+        out[#out + 1] = {
+            hour = tonumber(time:sub(12, 13)) or 0,
+            temperature = temperature,
+            feels = read("apparent_temperature", temperature),
+            rain = read("precipitation_probability", 0),
+            wind = read("windspeed_10m", 0),
+            code = math.floor(read("weathercode", -1)),
+            night = time < sun[1] or time > sun[2],
+        }
+    end
+    return out
+end
+
+---"3 PM", as an axis says it.
+---@param hour integer
+---@return string
+function forecast.clock(hour)
+    return string.format("%d %s", (hour - 1) % 12 + 1, hour % 24 < 12 and "AM" or "PM")
+end
+
+-- In a sentence.
+local function word(hour)
+    hour = hour % 24
+    return hour == 12 and "noon" or hour == 0 and "midnight" or forecast.clock(hour)
+end
+
+local function span(from, to)
+    if from % 12 ~= 0 and to % 12 ~= 0 and (from % 24 < 12) == (to % 24 < 12) then
+        return string.format("%d to %s", (from - 1) % 12 + 1, forecast.clock(to))
+    end
+    return word(from) .. " to " .. word(to)
+end
+
+local function day_name(now, offset)
+    if offset == 1 then return "Tomorrow" end
+    return (offset > 6 and "Next " or "") .. os.date("%A", midnight(now, offset) + 43200)
+end
+
+---@param day ForecastHour[] The 24 hours on show.
+---@param snows fun(code: integer): boolean
+---@param next_wet integer|nil Days until the next rain after today.
+---@return string
+function forecast.headline(day, now, offset, snows, next_wet)
+    local first, last, chance, snow = nil, nil, 0, false
+    for index, hour in ipairs(day) do
+        chance = math.max(chance, hour.rain)
+        if hour.rain >= LIKELY then
+            first, last = first or index, index
+            snow = snow or snows(hour.code)
+        end
+    end
+    local what = snow and "snow" or "rain"
+    local text
+    if first and last - first >= 21 then
+        text = what .. " all day"
+    elseif first == 1 and offset == 0 then
+        text = what .. " until " .. word(day[last].hour + 1)
+    elseif first then
+        text = what .. " " .. span(day[first].hour, day[last].hour + 1)
+    elseif chance >= forecast.POSSIBLE then
+        text = "small chance of rain"
+    elseif offset > 0 then
+        text = "no rain"
+    elseif next_wet then
+        text = "no rain until " .. (next_wet == 1 and "tomorrow" or day_name(now, next_wet))
+    else
+        text = "no rain in sight"
+    end
+    return offset > 0 and day_name(now, offset) .. ", " .. text or util.humanize(text)
+end
+
+---What to wear. A day ahead counts from 7 AM.
+---@param day ForecastHour[]
+---@return string
+function forecast.clothes(day, offset)
+    local hours = util.filter(day, function(hour) return offset == 0 or hour.hour > 6 end)
+    local cold = util.filter(hours, function(hour) return hour.feels < JACKET end)
+    local coat = util.find(cold, function(hour) return hour.feels < COAT end)
+    local name = coat and "Coat" or "Jacket"
+    if util.find(hours, function(hour) return hour.rain >= LIKELY end) then
+        return "Take an umbrella" .. (#cold > 0 and " and a " .. name:lower() or "")
+    elseif #cold == 0 then
+        return "No jacket needed"
+    elseif #cold == #hours then
+        return name .. " all day"
+    end
+    local warm, chill
+    for _, hour in ipairs(hours) do
+        if hour.feels >= JACKET then
+            warm = warm or hour
+        elseif warm then
+            chill = chill or hour
+        end
+    end
+    if hours[1].feels >= JACKET then
+        return name .. " after " .. word(chill.hour)
+    end
+    return name .. " until " .. word(warm.hour) .. (chill and " and after " .. word(chill.hour) or "")
+end
+
+return forecast

@@ -1,82 +1,118 @@
--- Current month grid with today marked: `os.date`/`os.time` arithmetic with `mantle.clock.time`
+-- A month as a grid with today marked: `os.date`/`os.time` arithmetic with `mantle.clock.time`
 -- supplying *today*, so it needs no calendar capability and none should be added.
---
--- Not a panel. It sits in the clock's hover tooltip, owned by `modules/bar/indicators/date_time.lua`.
+-- `view` is the clock panel's, which turns to other months; `node`, `width` wide, is the bar clock's tooltip.
 local theme = require("config.theme")
 local util = require("lib.util")
+local icons = require("config.icons")
+local ui = require("lib.notification_state")
 local cell = require("components.cell")
+local action_button = require("components.action_button")
+local panel_action_icon = require("components.panel_action_icon")
+local clock_header = require("modules.bar.panels.clock_header")
 
-local COLUMNS = 7
+local COLUMNS, WEEKS = 7, 6
 local DAY_NAMES = { "Su", "Mo", "Tu", "We", "Th", "Fr", "Sa" }
-local DAY_SIDE = theme.calendar_day
 
--- Today, the month's lead-in blanks, its length and its week count. Lua's normalizing `os.time`
--- makes `day = 0` the previous month's last day, avoiding a month-length table and a leap-year branch.
--- Four to six weeks: fixed six-week sizing would leave a short month's tooltip too tall.
-local function month_of(now)
+-- The month `offset` from today's, as noons, so a time change never moves a date. Lua's normalizing
+-- `os.time` turns day 0 and month 13 into real ones.
+local function noon_of(now, offset, day)
     local today = os.date("*t", now)
-    -- `wday` is 1-based from Sunday, matching `DAY_NAMES`.
-    local lead = os.date("*t", os.time({ year = today.year, month = today.month, day = 1, hour = 12 })).wday - 1
-    local days_in_month = os.date("*t", os.time({ year = today.year, month = today.month + 1, day = 0, hour = 12 })).day
-    return today, lead, days_in_month, math.ceil((lead + days_in_month) / COLUMNS)
+    return os.time({ year = today.year, month = today.month + offset, day = day, hour = 12 })
 end
 
--- `day` is `nil` for a blank, which keeps its column; an absent child would shift the week left.
--- The last column is Saturday, marked like its heading.
-local function day_cell(day, is_today, is_saturday)
-    return rect {
-        width = DAY_SIDE,
-        height = DAY_SIDE,
-        radius = DAY_SIDE / 2,
-        background = is_today and theme.ACCENT or nil,
-        children = {
-            -- Today is the one date read at a glance, so it carries the weight as well as the disc.
-            day and cell({ { text = tostring(day), bold = is_today } },
-                is_today and theme.text_contrast(theme.ACCENT)
-                or is_saturday and theme.ACCENT
-                or theme.FG,
-                theme.font.sm, { width = "fill", align = "center", align_v = "center" }) or nil,
-        },
-    }
-end
-
--- Leading blanks are `nil` days, so the first week uses the same loop as the rest. Trailing blanks
--- exist only inside the last week the month reaches.
-local function week_rows(now)
-    local today, lead, days_in_month, weeks = month_of(now)
+-- `faded` draws the neighbours' days too, in six weeks whatever the month, so nothing moves from one to the
+-- next. The tooltip leaves them out.
+local function weeks(now, offset, side, spacing, faded)
+    local lead = os.date("*t", noon_of(now, offset, 1)).wday - 1
+    local month, today = os.date("%m", noon_of(now, offset, 1)), os.date("%x", now)
     local rows = {}
-    for week = 0, weeks - 1 do
+    for week = 0, WEEKS - 1 do
+        if not faded and week > 0 and os.date("%m", noon_of(now, offset, week * COLUMNS + 1 - lead)) ~= month then break end
         local days = {}
         for column = 1, COLUMNS do
-            local day = week * COLUMNS + column - lead
-            local in_month = day >= 1 and day <= days_in_month
-            days[column] = day_cell(in_month and day or nil, day == today.day, column == COLUMNS)
+            local noon = noon_of(now, offset, week * COLUMNS + column - lead)
+            local own = os.date("%m", noon) == month
+            local is_today = own and os.date("%x", noon) == today
+            days[column] = rect {
+                width = "fill",
+                height = side,
+                children = { rect {
+                    width = side,
+                    height = side,
+                    align_h = "center",
+                    radius = side / 2,
+                    background = is_today and theme.ACCENT or nil,
+                    children = { (own or faded) and cell(tostring(os.date("*t", noon).day),
+                        is_today and theme.text_contrast(theme.ACCENT, theme.BG, theme.FG) or own and theme.FG
+                        or theme.with_opacity(theme.DIM, 0.45),
+                        theme.font.sm, { bold = is_today, width = "fill", align = "center", align_v = "center" }) or nil },
+                } },
+            }
         end
-        rows[#rows + 1] = row { width = "fill", spacing = theme.spacing.xs, children = days }
+        rows[week + 1] = row { width = "fill", homogeneous = true, spacing = spacing, children = days }
     end
     return rows
 end
 
-local day_names = {}
-for column, name in ipairs(DAY_NAMES) do
-    day_names[column] = cell(util.bold(name), column == COLUMNS and theme.ACCENT or theme.FG,
-        theme.font.xs, { width = DAY_SIDE, align = "center" })
+local function names(height, spacing)
+    return row {
+        width = "fill",
+        height = height,
+        homogeneous = true,
+        spacing = spacing,
+        children = util.map(DAY_NAMES, function(name)
+            return cell(name, theme.DIM, theme.font.xs, { width = "fill", align = "center", align_v = "center" })
+        end),
+    }
 end
 
+local function title(now, offset) return os.date("%B %Y", noon_of(now, offset, 1)) end
+
+local function turn(by)
+    return function()
+        -- Kept open, or a first message would take the month away.
+        ui.view:set("month")
+        ui.month:set(by == 0 and 0 or ui.month:get() + by)
+    end
+end
+
+local SIDE, NAMES = theme.control.md, theme.control.xs
+local GAP = (theme.clock_view_height - theme.control.md - theme.spacing.sm - NAMES - WEEKS * SIDE) // WEEKS
+local view = column {
+    width = "fill",
+    children = {
+        clock_header("month", computed({ util.today, ui.month }, title), {
+            action_button("Today", turn(0), "calendar-today", {
+                visible = ui.month:map(function(offset) return offset ~= 0 end),
+            }),
+            panel_action_icon(icons.chevron_left, turn(-1), { slot = "calendar-previous" }),
+            panel_action_icon(icons.chevron_right, turn(1), { slot = "calendar-next" }),
+        }),
+        names(NAMES),
+        column {
+            width = "fill",
+            spacing = GAP,
+            margin = { top = GAP },
+            children = computed({ util.today, ui.month }, function(now, offset) return weeks(now, offset, SIDE, 0, true) end),
+        },
+    },
+}
+
+local SMALL, SPACING = theme.calendar_day, theme.spacing.xs
 return {
-    width = COLUMNS * DAY_SIDE + (COLUMNS - 1) * theme.spacing.xs,
+    view = view,
+    width = COLUMNS * SMALL + (COLUMNS - 1) * SPACING,
     node = column {
         width = "fill",
-        spacing = theme.spacing.xs,
+        spacing = SPACING,
         children = {
-            cell(util.bold(util.today:map(function(today)
-                return os.date("%B %Y", today)
-            end)), theme.FG, theme.font.sm, { width = "fill", align = "center" }),
-            row { width = "fill", spacing = theme.spacing.xs, children = day_names },
+            cell(util.today:map(function(now) return title(now, 0) end), theme.FG, theme.font.sm,
+                { bold = true, width = "fill", align = "center" }),
+            names(theme.section_header_height, SPACING),
             column {
                 width = "fill",
-                spacing = theme.spacing.xs,
-                children = util.today:map(week_rows),
+                spacing = SPACING,
+                children = util.today:map(function(now) return weeks(now, 0, SMALL, SPACING, false) end),
             },
         },
     },
