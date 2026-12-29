@@ -20,10 +20,13 @@ local icons = require("config.icons")
 
 local idle = {}
 
+-- Seconds between two tries at sleep. One refused, or a wake with nobody there, must not repeat at once.
+local RETRY = 300
+
 -- One registration; this threshold handles both display wake and counting.
 idle.TICK = 1
 
--- In firing order where two share a time. `done` says the next stage may arm; one without it ends the chain.
+-- In firing order where two share a time. `done` says the next stage may arm; sleep has none and only has to be tried.
 local STAGES = {
     {
         key = "dpms",
@@ -43,7 +46,7 @@ local STAGES = {
             return lock ~= nil and lock.active
         end,
     },
-    -- Terminal: a suspended machine is not idle.
+    -- No `done`: `idle.armed` goes by the last try.
     { key = "suspend", title = "Suspend", icon = icons.sleep },
 }
 
@@ -149,7 +152,10 @@ idle.since = state("idle_since", 0)
 --- stamp makes delay relative, and clearing it makes unlock undo the sequence.
 idle.stamp = state("idle_stamp", {})
 
---- Whether the displays are off because `modules/global/idle.lua` or Settings turned them off.
+--- When sleep was last asked for, on the same clock.
+idle.slept = state("idle_slept", -RETRY)
+
+--- Whether the displays are off because `modules/global/idle.lua` turned them off.
 idle.blanked = state("idle_blanked", false)
 
 --- The bar button's own hold.
@@ -336,24 +342,39 @@ function idle.plan(settings, profile)
         if left.at ~= right.at then return left.at < right.at end
         return left.rank < right.rank
     end)
-    local from = 0
+    local from, slept = 0, false
     for _, entry in ipairs(list) do
-        entry.delay, from = entry.at - from, entry.at
+        entry.delay = entry.at - from
+        -- Counted from the last input: the stage before may be done early by hand, and sleep may be tried late.
+        entry.whole = entry.delay == 0 or slept
+        from, slept = entry.at, entry.key == "suspend"
     end
     return { list = list, total = from }
 end
 
---- Currently armed stage from `plan`, or `nil`: the first one not yet `done`. A stage
---- without `done` ends the chain. Recomputed every tick, so an unlock disarms the rest by itself.
+--- Currently armed stage from `plan`, or `nil`: the first one not yet `done`. Sleep lets the rest go on
+--- once tried, and arms again after them. Recomputed every tick, so an unlock disarms the rest by itself.
 --- @param plan table [`idle.schedule`]'s value
+--- @param now number `mantle.clock`'s `monotonic`
 --- @return table? one entry of `plan.list`
-function idle.armed(plan)
+function idle.armed(plan, now)
+    local slept, again = idle.slept:get(), nil
     for _, entry in ipairs(plan.list) do
         local stage = stage_of(entry.key)
-        if not (stage and stage.done and stage.done() == true) then
+        if entry.key == "suspend" and (slept >= idle.since:get() or now - slept < RETRY) then
+            again = entry
+        elseif not (stage and stage.done and stage.done() == true) then
             return entry
         end
     end
+    return again
+end
+
+--- Seconds until `entry`, armed at `at`, fires.
+function idle.left(entry, at, now)
+    local left = entry.whole and entry.at - (now - idle.since:get()) or entry.delay - (now - at)
+    if entry.key == "suspend" then left = math.max(left, RETRY - (now - idle.slept:get())) end
+    return left
 end
 
 idle.enabled = idle.settings:map(function(settings)
@@ -362,13 +383,11 @@ end)
 
 idle.schedule = computed({ idle.settings, idle.active_profile }, idle.plan)
 
---- Armed stage and elapsed time from the stamp `modules/global/idle.lua` writes. No stage is
---- `{ key = "", elapsed = 0 }`.
-idle.arming = computed({ mantle.clock, idle.stamp }, function(system, stamp)
-    return {
-        key = stamp.key or "",
-        elapsed = stamp.key and math.max(0, system.monotonic - stamp.at) or 0,
-    }
-end, { key = "", elapsed = 0 })
+--- The armed stage from the stamp `modules/global/idle.lua` writes, and the seconds `left` until it fires. No stage
+--- is `{ key = "", left = 0 }`.
+idle.arming = computed({ mantle.clock, idle.stamp, idle.schedule }, function(system, stamp, plan)
+    local entry = util.find(plan.list, function(stage) return stage.key == stamp.key end)
+    return { key = entry and entry.key or "", left = entry and idle.left(entry, stamp.at, system.monotonic) or 0 }
+end, { key = "", left = 0 })
 
 return idle

@@ -44,7 +44,7 @@ local idle_tooltip = tooltip({
             return "Held by you"
         end
         local entry = util.find(plan.list, function(stage) return stage.key == arming.key end)
-        return entry and string.format("%s in %s", entry.title, idle.clock(entry.delay - arming.elapsed))
+        return entry and string.format("%s in %s", entry.title, idle.clock(arming.left))
             or "Nothing is counting down"
     end),
     actions = idle.manual:map(function(manual)

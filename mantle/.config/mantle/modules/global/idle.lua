@@ -12,6 +12,7 @@ local ACTIONS = {
         mantle.lock:lock()
     end,
     suspend = function()
+        idle.slept:set(mantle.clock:now())
         process.detach("systemctl", { "suspend" })
     end,
 }
@@ -44,7 +45,7 @@ mantle.clock:on_change(function(system)
         return
     end
     local profile = idle.active_profile:get()
-    local armed = idle.armed(idle.schedule:get())
+    local armed = idle.armed(idle.schedule:get(), system.monotonic)
 
     -- Re-stamp the armed stage when the profile changes. Its stamp was taken against the other
     -- profile's timeout, so unplugging at 250s idle with a 180s battery lock fired in the same
@@ -56,9 +57,9 @@ mantle.clock:on_change(function(system)
         stamp = { key = armed.key, profile = profile, at = system.monotonic }
     end
 
-    -- Firing starts the delay over. A stage with `done` is walked past next tick; `suspend` stays armed,
+    -- Firing starts the delay over. A stage is walked past next tick; `suspend` arms again after the others,
     -- so a machine that woke without input, or was refused sleep, tries again. `monotonic` stops asleep.
-    local due = armed and system.monotonic - stamp.at >= armed.delay
+    local due = armed and idle.left(armed, stamp.at, system.monotonic) <= 0
     idle.stamp:set(due and util.with(stamp, "at", system.monotonic) or stamp)
     if armed and due then
         ACTIONS[armed.key]()

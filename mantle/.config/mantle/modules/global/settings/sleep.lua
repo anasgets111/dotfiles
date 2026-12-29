@@ -329,7 +329,7 @@ local words = computed(
         local detail = after ~= "" and capital(after) or sleep and "The screen stays on until then" or
             "Stays on until you say so"
         if next_up then
-            detail = string.format("%s in %s", MARKS[next_up.key].name, idle.clock(next_up.delay - arming.elapsed))
+            detail = string.format("%s in %s", MARKS[next_up.key].name, idle.clock(arming.left))
         end
         return { title, detail, title }
     end, { "", "", "" })
