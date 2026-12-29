@@ -193,6 +193,7 @@ end
 function M.top(item, _, hands)
     local hovered = hover("launcher-" .. item.id)
     local action = item.action
+    local worth = action and action.value or item.place
     local lines = { cell(util.name(item.name), theme.FG, theme.font.xl, { bold = true, width = "fill" }) }
     local note = note_of(item)
     if note then lines[2] = cell(note, theme.DIM, theme.font.sm, { width = "fill" }) end
@@ -212,8 +213,7 @@ function M.top(item, _, hands)
             children = {
                 picture_of(item, theme.launcher_icon, item.app and theme.launcher_icon or theme.icon.xxl),
                 column { width = "fill", align_v = "center", children = lines },
-                (action and action.value or item.place) and cell(action and action.value or item.place, theme.DIM, theme.font.sm, { align_v = "center" })
-                or control_of(item, hands),
+                worth and cell(worth, theme.DIM, theme.font.sm, { align_v = "center" }) or control_of(item, hands),
             },
         }, true),
     }

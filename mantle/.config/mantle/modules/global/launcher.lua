@@ -89,7 +89,6 @@ local JUMP_MS = 100
 
 local trimmed = query:map(util.trim)
 local typed = trimmed:map(function(text) return text ~= "" end)
-local previewing = util.is(ui_state.active_modal, WALLPAPERS)
 local showing = ui_state.active_modal:map(function(kind) return OURS[kind] == true end)
 
 -- What there is to find.
@@ -209,14 +208,15 @@ end
 
 ---What a typed query finds under Everything: an address or an answer, then what fits best, the settings by that
 ---name, what it takes care not to lead with, and a web search.
-local function find_everything(text, index, open, available, rates, updated_at, today)
+local function find_everything(text, there)
     local entries = util.concat(
-        util.concat(index, util.map(available, function(action) return action_items[action.id] end)), open)
+        util.concat(there.apps, util.map(there.actions, function(action) return action_items[action.id] end)),
+        there.windows)
     entries[#entries + 1] = WALLPAPER_TAB
     local found, late, best = search.rank(entries, text)
     local link = web.claims(text)
     -- A bare currency code yields to a name that starts with it.
-    local money = currency.claims(text, rates, updated_at, best < 5, today)
+    local money = currency.claims(text, there.rates, there.updated_at, best < 5, there.today)
     local answer = money or calc.claims(text)
     local out = {}
     if link.address then out[1] = web_item(link) end
@@ -270,8 +270,7 @@ end
 local FILL = {}
 function FILL.everything(sheet, text, found)
     if text ~= "" then
-        return sheet:results(find_everything(text, found.apps, found.windows, found.actions, found.rates,
-            found.updated_at, found.today))
+        return sheet:results(find_everything(text, found))
     end
     local recent = first(found.recent, layout.TILES)
     if #found.apps > 0 then
@@ -349,8 +348,8 @@ local function index_of(cells, id)
 end
 
 -- The chosen cell: `selected_id` while it shows, else the first. Windows starts on the one used before, a search in
--- it on its best match. Wallpapers starts on the one in use, or on none
--- when the screens differ or its file is gone: the first would show on every screen, one Enter from staying there.
+-- it on its best match. Wallpapers starts on the one in use, or on none when the screens differ or its file is gone:
+-- the first would show on every screen, one Enter from staying there.
 local place = computed({ sheet, selected_id, tab, wallpaper.current, typed, previous },
     function(now, id, current, in_use, searching, back)
         local on_pictures = current == "wallpapers"
@@ -472,17 +471,15 @@ ui_state.active_modal:on_change(function(kind, before)
         menu_id:set("")
         return
     end
-    local on_wallpapers = tab:get() == "wallpapers"
+    local target = kind == WALLPAPERS and "wallpapers" or "everything"
     if not OURS[before] then
-        local target = kind == WALLPAPERS and "wallpapers" or "everything"
         home:set(target)
         local text = ui_state.launcher_text:get()
         ui_state.launcher_text:set("")
         start_over(target, text)
         search_focus:set_text(text)
-    elseif (kind == WALLPAPERS) ~= on_wallpapers then
+    elseif (kind == WALLPAPERS) ~= (tab:get() == "wallpapers") then
         -- Its own key while it is open: Escape no longer goes back to the tab it left.
-        local target = kind == WALLPAPERS and "wallpapers" or "everything"
         home:set(target)
         start_over(target, query:get())
     end
@@ -637,7 +634,7 @@ local function rest()
     rest_timer = over and timer(REST_MS, function()
         rest_timer = nil
         local at = ui_state.modal_pointer:get()
-        if over and at and previewing:get() and moved(at) then
+        if over and at and ui_state.active_modal:get() == WALLPAPERS and moved(at) then
             select_item(over.id)
         end
     end) or nil
@@ -668,6 +665,7 @@ local function move(target)
 end
 
 local PAGE_ROWS = 3
+local ARROWS = { Up = true, Down = true, Left = true, Right = true }
 local function on_key(press)
     -- A fading field still has the keyboard, and Escape is then for what replaced it.
     if not showing:get() then return false end
@@ -707,15 +705,13 @@ local function on_key(press)
             end
         end
     elseif not at then
-        if not cells[1] or key ~= "Up" and key ~= "Down" and key ~= "Left" and key ~= "Right" then return false end
+        if not cells[1] or not ARROWS[key] then return false end
         move(cells[1])
     elseif key == "Right" and now.item.app and press.modifiers.alt then
         open_menu(now.item)
-    elseif key == "Up" or key == "Down" then
-        move(cells[layout.step(cells, at, key)])
-    elseif key == "Left" or key == "Right" then
+    elseif ARROWS[key] then
         -- One wide line has nothing beside it, so the arrow is the text's.
-        if now.width >= layout.WIDE then return false end
+        if (key == "Left" or key == "Right") and now.width >= layout.WIDE then return false end
         move(cells[layout.step(cells, at, key)])
     elseif key == "Page_Up" or key == "Page_Down" then
         local target = at

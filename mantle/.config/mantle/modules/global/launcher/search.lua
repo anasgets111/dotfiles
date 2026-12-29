@@ -18,7 +18,8 @@ end
 ---@class SearchEntry
 ---@field weight number Below 1: breaks a tie between kinds.
 ---@field careful? boolean
----@field family? string What the entry is one of, such as "settings": its start finds them all, ahead of apps with that word.
+--- What the entry is one of, such as "settings": its start finds them all, ahead of apps with that word.
+---@field family? string
 ---@field usage? number
 
 -- Each part of a text on its own line, after a break.
