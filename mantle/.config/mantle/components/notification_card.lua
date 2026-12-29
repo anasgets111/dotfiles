@@ -487,7 +487,8 @@ local function message(notification, ui, context)
                     { duration = theme.animation_ms, delay = STAGGER_MS, from = 0 } or nil,
             }
         end) or { background = theme.motion.hover },
-        -- With nothing to open, a click shows what the row holds. Inert while it is answered; only the cross dismisses.
+        -- With nothing to open, a click shows what the row holds, and puts away a popup that holds no more; the history
+        -- keeps it, since only the cross dismisses. Inert while it is answered.
         on_click = util.on_left(function()
             if ui.reply_active_id:get() == id or ui.replying:get()[tostring(id)] then
                 return
@@ -499,6 +500,8 @@ local function message(notification, ui, context)
                 toggle_all()
             elseif opened:get() or clipped:get() or hidden:get() then
                 toggle()
+            elseif not in_history and not controls then
+                ui.hide_popup(notification)
             end
         end),
         children = { content },
