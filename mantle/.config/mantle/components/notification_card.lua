@@ -42,6 +42,11 @@ local SHEET_INSET = theme.spacing.md
 local ICON = theme.notification_app_icon
 local INDENT = ICON + theme.spacing.sm
 
+-- A row's cross and chevron share its two lines, so their grounds are small enough to keep off its edge and
+-- each other, and reach past the line without making it taller.
+local REACH = -math.floor((theme.control.xs - theme.font.sm * 1.375) / 2)
+local TIGHT = { top = REACH, right = -theme.spacing.xs, bottom = REACH }
+
 -- "12 more from" a long name leaves room for its chevron and Clear.
 local NAME_CAP = theme.notification_width * 0.6
 
@@ -229,9 +234,9 @@ local function message(notification, ui, context)
     local time = cell(at, theme.DIM, theme.font.sm, { align = "end", animate = { opacity = theme.motion.hover } })
     time.opacity = util.choose(hovered, 0, 1)
     local cross = panel_action_icon(icons.close, context.on_close,
-        { slot = "notification-close-" .. key, visible = hovered })
+        { slot = "notification-close-" .. key, size = "xs", icon_size = theme.icon.sm, visible = hovered })
     cross.align_h = "end"
-    cross.margin = { top = -theme.spacing.xs, right = -theme.spacing.xs, bottom = -theme.spacing.xs }
+    cross.margin = TIGHT
 
     local fold = context.fold
     -- One chevron opens the row and the group behind it.
@@ -258,6 +263,7 @@ local function message(notification, ui, context)
     else
         more = not fold and panel_action_icon(util.choose(opened, icons.chevron_up, icons.chevron_down), toggle, {
             slot = "notification-expand-" .. key,
+            size = "xs",
             icon_size = theme.icon.sm,
             visible = computed({ opened, clipped }, function(open, cut)
                 return open or cut or in_history and controls
@@ -265,7 +271,7 @@ local function message(notification, ui, context)
         }) or nil
         if more then
             more.align_h = "end"
-            more.margin = { top = -theme.spacing.xs, right = -theme.spacing.xs, bottom = -theme.spacing.xs }
+            more.margin = TIGHT
         end
     end
     if fold then
@@ -275,6 +281,7 @@ local function message(notification, ui, context)
         end
         more = row {
             align_h = "end",
+            height = theme.control.sm,
             margin = { top = -theme.spacing.xs, right = -theme.spacing.xs, bottom = -theme.spacing.xs },
             on_click = util.on_left(toggle_all),
             children = util.concat({ more }, {
@@ -283,7 +290,7 @@ local function message(notification, ui, context)
                 action_button("Clear", fold.clear, "notification-clear-" .. key,
                     { tone = "text", size = "small", visible = fold.open }),
                 panel_action_icon(util.choose(fold.open, icons.chevron_up, icons.chevron_down), toggle_all,
-                    { slot = "notification-fold-" .. key, icon_size = theme.icon.sm }),
+                    { slot = "notification-fold-" .. key, size = "xs", icon_size = theme.icon.sm }),
             }),
         }
     end
