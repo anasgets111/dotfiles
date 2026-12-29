@@ -21,7 +21,7 @@ local TONES = {
 ---@param label? string|Bound
 ---@param on_activate? fun() Absent on a `submits_secure` button, whose click is the field's Enter.
 ---@param slot string A `hover` slot unique to this button; two buttons sharing one light up together.
----@param opts? { icon?: string, glyph?: string|Bound, tone?: "plain"|"main"|"selected"|"danger"|"text"|"text_danger", size?: "small", width?: integer|"fill", height?: integer, max_lines?: integer, visible?: boolean|Bound, disabled?: Signal, spinning?: Signal, submits_secure?: boolean|Bound, confirm?: string } `small` is 26 px, for a row. `confirm` is the question a first click asks in the button's place, in red; the second click acts and leaving takes it back.
+---@param opts? { icon?: string, glyph?: string|Bound, tone?: "plain"|"main"|"selected"|"danger"|"text"|"text_danger", size?: "small", width?: integer|"fill", height?: integer, max_lines?: integer, label_width?: integer, visible?: boolean|Bound, disabled?: Signal, spinning?: Signal, submits_secure?: boolean|Bound, confirm?: string } `small` is 26 px, for a row. `label_width` caps a label beside a glyph in a button that fills. `confirm` is the question a first click asks in the button's place, in red; the second click acts and leaving takes it back.
 return function(label, on_activate, slot, opts)
     opts = opts or {}
     local small = opts.size == "small"
@@ -60,8 +60,10 @@ return function(label, on_activate, slot, opts)
     if words then
         children[#children + 1] = cell(words, foreground, small and theme.font.xs or theme.font.sm, {
             bold = small or look("bold") or false,
-            -- Only wrapping needs the width; otherwise the row centres glyph and label together.
-            width = opts.width and opts.max_lines and "fill" or nil,
+            -- Alone, a long label ends in dots at the button's edge. Beside a glyph it keeps its own width, so the
+            -- row centres the two together, and `label_width` is what cuts it.
+            width = opts.width and (opts.max_lines or #children == 0) and "fill" or nil,
+            max_width = opts.label_width,
             align = "center",
             align_v = "center",
             wrap = opts.max_lines and "word" or nil,

@@ -1,10 +1,9 @@
--- The phone panel's command list: what a paired phone can run on this PC, and the form that adds one.
+-- The command list of the phone settings: what a paired phone can run on this PC, and the form that adds one.
 local theme = require("config.theme")
 local icons = require("config.icons")
 local util = require("lib.util")
 local action_button = require("components.action_button")
 local input = require("components.input")
-local panel_action_icon = require("components.panel_action_icon")
 local panel_row = require("components.panel_row")
 local disclosure = require("lib.disclosure")
 
@@ -84,9 +83,10 @@ function M.row(item)
             icon = icons.command,
             title = command.name,
             subtitle = command.command,
-            trailing = panel_action_icon(icons.trash, function()
-                android:remove_command(command.id)
-            end, { slot = "phone-command-remove-" .. command.id, tint = theme.RED }),
+            trailing = action_button(nil, function()
+                    android:remove_command(command.id)
+                end, "phone-command-remove-" .. command.id,
+                { size = "small", tone = "text", glyph = icons.trash, confirm = "Remove?" }),
         }
     end
     if item.kind == "add_command" then
