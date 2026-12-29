@@ -21,6 +21,11 @@ end
 ---@field family? string What the entry is one of, such as "settings": its start finds them all, ahead of apps with that word.
 ---@field usage? number
 
+-- Each part of a text on its own line, after a break.
+local function tokens(text)
+    return "\n" .. text:gsub("[%s%-_/,:]+", "\n")
+end
+
 ---The words of one entry, prepared once so a keystroke only compares.
 ---@param entry table Kept, with its search fields added.
 ---@param name string
@@ -32,10 +37,12 @@ function M.prepare(entry, name, words, weight)
     entry.weight = weight
     -- All the words as one text, which costs less than a call for each.
     local text = normal(table.concat(words, "\n"))
-    local parts, tokens = {}, {}
+    local parts = {}
     for word in text:gmatch("%s*([^\n]+)") do parts[#parts + 1] = word end
-    for token in (entry.search_name .. " " .. text):gmatch("[^%s%-_/,:]+") do tokens[#tokens + 1] = token end
-    entry.search_words, entry.search_tokens = parts, tokens
+    -- One text each, a line to a word, so a keystroke is one `find` and not a call for each word.
+    entry.search_words = "\n " .. table.concat(parts, " \n ") .. " \n"
+    entry.search_starts = tokens(entry.search_name)
+    entry.search_tokens = entry.search_starts .. tokens(text)
     return entry
 end
 
@@ -46,38 +53,33 @@ function M.words(text)
     return out
 end
 
-local function any(items, test)
-    for _, item in ipairs(items) do
-        if test(item) then return true end
-    end
-    return false
+local function has(text, needle)
+    return text:find(needle, 1, true) ~= nil
 end
 
 -- The whole name, its start, a whole other word, a word's start, every typed word somewhere, then letters inside
 -- the name. `loose` lets an app match on letters in order, as "lbo" finds LibreOffice.
 local function score(entry, needle, squashed, parts)
-    local name, words = entry.search_name, entry.search_words
+    local name = entry.search_name
     -- Two letters are inside half of all words.
-    if #squashed <= 2 then words = {} end
+    local long = #squashed > 2
     if name == needle or squashed ~= "" and entry.search_squashed == squashed then
         return 9
     elseif starts(name, needle) or #squashed > 1 and starts(entry.search_squashed, squashed) then
         return 7
     elseif #needle > 2 and entry.family and starts(entry.family, needle) then
         return 7.5
-    elseif any(words, function(word) return word == needle end) then
+    elseif long and has(entry.search_words, "\n " .. needle .. " \n") then
         return 7
-    elseif any(words, function(word) return (" " .. word .. " "):find(" " .. needle .. " ", 1, true) end) then
+    elseif long and has(entry.search_words, " " .. needle .. " ") then
         return 6
-    end
-    for token in name:gmatch("[^%s%-_/,:]+") do
-        if starts(token, needle) then return 5 end
-    end
-    if #parts > 1 and not any(parts, function(part)
-            return not any(entry.search_tokens, function(token) return starts(token, part) end)
+    elseif has(entry.search_starts, "\n" .. needle) then
+        return 5
+    elseif #parts > 1 and not util.find(parts, function(part)
+            return not has(entry.search_tokens, "\n" .. part)
         end) then
         return 4
-    elseif #words > 0 and any(entry.search_tokens, function(token) return starts(token, needle) end) then
+    elseif long and has(entry.search_tokens, "\n" .. needle) then
         return 2
     elseif #needle > 2 and name:find(needle, 1, true) then
         return 1.5
@@ -95,7 +97,7 @@ function M.rank(entries, query)
     local squashed, parts = squash(needle), {}
     for part in needle:gmatch("%S+") do parts[#parts + 1] = part end
     local own_word = #needle > 2
-        and not any({ "power", "turn", "sign" }, function(word) return starts(word, needle) end)
+        and not util.find({ "power", "turn", "sign" }, function(word) return starts(word, needle) end)
     local scored, best = {}, 0
     for index, entry in ipairs(entries) do
         local fit = score(entry, needle, squashed, parts)
@@ -108,8 +110,7 @@ function M.rank(entries, query)
     local found, late = {}, {}
     for _, pair in ipairs(scored) do
         local entry = pair[1]
-        local own = not entry.careful or own_word
-            and any(entry.search_words, function(word) return starts(word, needle) end)
+        local own = not entry.careful or own_word and has(entry.search_words, "\n " .. needle)
         table.insert(own and found or late, entry)
     end
     return found, late, best
