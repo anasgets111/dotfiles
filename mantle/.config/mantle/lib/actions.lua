@@ -296,7 +296,7 @@ local list = {
         name = "Take a screenshot",
         capture = { "screen", "picture" },
         group = "Screen",
-        words = "screenshot, capture, print screen, whole screen",
+        words = "screenshot, capture, screen, print screen, whole screen",
         after_close = true,
         run = screenshot("screenshot-screen", "output"),
     },

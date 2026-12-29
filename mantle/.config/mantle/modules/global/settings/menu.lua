@@ -19,6 +19,8 @@ local shown = util.linger(open, theme.motion.tooltip_close)
 local on_select = function(_) end
 local list_scroll = scroll("settings_menu")
 local window = geometry("settings-window")
+-- A click here leaves no control with the keyboard.
+local search = focus_target("settings_search")
 
 M.window = window
 
@@ -36,7 +38,17 @@ function M.open(rect, opts)
     local frame = window:get()
     local height = math.min(#opts.options, VISIBLE) * theme.control.md + 2 * PADDING
         + (opts.title and theme.control.xs or 0)
-    local x = opts.align == "end" and rect.x + rect.width - WIDTH or rect.x
+    -- Under the button, else over it, else beside it, so the button and its value stay in sight.
+    local x, y = rect.x - frame.x, rect.y + rect.height + PADDING - frame.y
+    if opts.align == "end" then x = x + rect.width - WIDTH end
+    if y + height + PADDING > frame.height then
+        y = rect.y - PADDING - height - frame.y
+        if y < PADDING then
+            y = math.min(rect.y - frame.y, frame.height - height - PADDING)
+            x = rect.x + rect.width + PADDING - frame.x
+            if x + WIDTH + PADDING > frame.width then x = rect.x - PADDING - WIDTH - frame.x end
+        end
+    end
     local at = 1
     for index, value in ipairs(opts.options) do
         if value == opts.value then at = index end
@@ -48,8 +60,8 @@ function M.open(rect, opts)
         labels = util.map(opts.options, opts.format or tostring),
         value = opts.value,
         at = at,
-        x = math.max(PADDING, math.min(x - frame.x, frame.width - WIDTH - PADDING)),
-        y = math.max(PADDING, math.min(rect.y + rect.height + PADDING - frame.y, frame.height - height - PADDING)),
+        x = math.max(PADDING, math.min(x, frame.width - WIDTH - PADDING)),
+        y = math.max(PADDING, y),
     })
     open:set(true)
     list_scroll:scroll_to((at - VISIBLE + 1) * theme.control.md)
@@ -102,7 +114,10 @@ local function choice(item)
             if inside then menu:set(util.with(menu:get(), "at", item.index)) end
         end,
         background = util.choose(hot, theme.FILL_HOVER, theme.CLEAR),
-        on_click = util.on_left(function() pick(item.value) end),
+        on_click = util.on_left(function()
+            pick(item.value)
+            search:request()
+        end),
         children = {
             cell(item.label, ink, theme.font.sm, { width = "fill", align_v = "center" }),
             item.chosen and glyph(icons.check, ink, theme.icon.sm, { align_v = "center" }) or nil,
@@ -118,7 +133,10 @@ function M.node()
         visible = shown,
         hittable = open,
         cursor = "default",
-        on_click = function() M.close() end,
+        on_click = function()
+            M.close()
+            search:request()
+        end,
         children = { column {
             width = WIDTH,
             margin = menu:map(function(held) return { left = held.x, top = held.y } end),

@@ -51,6 +51,8 @@ local screens = mantle.outputs:map(function(state)
 end, {})
 local lit_count = screens:map(function(list) return #util.filter(list, function(screen) return screen.output.enabled end) end)
 local several = screens:map(function(list) return #list > 1 end)
+-- With more, a control means nothing without the pictures that say whose it is.
+local single = screens:map(function(list) return #list == 1 end)
 
 local picked = state("settings_screen", "")
 -- Only the laptop's screen has the row.
@@ -211,6 +213,7 @@ local use = row { children = {
 
 local has_backlight = computed({ screen, mantle.brightness }, function(item) return item ~= nil and item.laptop end,
     false)
+local has_laptop = screens:map(function(list) return util.find(list, function(item) return item.laptop end) ~= nil end)
 local brightness = row {
     width = parts.CONTROL,
     align_v = "center",
@@ -298,10 +301,11 @@ return {
             parts.pair(
                 line("Use this screen", use, {
                     words = "turn off, disable",
+                    inline = false,
                     visible = computed({ several, enabled }, function(more, on) return more or not on end),
                     needs = function() return not several:get() and "Needs a second screen" or nil end,
                 }),
-                line("Scale", scale, { words = "zoom, bigger, display", visible = enabled })),
+                line("Scale", scale, { words = "zoom, bigger, display", visible = enabled, inline = single })),
             parts.pair(
                 line("Resolution", parts.choice("settings-resolution", read(function(output)
                     return output.mode and size_words(resolution(output.mode)) or ""
@@ -313,7 +317,7 @@ return {
                         value = output.mode and resolution(output.mode),
                         on_select = function(size) change({ mode = size }) end,
                     }
-                end), { words = "display, screen size, screen resolution" }),
+                end), { words = "display, screen size, screen resolution", inline = single }),
                 line("Refresh rate", parts.choice("settings-refresh", read(function(output)
                     return output.mode and rate_words(output)(output.mode) or ""
                 end, ""), function()
@@ -324,8 +328,8 @@ return {
                         value = output.mode,
                         on_select = function(mode) change({ mode = mode }) end,
                     }
-                end), { words = "hz, hertz, display" }), enabled),
-            line("Brightness", brightness, { words = "backlight, dim", visible = has_backlight }),
+                end), { words = "hz, hertz, display", inline = single }), enabled),
+            line("Brightness", brightness, { words = "backlight, dim", visible = has_backlight, inline = has_laptop }),
             parts.section("All screens", { visible = several }),
             after_row,
         } },

@@ -16,7 +16,7 @@ local DRAIN = { width = { duration = 1000, easing = "linear", from = "100%" } }
 ---@field total integer
 ---@field on_now fun()
 ---@field on_cancel fun()
----@field size? "tall"|"hero" "tall" is as tall as the tiles it stands in for, "hero" as a search's best match. Default one row.
+---@field size? "tall"|"hero"|"row" "tall" is as tall as the tiles it stands in for, "hero" as a search's best match, "row" keeps the icon and the words of the `panel_row` it stands in for. Default one row.
 ---@field visible? boolean|Bound
 
 ---@param opts CountdownOpts
@@ -53,7 +53,8 @@ return function(opts)
                         padding = { left = tall and theme.spacing.lg or theme.spacing.md, right = theme.spacing.md },
                         spacing = hero and theme.spacing.lg or tall and theme.spacing.md or theme.spacing.sm,
                         children = {
-                            glyph(opts.icon, theme.RED, hero and theme.icon.xxl or theme.icon.lg, { align_v = "center" }),
+                            glyph(opts.icon, theme.RED, hero and theme.icon.xxl or theme.icon.lg,
+                                { align_v = "center", width = opts.size == "row" and theme.icon.lg + theme.spacing.xs or nil }),
                             cell(words, theme.FG, size, { bold = true, width = "fill", align_v = "center" }),
                         },
                     },

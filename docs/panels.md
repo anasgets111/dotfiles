@@ -57,4 +57,5 @@ One part per job, all from `components/`. Read the file's header for its options
 
 ## Interaction checks, every iteration
 
+- Every button takes its real size in the layout. Never stack buttons in lines of text and hide the overlap with negative margins; give the button its own column. A negative margin only lines a glyph up with the panel's edge.
 - A popup closes on outside click and opener re-click, and on Escape when it holds the keyboard (a bar panel with nothing to type in leaves it to the window); the wheel changes sliders and volume; keyboard-only works; empty states and long text hold.

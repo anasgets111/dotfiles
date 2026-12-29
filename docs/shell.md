@@ -42,7 +42,7 @@ mantle/.config/mantle/
 | Compositor | Per-compositor commands go in `lib/compositor.lua`; behavior reads `mantle.workspaces:get().compositor` |
 | Theme | `config/theme.lua` tokens and `config/icons.lua` glyphs. Never hardcode colours, sizes or spacing |
 | Type | Inter first in `fonts`, then the Nerd Font for the glyphs it lacks. `theme.mono_font` only for command output. `cell { bold = true }` is weight 600; a text run's `bold` is always 700 |
-| Shaders | A new `shaders/wallpaper_<name>.frag` shows under Settings, Appearance, Change effect as `<name>`; other `.frag` files stay out of it. Add a `lib/wallpaper.lua` row only for non-zero uniforms |
+| Shaders | A new `shaders/wallpaper_<name>.frag` shows under Settings, Appearance, Transition effect as `<name>`; other `.frag` files stay out of it. Add a `lib/wallpaper.lua` row only for non-zero uniforms |
 
 ## Login screen
 

@@ -609,6 +609,8 @@ local function on_key(press)
         move(cells[target])
     elseif key == "Home" or key == "End" then
         move(cells[key == "Home" and 1 or #cells])
+        -- The last cell may stand higher than the end of the column beside it.
+        if key == "End" then SCROLL:scroll_to(math.max(0, sheet:get().height - view_height:get())) end
     else
         return false
     end
@@ -726,20 +728,24 @@ local area = fade(results,
 -- The sheet's own places start at the ground's edge and hold the room above and below.
 results.padding = { top = theme.spacing.lg, bottom = theme.spacing.md }
 area.height, area.clip, area.margin = "fill", "box", nil
+-- A tab and a search in it each have their own plate, which starts where it belongs, and their own list: one list
+-- guesses the lines it has not built from the height of the lines it held before, and leaves a hole.
+local view_id = computed({ tab, typed }, function(current, searching)
+    return current .. (searching and "-search" or "")
+end)
 
 local function plate_of(name, fallback)
     return place:map(function(now) return now and now[name] or fallback end)
 end
--- Moved by the scroll at once and by a choice in its own time, so two boxes. A new tab has a new plate, which
--- starts where it belongs.
+-- Moved by the scroll at once and by a choice in its own time, so two boxes.
 local plate = rect {
     width = "fill",
     height = "fill",
     hittable = false,
     translate = SCROLL:map(function(offset) return { y = -offset } end),
-    children = tab:map(function(current)
+    children = view_id:map(function(id)
         return { rect {
-            id = "plate-" .. current,
+            id = "plate-" .. id,
             visible = computed({ place, armed }, function(now, waiting)
                 return now ~= nil and now.item.id ~= waiting
             end),
@@ -756,7 +762,7 @@ local plate = rect {
         } }
     end),
 }
-table.insert(area.children, 1, plate)
+area.children = view_id:map(function(id) return { plate, util.with(results, "id", "results-" .. id) } end)
 
 local EMPTY = {
     apps = "No app has that name",
@@ -799,7 +805,11 @@ local function verb_of(item)
     return item.payload and "Copy " .. item.name or item.verb or "Show wallpapers"
 end
 -- What Enter does. The reads inside are tracked, so it follows an action's own state.
-local verb = place:map(function(now) return now and verb_of(now.item) or "Close" end)
+local verb = computed({ place, menu_place, menu_at }, function(now, open, at)
+    local offer = open and offers_of(open.item.app)[at]
+    if offer then return offer.name end
+    return now and verb_of(now.item) or "Close"
+end)
 local quiet = message:map(function(words) return words == "" end)
 local on_wallpapers = util.is(tab, "wallpapers")
 
@@ -842,17 +852,16 @@ local footer = row {
                     },
                 },
                 hint(place:map(function(now) return now and now.look == "tile" and "Alt →" or "→" end), "More",
-                    place:map(function(now) return now ~= nil and now.item.app ~= nil end)),
+                    computed({ place, menu_place }, function(now, open)
+                        return now ~= nil and now.item.app ~= nil and not open
+                    end)),
                 hint("Esc", "Put the old one back", computed({ on_wallpapers, wallpaper.preview }, function(on, path)
                     return on and path ~= ""
                 end)),
             },
         },
-        cell("Esc clears the search", theme.DIM, nil, {
-            width = "fill",
-            align_v = "center",
-            visible = computed({ quiet, nothing, typed }, function(on, none, searching) return on and none and searching end),
-        }),
+        hint("Esc", "Clear the search",
+            computed({ quiet, nothing, typed }, function(on, none, searching) return on and none and searching end)),
         row {
             visible = message:map(function(words) return words ~= "" end),
             width = "fill",
@@ -863,9 +872,7 @@ local footer = row {
                 cell(message, theme.FG, nil, { width = "fill", align_v = "center" }),
             },
         },
-        rect { width = "fill", visible = computed({ quiet, nothing, typed }, function(on, none, searching)
-            return on and none and not searching
-        end) },
+        rect { width = "fill", visible = computed({ quiet, nothing }, function(on, none) return on and none end) },
         row {
             visible = counting_away,
             align_v = "center",
