@@ -1,17 +1,13 @@
 -- The clock's panel: today and the weather at the top, then a room for the messages, the month, the weather or
--- the system, and Do Not Disturb and System under it. The messages take what they need of the height the other
--- three share.
+-- the system, and Do Not Disturb under it. The messages take what they need up to `clock_feed_height`; the other
+-- three share one height.
 local theme = require("config.theme")
 local util = require("lib.util")
 local disclosure = require("lib.disclosure")
 local icons = require("config.icons")
 local notifications = require("lib.notifications")
 local ui = require("lib.notification_state")
-local store = require("lib.store")
-local cell = require("components.cell")
-local glyph = require("components.glyph")
 local fade = require("components.fade")
-local menu = require("components.menu")
 local panel_header = require("components.panel_header")
 local panel_empty_state = require("components.panel_empty_state")
 local action_button = require("components.action_button")
@@ -19,6 +15,7 @@ local notification_card = require("components.notification_card")
 local clock_masthead = require("modules.bar.panels.clock_masthead")
 local calendar = require("modules.bar.panels.minimal_calendar")
 local weather = require("modules.bar.panels.weather")
+local clock_dnd = require("modules.bar.panels.clock_dnd")
 local system_info = require("modules.bar.panels.system_info")
 local ui_state = require("lib.ui_state")
 
@@ -79,18 +76,30 @@ local function show_new()
 end
 
 local TITLE = theme.control.md + theme.spacing.sm
-local ROOM = theme.clock_view_height - TITLE
+local ROOM = theme.clock_feed_height - TITLE
 local LINE = theme.line_height(theme.font.sm)
--- A message with one line of words. An empty list is as tall, so the panel stands still as the last one goes.
+-- As a message with one line of words. An empty list is as tall, so the panel stands still as the last one goes.
 local LEAST = theme.notification_app_icon + LINE + theme.spacing.sm * 2
+-- Letters that never fit one line.
+local LONG = 70
 -- A name as tall as its icon, over its words beside a picture, over a reply. `unfolding` stands for an opened one
--- until it has been drawn whole. `lead` is the open group it heads, whose title may take a second line.
-local function message_height(notification, critical, unfolding, lead)
+-- until it has been drawn whole. The `first` row shows two lines and its buttons.
+-- `lead` is the open group it heads, whose title may take a second line.
+local function message_height(notification, critical, unfolding, lead, first)
     local key = tostring(notification.id)
+    local letters = 0
+    for _, span in ipairs(notification.body) do letters = letters + #(span.text or "") end
+    -- Certain by its length, until the row has been drawn and says so.
+    local lines = letters == 0 and 0 or
+        first and (letters > LONG or elided("notification-second-history-" .. key):get()) and 2 or
+        1
+    local actions = first and #notification.actions + (notification.has_reply and 1 or 0) or 0
+    local buttons = math.ceil(actions / (actions > 3 and 2 or 3))
     local pictured = notification.image_path or
         util.find(notification.body, function(span) return span.kind == "image" end)
     local height = theme.notification_app_icon + (ui.answered:get()[key] and LINE or 0) + theme.spacing.sm * 2
-        + (pictured and theme.notification_picture or #notification.body > 0 and LINE or 0)
+        + (pictured and theme.notification_picture or lines * LINE)
+        + (buttons > 0 and theme.spacing.sm + buttons * (theme.control.sm + theme.spacing.xs) - theme.spacing.xs or 0)
     local opened = ui.expanded_messages:get()[key]
     if lead or opened then
         local drawn = geometry("notification-box-history-" .. key):get().height
@@ -100,13 +109,14 @@ local function message_height(notification, critical, unfolding, lead)
     end
     return height + (critical and theme.spacing.sm or 0)
 end
-local function group_height(unfolding)
+local function group_height(list, unfolding)
     return function(group)
         local height, count = 0, #group.items
         local open = count > 1 and ui.expanded_groups:get()[group.key] == true
         for index = 1, open and count or 1 do
             height = height + message_height(group.items[index], group.urgency == "critical", unfolding,
-                open and index == 1 and group.key or nil)
+                open and index == 1 and group.key or nil,
+                index == 1 and group == list[1])
         end
         return height
     end
@@ -119,8 +129,8 @@ local bounds = computed({ groups, ui.expanded_messages, ui.expanded_groups, ui.u
         local opened = next(open)
         for _, on in pairs(messages) do opened = opened or on end
         local function total(unfolding)
-            return opened and math.min(ROOM, util.fit_height(list, math.huge, 0, group_height(unfolding)))
-                or util.fit_height(list, ROOM, 0, group_height(unfolding), theme.list_peek)
+            return opened and math.min(ROOM, util.fit_height(list, math.huge, 0, group_height(list, unfolding)))
+                or util.fit_height(list, ROOM, 0, group_height(list, unfolding), theme.list_peek)
         end
         return { least = total(0), most = total(ROOM) }
     end)
@@ -178,87 +188,18 @@ local messages = column {
                     items = groups,
                     each = function(group)
                         return notification_card(group, ui,
-                            { scope = "history", feed = FEED, moving = moving })
+                            {
+                                scope = "history",
+                                feed = FEED,
+                                moving = moving,
+                                first = groups:map(function(shown) return shown[1] and shown[1].key == group.key end),
+                            })
                     end,
                     key = function(group) return group.key end,
                 } },
             }, { name = FEED, content = content:map(function(rect) return rect.height end) }),
             rect { width = "fill", children = empty:map(function(on) return { on and caught_up or nil } end) },
         } },
-    },
-}
-
--- ## Do Not Disturb
--- One choice over two settings: DND itself, and the rule that mutes popups while the screen is shared.
-local DND = { { "off", "Off" }, { "sharing", "While sharing" }, { "on", "On" } }
-local dnd = computed({ mantle.notifications, store.notifications_dnd_while_sharing }, function(payload, sharing)
-    return payload.dnd and "on" or sharing and "sharing" or "off"
-end, "sharing")
-local function set_dnd(mode)
-    mantle.notifications:set_dnd(mode == "on")
-    -- "On" keeps the sharing rule for when it is turned off again.
-    if mode ~= "on" then
-        store:set("notifications_dnd_while_sharing", mode == "sharing")
-    end
-end
-
-local function foot_button(slot, width, selected, on_activate, children)
-    local hovered = hover(slot)
-    return row {
-        width = width,
-        height = theme.control.md,
-        padding = { left = theme.spacing.md, right = theme.spacing.md },
-        spacing = theme.spacing.sm,
-        radius = theme.radius.md,
-        align_h = "center",
-        hover = hovered,
-        background = computed({ selected, hovered }, function(on, hot)
-            return on and theme.ACCENT_LIGHT or hot and theme.FILL_HOVER or theme.FILL
-        end),
-        animate = { background = theme.motion.hover },
-        on_click = function(rect, mouse_button)
-            if mouse_button == "left" then on_activate(rect) end
-        end,
-        children = children,
-    }
-end
-
-local system_open = util.is(ui.shown_view, "system")
-local system_ink = util.choose(system_open, theme.ACCENT, theme.FG)
-local dnd_on = util.is(dnd, "on")
-local dnd_ink = util.choose(dnd_on, theme.ACCENT, theme.FG)
-local foot = row {
-    width = "fill",
-    spacing = theme.spacing.sm,
-    margin = { top = theme.spacing.lg },
-    children = {
-        foot_button("clock-dnd", "fill", dnd_on, function(rect)
-            menu.toggle(rect, {
-                id = "clock-dnd",
-                options = util.map(DND, function(choice)
-                    return {
-                        label = choice[2],
-                        active = dnd:get() == choice[1],
-                        run = function() set_dnd(choice[1]) end,
-                    }
-                end)
-            })
-        end, {
-            glyph(icons.bell_off, dnd_ink, theme.icon.sm, { align_v = "center" }),
-            cell("Do Not Disturb", dnd_ink, theme.font.sm, { bold = dnd_on, align_v = "center" }),
-            cell(dnd:map(function(mode)
-                return util.find(DND, function(choice) return choice[1] == mode end)[2]
-            end), theme.DIM, theme.font.sm, { width = "fill", align = "end", align_v = "center" }),
-            glyph(icons.chevron_down, theme.DIM, theme.icon.sm, { align_v = "center" }),
-        }),
-        foot_button("clock-system", theme.clock_side_width, system_open,
-            function() ui.toggle_view("system") end, {
-                -- Says from any view that something runs hot or full.
-                glyph(icons.cpu, computed({ system_info.alarm, system_ink }, function(tint, ink)
-                    return tint or ink
-                end), theme.icon.sm, { align_v = "center" }),
-                cell("System", system_ink, theme.font.sm, { bold = system_open, align_v = "center" }),
-            }),
     },
 }
 
@@ -302,6 +243,6 @@ return {
             padding = { left = theme.spacing.lg, right = theme.spacing.lg },
             children = ui.shown_view:map(function(name) return { views[name] } end),
         },
-        foot,
+        clock_dnd,
     },
 }

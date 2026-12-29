@@ -413,6 +413,8 @@ theme.panel_slide              = s(760, 570)
 theme.notification_panel_width = s(461, 380)
 theme.clock_tab_height         = s(69, 54)
 theme.clock_view_height        = s(347, 272)
+-- The messages take up to this once there are many: the first whole, six more and part of the next.
+theme.clock_feed_height        = s(470, 368)
 -- The weather at its top and System at its foot, one under the other.
 theme.clock_side_width         = s(148, 122)
 -- The curve, a day's button and the wider column of "Today".

@@ -7,6 +7,7 @@ local store = require("lib.store")
 local idle = require("lib.idle")
 local disclosure = require("lib.disclosure")
 local ui_state = require("lib.ui_state")
+local weather = require("lib.weather")
 local theme = require("config.theme")
 
 -- The Supervisor is silent until a tier is set.
@@ -52,6 +53,12 @@ function M.hide_popup(notification)
     M.popup_seen:set(util.with(M.popup_seen:get(), notifications.notification_key(notification), true))
 end
 
+-- What the clock panel shows with nothing to read: the bar's tooltip has the month, so the hours ahead.
+local function idle_view()
+    local status = weather.status:get()
+    return (status == "ok" or status == "old") and "weather" or "system"
+end
+
 -- Opening is the moment to prune: a day-old normal entry is noise by then.
 function M.open_history()
     local now = os.time()
@@ -64,7 +71,7 @@ function M.open_history()
     if M.view:get() == "" then
         local listed = util.find(M.history:get(),
             function(notification) return not notifications.stale(notification, now) end)
-        M.view:set(listed and "messages" or "month")
+        M.view:set(listed and "messages" or idle_view())
     end
 end
 
@@ -157,18 +164,19 @@ end)
 M.shifting = computed({ pulse(M.dismissed, theme.animation_ms + 100), M.can_undo },
     function(on, undoable) return on and (undoable and "up" or "down") or "" end, "")
 
-M.shown_view = M.view:map(function(view) return view ~= "" and view or "month" end)
+M.shown_view = M.view:map(function(view) return view ~= "" and view or "weather" end)
 -- The panel is open on another view, so what arrives is not seen: its time to pop up waits, and an urgent one
 -- pops up over it.
 M.elsewhere = computed({ ui_state.panel_showing("notifications"), M.shown_view }, function(showing, view)
     return showing and view ~= "messages"
 end)
--- A second click on an open view goes back to the messages, or the month without any. Undo stays in reach after
+-- A second click on an open view goes back to the messages, or the idle view without any. Undo stays in reach after
 -- Clear all.
 function M.toggle_view(view)
     M.weather_day:set(0)
     M.month:set(0)
-    M.view:set(M.shown_view:get() ~= view and view or (M.count:get() > 0 or M.can_undo:get()) and "messages" or "month")
+    M.view:set(M.shown_view:get() ~= view and view or (M.count:get() > 0 or M.can_undo:get()) and "messages" or
+        idle_view())
 end
 
 -- Opens the panel on the messages.

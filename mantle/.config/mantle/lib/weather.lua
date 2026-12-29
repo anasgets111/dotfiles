@@ -95,6 +95,13 @@ function weather.today_index(daily, now)
     end
 end
 
+-- Today's "10° to 20°", or "" without them.
+weather.range = computed({ weather.daily, util.today }, function(daily, noon)
+    local index = weather.today_index(daily, noon)
+    local high, low = (daily.temperature_2m_max or {})[index], (daily.temperature_2m_min or {})[index]
+    return high and low and string.format("%d° to %d°", math.floor(low + 0.5), math.floor(high + 0.5)) or ""
+end, "")
+
 -- Whether the sun is down now.
 weather.night = computed({ weather.daily, util.minute }, function(daily, minute)
     local now = minute * 60

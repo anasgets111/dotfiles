@@ -105,6 +105,88 @@ local alarm = computed({ mantle.sysinfo, disk_volumes }, function(sysinfo, all)
     return tints[theme.RED] and theme.RED or tints[theme.PEACH] and theme.PEACH or nil
 end)
 
+-- ## Glance
+-- What the panel shows of all this from every view: one reading of each kind, the worst where there are several.
+local RANK = { [theme.PEACH] = 1, [theme.RED] = 2 }
+
+---@class Glance
+---@field name string With "hot" or "full" once it is, so a colour never says it alone.
+---@field value string
+---@field level number 0 to 100, for a meter.
+---@field tint? Color
+
+---@return Glance
+local function worst(list)
+    local found
+    for _, item in ipairs(list) do
+        if not found or (RANK[item.tint] or 0) > (RANK[found.tint] or 0) then found = item end
+    end
+    return found
+end
+
+local function busy(name, percent)
+    return {
+        name = percent >= 90 and name .. " busy" or name,
+        value = percent .. "%",
+        level = percent,
+        tint = load_tint(percent)
+    }
+end
+
+-- `short` stands in for a long name beside "full".
+local function filled(name, percent, short)
+    return {
+        name = percent >= 90 and (short or name) .. " full" or name,
+        value = percent .. "%",
+        level = percent,
+        tint = load_tint(percent),
+    }
+end
+
+-- The meter runs over the core strip's 30 to 105 degrees.
+local function heat(name, celsius)
+    local word = celsius >= 90 and "hot" or celsius >= 80 and "warm"
+    return {
+        name = word and name .. " " .. word or "Heat",
+        value = celsius .. "°",
+        level = (celsius - 30) / 0.75,
+        tint = heat_tint(celsius),
+    }
+end
+
+local GLANCE = { "cpu", "memory", "disk", "heat" }
+local UNREAD = {
+    cpu = { name = "CPU", value = "--", level = 0 },
+    memory = { name = "Memory", value = "--", level = 0 },
+    disk = { name = "Disk", value = "--", level = 0 },
+    heat = { name = "Heat", value = "--", level = 0 },
+}
+local readings_now = computed({ mantle.sysinfo, disk_volumes }, function(sysinfo, all)
+    local fullest, count = nil, 0
+    each_volume(all, function(volume)
+        count = count + 1
+        if not fullest or volume.percent > fullest.percent then fullest = volume end
+    end)
+    -- By name once it matters which.
+    local disk = fullest and count > 1 and load_tint(fullest.percent) and fullest.name or "Disk"
+    local hottest, graphics = peak(sysinfo.temp_cores), gpu_of(sysinfo, "temp")
+    return {
+        cpu = worst { busy("CPU", sysinfo.cpu_percent), busy("GPU", gpu_of(sysinfo, "util_percent") or 0) },
+        memory = worst { filled("Memory", sysinfo.ram_percent), filled("Swap", sysinfo.swap_percent) },
+        disk = fullest and filled(disk, fullest.percent, #disk > 8 and "Disk" or nil) or UNREAD.disk,
+        heat = worst(util.concat(hottest > 0 and { heat("CPU", hottest) } or not graphics and { UNREAD.heat } or {},
+            { graphics and heat("GPU", graphics) })),
+    }
+end, UNREAD)
+
+-- One signal per property, so a tick only repaints what it changed.
+---@type table<string, { name: Signal<string>, value: Signal<string>, level: Signal<number>, tint: Signal<Color?> }>
+local glance = {}
+for _, key in ipairs(GLANCE) do
+    local function field(name) return readings_now:map(function(all) return all[key][name] end) end
+    glance[key] = { name = field("name"), value = field("value"), level = field("level"), tint = field("tint") }
+end
+
 -- The first card shows the graphics instead of the CPU.
 local left = disclosure.state("sysinfo_left", 0)
 local has_gpu = mantle.sysinfo:map(function(sysinfo) return sysinfo.gpu ~= nil end, false)
@@ -523,7 +605,7 @@ end
 
 local LIST = "sysinfo_rows"
 return {
-    alarm = alarm,
+    glance = util.map(GLANCE, function(key) return glance[key] end),
     view = column {
         width = "fill",
         children = {

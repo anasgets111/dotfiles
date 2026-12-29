@@ -3,34 +3,10 @@ local theme = require("config.theme")
 local util = require("lib.util")
 local icons = require("config.icons")
 local weather = require("lib.weather")
-local ui = require("lib.notification_state")
 local cell = require("components.cell")
 local glyph = require("components.glyph")
+local tab = require("modules.bar.panels.clock_tab")
 local weather_ink = require("modules.bar.panels.weather").ink
-
--- `ink` answers with the accent while the view is open, else with the colour given.
-local function tab(view, name, width, children)
-    local open = util.is(ui.shown_view, view)
-    local hovered = hover("clock-tab-" .. view)
-    local function ink(colour)
-        return computed({ open, colour }, function(on, own) return on and theme.ACCENT or own end)
-    end
-    return row {
-        width = width,
-        height = theme.clock_tab_height,
-        padding = { left = theme.spacing.md, right = theme.spacing.md },
-        spacing = theme.spacing.sm,
-        radius = theme.radius.md,
-        accessible_name = name,
-        hover = hovered,
-        background = computed({ open, hovered }, function(on, hot)
-            return on and theme.ACCENT_LIGHT or hot and theme.FILL_HOVER or theme.FILL
-        end),
-        animate = { background = theme.motion.hover },
-        on_click = util.on_left(function() ui.toggle_view(view) end),
-        children = children(ink),
-    }
-end
 
 local known = weather.status:map(function(status) return status == "ok" or status == "old" end)
 
@@ -38,7 +14,7 @@ return row {
     width = "fill",
     spacing = theme.spacing.sm,
     children = {
-        tab("month", "Calendar", "fill", function(ink)
+        tab("month", "Calendar", {}, function(ink)
             return {
                 cell(util.label(util.today, function(noon) return tostring(os.date("*t", noon).day) end), ink(theme.FG),
                     theme.font.xxl, { bold = true, align_v = "center" }),
@@ -50,7 +26,7 @@ return row {
                 } },
             }
         end),
-        tab("weather", "Weather", theme.clock_side_width, function(ink)
+        tab("weather", "Weather", { width = theme.clock_side_width }, function(ink)
             return {
                 glyph(computed({ known, weather.code, weather.night }, function(on, code, dark)
                     return on and weather.glyph(code, dark) or icons.weather_cloud
