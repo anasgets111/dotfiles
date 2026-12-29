@@ -10,11 +10,10 @@ local section_header = require("components.section_header")
 ---@param source Signal<table[]>
 ---@param name string Scroll state name.
 ---@param each fun(item: table): Node
----@param opts? { visible?: boolean|Bound, busy?: table<string, Signal<boolean>>, row_height?: integer, max_height?: integer|Signal, extra?: Signal<number> } `busy` spins beside the header of that label. An item's own `height` beats `row_height`. `max_height` replaces the fitted height; whole rows and `theme.list_peek` keep the peek. `extra` is what an open row adds to its own height.
+---@param opts? { visible?: boolean|Bound, row_height?: integer, max_height?: integer|Signal, extra?: Signal<number> } An item's own `height` beats `row_height`. `max_height` replaces the fitted height; whole rows and `theme.list_peek` keep the peek. `extra` is what an open row adds to its own height.
 ---@return Node
 return function(source, name, each, opts)
     opts = opts or {}
-    local busy = opts.busy or {}
     local function top(header) return header.follows and theme.spacing.xl or 0 end
     local function height_of(item)
         return item.height or item.kind == "header" and theme.section_header_height + top(item)
@@ -38,7 +37,7 @@ return function(source, name, each, opts)
             items = source,
             each = function(item)
                 if item.kind == "header" then
-                    return section_header(item.label, { top = top(item), busy = busy[item.label] })
+                    return section_header(item.label, { top = top(item) })
                 end
                 return each(item)
             end,

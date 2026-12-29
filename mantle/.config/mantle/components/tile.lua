@@ -13,7 +13,6 @@ local glyph = require("components.glyph")
 ---@field selected? Signal<boolean>
 ---@field disabled? Signal<boolean>
 ---@field visible? boolean|Bound
----@field width? Length Default "fill", an equal share of its row.
 ---@field size? "tall"|"side"|"plain"|"slim" "tall" is 110 px with a 16 px word, "side" 72 px with the word beside the picture, "plain" 72 px with a word in body text, "slim" one line of a row's height for a long name. Default 72 px with a small word.
 
 ---@param opts TileOpts
@@ -27,7 +26,7 @@ return function(opts)
     local picture = opts.picture or glyph(opts.icon, ink, tall and theme.icon.xl or theme.icon.lg, { align = "center" })
     if side or slim then picture.align_v = "center" else picture.align_h = "center" end
     return ((side or slim) and row or column) {
-        width = opts.width or "fill",
+        width = "fill",
         height = slim and theme.control.lg or tall and theme.tile_tall or theme.tile_height,
         align_h = "center",
         align_v = "center",

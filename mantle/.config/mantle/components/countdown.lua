@@ -17,7 +17,6 @@ local DRAIN = { width = { duration = 1000, easing = "linear", from = "100%" } }
 ---@field on_now fun()
 ---@field on_cancel fun()
 ---@field size? "tall"|"hero"|"row" "tall" is as tall as the tiles it stands in for, "hero" as a search's best match, "row" keeps the icon and the words of the `panel_row` it stands in for. Default one row.
----@field visible? boolean|Bound
 
 ---@param opts CountdownOpts
 return function(opts)
@@ -28,7 +27,6 @@ return function(opts)
     return row {
         width = "fill",
         spacing = theme.spacing.sm,
-        visible = opts.visible,
         children = {
             rect {
                 width = "fill",

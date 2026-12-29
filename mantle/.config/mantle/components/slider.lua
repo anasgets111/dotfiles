@@ -10,7 +10,7 @@ local wheel = require("lib.wheel")
 local theme = require("config.theme")
 
 ---@class SliderOpts
----@field name string The `state()` that holds the dragged value, `-1` when none. Unique per slider.
+---@field name string The `state()` that holds the dragged value, `-1` when none; `<name>_dragging` is true during a drag. Unique per slider.
 ---@field signal Signal|Capability<any> The capability or state the value is read from.
 ---@field read fun(payload: any): number? The value, `0` to `max`, off one payload; `nil` ignores drag and wheel.
 ---@field on_commit fun(value: number) Called once per drag, on release, and once per wheel step.
@@ -24,16 +24,7 @@ local theme = require("config.theme")
 ---@field fill_visible? Signal<boolean> Fades the fill while keeping the track and input.
 ---@field width? Length|Bound
 ---@field height? integer|Bound
----@field radius? integer|Bound
 ---@field align_v? Align
----@field background? Color|Bound The ground under the fill. Default `theme.TRACK`.
----@field border_width? integer
----@field border_color? Color|Bound
----@field animate? RectAnimations|Bound Eases the track's own properties; the fill follows the value and is not eased.
----@field hover? Signal
----@field geometry? Signal The track's measured rect, for a layout that makes room for it.
----@field dragging? StateSignal<boolean> True while a drag is held. Default `state(name .. "_dragging")`.
----@field visible? boolean|Bound
 ---@field on_click? fun(rect: Rect, button: "left"|"right"|"middle") The left click still lands after the drag ends.
 ---@field accessible_name? string|Bound Makes the track keyboard focusable under this spoken name; Left and Down step down, Right and Up step up, as one wheel notch each.
 ---@field label? fun(ground: Color|Bound): Node Built on the track and again inside each bar, which clips its copy, so ink contrasts with the ground under each pixel. Give it `width = "fill"`; each copy fills a control-wide box.
@@ -82,7 +73,7 @@ end
 ---@param opts SliderOpts
 return function(opts)
     local pending = state(opts.name, -1)
-    local dragging = opts.dragging or state(opts.name .. "_dragging", false)
+    local dragging = state(opts.name .. "_dragging", false)
     local max = opts.max or 1
     local steps = opts.steps or (20 * max)
     -- Continuous: half a displayed percent.
@@ -178,7 +169,7 @@ return function(opts)
         return rect {
             width = width,
             height = "fill",
-            radius = opts.line and opts.line / 2 or opts.radius or theme.radius.sm,
+            radius = opts.line and opts.line / 2 or theme.radius.sm,
             background = color,
             opacity = fill_opacity,
             animate = fill_animate,
@@ -192,13 +183,12 @@ return function(opts)
                 opts.label and rect {
                     width = opts.width or "fill",
                     height = "fill",
-                    animate = opts.animate and { width = opts.animate.width },
                     children = { opts.label(color) },
                 } or nil,
             },
         }
     end
-    local track = opts.background or theme.TRACK
+    local track = theme.TRACK
     local children = {}
     if not opts.thumb then
         children[1] = bar(fill:map(percent), opts.color or theme.ACCENT)
@@ -240,15 +230,9 @@ return function(opts)
         width = opts.width or "fill",
         height = opts.height or theme.slider_height,
         align_v = opts.align_v,
-        radius = opts.radius or theme.radius.sm,
+        radius = theme.radius.sm,
         clip = not line and "rounded" or nil,
         background = not line and track or nil,
-        border_width = opts.border_width,
-        border_color = opts.border_color,
-        animate = opts.animate,
-        hover = opts.hover,
-        geometry = opts.geometry,
-        visible = opts.visible,
         on_click = opts.on_click,
         on_drag = function(rect, pointer, phase)
             if value_of(opts.read, opts.signal:get(), max) == nil then

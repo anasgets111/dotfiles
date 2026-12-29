@@ -1,17 +1,12 @@
 -- Shared helpers without UI nodes.
 local util = {}
 
-local function try(read, value)
-    if value ~= nil then
-        return pcall(read, value)
-    end
-end
-
 -- Unhydrated reads show "--"; failed reads show "!".
 function util.label(signal, read)
     return signal:map(function(value)
-        local ok, text = try(read, value)
-        return ok == false and "!" or (ok and text) or "--"
+        if value == nil then return "--" end
+        local ok, text = pcall(read, value)
+        return not ok and "!" or text or "--"
     end, "--")
 end
 
@@ -262,14 +257,6 @@ function util.hold(signal, initial)
     return signal:map(function(value)
         last = value ~= nil and value ~= "" and value or last
         return last
-    end)
-end
-
--- Whether `predicate` holds; a missing value or a failed read counts as no.
-function util.shown_when(signal, predicate)
-    return signal:map(function(value)
-        local ok, result = try(predicate, value)
-        return ok == true and result == true
     end)
 end
 

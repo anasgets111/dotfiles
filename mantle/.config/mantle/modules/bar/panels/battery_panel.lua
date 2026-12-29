@@ -10,7 +10,6 @@ local ui_state = require("lib.ui_state")
 local settings = require("lib.settings")
 local cell = require("components.cell")
 local hero = require("components.hero")
-local level_tick = require("components.level_tick")
 local toggle = require("components.toggle")
 local segmented = require("components.segmented")
 local panel_row = require("components.panel_row")
@@ -95,9 +94,26 @@ local charge = column {
                     background = ink,
                     animate = { width = theme.motion.resize },
                 },
-                level_tick(charge_end:map(function(limit) return limit and limit / 100 end),
-                    computed({ mantle.battery, charge_end },
-                        function(battery, limit) return battery.percent > (limit or 0) end, false)),
+                -- A mark where charging stops, which reads on the fill and off it.
+                row {
+                    width = "fill",
+                    height = "fill",
+                    visible = charge_end:map(function(limit) return limit ~= nil and limit ~= false end),
+                    children = {
+                        rect {
+                            width = charge_end:map(function(limit) return util.percent((limit or 0) / 100) end),
+                            animate = { width = theme.motion.plate },
+                        },
+                        rect {
+                            width = 2,
+                            height = "fill",
+                            background = computed({ mantle.battery, charge_end }, function(battery, limit)
+                                return theme.with_opacity(battery.percent > (limit or 0) and theme.BG or theme.FG,
+                                    theme.opacity.disabled)
+                            end),
+                        },
+                    },
+                },
             },
         },
     },

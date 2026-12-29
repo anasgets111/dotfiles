@@ -4,7 +4,6 @@ local util = require("lib.util")
 ---@class InputOpts
 ---@field field Node The `textfield` node.
 ---@field slot? string Names its focus, so the ring follows it; for a form of several fields. Alone, a field always shows its ring, since it takes the keyboard as it appears.
----@field active? Signal<boolean> The ring, for a field that is seldom typed in.
 ---@field invalid? Signal<boolean> Red. The caller says what is wrong, in red words under it.
 ---@field height? integer Default one row.
 
@@ -20,7 +19,7 @@ return function(opts)
     field.foreground = field.foreground or theme.FG
     field.placeholder_color = field.placeholder_color or theme.DIM
     field.focus_ring = false
-    local lit = opts.active or opts.slot and focused(opts.slot) or true
+    local lit = opts.slot and focused(opts.slot) or true
     field.focused = opts.slot and lit or nil
     local bad = opts.invalid or false
     return rect {

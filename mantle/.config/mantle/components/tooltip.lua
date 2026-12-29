@@ -22,7 +22,6 @@ local EDGE = theme.spacing.sm
 
 ---@class TooltipOpts
 ---@field slot string The `hover` slot it shows over and hangs from.
----@field id? string Default `slot .. "_tooltip"`.
 ---@field text? string|Bound The bold first line.
 ---@field detail? string|Bound Dim lines under it, `""` for none.
 ---@field lines? Signal<string[]> Both at once: `{ text, detail }`.
@@ -64,7 +63,7 @@ return function(opts)
                 or (left == true or right == true or center == true) and not panel_open and not hushed)
         end)
     return popup {
-        id = opts.id or opts.slot .. "_tooltip",
+        id = opts.slot .. "_tooltip",
         parent = "bar",
         anchor_rect = opts.anchor_rect or opts.in_panel and hover_rect(opts.slot) or pill(opts.slot),
         visible = util.linger(shown, theme.motion.tooltip_close),

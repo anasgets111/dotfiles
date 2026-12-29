@@ -31,7 +31,6 @@ local VALUE_WIDTH = math.floor(theme.panel_width * 0.6)
 ---@field height? integer
 ---@field top? integer The room above.
 ---@field title_size? integer Default `theme.font.sm`.
----@field subtitle_size? integer Default `theme.font.xs`.
 ---@field slot? string Names the row's hover.
 ---@field visible? boolean|Bound
 ---@field expanded? Signal<boolean> A fold: a chevron that turns, and a click toggles it, or calls `on_activate` when it is not a state. Required when `details` is set.
@@ -67,7 +66,7 @@ return function(opts)
     })
     local lines = { name }
     if opts.subtitle then
-        lines[2] = cell(opts.subtitle, theme.DIM, opts.subtitle_size or theme.font.xs,
+        lines[2] = cell(opts.subtitle, theme.DIM, theme.font.xs,
             {
                 width = "fill",
                 visible = util.lift(opts.subtitle, function(line) return line ~= "" end),

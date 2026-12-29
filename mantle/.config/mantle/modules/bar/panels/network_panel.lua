@@ -264,7 +264,7 @@ local wifi_hero = {
     section_header("Networks", { top = theme.spacing.xl }),
 }
 
-local scanning = util.shown_when(device, function(target) return target.scanning end)
+local scanning = device:map(function(target) return target ~= nil and target.scanning == true end)
 local any = rows:map(function(listed) return #listed > 0 end)
 
 local no_hero = {

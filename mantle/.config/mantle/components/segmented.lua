@@ -12,8 +12,6 @@ local cell = require("components.cell")
 ---@field on_select fun(value: any)
 ---@field width? Length
 ---@field hug? boolean Segments as wide as their words, for tabs of unlike names. With `width`, the last takes what they leave. Default equal shares of `width`.
----@field height? integer Default `theme.control.md`.
----@field font_size? integer Default `theme.font.sm`.
 ---@field background? Color Default `theme.FILL`; `theme.WELL` on a card.
 ---@field visible? boolean|Bound
 
@@ -36,11 +34,11 @@ return function(opts)
             on_click = util.on_left(function() opts.on_select(value) end),
             children = { cell(format(value), computed({ chosen, hovered }, function(on, hot)
                 return on and theme.ACCENT or hot and theme.FG or theme.DIM
-            end), opts.font_size or theme.font.sm, {
+            end), theme.font.sm, {
                 bold = chosen, width = "fill", align = "center", align_v = "center", animate = { foreground = theme.motion.hover },
             }),
                 -- An unseen bold copy holds the width, so turning bold pushes no neighbour.
-                opts.hug and cell(format(value), theme.CLEAR, opts.font_size or theme.font.sm, { bold = true }) or nil },
+                opts.hug and cell(format(value), theme.CLEAR, theme.font.sm, { bold = true }) or nil },
         }
     end
 
@@ -93,7 +91,7 @@ return function(opts)
     return rect {
         geometry = bar,
         width = filled,
-        height = opts.height or theme.control.md,
+        height = theme.control.md,
         align_v = "center",
         visible = opts.visible,
         radius = theme.radius.md,
