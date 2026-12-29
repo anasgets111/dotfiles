@@ -11,7 +11,7 @@ local button = require("modules.bar.button")
 local calendar = require("modules.bar.panels.minimal_calendar")
 local weather = require("lib.weather")
 local ui_state = require("lib.ui_state")
-local notifications = require("lib.notifications")
+local notification_state = require("lib.notification_state")
 local notification_history = require("modules.bar.panels.notification_history")
 
 local SLOT = "clock"
@@ -35,8 +35,8 @@ local weather_now = row {
 }
 
 -- Do Not Disturb wins over the waiting count.
-local inbox = mantle.notifications:map(function(payload)
-    local count = payload.dnd and 0 or #notifications.history(payload)
+local inbox = computed({ mantle.notifications, notification_state.count }, function(payload, waiting)
+    local count = payload.dnd and 0 or waiting
     return {
         glyph = payload.dnd and icons.bell_off or count > 0 and icons.bell_active or icons.bell,
         count = count,

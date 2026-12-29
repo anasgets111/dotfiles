@@ -23,19 +23,24 @@ local panel_showing = ui.panel_showing(KIND)
 local run = state("updates_run", {})
 -- `.pacnew` and `.pacsave` files waiting for a merge, found on disk: they outlive the run that made them.
 local pacnew = state("updates_pacnew", {})
-local restart_asked = disclosure.state("updates_restart_asked", false)
+-- Seconds until the restart; 0 while none is coming.
+local RESTART_SECONDS = 10
+local restart_left = disclosure.state("updates_restart_left", 0)
+local restart_due = mantle.updates:map(function(updates) return updates.reboot_required end, false)
+-- The developer tools a run would take.
+local runnable = computed({ store.updates_dev_tools, tools.present }, tools.runnable)
 
 local polkit = mantle.polkit:map(function(agent) return agent.active end, false)
 
-local function look_of(phase, updates, current, at, files, agent)
-    local look = model.look(phase, updates, current, { now = at * 60, pacnew = #files, polkit = agent })
+local function look_of(phase, updates, current, at, files, agent, names)
+    local look = model.look(phase, updates, current, { now = at * 60, pacnew = #files, polkit = agent, tools = #names })
     look.icon, look.color = icons[look.glyph], TONE[look.tone]
     return look
 end
 
 local phase = computed({ mantle.updates, run }, model.phase, "loading")
-local look = computed({ phase, mantle.updates, run, util.minute, pacnew, polkit }, look_of,
-    look_of("loading", nil, {}, 0, {}, false))
+local look = computed({ phase, mantle.updates, run, util.minute, pacnew, polkit, runnable }, look_of,
+    look_of("loading", nil, {}, 0, {}, false, {}))
 
 local function is_busy(updates, current)
     return updates.checking or model.phase(updates, current) == "running"
@@ -56,8 +61,8 @@ local function dismiss_toasts(summary)
     end
 end
 
--- Each opens the panel; no toast starts work.
-local ACTIONS = { review = "Review updates", details = "Show details", restart = "Restart…" }
+-- All but Later open the panel, and only Restart does more there.
+local ACTIONS = { show = "Show", restart = "Restart", later = "Later" }
 
 -- One slot: replaces any earlier toast. Skipped while the panel is open, which already shows it.
 local function toast(urgency, title, body, keys)
@@ -66,7 +71,7 @@ local function toast(urgency, title, body, keys)
     end
     dismiss_toasts()
     local updates = mantle.updates:get()
-    if updates and updates.reboot_required and title ~= "Restart to finish updating" then
+    if updates and updates.reboot_required and keys[1] ~= "restart" then
         body = body .. "\nRestart to finish updating."
     end
     local args = { "-u", urgency, "-a", APP, "-i", "system-software-update" }
@@ -92,10 +97,10 @@ local function finished(current)
     scan_pacnew()
     tools.probe()
     local outcome, updates = model.outcome(current), mantle.updates:get()
-    local look = look_of(outcome, updates, current, 0, {}, false)
+    local look = look_of(outcome, updates, current, 0, {}, false, {})
     local restart = outcome == "done" and updates and updates.reboot_required
-    toast(outcome == "failed" and "critical" or "normal", look.title, look.detail,
-        restart and { "details", "restart" } or { "details" })
+    toast(outcome == "failed" and "critical" or "normal", restart and "Updated, restart to finish" or look.hero.title,
+        look.hero.detail, restart and { "restart", "later" } or { "show" })
 end
 
 -- The engine drops a check asked for during another, whose list may predate the install.
@@ -142,7 +147,7 @@ end
 -- Everything pending, then the ticked tools. A failed install reruns even with nothing pending.
 local function install()
     local updates = mantle.updates:get()
-    local names = tools.runnable(store.updates_dev_tools:get(), tools.present:get())
+    local names = runnable:get()
     local system = updates and (#updates.packages > 0 or model.phase(updates, run:get()) == "failed")
     begin(system and "system" or "tools", names)
 end
@@ -160,20 +165,103 @@ local function dismiss()
     ui.close_panel()
 end
 
+-- Opened from a popup or another window, which are on no bar, `pointer_output` may name another screen: open on
+-- every one. A card in the history panel is already on the right one.
+local function open()
+    if not ui.panel_open:get() then
+        ui.pointer_output:set("")
+    end
+    ui.open_panel(KIND, hover_rect(KIND):get())
+end
+
+---@type TimerHandle?
+local restart_timer = nil
+-- Runs while a second click may still be the end of a double click, which is not an answer.
+---@type TimerHandle?
+local click_guard = nil
+local cancelled_at = -1
+-- A reload drops the timer but keeps the number.
+if restart_left:get() > 0 then
+    restart_left:set(0)
+end
+
+local function stop_restart()
+    if restart_timer then restart_timer:cancel() end
+    if click_guard then click_guard:cancel() end
+    restart_timer, click_guard = nil, nil
+end
+
+local function cancel_restart()
+    if restart_left:get() > 0 then cancelled_at = mantle.clock:now() end
+    stop_restart()
+    restart_left:set(0)
+end
+
+-- The only way to the restart, so nothing restarts the PC out of sight or in the middle of an update.
+local function can_restart()
+    local lock = mantle.lock:get()
+    return restart_due:get() and panel_showing:get() and restart_left:get() > 0 and phase:get() ~= "running"
+        and not (lock and lock.active)
+end
+
+local function restart_now()
+    if click_guard then
+        return
+    elseif can_restart() then
+        process.detach("systemctl", { "reboot" })
+    end
+    cancel_restart()
+end
+
+-- Opens the panel and counts down there. The button comes back under the pointer that pressed Cancel, so a
+-- double click there must not press it.
+local function arm_restart()
+    if phase:get() == "running" or not restart_due:get() or mantle.clock:now() - cancelled_at < 0.6 then
+        return
+    end
+    open()
+    stop_restart()
+    click_guard = timer(600, function() click_guard = nil end)
+    restart_left:set(RESTART_SECONDS)
+    restart_timer = interval(1000, function()
+        if not can_restart() then
+            cancel_restart()
+        elseif restart_left:get() == 1 then
+            restart_now()
+        else
+            restart_left:set(restart_left:get() - 1)
+        end
+    end)
+end
+
 local function notification_action(notification, key)
     if notification.app_name ~= APP or ACTIONS[key] == nil then
         return false
     end
     mantle.notifications:dismiss(notification.id)
-    -- A popup is on no bar, so `pointer_output` may name another screen: open on every one. A card in
-    -- the history panel is already on the right one.
-    if not ui.panel_open:get() then
-        ui.pointer_output:set("")
+    if key == "restart" then
+        arm_restart()
+    elseif key == "show" then
+        open()
     end
-    ui.open_panel(KIND, hover_rect(KIND):get())
-    -- After the open, which resets disclosures.
-    restart_asked:set(key == "restart")
     return true
+end
+
+-- The AUR switch, which checks again. Ignored while `busy`, whose check would drop that one.
+local function set_aur(on)
+    if busy:get() then
+        return
+    end
+    store:set("updates_aur", on)
+    mantle.updates:configure({ interval = CHECK_INTERVAL, aur = on })
+    mantle.updates:check()
+end
+
+-- A developer tool's switch. A run reads them as it starts, so they hold still until it ends.
+local function set_tool(name, on)
+    if phase:get() ~= "running" then
+        store:set("updates_dev_tools", util.with(store.updates_dev_tools:get(), name, on))
+    end
 end
 
 -- Opening rescans `.pacnew`, since a merge outside the panel, or in a terminal closed early, reports
@@ -184,9 +272,14 @@ panel_showing:on_change(function(showing)
         dismiss_toasts()
         return scan_pacnew()
     end
+    stop_restart()
     timer(theme.animation_ms, function()
+        if panel_showing:get() then
+            return
+        end
+        cancel_restart()
         local current = run:get()
-        if not panel_showing:get() and model.outcome(current) ~= "failed" then
+        if model.outcome(current) ~= "failed" then
             advance(model.read(current))
         end
     end)
@@ -223,7 +316,7 @@ local function announce(updates)
         dismiss_toasts("Updates available")
     elseif fresh > 0 then
         toast("normal", "Updates available", fresh == #names and model.plural(fresh, "package")
-            or string.format("%d new · %d in all", fresh, #names), { "review" })
+            or string.format("%d new, %d in all", fresh, #names), { "show" })
     end
 end
 
@@ -244,8 +337,8 @@ mantle.updates:on_change(function(updates, previous)
     reconcile()
     local failures = updates.consecutive_check_failures or 0
     if failures > 0 and failures % 5 == 0 and previous and previous.consecutive_check_failures ~= failures then
-        toast("normal", CHECK_FAILED, model.plain(updates.check_error) .. " · "
-            .. model.plural(failures, "failed check") .. " in a row", { "details" })
+        toast("normal", CHECK_FAILED, model.plain(updates.check_error) .. ". "
+            .. model.plural(failures, "failed check") .. " in a row", { "show" })
     end
     if previous and previous.checking and not updates.checking then
         if recheck then
@@ -269,14 +362,23 @@ return {
     CHECK_INTERVAL = CHECK_INTERVAL,
     run = run,
     pacnew = pacnew,
-    restart_asked = restart_asked,
+    restart_due = restart_due,
+    restart_left = restart_left,
+    RESTART_SECONDS = RESTART_SECONDS,
+    arm_restart = arm_restart,
+    restart_now = restart_now,
+    cancel_restart = cancel_restart,
+    runnable = runnable,
+    set_aur = set_aur,
+    set_tool = set_tool,
+    open = open,
     phase = phase,
     look = look,
     busy = busy,
     progress = computed({ mantle.updates, run }, model.progress, model.progress(nil, {})),
     log_lines = log_lines,
     install = install,
-    update_tools = function(names) begin("tools", names) end,
+    update_tools = function() begin("tools", runnable:get()) end,
     retry_tools = retry_tools,
     dismiss = dismiss,
     notification_action = notification_action,

@@ -62,13 +62,11 @@ function M.open_history()
     M.mark_popups_seen()
 end
 
--- The panel's forecast and system detail; the feed gives up the room their open details measure.
-M.forecast = {
-    expanded = disclosure.state("weather_expanded_notifications", false),
-    slot =
-    "weather-toggle-notifications"
-}
-M.system = { expanded = disclosure.state("sysinfo_expanded_notifications", false), slot = "sysinfo-notifications" }
+-- What the clock panel shows: "month", "weather" or "system"; "" is the messages, or the month without any.
+M.view = disclosure.state("clock_view", "")
+-- Days from today and months from this one.
+M.weather_day = disclosure.state("clock_weather_day", 0)
+M.month = disclosure.state("clock_month", 0)
 
 -- Tables keep dynamic notification IDs from growing the signal registry.
 -- By group key: `true` open, "closing" while its members fold away, else absent.
@@ -84,6 +82,92 @@ M.reply_ready_id = draft:map(function(held) return held.text:find("%S") and held
 -- What a new reply field starts with: a closed panel or a folded group drops its fields, not the draft.
 function M.reply_text(id)
     return draft:map(function(held) return held.id == id and held.text or "" end)
+end
+
+-- What was dismissed in the panel goes for good after this long, or when the panel closes: the engine has
+-- no way back. By `notification_key`, held until it has left the feed.
+local UNDO_MS = 5000
+local leaving = state("notification_leaving", {})
+M.can_undo = state("notification_can_undo", false)
+local leave_timer
+-- Answered here since the panel opened, by id, with their `answer`: the sender's copy ends with the reply.
+M.answered = disclosure.state("notification_answered", {})
+
+-- What the panel lists and the bell counts.
+M.history = computed({ mantle.notifications, leaving, M.answered }, function(payload, going, replies)
+    local out, here = {}, {}
+    for _, notification in ipairs(notifications.history(payload)) do
+        local reply = replies[tostring(notification.id)]
+        here[notification.id] = true
+        out[#out + 1] = reply and reply.timestamp == notification.timestamp and reply or notification
+    end
+    for _, reply in pairs(replies) do
+        if not here[reply.id] then
+            local at = 1
+            while out[at] and out[at].timestamp >= reply.timestamp do at = at + 1 end
+            table.insert(out, at, reply)
+        end
+    end
+    return util.filter(out, function(notification) return not going[notifications.notification_key(notification)] end)
+end, {})
+M.count = M.history:map(function(list) return #list end)
+M.dismissed = leaving:map(function(going)
+    local count = 0
+    for _ in pairs(going) do count = count + 1 end
+    return count
+end)
+
+-- `view` with "" resolved, to "messages" or the month. Undo stays in reach after Clear all.
+M.shown_view = computed({ M.view, M.count, M.can_undo }, function(view, count, undoable)
+    return view ~= "" and view or (count > 0 or undoable) and "messages" or "month"
+end)
+-- The panel is open on another view, so what arrives is not seen: its time to pop up waits, and an urgent one
+-- pops up over it.
+M.elsewhere = computed({ ui_state.panel_showing("notifications"), M.shown_view }, function(showing, view)
+    return showing and view ~= "messages"
+end)
+-- A second click on an open view goes back.
+function M.toggle_view(view)
+    M.weather_day:set(0)
+    M.month:set(0)
+    M.view:set(M.shown_view:get() == view and "" or view)
+end
+
+function M.finish_dismiss()
+    if leave_timer then leave_timer:cancel() end
+    if not M.can_undo:get() then return end
+    M.can_undo:set(false)
+    local going, replies = leaving:get(), {}
+    for id, reply in pairs(M.answered:get()) do
+        if not going[notifications.notification_key(reply)] then replies[id] = reply end
+    end
+    M.answered:set(replies)
+    notifications.dismiss(util.filter((mantle.notifications:get() or {}).feed, function(notification)
+        return going[notifications.notification_key(notification)]
+    end))
+end
+
+local function arm_dismiss()
+    if leave_timer then leave_timer:cancel() end
+    leave_timer = timer(UNDO_MS, M.finish_dismiss)
+end
+-- A reload took the timer along.
+if M.can_undo:get() then arm_dismiss() end
+
+function M.dismiss(list)
+    local going = M.can_undo:get() and leaving:get() or {}
+    for _, notification in ipairs(list) do
+        going = util.with(going, notifications.notification_key(notification), true)
+    end
+    leaving:set(going)
+    M.can_undo:set(true)
+    arm_dismiss()
+end
+
+function M.undo()
+    leave_timer:cancel()
+    M.can_undo:set(false)
+    leaving:set({})
 end
 
 -- Prune departed notifications without writing unchanged maps.
@@ -118,6 +202,8 @@ mantle.notifications:on_change(function(inbox)
     end
     prune(M.expanded_messages, ids)
     prune(M.popup_seen, keys)
+    for _, reply in pairs(M.answered:get()) do keys[notifications.notification_key(reply)] = true end
+    prune(leaving, keys)
     prune(M.expanded_groups, groups)
 end)
 
@@ -125,6 +211,8 @@ end)
 M.composing = state("notification_composing", false)
 
 function M.set_reply_draft(id, text)
+    -- A field reports its empty text as it takes the keys, which must not drop another message's draft.
+    if text == "" and draft:get().id ~= id then return end
     M.composing:set(true)
     draft:set({ id = id, text = text or "" })
     -- Each keystroke renews the capped hold.
@@ -151,8 +239,13 @@ M.reply_pending = computed({ M.composing, M.reply_active_id, mantle.notification
 M.reading = state("notification_reading", false)
 -- Being read or answered: nothing expires and the popups keep their order.
 M.held = computed({ M.reading, M.reply_pending }, function(reading, pending) return reading or pending end, false)
-M.held:on_change(function(held)
-    mantle.notifications:hold_expiry(held and 300 or 0)
+local waits = computed({ M.held, M.elsewhere }, function(held, elsewhere) return held or elsewhere end)
+waits:on_change(function(on)
+    mantle.notifications:hold_expiry(on and 300 or 0)
+end)
+-- The hold is capped: each arrival renews it.
+mantle.notifications:on_change(function()
+    if M.elsewhere:get() then mantle.notifications:hold_expiry(300) end
 end)
 
 -- Blank is a no-op: `reply` removes the notification either way.
@@ -160,9 +253,22 @@ function M.send_reply(id)
     if id == 0 or M.reply_ready_id:get() ~= id then
         return
     end
-    mantle.notifications:reply(id, draft:get().text)
+    local text = draft:get().text
+    local sent = ui_state.panel_open:get()
+        and util.find(mantle.notifications:get().feed, function(notification) return notification.id == id end)
+    if sent then
+        local copy = util.with(util.with(sent, "answer", util.trim(text)), "actions", {})
+        copy.has_reply, copy.has_default_action = false, false
+        M.answered:set(util.with(M.answered:get(), tostring(id), copy))
+        M.expanded_messages:set(util.with(M.expanded_messages:get(), tostring(id), nil))
+        scroll("notification_feed"):scroll_to(0)
+    end
+    mantle.notifications:reply(id, text)
     M.clear_reply(id)
 end
+
+-- A fold's length and the frame that settles it.
+local FOLD_MS = theme.motion.resize.duration + 32
 
 ---@param settled? fun() Runs once the group has finished moving.
 function M.toggle_group(key, settled)
@@ -171,7 +277,7 @@ function M.toggle_group(key, settled)
     end
     local groups = M.expanded_groups:get()
     M.expanded_groups:set(util.with(groups, key, groups[key] == true and "closing" or true))
-    group_timers[key] = timer(theme.animation_ms + 32, function()
+    group_timers[key] = timer(FOLD_MS, function()
         group_timers[key] = nil
         if M.expanded_groups:get()[key] == "closing" then
             M.expanded_groups:set(util.with(M.expanded_groups:get(), key, nil))
@@ -180,9 +286,11 @@ function M.toggle_group(key, settled)
     end)
 end
 
-function M.toggle_message(id)
+---@param settled? fun() Runs once it has finished opening.
+function M.toggle_message(id, settled)
     local messages, key = M.expanded_messages:get(), tostring(id)
     M.expanded_messages:set(util.with(messages, key, not messages[key]))
+    if settled and not messages[key] then timer(FOLD_MS, settled) end
 end
 
 return M

@@ -16,7 +16,7 @@ local FAILURE_PHRASES = {
     { "Files conflict with another package",     "conflicting files" },
     { "Not enough disk space",                   "not enough free disk space",   "no space left" },
     { "A package failed its signature check",    "invalid or corrupted package", "signature from" },
-    { "Couldn't download; check the connection", "failed retrieving",            "could not resolve host", "connection refused", "timed out" },
+    { "Couldn't download. Check the connection", "failed retrieving",            "could not resolve host", "connection refused", "timed out" },
     { "Authentication failed",                   "authentication" },
 }
 
@@ -216,49 +216,79 @@ function M.progress(u, run)
     return { done = math.max(step - 1, 0), total = (steps > 0 and steps or packages) + tools, count = count }
 end
 
--- "Updated 12 packages and 5 of 7 developer tools", or nil when nothing ran or the install failed.
+-- "24 packages and 7 tools", what a finished run updated; nil when that is nothing or the install failed.
 function M.summary(run)
-    local parts, plan, failed = {}, #(run.plan or {}), #(run.failures or {})
+    local parts, tools = {}, #(run.plan or {}) - #(run.failures or {})
     if run.reason then
         return nil
     elseif (run.expected or 0) > 0 then
         parts[#parts + 1] = M.plural(run.expected, "package")
     end
-    if plan > 0 then
-        parts[#parts + 1] = failed > 0 and string.format("%d of %d developer tools", plan - failed, plan)
-            or M.plural(plan, "developer tool")
+    if tools > 0 then
+        parts[#parts + 1] = M.plural(tools, "tool")
     end
-    return #parts > 0 and ("Updated " .. table.concat(parts, " and ")) or nil
+    return #parts > 0 and table.concat(parts, " and ") or nil
+end
+
+-- Whether a package's new version runs only after a restart.
+local RESTART = { systemd = true, glibc = true, ["amd-ucode"] = true, ["intel-ucode"] = true }
+function M.needs_restart(name)
+    if name:find("%-headers$") or name:find("%-docs$") then
+        return false
+    end
+    return RESTART[name] == true or name:find("^linux") ~= nil or name:find("^nvidia") ~= nil
+end
+
+-- Two versions without the epoch, package release and distro tag they share, so what changed fits a narrow column.
+function M.short_versions(old, new)
+    local before, after = old:gsub("%-[%d.]+$", ""), new:gsub("%-[%d.]+$", "")
+    if before == after then
+        return old, new
+    end
+    for _, shared in ipairs({ "^%d+:", "[.+-]%a[%w]*$" }) do
+        if before:match(shared) and before:match(shared) == after:match(shared) then
+            before, after = before:gsub(shared, ""), after:gsub(shared, "")
+        end
+    end
+    return before, after
 end
 
 function M.took(run)
     return M.duration((run.finished_at or 0) - (run.started_at or 0))
 end
 
--- The header, bar and toast copy. `ctx` is `{ now, pacnew, polkit }`; `glyph` keys `config/icons.lua`.
+-- The bar and toast copy, and `hero`, the panel's `{ number?, title, detail }`. `ctx` is `{ now, pacnew, polkit, tools }`,
+-- `tools` the count a run would take; `glyph` keys `config/icons.lua`.
 function M.look(phase, u, run, ctx)
-    local look = { glyph = "check_circle", tone = "dim", title = "Up to date", detail = "", warning = "" }
+    local look = { glyph = "check_circle", tone = "dim", title = "Up to date", detail = "", warning = "", download = "" }
+    local extras, hero = {}, {}
     local checked = u and u.last_successful_check
+    local checked_text = checked and ("Checked " .. util.ago(checked, ctx.now)) or "Not checked yet"
     if phase == "loading" then
         look.title = "Waiting for the updater"
     elseif phase == "running" then
-        local count, package = M.progress(u, run).count, u.install_current_package or ""
-        look.glyph, look.tone = "updating", "accent"
-        look.title = run.stage == "tools" and ("Updating " .. run.plan[run.tool])
-            or ctx.polkit and "Waiting for your password"
-            or count ~= "" and package ~= "" and ("Installing " .. package)
-            or "Updating " .. ((run.expected or 0) > 0 and M.plural(run.expected, "package") or "packages")
-        look.detail = count ~= "" and count or ("Started " .. util.ago(run.started_at or ctx.now, ctx.now))
+        local progress, package = M.progress(u, run), u.install_current_package or ""
+        local tools, known = run.stage == "tools", progress.count ~= ""
+        local total = tools and #run.plan or known and u.install_total_steps or run.expected or 0
+        look.glyph, look.tone, look.title = "updating", "accent", "Updating now"
+        hero.detail = tools and ("Updating " .. run.plan[run.tool]) or ctx.polkit and "Waiting for your password"
+            or known and package ~= "" and ("Installing " .. package) or "Downloading and checking"
+        if total > 0 then
+            hero.number = tostring(tools and run.tool - 1 or known and progress.done or 0)
+            hero.title = string.format("of %d %s", total, tools and "tools updated" or "installed")
+            look.detail = hero.number .. " " .. hero.title
+        end
+        extras = { hero.detail, not known and "Started " .. util.ago(run.started_at or ctx.now, ctx.now) or nil }
     elseif phase == "failed" then
         look.glyph, look.tone, look.title, look.detail = "update_err", "red", "Update failed", run.reason
     elseif phase == "issues" then
+        local summary = M.summary(run)
         look.glyph, look.tone = "warning", "peach"
-        look.title = M.plural(#run.failures, "developer tool") .. " failed"
-        look.detail = string.format("%d of %d developer tools updated", #run.plan - #run.failures, #run.plan)
+        look.title = M.plural(#run.failures, "tool") .. " failed"
+        look.detail = summary and (summary .. " updated in " .. M.took(run)) or "Nothing was updated"
     elseif phase == "done" then
         local summary = M.summary(run)
-        look.glyph, look.tone = "check_circle", "green"
-        look.title = summary and "Update complete" or "Already up to date"
+        look.tone, look.title = "green", summary and "Updated" or "Already up to date"
         look.detail = summary and (summary .. " in " .. M.took(run)) or ""
     elseif phase == "pending" then
         local size = 0
@@ -267,49 +297,52 @@ function M.look(phase, u, run, ctx)
         end
         -- A check in flight is the refresh control's spin, not news about the list.
         look.glyph, look.tone = "updates", "accent"
-        look.title = M.plural(#u.packages, "update") .. " available"
-        look.detail = size > 0 and (util.bytes(size) .. " to download") or ""
+        look.title = M.plural(#u.packages, "update")
+        look.detail = (ctx.tools or 0) > 0 and ("and " .. M.plural(ctx.tools, "developer tool")) or checked_text
+        look.download = size > 0 and (util.bytes(size) .. " to download") or ""
+        hero.number, hero.title = look.title:match("^(%d+) (.*)$")
         if u.check_error then
-            look.warning = string.format("Couldn't refresh: %s. This list is from %s.", M.plain(u.check_error),
+            look.warning = string.format("%s. This list is from %s.", M.plain(u.check_error),
                 checked and util.ago(checked, ctx.now) or "an earlier check")
         end
     elseif phase == "checking" then
-        look.glyph, look.tone, look.title = "checking", "accent", "Checking for updates…"
+        look.glyph, look.tone, look.title = "checking", "accent", "Checking"
         look.detail = checked and ("Last checked " .. util.ago(checked, ctx.now)) or ""
     elseif phase == "check_failed" then
-        look.glyph, look.tone, look.title, look.warning = "update_err", "peach", "Couldn't check for updates",
-            M.plain(u.check_error)
+        look.glyph, look.tone, look.title, look.warning = "update_err", "peach", "Couldn't check", M.plain(u.check_error)
+        look.detail = checked_text
     else
-        look.detail = checked and ("Checked " .. util.ago(checked, ctx.now)) or "Not checked yet"
+        look.detail = checked_text
     end
     if look.warning == "" and (phase == "idle" or phase == "pending") and u.aur_error then
-        look.warning = "AUR not checked: " .. M.plain(u.aur_error)
-            .. ". Check again, or leave AUR out under Include in updates."
+        look.warning = "AUR packages not checked. " .. util.sentence(M.plain(u.aur_error))
         look.glyph = phase == "idle" and "warning" or look.glyph
     end
     if look.warning ~= "" then
         look.tone = "peach"
     end
-    -- A restart and unmerged files outrank a plain "Up to date" or "Update complete" title.
+    hero.title, hero.detail = hero.title or look.title, hero.detail or look.detail
+    -- In the bar, whose dot says a restart is due, that and unmerged files outrank a plain "Up to date" or "Updated".
     local quiet = phase == "idle" or phase == "done"
-    local reboot = u and u.reboot_required and phase ~= "running"
-    look.extras = {}
+    local restart = u and u.reboot_required and phase ~= "running"
     if (phase == "failed" or phase == "issues") and u and #u.packages > 0 then
-        look.extras[1] = M.plural(#u.packages, "update") .. " available"
+        extras[1] = M.plural(#u.packages, "update") .. " waiting"
     end
-    if reboot and quiet then
-        look.glyph, look.tone, look.title = "restart", "peach", "Restart to finish updating"
-    elseif reboot then
-        look.extras[#look.extras + 1] = "Restart required"
+    if restart and quiet then
+        look.glyph, look.tone, look.title, look.detail = "check_circle", "green", "Updated", "Restart to finish"
+        hero.title = "Updated"
+    elseif restart then
+        extras[#extras + 1] = "Restart to finish the last update"
     end
     if ctx.pacnew > 0 and phase ~= "running" then
         local files = M.plural(ctx.pacnew, "config file") .. " to merge"
-        if phase == "idle" and not reboot and look.warning == "" then
+        if phase == "idle" and not restart and look.warning == "" then
             look.glyph, look.tone, look.title = "warning", "peach", files
         else
-            look.extras[#look.extras + 1] = files
+            extras[#extras + 1] = files
         end
     end
+    look.extras, look.hero = extras, hero
     return look
 end
 

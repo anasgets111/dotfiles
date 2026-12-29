@@ -1,85 +1,77 @@
--- The top card of the clock panel: you, the date and the light left beside the sky outside, then the
--- weather it shows.
+-- The top of the clock panel: today and the weather now, each a button for its view.
 local theme = require("config.theme")
 local util = require("lib.util")
+local icons = require("config.icons")
 local weather = require("lib.weather")
-local identity = require("lib.identity")
-local panel_header = require("components.panel_header")
-local weather_widget = require("modules.bar.panels.weather")
+local ui = require("lib.notification_state")
+local cell = require("components.cell")
+local glyph = require("components.glyph")
+local weather_ink = require("modules.bar.panels.weather").ink
 
--- "1st", "2nd", "3rd", "4th", with the teens all "th". `day` is a day of the month.
-local function ordinal(day)
-    if day >= 11 and day <= 13 then
-        return "th"
+-- `ink` answers with the accent while the view is open, else with the colour given.
+local function tab(view, name, margin, children)
+    local open = util.is(ui.shown_view, view)
+    local hovered = hover("clock-tab-" .. view)
+    local function ink(colour)
+        return computed({ open, colour }, function(on, own) return on and theme.ACCENT or own end)
     end
-    local ones = day % 10
-    return ones == 1 and "st" or ones == 2 and "nd" or ones == 3 and "rd" or "th"
+    return row {
+        height = theme.clock_tab_height,
+        -- The ground reaches past the words, which stay on the panel's edge.
+        margin = margin,
+        padding = { left = theme.spacing.md, right = theme.spacing.md },
+        spacing = theme.spacing.md,
+        radius = theme.radius.md,
+        accessible_name = name,
+        hover = hovered,
+        background = computed({ open, hovered }, function(on, hot)
+            return on and theme.ACCENT_LIGHT or hot and theme.FILL or theme.CLEAR
+        end),
+        animate = { background = theme.motion.hover },
+        on_click = util.on_left(function() ui.toggle_view(view) end),
+        children = children(ink),
+    }
 end
 
--- The panel has room to spell out the day and month; the time is the bar's clock right above.
-local function long_date(seconds)
-    local day = os.date("*t", seconds).day
-    return string.format("%s %d%s of %s", os.date("%A", seconds), day, ordinal(day), os.date("%B %Y", seconds))
-end
+local known = weather.status:map(function(status) return status == "ok" or status == "old" end)
 
-local daylight = weather.sky:map(function(sky)
-    local sun = sky.sun
-    return sun and string.format("%s %s · in %s", sun.day and "Sunset" or "Sunrise", os.date("%I:%M %p", sun.turn),
-        util.duration(sun.turn - sky.now)) or ""
-end)
-
-local SKY_COLOURS = {
-    ground = theme.rgba(theme.BG),
-    blue = theme.rgba(theme.BLUE),
-    teal = theme.rgba(theme.TEAL),
-    dusk = theme.rgba(theme.ACCENT),
-    glow = theme.rgba(theme.PEACH),
-    sun_color = theme.rgba(theme.YELLOW),
-    night = theme.rgba(theme.CRUST),
-    cloud = theme.rgba(theme.INACTIVE),
-    moon = theme.rgba(theme.dark and theme.FG or theme.ACCENT),
-    star = theme.rgba(theme.dark and theme.FG or theme.BG),
-    line_color = theme.rgba(theme.FG),
-    dark = theme.dark and 1 or 0,
-}
-
--- Hidden with the panel, so the loop draws nothing while it is closed.
-local sky = shader {
+return row {
     width = "fill",
-    height = "fill",
-    source = mantle.config_dir .. "/shaders/sky.frag",
-    animate = { progress = { duration = 40000, easing = "linear", keyframes = { 0, 1 }, loops = "infinite" } },
-    params = weather.sky:map(function(now)
-        ---@type table<string, number|number[]>
-        local params = {
-            condition = now.condition,
-            has_sun = now.sun and 1 or 0,
-            day = now.sun and now.sun.day and 1 or 0,
-            travelled = now.sun and now.sun.travelled or 0
-        }
-        for name, value in pairs(SKY_COLOURS) do params[name] = value end
-        return params
-    end),
-}
-
-return column {
-    width = "fill",
-    radius = theme.radius.md,
-    clip = "rounded",
-    background = theme.FILL,
+    margin = { top = -theme.spacing.sm },
     children = {
-        rect { width = "fill", children = { sky, column {
-            width = "fill",
-            padding = theme.spacing.md,
-            children = { panel_header {
-                title = identity.full_name,
-                icon = identity.initials,
-                initials = true,
-                subtitle = util.label(util.today, long_date),
-                detail = daylight,
-            } },
-        } } },
-        rect { width = "fill", height = theme.border_width, background = theme.LINE },
-        column { width = "fill", padding = theme.spacing.md, children = { weather_widget } },
+        tab("month", "Calendar", { left = -theme.spacing.md }, function(ink)
+            return {
+                cell(util.label(util.today, function(noon) return tostring(os.date("*t", noon).day) end), ink(theme.FG),
+                    theme.font.xxl, { bold = true, align_v = "center" }),
+                column { align_v = "center", children = {
+                    cell(util.label(util.today, function(noon) return os.date("%A", noon) end), ink(theme.FG), theme.font.md,
+                        { bold = true }),
+                    cell(util.label(util.today, function(noon) return "Week " .. tonumber(os.date("%V", noon)) end),
+                        ink(theme.DIM), theme.font.sm),
+                } },
+            }
+        end),
+        rect { width = "fill" },
+        tab("weather", "Weather", { right = -theme.spacing.md }, function(ink)
+            local night = computed({ weather.daily, util.minute }, function(daily, minute)
+                return weather.night(daily, minute * 60)
+            end)
+            return {
+                glyph(computed({ known, weather.code, night }, function(on, code, dark)
+                    return on and weather.glyph(code, dark) or icons.weather_cloud
+                end), ink(computed({ known, weather.code }, function(on, code)
+                    return on and weather_ink(code) or theme.DIM
+                end)), theme.icon.xl, { align_v = "center", font_variations = theme.symbol_axes.filled }),
+                column { align_v = "center", children = {
+                    cell(computed({ known, weather.temperature }, function(on, celsius)
+                        return on and string.format("%d°", celsius) or "Weather"
+                    end), ink(theme.FG), util.choose(known, theme.font.lg, theme.font.md), { bold = true, line_height = 1.1 }),
+                    cell(computed({ weather.status, weather.code }, function(status, code)
+                        return status == "loading" and "Updating" or status == "none" and "Not available"
+                            or weather.info(code).desc
+                    end), ink(theme.DIM), theme.font.sm),
+                } },
+            }
+        end),
     },
 }

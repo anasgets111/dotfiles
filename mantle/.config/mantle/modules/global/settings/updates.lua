@@ -4,7 +4,6 @@ local icons = require("config.icons")
 local dev_tools = require("config.dev_tools")
 local util = require("lib.util")
 local store = require("lib.store")
-local ui_state = require("lib.ui_state")
 local settings = require("lib.settings")
 local service = require("lib.updates")
 local tools = require("lib.dev_tools")
@@ -33,7 +32,9 @@ local running = util.is(phase, "running")
 local busy = phase:map(function(now)
     return now == "pending" or now == "running" or now == "failed" or now == "issues"
 end)
-local reboot = mantle.updates:map(function(updates) return updates.reboot_required end, false)
+local can_restart = computed({ service.restart_due, phase }, function(due, now)
+    return due and (now == "done" or now == "idle")
+end)
 
 -- Keyed by the check's stamp and count: every install log line pushes `mantle.updates` again.
 local latest = {}
@@ -89,13 +90,8 @@ local buttons = row {
         action_button("Try those again", service.retry_tools, "settings-updates-retry-tools",
             { tone = "main", disabled = service.busy, visible = shown_in("issues") }),
         -- The panel holds the countdown, which stops when it is closed.
-        action_button("Restart", function()
-            ui_state.pointer_output:set("")
-            ui_state.open_panel(service.KIND, hover_rect(service.KIND):get())
-            service.restart_asked:set(true)
-        end, "settings-updates-restart", { tone = "main", visible = computed({ reboot, phase }, function(on, now)
-            return on and (now == "done" or now == "idle")
-        end) }),
+        action_button("Restart", service.arm_restart, "settings-updates-restart",
+            { tone = "main", visible = can_restart }),
     },
 }
 
@@ -215,6 +211,7 @@ local run_view = column {
                     return progress.total > 0 and 100 * progress.done / progress.total or 0
                 end), theme.ACCENT, theme.control.sm, {
                     indeterminate = service.progress:map(function(progress) return progress.count == "" end),
+                    track = 2 * parts.CONTROL + theme.settings_gap,
                 }),
                 row { width = "fill", margin = { top = theme.spacing.sm }, align_v = "center", children = {
                     cell(look:map(function(seen) return seen.title end), theme.DIM, theme.font.sm, { width = "fill" }),

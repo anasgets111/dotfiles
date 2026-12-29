@@ -24,7 +24,7 @@ return function(opts)
     local plain = opts.size == "plain"
     local ink = util.choose(opts.selected or false, theme.ACCENT, theme.FG)
     local picture = opts.picture or glyph(opts.icon, ink, tall and theme.icon.xl or theme.icon.lg, { align = "center" })
-    if side then picture.align_v = "center" end
+    if side then picture.align_v = "center" else picture.align_h = "center" end
     return (side and row or column) {
         width = opts.width or "fill",
         height = tall and theme.tile_tall or theme.tile_height,

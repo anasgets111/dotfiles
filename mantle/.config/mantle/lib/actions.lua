@@ -158,13 +158,8 @@ end
 local function clock_view(view)
     return function(query)
         open_panel("clock")
-        local views = notification_state --[[@as table]]
-        if views.view then
-            views.view:set(view)
-            views.weather_day:set(view == "weather" and query:lower():find("tomorrow", 1, true) and 1 or 0)
-        elseif view == "weather" then
-            views.forecast.expanded:set(true)
-        end
+        notification_state.view:set(view)
+        notification_state.weather_day:set(view == "weather" and query:lower():find("tomorrow", 1, true) and 1 or 0)
     end
 end
 
@@ -505,6 +500,8 @@ local list = {
     panel("phone", "Phone", icons.phone_link, "kde connect", phones),
     panel("weather", "Weather", icons.weather_cloud, "forecast, tomorrow, rain, temperature, sun, wind", nil,
         clock_view("weather")),
+    panel("system", "System", icons.cpu, "cpu, processor, memory, ram, disk, temperature, processes", nil,
+        clock_view("system")),
     panel("calendar", "Calendar", icons.calendar, "clock, date, month, day", nil, clock_view("month")),
 }
 

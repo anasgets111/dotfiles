@@ -1,4 +1,3 @@
-local icons = require("config.icons")
 local theme = require("config.theme")
 local util = require("lib.util")
 local button = require("modules.bar.button")
@@ -13,18 +12,12 @@ return {
     indicator = button.new {
         slot = service.KIND,
         name = "Updates",
-        -- The dot says a restart is due; the glyph then says the update itself is done.
-        glyph = service.look:map(function(look)
-            return look.icon == icons.restart and icons.check_circle or look.icon
-        end),
+        glyph = service.look:map(function(look) return look.icon end),
         color = service.look:map(function(look)
-            return (look.tone == "red" or look.tone == "peach" and look.icon ~= icons.restart) and look.color or theme
-                .FG
+            return (look.tone == "red" or look.tone == "peach") and look.color or theme.FG
         end),
         spinning = running,
-        dot = computed({ mantle.updates, running }, function(updates, busy)
-            return updates.reboot_required and not busy
-        end, false),
+        dot = computed({ service.restart_due, running }, function(due, busy) return due and not busy end),
         on = { left = open, right = open },
         open = ui_state.panel_showing(service.KIND),
         -- Without a supported package manager it could only report its own failure.

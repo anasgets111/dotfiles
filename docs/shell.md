@@ -23,7 +23,7 @@ mantle/.config/mantle/
   components/   Reusable widgets with no domain state; hover, press and drag state is keyed by `slot` or `name`, so keep those unique
   lib/          Node-free domain logic and state; ui_state owns navigation, disclosure owns panel resets
   modules/      bar/{indicators,panels}, global/, notification/, osd/, shell/panel_host.lua
-  shaders/      `.frag` sources compiled by the engine at runtime: wallpaper transitions, the glass cards, the media visualizer, the clock panel's sky
+  shaders/      `.frag` sources compiled by the engine at runtime: wallpaper transitions, the glass cards, the media visualizer
   templates/    App colour files `lib/app_colours.lua` fills from the wallpaper
 ```
 
@@ -84,4 +84,5 @@ fails at boot: Ctrl+Alt+F3, log in, `sudo systemctl disable greetd`, reboot to a
 | `geometry` readers resolve again only once every running size on the surface settles, and a node's rect is empty while it is not drawn | Animate a natural size by leaving it unset; copy a rect into a local if it is needed after the node goes |
 | A size left unset eases to a new natural value, but has none to start from when it is then set | Give that `animate` entry a `from` |
 | UPower's `PendingCharge` also follows `Discharging` | Only `Charging` to `PendingCharge` means charging stopped (`modules/global/power_events.lua`) |
+| A looping `width` or `height` never settles, so a content-sized parent that eases (the panel glass) snaps instead | Loop `translate`, which only paints (`components/meter.lua`) |
 | `delay` and `pulse` (so `util.linger`) read their source when made: inside a `child` or `:map` function, each change rebuilds them and the exit animation is lost | Make them at the top level and derive a `computed` from them inside |

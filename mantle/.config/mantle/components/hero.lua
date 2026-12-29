@@ -17,9 +17,12 @@ local GLOW = {
 ---@field icon? string|Bound A `config/icons.lua` glyph. Without it or `number` the name leads.
 ---@field number? string|Bound Drawn in place of `icon`, such as "70%"; `title` then takes the body size and may be absent.
 ---@field number_color? Color|Bound
+---@field number_width? integer|Bound The least room for a number that ticks, so the words beside it hold still.
 ---@field title? string|Bound
+---@field title_color? Color|Bound
 ---@field fit? string A unique name, for a title someone else chose: one too long for 28 px drops to 20, then to two lines at 16.
 ---@field detail? string|Bound
+---@field detail_lines? integer How far a long `detail` may wrap. Default 1.
 ---@field action? Node A button at the far end.
 ---@field glow? Signal<boolean> Lights the ground once, for a subject that just changed.
 ---@field bottom? integer The room below. Default `theme.spacing.xl`; `theme.spacing.md` over a level bar.
@@ -55,20 +58,25 @@ return function(opts)
     local lead
     if big then
         lead = cell(opts.number, opts.number_color, theme.font.xxl, { bold = true, align_v = "center" })
+        lead.min_width = opts.number_width
     elseif opts.icon then
         lead = glyph(opts.icon, theme.FG, theme.icon.xxl, { align_v = "center" })
         lead.margin = { right = theme.spacing.xs }
     end
     local lines = {}
     if opts.title then
-        lines[1] = opts.fit and fitted(opts.title, opts.fit) or
-            cell(opts.title, theme.FG, big and theme.font.sm or theme.font.xl, { bold = true, width = "fill" })
+        lines[1] = opts.fit and fitted(opts.title, opts.fit) or cell(opts.title, opts.title_color or theme.FG,
+            big and theme.font.sm or theme.font.xl, { bold = true, width = "fill" })
     end
-    if opts.detail then lines[#lines + 1] = cell(opts.detail, theme.DIM, theme.font.sm, { width = "fill" }) end
+    if opts.detail then
+        lines[#lines + 1] = cell(opts.detail, theme.DIM, theme.font.sm, {
+            width = "fill", wrap = opts.detail_lines and "word" or nil, max_lines = opts.detail_lines,
+        })
+    end
     if opts.action then opts.action.align_v = "center" end
-    local out = theme.spacing.sm
     local children = { column { width = "fill", align_v = "center", children = lines }, opts.action }
     if lead then table.insert(children, 1, lead) end
+    local out = theme.spacing.sm
     return row {
         width = "fill",
         spacing = theme.spacing.md,
