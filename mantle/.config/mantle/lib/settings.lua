@@ -35,7 +35,8 @@ M.battery_name = computed({ mantle.battery, mantle.power, asusd.state }, functio
     return #battery.peripherals == 0 and "" or #modes > 0 and "Power mode and devices" or "Devices"
 end, "Battery")
 
--- What search looks through: `{ page, name, words, tab?, needs?, run?, does? }`, or `{ panel, name, icon, words }`, whose name may be a signal, "" while there is nothing to open. A page's own entry has no `row`.
+-- What search looks through: `{ page, name, words, tab?, needs?, run?, does? }`, or `{ panel, name, icon, words }`,
+-- whose name may be a signal, "" while there is nothing to open. A page's own entry has no `row`.
 M.entries = {}
 for _, page in ipairs(M.PAGES) do
     M.entries[#M.entries + 1] = { page = page.id, name = page.name, icon = page.icon, words = page.words }
@@ -50,10 +51,12 @@ for _, panel in ipairs({
     M.entries[#M.entries + 1] = { panel = panel[1], name = panel[2], icon = panel[3], words = panel[4] }
 end
 
+--- `needs` says what must change before the row shows. `run` is what a result does in place of opening the page, once
+--- nothing is needed, and `does` says so.
 ---@param page string
 ---@param name string
 ---@param words? string
----@param opts? { tab?: string, does?: string, run?: fun(), needs?: fun(): string? } `needs` says what must change before the row shows. `run` is what a result does in place of opening the page, once nothing is needed, and `does` says so.
+---@param opts? { tab?: string, does?: string, run?: fun(), needs?: fun(): string? }
 function M.add(page, name, words, opts)
     opts = opts or {}
     M.entries[#M.entries + 1] = {

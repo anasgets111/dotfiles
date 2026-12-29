@@ -19,6 +19,7 @@ local PAGE = "recording"
 local mode = recorder.mode
 local idle = util.is(mode, "idle")
 local paused = util.is(mode, "paused")
+local starting = util.is(mode, "starting")
 
 -- One setting of the next recording.
 local function option(name, key, words, opts)
@@ -114,7 +115,7 @@ local stop = row {
     align_v = "center",
     spacing = theme.spacing.sm,
     children = {
-        action_button("Cancel", recorder.stop, "settings-recorder-cancel", { visible = util.is(mode, "starting") }),
+        action_button("Cancel", recorder.stop, "settings-recorder-cancel", { visible = starting }),
         action_button(util.choose(paused, "Resume", "Pause"), recorder.toggle_pause, "settings-recorder-pause",
             { glyph = util.choose(paused, icons.play, icons.pause), filled = true, visible = recorder.recording }),
         action_button("Stop and save", leave(recorder.stop), "settings-recorder-stop",
@@ -148,7 +149,6 @@ local start = row {
     },
 }
 
-local starting = util.is(mode, "starting")
 local running = row {
     width = "fill",
     height = theme.tile_tall,

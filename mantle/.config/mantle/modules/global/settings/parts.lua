@@ -32,7 +32,9 @@ local lit = pulse(settings.hit, GLOW_MS)
 ---@field needs? fun(): string?
 ---@field visible? boolean|Bound
 ---@field search? false Not worth finding, or named by another line.
----@field inline? boolean|Bound Whether the control also works from the top search result, default while `visible`. False for one that means nothing without its page.
+--- Whether the control also works from the top search result, default while `visible`. False for one that means
+--- nothing without its page.
+---@field inline? boolean|Bound
 
 -- `{ node, shown }` of each line's control, by page and name. The page and the results are never drawn together, so
 -- one node serves both.

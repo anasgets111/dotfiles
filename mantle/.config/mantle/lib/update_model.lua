@@ -297,8 +297,8 @@ function M.took(run)
     return M.duration((run.finished_at or 0) - (run.started_at or 0))
 end
 
--- The bar and toast copy, and `hero`, the panel's `{ number?, title, detail }`. `ctx` is `{ now, pacnew, polkit, tools }`,
--- `tools` the count a run would take; `glyph` keys `config/icons.lua`.
+-- The bar and toast copy, and `hero`, the panel's `{ number?, title, detail }`. `ctx` is
+-- `{ now, pacnew, polkit, tools }`, `tools` the count a run would take; `glyph` keys `config/icons.lua`.
 function M.look(phase, u, run, ctx)
     local look = { glyph = "check_circle", tone = "dim", title = "Up to date", detail = "", warning = "", download = "" }
     local extras, hero = {}, {}

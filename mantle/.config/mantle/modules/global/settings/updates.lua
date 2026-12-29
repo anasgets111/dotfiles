@@ -33,11 +33,14 @@ local PAGE_WIDTH = 2 * parts.CONTROL + theme.settings_gap
 local NAME_WIDTH = PAGE_WIDTH - 2 * VERSION_WIDTH - SIZE_WIDTH - theme.font.sm - 4 * theme.spacing.sm
 
 local phase, look = service.phase, service.look
+local function shown_in(...)
+    local phases = {}
+    for _, name in ipairs({ ... }) do phases[name] = true end
+    return phase:map(function(now) return phases[now] == true end)
+end
 local running = util.is(phase, "running")
 -- Something to read on the first tab: packages, an install, or how one went.
-local busy = phase:map(function(now)
-    return now == "pending" or now == "running" or now == "failed" or now == "issues"
-end)
+local busy = shown_in("pending", "running", "failed", "issues")
 local can_restart = computed({ service.restart_due, phase }, function(due, now)
     return due and (now == "done" or now == "idle")
 end)
@@ -74,12 +77,6 @@ local words = computed({ phase, look, mantle.updates, service.progress, service.
     end, { "Updates", "", "" })
 
 -- ## Buttons
-local function shown_in(...)
-    local phases = {}
-    for _, name in ipairs({ ... }) do phases[name] = true end
-    return phase:map(function(now) return phases[now] == true end)
-end
-
 local checking = mantle.updates:map(function(updates) return updates.checking end, false)
 
 local buttons = row {

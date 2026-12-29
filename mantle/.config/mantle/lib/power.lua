@@ -55,7 +55,9 @@ end
 
 ---@param key "sleep"|"restart"|"power_off"|"log_out"
 ---@param done fun(problem?: PowerProblem) Once the system has agreed or refused.
----@param anyway? boolean Past whatever blocks it, which asks for the password: `done` comes first, and a failure is a notification.
+--- `anyway` goes past whatever blocks it, which asks for the password: `done` comes first, and a failure is a
+--- notification.
+---@param anyway? boolean
 function power.run(key, done, anyway)
     if key == "log_out" then
         return done(not compositor.logout() and problem_of(key, "This desktop has no command for it") or nil)

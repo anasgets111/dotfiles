@@ -216,11 +216,10 @@ function wallpaper.targets()
     return chosen == wallpaper.ALL and wallpaper.outputs() or { chosen }
 end
 
----Connector names of every screen, now or in the given list.
----@param screens? Screen[]
+---Connector names of every screen.
 ---@return string[]
-function wallpaper.outputs(screens)
-    return util.map(screens or mantle.screens:get(), function(screen) return screen.name end)
+function wallpaper.outputs()
+    return util.map(mantle.screens:get(), function(screen) return screen.name end)
 end
 
 ---One folder draw per screen. No-op before the listing lands or when it is empty.
