@@ -37,6 +37,8 @@ function osd.show(kind, entry)
         return
     end
     entry.kind = kind
+    -- Hidden, the track keeps the level it last drew: a new card starts at its own, not from that one.
+    entry.glides = osd.visible:get() and current.kind == kind
     osd.entry:set(entry)
     osd_seq:set(osd_seq:get() + 1)
 end

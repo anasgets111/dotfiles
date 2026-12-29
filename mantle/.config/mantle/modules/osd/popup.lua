@@ -40,7 +40,7 @@ local slab = rect {
             radius = theme.radius.sm,
             background = fill_color,
             -- A held key retargets every few frames: a spring keeps its speed where an ease starts over.
-            animate = { width = theme.spring_tracking },
+            animate = osd.entry:map(function(entry) return entry.glides and { width = theme.spring_tracking } or {} end),
         },
         level_tick(osd.entry:map(function(entry) return entry.max and edge(100 / entry.max) end), past_full),
         row {
