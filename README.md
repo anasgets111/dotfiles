@@ -47,7 +47,7 @@ https://github.com/user-attachments/assets/038ee763-d7b6-4df9-9f79-2f131d4f0dcd
 > [!WARNING]
 > Back up existing dotfiles first; GNU Stow will not overwrite conflicting files. Review [Configuration](#configuration) for hardware and user-specific paths.
 
-1. **[Install the engine](https://github.com/anasgets111/mantle).** Required before launching the shell.
+1. **[Install the engine](https://github.com/anasgets111/mantle).** Version 0.22.0 or newer, required before launching the shell: on an older one the launcher does not open.
 
 2. **Stow core packages.**
 
