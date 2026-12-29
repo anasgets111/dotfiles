@@ -195,9 +195,9 @@ local node = parts.page(PAGE, {
     parts.pair(
         line("Style", stored("colour_style", { "tonal_spot", "content", "vibrant" },
                 { tonal_spot = "Calm", content = "Match", vibrant = "Vivid" }, theme.settings_sidebar_width),
-            { words = "calm, match, vivid", needs = needs_wallpaper }),
+            { words = "calm, match, vivid", needs = needs_wallpaper, inline = from_wallpaper }),
         line("Contrast", stored("colour_contrast", { 0, 0.5, 1 }, { [0] = "Standard", [0.5] = "Medium", [1] = "High" },
-            theme.settings_sidebar_width), { words = "high contrast", needs = needs_wallpaper }),
+            theme.settings_sidebar_width), { words = "high contrast", needs = needs_wallpaper, inline = from_wallpaper }),
         from_wallpaper),
     line("Music in the bar", stored("media_visualizer", { "wave", "bars" }, { wave = "Wave", bars = "Bars" }),
         { words = "visualizer, music animation, wave" }),

@@ -137,7 +137,7 @@ end
 local function plugin_line(name, plugin, search)
     return parts.line(PAGE, name, dimmed(toggle(shares(plugin), when_settled(function(device, value)
         android:set_plugin_enabled(device.id, plugin, value)
-    end), "settings-phone-" .. plugin)), { words = search })
+    end), "settings-phone-" .. plugin)), { words = search, inline = any })
 end
 
 local clipboard = dimmed(segmented {
@@ -186,7 +186,8 @@ end
 local others = computed({ devices, away }, function(list, lost)
     local out = util.filter(list, function(device) return device.pairing_requested end)
     return util.concat(out, util.filter(list, function(device)
-        return not device.pairing_requested and not is_linked(device) and device.id ~= (lost and lost.id) and (device.paired or device.reachable)
+        return not device.pairing_requested and not is_linked(device) and device.id ~= (lost and lost.id) and
+            (device.paired or device.reachable)
     end))
 end)
 local has_others = others:map(function(list) return #list > 0 end)
@@ -347,7 +348,7 @@ return {
                 unmount,
             } },
             parts.section("Shared with this PC", { trailing = "A change reconnects the phone" }),
-            parts.line(PAGE, "Clipboard", clipboard, { words = "copy, send clipboard" }),
+            parts.line(PAGE, "Clipboard", clipboard, { words = "copy, send clipboard", inline = any }),
             parts.pair(plugin_line("Notifications", "notification", "phone notifications"),
                 plugin_line("Control music from the phone", "mpris", "media")),
             parts.pair(plugin_line("Mute sound during calls", "telephony", "calls"),

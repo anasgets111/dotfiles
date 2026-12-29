@@ -13,6 +13,7 @@ local action_button = require("components.action_button")
 local panel_row = require("components.panel_row")
 local panel_empty_state = require("components.panel_empty_state")
 local menu = require("modules.global.settings.menu")
+local parts = require("modules.global.settings.parts")
 local question = require("modules.global.screen_question")
 
 local KIND = settings.KIND
@@ -74,6 +75,8 @@ local function on_key(key)
     elseif searching:get() then
         picked:set(math.max(1, math.min(#results:get(), picked:get() + step)))
         results_scroll:reveal(picked:get())
+        -- A click on the top result's control took the keyboard.
+        search_focus:request()
     else
         local at = settings.PAGES[settings.page:get()].index + step
         settings.page:set(settings.PAGES[math.max(1, math.min(#settings.PAGES, at))].id)
@@ -204,6 +207,7 @@ local function result(item)
         end)
         return line
     end
+    local control = parts.control_of(entry)
     return row {
         width = "fill",
         height = BEST_HEIGHT,
@@ -213,13 +217,27 @@ local function result(item)
         radius = theme.radius.md,
         align_v = "center",
         background = util.choose(chosen, theme.ACCENT_LIGHT, theme.CLEAR),
+        -- With a name it holds the keyboard after a click on its control, so Enter still opens the page.
+        accessible_name = entry.name,
         on_click = util.on_left(follow),
+        on_key = function(key)
+            if key.name == "Return" then follow() end
+            return key.name == "Return"
+        end,
         children = {
             glyph(entry.icon, theme.FG, theme.icon.xxl, { align_v = "center" }),
             column { width = "fill", align_v = "center", children = {
                 cell(entry.name, theme.FG, theme.font.xl, { bold = true, width = "fill" }),
                 cell(kind_of(entry), theme.DIM, theme.font.sm, { width = "fill" }),
             } },
+            -- A near miss of the control does not leave the search.
+            control and rect {
+                align_v = "center",
+                visible = control.shown,
+                cursor = "default",
+                on_click = function() end,
+                children = { control.node },
+            } or nil,
         },
     }
 end

@@ -32,6 +32,16 @@ local lit = pulse(settings.hit, GLOW_MS)
 ---@field needs? fun(): string?
 ---@field visible? boolean|Bound
 ---@field search? false Not worth finding, or named by another line.
+---@field inline? boolean|Bound Whether the control also works from the top search result, default while `visible`. False for one that means nothing without its page.
+
+-- `{ node, shown }` of each line's control, by page and name. The page and the results are never drawn together, so
+-- one node serves both.
+local controls = {}
+
+--- The control a search result may carry.
+---@param entry table One of `settings.find`'s.
+---@return { node: Node, shown: boolean|Bound }?
+function M.control_of(entry) return entry.row and controls[entry.page .. "/" .. entry.name] or nil end
 
 ---@param page string
 ---@param name string
@@ -41,6 +51,9 @@ function M.line(page, name, control, opts)
     opts = opts or {}
     if opts.search ~= false then
         settings.add(page, name, opts.words, opts)
+        local shown = opts.inline
+        if shown == nil then shown = opts.visible == nil or opts.visible end
+        controls[page .. "/" .. name] = control and shown and { node = control, shown = shown }
     end
     return M.lit(name,
         panel_row { title = name, subtitle = opts.sub, note = opts.note, trailing = control, visible = opts.visible })

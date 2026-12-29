@@ -308,7 +308,8 @@ local words = computed(
     function(settings, plan, arming, manual, reasons, held, stale)
         local after = plan_words(plan)
         if manual then
-            return { "Always awake", settings.enabled and "The times below wait until you turn this off" or "Until you turn this off", "Always awake" }
+            return { "Always awake", settings.enabled and "The times below wait until you turn this off" or
+            "Until you turn this off", "Always awake" }
         elseif held or stale then
             local more = #reasons - 1
             local title = reasons[1] and
@@ -323,7 +324,8 @@ local words = computed(
             end
             return { title, detail, "Kept awake" }
         elseif not settings.enabled then
-            return { "Never sleeps by itself", "Locking and screen off are off too, so the times below are not used", "Never sleeps" }
+            return { "Never sleeps by itself", "Locking and screen off are off too, so the times below are not used",
+                "Never sleeps" }
         end
         local sleep
         for _, entry in ipairs(plan.list) do

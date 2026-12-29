@@ -86,7 +86,10 @@ local buttons = row {
             { tone = "main", disabled = service.busy, visible = shown_in("pending") }),
         action_button("Try again", service.install, "settings-updates-retry",
             { tone = "main", disabled = service.busy, visible = shown_in("failed") }),
-        action_button(service.run:map(function(run) return #(run.failures or {}) == 1 and "Try it again" or "Try those again" end),
+        action_button(service.run:map(function(run)
+                return #(run.failures or {}) == 1 and "Try it again" or
+                    "Try those again"
+            end),
             service.retry_tools, "settings-updates-retry-tools",
             { tone = "main", disabled = service.busy, visible = shown_in("issues") }),
         -- The panel holds the countdown, which stops when it is closed.
@@ -252,11 +255,17 @@ local run_view = column {
 }
 
 -- ## Sources
-local function included(name, on, about, locked, flip)
+local function included(name, on, about, locked, flip, inline)
     local switch = toggle(on, function() if not locked:get() then flip() end end, "settings-source-" .. name)
     switch.opacity = util.choose(locked, theme.opacity.disabled, 1)
     return parts.line(PAGE, name, switch,
-        { sub = about, tab = SOURCES, words = name == "AUR packages" and "paru, yay" or "developer tools" })
+        {
+            sub = about,
+            tab = SOURCES,
+            inline = inline,
+            words = name == "AUR packages" and "paru, yay" or
+                "developer tools"
+        })
 end
 
 local function tool_line(tool)
@@ -264,7 +273,7 @@ local function tool_line(tool)
     -- Read when a run starts, so only a run locks it.
     return included(tool.name, on, tool.about, running, function()
         store:set("updates_dev_tools", util.with(store.updates_dev_tools:get(), tool.name, not on:get()))
-    end)
+    end, tools.present:map(function(present) return present[tool.requires] == true end))
 end
 local tool_lines = {}
 for _, tool in ipairs(dev_tools) do tool_lines[tool.name] = tool_line(tool) end
