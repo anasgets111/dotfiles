@@ -26,6 +26,7 @@ One part per job, all from `components/`. Read the file's header for its options
 
 - Type: 11 labels and small facts, 13 everything, 16 titles, 20 modal titles, 28 heroes, 44 the one big number. Weight 600 for titles and names in use, 400 elsewhere. Sentence case.
 - Grounds: glass for the panel, `FILL` for controls, `WELL` for fields, `ACCENT_MEDIUM` for the selected plate, `RED_FILL` for danger. No outline on a card, a button or a list. A ring is focus.
+- A sheet over windows (a bar panel, the launcher, Settings) has a 1 px `GLASS_EDGE` inside its outline and a soft shadow.
 - A panel tints its glass by returning `glass`, a signal; only media does, with the cover's hue.
 - Text and icons sit on the panel's edge. A row's ground reaches `spacing.md` past it, so a card around rows needs that much padding.
 - Peach means look here, red means wrong or ending, accent means chosen. Everything else is `FG` or `DIM`.

@@ -123,16 +123,14 @@ end)
 
 local playing = selected:map(function(player) return player ~= false and player.play_state == "playing" end)
 
+-- An empty `image.source` draws nothing, so the note shows until a cover lands.
 local cover = rect {
     width = "fill",
-    -- A player that names no cover gets a strip, not a big empty square.
-    height = util.choose(cover_art.expected, COVER, theme.tile_tall),
-    animate = { height = theme.motion.resize },
+    height = COVER,
     radius = theme.radius.md,
     background = theme.FILL,
     clip = "rounded",
     children = {
-        -- An empty `image.source` draws nothing, so the note shows until a cover lands.
         glyph(icons.media, theme.DIM, theme.icon.xxl, { align = "center", align_v = "center" }),
         image {
             source = cover_art.path,
@@ -145,6 +143,8 @@ local cover = rect {
     },
 }
 
+local several = mantle.mpris:map(function(mpris) return #mpris.players > 1 end, false)
+
 local switch_hover = hover("media-switch")
 local switch = row {
     height = theme.control.sm,
@@ -155,7 +155,7 @@ local switch = row {
     background = util.choose(switch_hover, theme.FILL_HOVER, theme.FILL),
     animate = { background = theme.motion.hover },
     accessible_name = "Choose a player",
-    visible = mantle.mpris:map(function(mpris) return #mpris.players > 1 end, false),
+    visible = several,
     on_click = function(rect, button)
         if button ~= "left" then return end
         local current = selected:get()
@@ -187,42 +187,86 @@ raise.align_v = "start"
 -- The glyph's stroke, not its ground, ends at the panel's edge.
 raise.margin = { right = -theme.spacing.xs }
 
-local title = row {
+-- An empty title is normal between tracks, not a failure.
+local title = cell(util.label(selected, function(player)
+    return first_nonempty(player and player.title, player and player.identity, "Unknown track")
+end), theme.FG, theme.font.lg, { bold = true, width = "fill", wrap = "word", max_lines = 2 })
+
+-- The player's name stands in for an artist only where neither the title nor the chooser says it.
+local credit = computed({ selected, several }, function(player, many)
+    if not player then return "" end
+    if player.artist ~= "" and player.album ~= "" then
+        return player.artist .. ", " .. player.album
+    end
+    return first_nonempty(player.artist, player.album, not many and player.title ~= "" and player_name(player))
+end, "")
+local credited = credit:map(function(text) return text ~= "" end)
+local app_icon = icon {
+    name = computed({ selected, mantle.applications }, function(player, applications)
+        local entry = player and util.app_entry(applications, player.desktop_entry)
+        return { entry and entry.icon or player and player.desktop_entry or "", "multimedia-player" }
+    end, { "multimedia-player" }),
+    size = theme.icon.sm,
+    align_v = "center",
+}
+local artist = cell(credit, theme.DIM, theme.font.sm, { width = "fill", align_v = "center", visible = credited })
+
+local under_cover = column {
     width = "fill",
-    margin = { top = theme.spacing.lg },
-    spacing = theme.spacing.xs,
     children = {
-        -- An empty title is normal between tracks, not a failure.
-        cell(util.label(selected, function(player)
-            return first_nonempty(player and player.title, player and player.identity, "Unknown track")
-        end), theme.FG, theme.font.lg, { bold = true, width = "fill", wrap = "word", max_lines = 2 }),
-        switch,
-        raise,
+        cover,
+        row {
+            width = "fill",
+            margin = { top = theme.spacing.lg },
+            spacing = theme.spacing.xs,
+            children = { title, switch, raise },
+        },
+        row {
+            width = "fill",
+            height = theme.icon.lg,
+            margin = { top = theme.spacing.xs },
+            spacing = theme.spacing.sm,
+            align_v = "center",
+            visible = credited,
+            children = { app_icon, artist },
+        },
     },
 }
 
-local artist = row {
+-- Without a cover the note is a small square, and the chooser goes a line down to leave the title its room.
+local beside_note = row {
     width = "fill",
-    height = theme.icon.lg,
-    margin = { top = theme.spacing.xs },
-    spacing = theme.spacing.sm,
-    align_v = "center",
+    spacing = theme.spacing.md,
+    margin = { bottom = theme.spacing.xs },
     children = {
-        icon {
-            name = computed({ selected, mantle.applications }, function(player, applications)
-                local entry = player and util.app_entry(applications, player.desktop_entry)
-                return { entry and entry.icon or player and player.desktop_entry or "", "multimedia-player" }
-            end, { "multimedia-player" }),
-            size = theme.icon.sm,
-            align_v = "center",
+        rect {
+            width = theme.media_note_size,
+            height = theme.media_note_size,
+            radius = theme.radius.md,
+            background = theme.FILL,
+            children = { glyph(icons.media, theme.DIM, theme.icon.xl, { align = "center", align_v = "center" }) },
         },
-        cell(util.label(selected, function(player)
-            if player and player.artist ~= "" and player.album ~= "" then
-                return player.artist .. ", " .. player.album
-            end
-            return player and first_nonempty(player.artist, player.album, player_name(player)) or ""
-        end), theme.DIM, theme.font.sm, { width = "fill", align_v = "center" }),
+        column {
+            width = "fill",
+            align_v = "center",
+            spacing = theme.spacing.xs,
+            children = {
+                row { width = "fill", spacing = theme.spacing.xs, children = { title, raise } },
+                row {
+                    width = "fill",
+                    spacing = theme.spacing.sm,
+                    align_v = "center",
+                    visible = computed({ credited, several }, function(named, many) return named or many end),
+                    children = { app_icon, artist, switch },
+                },
+            },
+        },
     },
+}
+
+local track = rect {
+    width = "fill",
+    children = cover_art.expected:map(function(art) return { art and under_cover or beside_note } end),
 }
 
 local progress = column {
@@ -406,7 +450,7 @@ local body = {
     column {
         width = "fill",
         visible = has_player,
-        children = { cover, title, artist, progress, transport, up_next, level },
+        children = { track, progress, transport, up_next, level },
     },
     panel_empty_state("Nothing playing", util.choose(has_player, false, true), { icon = icons.media }),
 }
