@@ -65,7 +65,8 @@ return function(opts)
     end
     local lines = {}
     if opts.title then
-        lines[1] = opts.fit and fitted(opts.title, opts.fit) or cell(opts.title, opts.title_color or theme.FG,
+        local title = util.name(opts.title)
+        lines[1] = opts.fit and fitted(title, opts.fit) or cell(title, opts.title_color or theme.FG,
             big and theme.font.sm or theme.font.xl, { bold = true, width = "fill" })
     end
     if opts.detail then
