@@ -94,12 +94,12 @@ return {
         children = {
             cell(util.label(util.today, function(noon) return (os.date("%A %d %B", noon):gsub(" 0", " ")) end), theme.FG,
                 theme.font.sm, { width = "fill", bold = true }),
-            -- "Thunderstorm: Slight or moderate in Giza, Egypt" is wider than a month.
+            -- Short, so all but a long city fits one line.
             cell(computed({ weather.code, weather.location, weather.updated_at, mantle.clock },
                 function(code, where, at, system)
-                    local place = where.place_name or ""
+                    local place = (where.place_name or ""):match("^[^,]*")
                     return code < 0 and "" or weather.info(code).desc .. (place ~= "" and " in " .. place or "")
-                        .. (at > 0 and ", updated " .. util.ago(at, system.time) or "")
+                        .. (at > 0 and ", " .. util.ago(at, system.time) or "")
                 end, ""), theme.DIM, theme.font.xs, {
                 width = "fill", wrap = "word", max_lines = 2, visible = weather.code:map(function(code) return code >= 0 end),
             }),
