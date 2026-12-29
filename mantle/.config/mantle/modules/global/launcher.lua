@@ -114,7 +114,9 @@ local windows = computed({ mantle.windows, mantle.applications, places }, functi
         local app = util.app_entry(applications, window.app_id)
         local app_name = app and app.name or window.app_id
         local name = window.title ~= "" and window.title or app_name
-        -- Most titles end in the app's name.
+        -- Most titles end in the app's name, which stands dim beside it: "Inbox - Mozilla Thunderbird" is "Inbox".
+        local head, tail = name:match("^(.+) [%-\u{2013}\u{2014}]+ (.-)$")
+        if head and tail:lower():find(app_name:lower(), 1, true) then name = head end
         local note = not name:lower():find(app_name:lower(), 1, true) and app_name or nil
         local place = names[window.workspace_id]
         return search.prepare({
@@ -153,6 +155,39 @@ for id, item in pairs(action_items) do
     plain_items[id] = util.with(item, "plain", true)
 end
 
+local function first(items, count)
+    return { table.unpack(items, 1, math.min(#items, count)) }
+end
+
+-- What Settings names as the actions do. "Change wallpaper" is the Wallpapers tab.
+local offered = { ["Change wallpaper"] = true }
+for _, action in ipairs(actions.list) do
+    if action.kind == "action" then offered[action.name] = true end
+end
+
+---The settings a query names that no action offers and that show now, and those a page's result would light, by its id.
+local function find_settings(text)
+    local out, leads, seen = {}, {}, {}
+    -- Two letters start half of all words.
+    if #text < 3 then return out, leads end
+    for _, entry in ipairs(settings.find(text)) do
+        if entry.row and not offered[entry.name] and not (entry.needs and entry.needs()) then
+            local item = {
+                id = "setting:" .. entry.page .. "/" .. entry.name,
+                name = entry.name,
+                icon = entry.icon,
+                note = "Settings, " .. settings.PAGES[entry.page].name,
+                verb = entry.run and entry.name or "Open settings",
+                setting = entry,
+            }
+            out[#out + 1] = item
+            if not seen[entry.page] and not entry.run then leads["action:settings-" .. entry.page] = item end
+        end
+        if entry.page then seen[entry.page] = true end
+    end
+    return out, leads
+end
+
 local LEFT = { "Power", "Screen", "Settings" }
 local RIGHT = { "Quick switches", "Look", "System", "Phone" }
 local QUICK = { "stop-recording", "screenshot-region", "record-region", "screenshot", "lock", "dnd", "awake", "mute",
@@ -162,8 +197,8 @@ local function web_item(answer)
     return util.with(answer, "id", "web")
 end
 
----What a typed query finds under Everything: an address or an answer, then what fits best, what it takes care not
----to lead with, and a web search.
+---What a typed query finds under Everything: an address or an answer, then what fits best, the settings by that
+---name, what it takes care not to lead with, and a web search.
 local function find_everything(text, index, open, available, rates, updated_at, today)
     local entries = util.concat(
         util.concat(index, util.map(available, function(action) return action_items[action.id] end)), open)
@@ -179,7 +214,15 @@ local function find_everything(text, index, open, available, rates, updated_at, 
         out[#out + 1] = util.with(each, "id", "answer:" .. at)
     end
     local room = math.max(0, 8 - #out)
-    table.move(found, 1, math.min(#found, room), #out + 1, out)
+    local named, leads = find_settings(text)
+    local placed = {}
+    found = util.map(found, function(item)
+        local lead = leads[item.id]
+        if lead then placed[lead] = true end
+        return lead or item
+    end)
+    named = first(util.filter(named, function(item) return not placed[item] end), 3)
+    out = util.concat(out, first(util.concat(found, named), room))
     local nothing = #out == 0
     if nothing then out[1] = web_item(link) end
     table.move(late, 1, math.min(#late, 3), #out + 1, out)
@@ -205,10 +248,6 @@ local function groups_of(names, available)
         end
         return { title = name, items = items }
     end)
-end
-
-local function first(items, count)
-    return { table.unpack(items, 1, math.min(#items, count)) }
 end
 
 local FILL = {}
@@ -324,9 +363,10 @@ local view_height = height:map(function(total) return total - theme.modal_header
 local function reveal(now, top)
     local room = theme.spacing.xl
     top = top or SCROLL:get()
-    local shown = view_height:get()
+    -- Where a search is taking the window, not where it still stands.
+    local shown = (typed:get() and natural:get() or theme.window_height) - theme.modal_header - theme.modal_footer
     if now.y + now.height > top + shown - room then
-        SCROLL:scroll_to(now.y + now.height - shown + room)
+        SCROLL:scroll_to(math.min(now.y + now.height + room, sheet:get().height) - shown)
     elseif now.y < top + room then
         -- The first line comes with its label.
         SCROLL:scroll_to(now.y > theme.section_header_height + 2 * room and now.y - room or 0)
@@ -487,6 +527,10 @@ local function run(item)
         mantle.applications:launch(item.app.id)
         count_launch(item.app.id)
         close()
+    elseif item.setting then
+        -- One that acts closes only the Settings window itself.
+        if item.setting.run then close() end
+        settings.go(item.setting)
     elseif item.window then
         timer(GONE_MS, function() mantle.windows:focus(item.window.id) end)
         close()
@@ -804,7 +848,7 @@ area.children = view_id:map(function(id) return { plate, util.with(results, "id"
 
 local EMPTY = {
     apps = "No app has that name",
-    windows = "Nothing matches",
+    windows = "No window matches",
     actions = "Nothing matches",
     wallpapers = "No wallpaper has that name",
 }
@@ -850,6 +894,8 @@ local verb = computed({ place, menu_place, menu_at }, function(now, open, at)
 end)
 local quiet = message:map(function(words) return words == "" end)
 local on_wallpapers = util.is(tab, "wallpapers")
+-- A wallpaper's name takes what the other key leaves, which then stays put from one to the next.
+local verb_width = on_wallpapers:map(function(on) return on and "fill" or nil end)
 
 -- A countdown whose row is scrolled out of sight moves to the footer.
 local counting_away = computed({ armed, asking, place, SCROLL, view_height }, function(id, asks, now, top, shown)
@@ -882,13 +928,18 @@ local footer = row {
             spacing = theme.spacing.lg,
             children = {
                 row {
+                    width = verb_width,
                     align_v = "center",
                     spacing = theme.spacing.sm,
                     children = {
                         chip("Enter", "key", { visible = computed({ place, wallpaper.current }, function(now, in_use)
                             return not now or now.item.path ~= in_use
                         end) }),
-                        cell(verb, theme.FG, nil, { align_v = "center", max_width = math.floor(theme.modal_width / 2) }),
+                        cell(verb, theme.FG, nil, {
+                            align_v = "center",
+                            width = verb_width,
+                            max_width = math.floor(theme.modal_width / 2),
+                        }),
                     },
                 },
                 hint(place:map(function(now) return now and now.look == "tile" and "Alt →" or "→" end), "More",

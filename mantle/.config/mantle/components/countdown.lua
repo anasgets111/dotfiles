@@ -54,7 +54,7 @@ return function(opts)
                         spacing = hero and theme.spacing.lg or tall and theme.spacing.md or theme.spacing.sm,
                         children = {
                             glyph(opts.icon, theme.RED, hero and theme.icon.xxl or theme.icon.lg,
-                                { align_v = "center", width = opts.size == "row" and theme.icon.lg + theme.spacing.xs or nil }),
+                                { align_v = "center", width = hero and theme.launcher_icon or opts.size == "row" and theme.icon.lg + theme.spacing.xs or nil }),
                             cell(words, theme.FG, size, { bold = true, width = "fill", align_v = "center" }),
                         },
                     },
