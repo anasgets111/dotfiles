@@ -332,21 +332,20 @@ local days = rect {
 }
 
 local place = weather.location:map(function(where) return (where.place_name or ""):match("^[^,]*") end)
-local stale = util.is(weather.status, "old")
 local foot = row {
     width = "fill",
     margin = { top = theme.spacing.lg },
     spacing = theme.spacing.sm,
     children = {
-        cell(place, theme.FG, theme.font.sm, {
-            -- What went wrong needs the room more than a long name.
-            max_width = util.choose(stale, WIDTH / 5, WIDTH / 2), visible = place:map(function(name) return name ~= "" end) }),
+        cell(place, theme.FG, theme.font.sm,
+            -- Leaves room for what went wrong.
+            { max_width = WIDTH * 0.3, visible = place:map(function(name) return name ~= "" end) }),
         cell(computed({ weather.status, weather.fetching, weather.updated_at, mantle.clock }, function(status, busy, when,
                                                                                                        clock)
             return busy and "Updating" or
-                status == "old" and "Couldn't update, last read " .. util.ago(when, clock.time)
+                status == "old" and "Couldn't update, read " .. util.ago(when, clock.time)
                 or util.ago(when, clock.time)
-        end, ""), util.choose(stale, theme.PEACH, theme.DIM), theme.font.sm, { width = "fill" }),
+        end, ""), util.choose(util.is(weather.status, "old"), theme.PEACH, theme.DIM), theme.font.sm, { width = "fill" }),
         cell(shown:map(function(now)
             if #now.day == 0 then return "" end
             if now.offset == 0 then return "Feels like " .. degrees(now.day[1].feels) end

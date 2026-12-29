@@ -117,13 +117,13 @@ function forecast.headline(day, now, offset, snows, next_wet)
         end
     end
     local what = snow and "snow" or "rain"
-    -- Today's hours run on into tomorrow, and stop there: a spell in the last one has no known end.
-    local function tomorrow(spell) return offset == 0 and day[spell[1]].hour < day[1].hour end
+    -- Today's hours run on into tomorrow. A spell in the first or last hour on show has only its other end.
+    local function tomorrow(hour) return offset == 0 and hour.hour < day[1].hour end
     local times = util.map(spells, function(spell)
         local from, to = day[spell[1]].hour, day[spell[2]].hour + 1
-        if spell[1] == 1 and offset == 0 then return "until " .. word(to) end
-        local late = tomorrow(spell)
-        if spell[2] == #day and offset == 0 then return (late and "tomorrow " or "") .. "from " .. word(from) end
+        if spell[1] == 1 then return "until " .. word(to) end
+        local late = tomorrow(day[spell[1]])
+        if spell[2] == #day then return (late and "tomorrow " or "") .. "from " .. word(from) end
         return (late and "tomorrow, " or "") .. span(from, to)
     end)
     local text
@@ -131,14 +131,15 @@ function forecast.headline(day, now, offset, snows, next_wet)
         text = what .. " all day"
     elseif #spells == 1 then
         text = what .. " " .. times[1]
-    elseif #spells == 2 and offset == 0 and not tomorrow(spells[1]) then
+    elseif #spells == 2 and offset == 0 and not tomorrow(day[spells[1][1]]) then
         -- The second one's hours would not fit; the curve says when.
-        text = what .. " " .. times[1] .. " and " .. (tomorrow(spells[2]) and "tomorrow" or "later")
+        text = what .. " " .. times[1] .. " and " .. (tomorrow(day[spells[2][1]]) and "tomorrow" or "later")
     elseif #spells > 1 then
         -- With a day's name before it, more would not fit; the curve says when.
-        text = what .. " on and off"
+        text = what .. (tomorrow(day[spells[1][1]]) and " tomorrow, on and off" or " on and off")
     elseif likeliest.rain >= forecast.POSSIBLE then
         text = (snows(likeliest.code) and "snow" or "rain") .. " possible"
+            .. (tomorrow(util.find(day, function(hour) return hour.rain >= forecast.POSSIBLE end)) and " tomorrow" or "")
     elseif offset > 0 then
         text = "no rain"
     elseif next_wet then
