@@ -18,6 +18,7 @@ end
 ---@class SearchEntry
 ---@field weight number Below 1: breaks a tie between kinds.
 ---@field careful? boolean
+---@field family? string What the entry is one of, such as "settings": its start finds them all, ahead of apps with that word.
 ---@field usage? number
 
 ---The words of one entry, prepared once so a keystroke only compares.
@@ -61,6 +62,8 @@ local function score(entry, needle, squashed, parts)
         return 9
     elseif starts(name, needle) or #squashed > 1 and starts(entry.search_squashed, squashed) then
         return 7
+    elseif #needle > 2 and entry.family and starts(entry.family, needle) then
+        return 7.5
     elseif any(words, function(word) return word == needle end) then
         return 7
     elseif any(words, function(word) return (" " .. word .. " "):find(" " .. needle .. " ", 1, true) end) then

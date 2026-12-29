@@ -253,6 +253,15 @@ function M.short_versions(old, new)
     return before, after
 end
 
+-- A download, in the units a person's data plan uses.
+function M.size(bytes)
+    if not bytes or bytes <= 0 then
+        return ""
+    end
+    return bytes < 1e6 and "1 MB" or bytes < 1e9 and string.format("%.0f MB", bytes / 1e6)
+        or string.format("%.1f GB", bytes / 1e9)
+end
+
 function M.took(run)
     return M.duration((run.finished_at or 0) - (run.started_at or 0))
 end
@@ -299,8 +308,8 @@ function M.look(phase, u, run, ctx)
         look.glyph, look.tone = "updates", "accent"
         look.title = M.plural(#u.packages, "update")
         look.detail = (ctx.tools or 0) > 0 and ("and " .. M.plural(ctx.tools, "developer tool")) or checked_text
-        look.download = size > 0 and (util.bytes(size) .. " to download") or ""
-        hero.number, hero.title = look.title:match("^(%d+) (.*)$")
+        look.download = size > 0 and (M.size(size) .. " to download") or ""
+        hero.number, hero.title = tostring(#u.packages), "ready to install"
         if u.check_error then
             look.warning = string.format("%s. This list is from %s.", M.plain(u.check_error),
                 checked and util.ago(checked, ctx.now) or "an earlier check")

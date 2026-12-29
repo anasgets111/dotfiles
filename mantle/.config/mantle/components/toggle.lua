@@ -10,11 +10,14 @@ local cell = require("components.cell")
 ---@param on Signal<boolean>
 ---@param set fun(on: boolean)
 ---@param slot string A `hover` slot unique to this switch.
----@param opts? { visible?: boolean|Bound }
+---@param opts? { visible?: boolean|Bound, words?: string|Bound } `words` in place of On and Off, for a switch with more states.
 return function(on, set, slot, opts)
     local hovered = hover(slot)
+    local words = opts and opts.words
     return rect {
-        width = theme.control_width_lg,
+        width = not words and theme.control_width_lg or nil,
+        min_width = theme.control_width_lg,
+        padding = words and { left = theme.spacing.md, right = theme.spacing.md } or nil,
         height = theme.control.sm,
         align_v = "center",
         radius = theme.control.sm / 2,
@@ -23,8 +26,8 @@ return function(on, set, slot, opts)
         background = util.tint(on, hovered)(theme.ACCENT_LIGHT, theme.ACCENT_LIGHT, theme.FILL_HOVER, theme.FILL),
         animate = { background = theme.motion.hover },
         on_click = util.on_left(function() set(not on:get()) end),
-        children = { cell(util.choose(on, "On", "Off"), util.choose(on, theme.ACCENT, theme.DIM), theme.font.xs, {
-            bold = true, width = "fill", align = "center", align_v = "center", animate = { foreground = theme.motion.hover },
+        children = { cell(words or util.choose(on, "On", "Off"), util.choose(on, theme.ACCENT, theme.DIM), theme.font.xs, {
+            bold = true, width = not words and "fill" or nil, align = "center", align_v = "center", animate = { foreground = theme.motion.hover },
         }) },
     }
 end

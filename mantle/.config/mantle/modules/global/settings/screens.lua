@@ -121,7 +121,8 @@ local function picture(item, factor)
                 } or {},
             },
             column { align_h = "center", children = {
-                cell(item.name, theme.FG, theme.font.sm, { bold = true, align = "center", max_width = theme.tile_tall * 3 }),
+                -- The only screen's name is the page's title.
+                cell(item.name, theme.FG, theme.font.sm, { bold = true, align = "center", max_width = theme.tile_tall * 3, visible = several }),
                 cell(on and item.detail or "Off", theme.DIM, theme.font.sm, { align = "center", max_width = theme.tile_tall * 3 }),
             } },
         },
@@ -294,7 +295,12 @@ return {
         callout(error_text, { bottom = theme.spacing.xl }),
         column { width = "fill", visible = found, children = {
             parts.section(read(function(_, item) return item.name end, ""), { first = true, visible = several }),
-            parts.pair(line("Use this screen", use, { words = "turn off, disable" }),
+            parts.pair(
+                line("Use this screen", use, {
+                    words = "turn off, disable",
+                    visible = computed({ several, enabled }, function(more, on) return more or not on end),
+                    needs = function() return not several:get() and "Needs a second screen" or nil end,
+                }),
                 line("Scale", scale, { words = "zoom, bigger, display", visible = enabled })),
             parts.pair(
                 line("Resolution", parts.choice("settings-resolution", read(function(output)

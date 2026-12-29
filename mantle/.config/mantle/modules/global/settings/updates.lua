@@ -96,25 +96,14 @@ local buttons = row {
 }
 
 -- ## Waiting
-local NEEDS_RESTART = { systemd = true, glibc = true, ["amd-ucode"] = true, ["intel-ucode"] = true }
-local function needs_restart(name)
-    return not name:find("%-headers$") and not name:find("%-docs$")
-        and (NEEDS_RESTART[name] or name:find("^linux") ~= nil or name:find("^nvidia") ~= nil)
-end
-
-local function megabytes(bytes)
-    if not bytes or bytes <= 0 then return "" end
-    return bytes < 1e6 and "1 MB" or bytes < 1e9 and string.format("%.0f MB", bytes / 1e6) or
-        string.format("%.1f GB", bytes / 1e9)
-end
-
 local function package_row(package)
     local name = package.name or "?"
-    local function version(text, ink)
-        return cell(text or "", ink, theme.font.sm, { width = VERSION_WIDTH, align = "end", align_v = "center" })
+    local old, new = model.short_versions(package.old_version or "", package.new_version or "")
+    local function version(text, ink, align)
+        return cell(text, ink, theme.font.sm, { width = VERSION_WIDTH, align = align, align_v = "center" })
     end
     local label = { cell(name, theme.FG, theme.font.sm, { max_width = VERSION_WIDTH * 1.6, align_v = "center" }) }
-    if needs_restart(name) then label[#label + 1] = chip("Restart", "warn") end
+    if model.needs_restart(name) then label[#label + 1] = chip("Restart", "warn") end
     if package.repository == "aur" then label[#label + 1] = chip("AUR") end
     return row {
         width = "fill",
@@ -123,10 +112,23 @@ local function package_row(package)
         spacing = theme.spacing.sm,
         children = {
             row { width = "fill", spacing = theme.spacing.sm, align_v = "center", children = label },
-            version(package.old_version, theme.DIM),
+            version(old, theme.DIM, "end"),
             cell("→", theme.DIM, theme.font.sm, { align_v = "center" }),
-            version(package.new_version, theme.FG),
-            cell(megabytes(package.download_size), theme.DIM, theme.font.sm, { width = SIZE_WIDTH, align = "end", align_v = "center" }),
+            version(new, theme.FG, "start"),
+            cell(model.size(package.download_size), theme.DIM, theme.font.sm, { width = SIZE_WIDTH, align = "end", align_v = "center" }),
+        },
+    }
+end
+
+local function tool_row(tool)
+    return row {
+        width = "fill",
+        height = ROW_HEIGHT,
+        align_v = "center",
+        spacing = theme.spacing.sm,
+        children = {
+            cell(tool.name, theme.FG, theme.font.sm, { width = "fill", align_v = "center" }),
+            cell(tool.about, theme.DIM, theme.font.sm, { align_v = "center" }),
         },
     }
 end
@@ -147,8 +149,16 @@ local package_list = fade(column {
                 key = function(package) return package.name or "?" end,
             },
             parts.section("Developer tools", { visible = names:map(function(list) return #list > 0 end) }),
-            cell(names:map(function(list) return table.concat(list, ", ") end), theme.DIM, theme.font.sm,
-                { width = "fill", wrap = "word", max_lines = 3 }),
+            list {
+                width = "fill",
+                items = names:map(function(list)
+                    return util.map(list, function(name)
+                        return util.find(dev_tools, function(tool) return tool.name == name end)
+                    end)
+                end),
+                key = function(tool) return tool.name end,
+                each = tool_row,
+            },
         },
     } },
 }, { name = "settings_packages", content = list_content:map(function(rect) return rect.height end) })
@@ -162,7 +172,7 @@ local waiting = column {
         parts.section("Packages", { first = true, trailing = packages:map(function(list)
             local size = 0
             for _, package in ipairs(list) do size = size + (package.download_size or 0) end
-            return size > 0 and megabytes(size) .. " to download" or ""
+            return size > 0 and model.size(size) .. " to download" or ""
         end) }),
         package_list,
     },

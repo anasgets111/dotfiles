@@ -25,7 +25,8 @@ local colour_choice = require("lib.colour_choice")
 ---@field icon? string A `config/icons.lua` glyph.
 ---@field capture? string[] `components/capture_icon.lua`'s frame and content, in place of `icon`.
 ---@field on? Signal<boolean> An On/Off pill, which `toggle` flips.
----@field toggle? fun()
+---@field toggle? fun() Default `run`.
+---@field state? Signal<string> The pill's words, where it has more states than On and Off.
 ---@field value? Signal<string> How it stands, in words.
 ---@field swatch? Signal<Color> How it stands, as a colour.
 ---@field visible? Signal<boolean>|boolean Hides what this machine or moment cannot do.
@@ -234,7 +235,8 @@ local list = {
         icon = icons.bell_off,
         group = "Quick switches",
         words = "dnd, quiet, silence",
-        value = dnd:map(function(mode) return DND[mode] end),
+        on = util.is(dnd, "on"),
+        state = dnd:map(function(mode) return DND[mode] end),
         verb = function() return "Change to " .. DND[NEXT_DND[dnd:get()]] end,
         run = function()
             local mode = NEXT_DND[dnd:get()]

@@ -5,7 +5,7 @@ local util = require("lib.util")
 
 ---@class LauncherCell
 ---@field item table
----@field look "tile"|"row"|"top"|"window"|"picture"
+---@field look "tile"|"row"|"top"|"window"|"card"|"picture"
 ---@field x number From the left of the scrolling area, which reaches `theme.spacing.md` past the text.
 ---@field y number From the top of everything that scrolls.
 ---@field width number
@@ -28,6 +28,8 @@ local HALF = (INNER - GUTTER) / 2
 local FRAME = theme.spacing.sm
 local LABEL = theme.section_header_height
 local ROW = theme.control.lg
+-- Where the full window cuts a sheet that starts with its first line.
+local FOLD = theme.window_height - theme.modal_header - theme.modal_footer - theme.spacing.lg
 local WINDOW_TEXT = 2 * math.floor(theme.font.sm * 1.375 + 0.5)
 
 local M = { WIDE = WIDE, FRAME = FRAME }
@@ -81,8 +83,12 @@ function Sheet:pictures(items)
     self:grid(items, 4, "picture", REACH - FRAME, width, math.floor((width - 2 * FRAME) * 0.62 + 0.5) + 2 * FRAME, 0)
 end
 
--- Fewer than five windows get two to a line, so a few do not leave the window empty.
-function Sheet:windows(items)
+-- With pictures, fewer than five windows get two to a line, so a few do not leave the window empty.
+function Sheet:windows(items, pictured)
+    if not pictured then
+        return self:grid(items, 2, "card", REACH - FRAME, (INNER + 2 * FRAME) / 2, theme.settings_nav_height + 2 * FRAME,
+            0)
+    end
     local columns = #items < 5 and 2 or 3
     local width = (INNER + 2 * FRAME) / columns
     self:grid(items, columns, "window", REACH - FRAME, width,
@@ -134,6 +140,8 @@ function Sheet:columns(columns)
         for _, group in ipairs(groups) do
             if #group.items > 0 then
                 y = y + (y > 0 and theme.spacing.xl or 0)
+                -- A heading without a whole row under it waits for the scroll.
+                if y < FOLD and y + LABEL + ROW > FOLD then y = FOLD end
                 labels[#labels + 1] = { text = group.title, x = x + REACH, y = y, width = HALF }
                 y = y + LABEL
                 for _, item in ipairs(group.items) do

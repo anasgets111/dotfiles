@@ -19,6 +19,7 @@ local fade = require("components.fade")
 local glyph = require("components.glyph")
 local spinner = require("components.spinner")
 local segmented = require("components.segmented")
+local window_tile = require("components.window_tile")
 local section_header = require("components.section_header")
 local action_button = require("components.action_button")
 local panel_empty_state = require("components.panel_empty_state")
@@ -104,26 +105,30 @@ local windows = computed({ mantle.windows, mantle.applications, workspace_names 
         local app = util.app_entry(applications, window.app_id)
         local app_name = app and app.name or window.app_id
         local place = names[window.workspace_id]
+        local name = window.title ~= "" and window.title or app_name
         return search.prepare({
             id = "window:" .. window.id,
             window = window,
-            name = window.title ~= "" and window.title or app_name,
-            note = app_name .. (place and ", workspace " .. place or ""),
+            name = name,
+            -- Most titles end in it.
+            note = not name:lower():find(app_name:lower(), 1, true) and app_name or nil,
+            place = place and "Workspace " .. place,
         }, window.title, { app_name }, 0.3)
     end)
 end, {})
+local pictured = mantle.workspaces:map(function(workspaces) return window_tile.pictured(workspaces) end, false)
 -- Prepared once; the lists below only pick from them.
 local action_items = {}
 for index, action in ipairs(actions.list) do
     local page = action.kind == "page"
-    local name = page and action.name .. " settings" or action.name
     local words = search.words(action.words)
-    words[#words + 1] = name
+    words[#words + 1] = page and action.name .. " settings" or action.name
     action_items[action.id] = search.prepare({
         id = "action:" .. action.id,
         action = action,
-        name = name,
+        name = action.name,
         careful = action.careful,
+        family = page and "settings" or nil,
     }, action.name, words, page and 0.47 or 0.6 - index / 1000)
 end
 local WALLPAPER_TAB = search.prepare(
@@ -134,11 +139,10 @@ local WALLPAPER_TAB = search.prepare(
 local plain_items = {}
 for id, item in pairs(action_items) do
     plain_items[id] = util.with(item, "plain", true)
-    plain_items[id].name = item.action.name
 end
 
 local LEFT = { "Power", "Screen", "Settings" }
-local RIGHT = { "Quick switches", "System", "Look", "Phone" }
+local RIGHT = { "Quick switches", "Look", "System", "Phone" }
 local QUICK = { "stop-recording", "record-region", "screenshot-region", "lock", "dnd", "awake", "mute", "screenshot",
     "random-wallpaper" }
 
@@ -221,7 +225,7 @@ function FILL.apps(sheet, text, found)
 end
 
 function FILL.windows(sheet, text, found)
-    sheet:windows(text == "" and found.windows or (search.rank(found.windows, text)))
+    sheet:windows(text == "" and found.windows or (search.rank(found.windows, text)), found.pictured)
 end
 
 function FILL.actions(sheet, text, found)
@@ -240,8 +244,8 @@ end
 
 local sheet = computed(
     { tab, trimmed, app_index, recent_apps, windows, actions.available, wallpaper.folder, store.currency_rates,
-        store.currency_updated_at, util.today },
-    function(current, text, index, recent, open, available, folder, rates, updated_at, today)
+        store.currency_updated_at, util.today, pictured },
+    function(current, text, index, recent, open, available, folder, rates, updated_at, today, live)
         local out = layout.sheet()
         FILL[current](out, text, {
             apps = index,
@@ -252,6 +256,7 @@ local sheet = computed(
             rates = rates,
             updated_at = updated_at,
             today = today,
+            pictured = live,
         })
         return out:done()
     end, layout.sheet())
@@ -742,7 +747,8 @@ local plate = rect {
             width = plate_of("width", 0),
             height = plate_of("height", 0),
             radius = place:map(function(now)
-                return (now and (now.look == "window" or now.look == "picture")) and theme.radius.md + theme.spacing.xs or
+                return (now and (now.look == "window" or now.look == "card" or now.look == "picture")) and
+                    theme.radius.md + theme.spacing.xs or
                     theme.radius.md
             end),
             background = theme.ACCENT_LIGHT,
@@ -788,7 +794,7 @@ local function verb_of(item)
     elseif item.window then
         return "Switch to " .. item.name
     elseif item.path then
-        return item.path == wallpaper.current:get() and "Close" or "Keep " .. item.name
+        return item.path == wallpaper.current:get() and "In use" or "Keep " .. item.name
     end
     return item.payload and "Copy " .. item.name or item.verb or "Show wallpapers"
 end
@@ -831,7 +837,7 @@ local footer = row {
                     align_v = "center",
                     spacing = theme.spacing.sm,
                     children = {
-                        chip("Enter", "key"),
+                        chip("Enter", "key", { visible = verb:map(function(words) return words ~= "In use" end) }),
                         cell(verb, theme.FG, nil, { align_v = "center", max_width = math.floor(theme.modal_width / 2) }),
                     },
                 },
