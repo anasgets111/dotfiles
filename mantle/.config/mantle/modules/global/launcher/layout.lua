@@ -32,7 +32,10 @@ local ROW = theme.control.lg
 local FOLD = theme.window_height - theme.modal_header - theme.modal_footer - theme.spacing.lg
 local WINDOW_LINE = math.floor(theme.font.sm * 1.375 + 0.5)
 
-local M = { WIDE = WIDE, FRAME = FRAME }
+-- Apps and pictures to a line.
+local TILES, PICTURES = 7, 4
+
+local M = { WIDE = WIDE, FRAME = FRAME, TILES = TILES }
 
 local Sheet = {}
 Sheet.__index = Sheet
@@ -92,14 +95,15 @@ function Sheet:grid(items, columns, look, left, width, height, gap, aside)
 end
 
 function Sheet:tiles(items)
-    self:grid(items, 6, "tile", 0, WIDE / 6, theme.tile_tall, 0)
+    self:grid(items, TILES, "tile", 0, WIDE / TILES, theme.tile_tall, 0)
 end
 
 function Sheet:pictures(items)
     -- Whole pixels, or every edge blurs; what is left goes between them.
-    local width = math.floor((INNER + 2 * FRAME) / 3)
-    local gap = (INNER + 2 * FRAME - 3 * width) / 2
-    self:grid(items, 3, "picture", REACH - FRAME, width, math.floor((width - 2 * FRAME) / 1.6 + 0.5) + 2 * FRAME, gap,
+    local width = math.floor((INNER + 2 * FRAME) / PICTURES)
+    local gap = (INNER + 2 * FRAME - PICTURES * width) / (PICTURES - 1)
+    self:grid(items, PICTURES, "picture", REACH - FRAME, width, math.floor((width - 2 * FRAME) / 1.6 + 0.5) + 2 * FRAME,
+        gap,
         gap)
 end
 

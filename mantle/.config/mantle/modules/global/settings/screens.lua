@@ -22,7 +22,7 @@ local function line(...) return parts.line(PAGE, ...) end
 
 local SCALES = { 1, 1.25, 1.5, 2 }
 -- The tallest and the widest the drawings get, together.
-local PICTURE_HEIGHT, PICTURE_WIDTH = theme.tile_tall * 1.8, theme.settings_width * 0.6
+local PICTURE_HEIGHT, PICTURE_WIDTH = theme.tile_tall * 1.8, theme.modal_width * 0.6
 
 local function size_of(mode) return mode:match("^(%d+)x(%d+)") end
 local function rate_of(mode) return tonumber(mode:match("@([%d.]+)")) or 0 end

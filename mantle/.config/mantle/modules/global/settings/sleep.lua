@@ -26,7 +26,7 @@ local ORDER = { "lock", "dpms", "suspend" }
 
 local SIZE = theme.control.md
 local INSET = theme.spacing.md
-local TRACK_WIDTH = theme.settings_width - theme.settings_sidebar_width - 2 * theme.spacing.xl - 2 * INSET
+local TRACK_WIDTH = theme.modal_width - theme.settings_sidebar_width - 2 * theme.spacing.xl - 2 * INSET
 local SPAN = TRACK_WIDTH - SIZE
 
 -- Where a time sits between the stops, 0 to 1; one set by hand may lie between two.
@@ -229,7 +229,7 @@ local function mode_switch(profile, current)
                 background = theme.WELL,
                 -- Room for "Performance" in each share.
                 width = modes:map(function(names)
-                    return math.max(1, math.min(#names * theme.control.lg * 2.6, theme.settings_width * 0.45))
+                    return math.max(1, math.min(#names * theme.control.lg * 2.6, theme.modal_width * 0.45))
                 end),
                 on_select = function(name)
                     if asusd.state:get() then

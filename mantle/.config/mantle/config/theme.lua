@@ -422,7 +422,6 @@ theme.tray_menu_height         = s(560, 420)
 theme.window_top               = s(118, 60)
 theme.window_height            = math.min(s(651, 480),
     MAIN_HEIGHT - theme.bar_height - theme.window_top - theme.spacing.lg)
-theme.settings_width           = s(921, 700)
 theme.settings_sidebar_width   = s(223, 170)
 theme.settings_nav_height      = s(60, 46)
 -- Between two settings that share a line.
@@ -461,8 +460,8 @@ theme.calendar_day             = s(30, 24)
 -- The lock screen's clock, set on the wallpaper as the one large thing on it.
 theme.lock_clock               = s(160, 96)
 
--- The launcher's window, as tall as Settings and in its place.
-theme.modal_width              = s(733, 520)
+-- The launcher's and Settings' window: one size and place, so going between them moves nothing.
+theme.modal_width              = s(921, 700)
 theme.modal_header             = s(61, 48)
 theme.modal_footer             = s(47, 38)
 -- The best match of a search.

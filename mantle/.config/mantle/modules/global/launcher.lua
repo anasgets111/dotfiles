@@ -268,10 +268,10 @@ function FILL.everything(sheet, text, found)
         return sheet:results(find_everything(text, found.apps, found.windows, found.actions, found.rates,
             found.updated_at, found.today))
     end
-    local recent = first(found.recent, 6)
+    local recent = first(found.recent, layout.TILES)
     if #found.apps > 0 then
         sheet:label(#recent > 0 and "Recent" or "Apps")
-        sheet:tiles(#recent > 0 and recent or first(found.apps, 6))
+        sheet:tiles(#recent > 0 and recent or first(found.apps, layout.TILES))
     end
     sheet:label("Quick actions")
     sheet:pairs(util.map(util.filter(QUICK, function(id)

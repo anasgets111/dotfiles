@@ -101,7 +101,7 @@ function M.section(label, opts)
 end
 
 --- The half of a line that a wide switch takes.
-M.CONTROL = (theme.settings_width - theme.settings_sidebar_width - 2 * theme.spacing.xl - theme.settings_gap) // 2
+M.CONTROL = (theme.modal_width - theme.settings_sidebar_width - 2 * theme.spacing.xl - theme.settings_gap) // 2
 
 --- A button that shows the choice in use and opens the rest.
 ---@param slot string

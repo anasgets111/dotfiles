@@ -21,7 +21,7 @@ local SOURCES = { "wallpaper", "catppuccin", "rosepine", "gruvbox", "tokyonight"
 local COLUMNS = 3
 local GAP = theme.spacing.sm
 local TILE_HEIGHT = theme.settings_nav_height - theme.spacing.xs
-local CONTENT = theme.settings_width - theme.settings_sidebar_width - 2 * theme.spacing.xl
+local CONTENT = theme.modal_width - theme.settings_sidebar_width - 2 * theme.spacing.xl
 local TILE_WIDTH = (CONTENT - (COLUMNS - 1) * GAP) / COLUMNS
 
 local function label_of(source)

@@ -299,7 +299,7 @@ local content = rect {
 
 return {
     kind = KIND,
-    width = theme.settings_width,
+    width = theme.modal_width,
     height = theme.window_height,
     keyboard = "exclusive",
     -- The desktop is what the page changes.
