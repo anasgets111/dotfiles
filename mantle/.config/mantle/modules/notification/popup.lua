@@ -107,7 +107,8 @@ end)
 -- Beside the open clock panel instead of over it: the panel's width and its room to the screen's edge.
 local BESIDE = theme.notification_panel_width + theme.spacing.sm + theme.spacing.xl
 -- Follows the panel only while there are cards, so the last ones leave from where they are, and the first of a new
--- stack enters in its place. Back only once the panel has closed, or they would cross it. A `translate`: the surface keeps its size.
+-- stack enters in its place. Back only once the panel has closed, or they would cross it.
+-- A `translate`: the surface keeps its size.
 local beside = false
 local place = computed({ visible_groups, notification_state.elsewhere, notification_state.covered },
     function(groups, elsewhere, covered)

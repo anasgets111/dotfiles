@@ -1,4 +1,4 @@
--- Colour roles from the wallpaper (Material 3) or a preset in `config/colour_presets.lua`; Catppuccin Mocha until `lib/app_colours.lua` writes one.
+-- Colour roles from the wallpaper (Material 3) or a preset, Catppuccin Mocha until `lib/app_colours.lua` writes one.
 -- Shared tokens live here because every `shell.lua` module reads them and no module owns them.
 -- The module cache clears before each re-evaluation, so edits recolour the bar in place.
 local presets = require("config.colour_presets")
@@ -235,7 +235,7 @@ theme.ELEVATED                 = dark and lighten(theme.BG, 0.12) or roles.surfa
 -- Tertiary text: empty-state hints and graph scales, a step below `DIM`.
 theme.TEXT_MUTED               = theme.with_opacity(theme.DIM, theme.opacity.muted)
 
--- One sheet of glass for the bar, panels, cards and popups; its alpha reaches the compositor, which blurs what is behind.
+-- One sheet of glass for the bar, panels, cards and popups; the compositor blurs what is behind it.
 theme.GLASS                    = theme.with_opacity(theme.BG, theme.opacity.glass)
 -- What sits on glass: a control or card, the same under the pointer, a level's track, a field cut into
 -- the glass, a hairline, and red for danger. A menu or a tooltip over a panel is opaque.
@@ -349,7 +349,7 @@ theme.title_width              = theme.font.sm * ((MAIN_WIDTH / math.max(1, MAIN
 -- The wave visualizer's colours, left to right.
 theme.SPECTRUM                 = { theme.BLUE, theme.TEAL, theme.GREEN, theme.YELLOW, theme.PEACH }
 
--- 33 for a bar capsule, 27 by 25 for a button in one, 29 for a workspace's circle and 4 between two, 21 for the title's icon.
+-- 33 for a bar capsule, 27 by 25 for a button in one, 29 for a workspace's circle, 21 for the title's icon.
 theme.item_height              = in_bar(34, 20)
 theme.item_radius              = s(18, 6)
 theme.bar_button_width         = s(29, 18)
@@ -396,7 +396,7 @@ theme.spring_tracking          = { spring = { stiffness = 400, damping = 42 } }
 -- A wheel notch glides to its stop; touchpads still move the offset at once.
 theme.scroll_ease              = { duration = theme.animation_fast_ms, easing = "out_cubic" }
 -- Bar panels share one card in `modules/shell/panel_host.lua`. A list scrolls past `panel_list_height`,
--- cut between rows by `util.fit_height`, so it needs each row's height: a header or an item's `height`, else `control.lg`.
+-- cut between rows by `util.fit_height`, so it needs each row's height.
 theme.panel_width              = s(380, 300)
 -- Six rows and 28 px of the next, which says there is more.
 theme.list_peek                = s(30, 24)

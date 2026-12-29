@@ -1,7 +1,7 @@
 -- One application's messages, shared by the popup stack and the clock panel: the newest as a row, the rest behind
 -- its chevron. A row is bands: the icon, the name, the time and the chevron on one line, then the words at full width.
 -- A popup is one sheet of glass and shows its buttons as a last band, where the reply field takes the place of Reply.
--- Below its first message Reply is a word beside the time. The panel's first row shows two lines and its buttons, small;
+-- Below its first message Reply is a word beside the time. The panel's first row shows two lines and small buttons;
 -- the others show one line and open for the rest.
 local theme = require("config.theme")
 local icons = require("config.icons")
@@ -526,9 +526,9 @@ local function message(notification, ui, context)
     }
 end
 
--- group comes from notifications.group_notifications; ui is lib.notification_state;
--- opts.feed names the scroll and view of the list it sits in, opts.box the card's own geometry; opts.moving is
--- `ui.moving` of that list; opts.first, whether the card leads the panel's. In a fold the cards below follow it frame by frame, and a `move` would hold them back.
+-- `group` comes from `notifications.group_notifications`, `ui` is `lib.notification_state`. `opts.feed` names the
+-- scroll and view of the list it sits in, `opts.box` the card's geometry; `opts.moving` is `ui.moving` of that list and
+-- `opts.first` whether the card leads the panel's. Cards below a fold follow it by themselves; a `move` would lag.
 return function(group, ui, opts)
     local scope = opts.scope or "popup"
     local in_history = scope == "history"

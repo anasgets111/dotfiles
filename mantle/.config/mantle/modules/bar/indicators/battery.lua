@@ -33,7 +33,7 @@ local plug_flash = computed({ pulse(plugged, theme.animation_fast_ms * 4), plugg
     return fired and on
 end)
 
--- A drawing, so in plain pixels, its heights odd or even as the bar's. One width for every level, so nothing beside it moves.
+-- A drawing, so in plain pixels, its heights odd or even as the bar's. One width, so nothing beside it moves.
 local ODD = theme.bar_height % 2
 local EMPTY = theme.with_opacity(theme.FG, 0.26)
 local WIDTH, HEIGHT = 36, 16 + ODD
@@ -57,7 +57,7 @@ local empty = util.choose(showing, theme.with_opacity(theme.BG, 0.26), EMPTY)
 local percent = mantle.battery:map(function(battery) return battery.percent end, 0)
 -- Three figures fill it.
 local marked = computed({ plugged, percent }, function(on, level) return on and level < 100 end)
--- Where the level ends: on a whole pixel, and beside a figure it would cut. Figures of this weight are 0.64 of their size wide, a 1 less.
+-- The level ends on a whole pixel, beside a figure it would cut. Figures here are 0.64 of their size wide, a 1 less.
 local MARK, GAP = 6, 3
 local function width_of(figure) return (figure == "1" and 0.42 or 0.64) * theme.font.xs end
 local level_end = computed({ percent, marked, critical }, function(level, mark, low)

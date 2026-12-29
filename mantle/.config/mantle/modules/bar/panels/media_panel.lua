@@ -1,5 +1,5 @@
 -- The cover stands beside the track and its controls; what comes next and the player's own level
--- lie under both. `lib/media.lua` owns the chosen player and its play clock; controls disable from `PlayerState`'s flags.
+-- lie under both. `lib/media.lua` owns the chosen player and its play clock.
 local theme = require("config.theme")
 local icons = require("config.icons")
 local util = require("lib.util")

@@ -96,8 +96,8 @@ function util.unique_keys()
     end
 end
 
--- Appends `rows` to a list's `out` under a header row, or nothing when there are none; `follows` marks a header below other rows. Colon keys cannot
--- collide with desktop ids.
+-- Appends `rows`, if any, to a list's `out` under a header row; `follows` marks a header below other rows. No desktop
+-- id has the key's colon.
 function util.add_section(out, label, rows)
     if #rows > 0 then
         out[#out + 1] = { kind = "header", label = label, key = "header:" .. label, follows = #out > 0 }

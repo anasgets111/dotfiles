@@ -310,7 +310,8 @@ end
 
 -- Every end, not only a requested one: a recorder that died on its own still wrote a file. Exit zero
 -- means the index was written and there is something to offer; anything else is a refusal that would
--- otherwise announce a missing file. `-A default=Play` arms the popup body; `notify-send` blocks until the popup expires and prints the chosen key.
+-- otherwise announce a missing file. `-A default=Play` arms the popup body;
+-- `notify-send` blocks until the popup expires and prints the chosen key.
 local function announce_saved(exit_code)
     local path = output_path:get()
     if path == "" then

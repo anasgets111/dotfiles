@@ -1,5 +1,5 @@
--- The card of windows, as live pictures or as names where the compositor gives none, under a hovered workspace or special workspace circle. It stays
--- while the pointer is on it, and a click on a picture focuses that window.
+-- The card of windows under a hovered workspace circle: live pictures, or names where the compositor gives none. It
+-- stays while the pointer is on it, and a click on a picture focuses that window.
 local theme = require("config.theme")
 local util = require("lib.util")
 local ui_state = require("lib.ui_state")

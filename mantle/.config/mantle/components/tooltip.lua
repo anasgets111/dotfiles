@@ -8,8 +8,8 @@ local ui_state = require("lib.ui_state")
 local WAIT_MS = 250
 local rested = util.map({ "bar-left", "bar-right", "bar-center" }, function(name) return delay(hover(name), WAIT_MS) end)
 
--- A bar button's pill on the screen the pointer is on, as tall as the bar. A popup refuses an empty anchor, and a button
--- that goes leaves its tooltip where it was.
+-- A bar button's pill on the pointer's screen, as tall as the bar. Held, since a popup refuses the empty anchor of a
+-- button that goes.
 local function pill(slot)
     return util.hold(ui_state.pointer_output:map(function(output)
         local rect_ = ui_state.bar_rect(slot, output):get()
