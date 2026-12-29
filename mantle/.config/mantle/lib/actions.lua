@@ -230,8 +230,7 @@ local list = {
         on = idle.manual,
         verb = function() return idle.manual:get() and "Turn off" or "Turn on" end,
         run = function()
-            idle.manual:set(not idle.manual:get())
-            return idle.manual:get() and "Always awake" or "This PC can sleep again"
+            return idle.toggle_manual() and "Always awake" or "This PC can sleep again"
         end,
     },
     {

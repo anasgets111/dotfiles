@@ -27,7 +27,7 @@ return {
         filled = idle.inhibited,
         color = util.choose(idle.manual, theme.ACCENT, theme.FG),
         on = {
-            left = function() idle.manual:set(not idle.manual:get()) end,
+            left = function() idle.toggle_manual() end,
             right = function() settings.toggle("sleep") end,
         },
         open = settings.showing("sleep"),

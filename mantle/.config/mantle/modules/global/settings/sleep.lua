@@ -410,7 +410,7 @@ return {
         detail = words:map(function(held) return held[2] end),
     }, {
         parts.pair(
-            line("Always keep awake", toggle(idle.manual, function(on) idle.manual:set(on) end, "settings-awake"),
+            line("Always keep awake", toggle(idle.manual, function(on) idle.write({ always_awake = on }) end, "settings-awake"),
                 { words = "stay awake, caffeine" }),
             line("Lock and sleep when I'm away", flag("enabled"), { words = "idle, timeout, suspend, screen off" })),
         parts.lit("Power mode", lanes),

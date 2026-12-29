@@ -82,6 +82,7 @@ function idle.read(stored)
     ---@type table<string, any>
     local out = {
         enabled = stored.enabled == true,
+        always_awake = stored.always_awake == true,
         privacy_auto_inhibit = stored.privacy_auto_inhibit ~= false,
         sleep_holds_keep_awake = stored.sleep_holds_keep_awake ~= false,
     }
@@ -141,8 +142,7 @@ function idle.clock(sec)
     return string.format("%d:%02d", sec // 60, sec % 60)
 end
 
--- Named `state()` throughout: registry entries survive a reload, so an edit cannot forget a manual
--- hold or leak its inhibitor.
+-- Named `state()` throughout: registry entries survive a reload, so an edit cannot leak an inhibitor.
 
 --- The `mantle.clock:now()` reading when the seat went idle, or `0` while awake. It and the
 --- clock's epoch survive a reload together, and a Supervisor restart rebuilds both.
@@ -158,8 +158,15 @@ idle.slept = state("idle_slept", -RETRY)
 --- Whether the displays are off because `modules/global/idle.lua` turned them off.
 idle.blanked = state("idle_blanked", false)
 
---- The bar button's own hold.
-idle.manual = state("idle_manual", false)
+--- "Always keep awake". Kept on disk, since it lasts until it is turned off.
+idle.manual = idle.settings:map(function(settings) return settings.always_awake end)
+
+--- The new value: `idle.manual` changes only once the store has it.
+function idle.toggle_manual()
+    local on = not idle.manual:get()
+    idle.write({ always_awake = on })
+    return on
+end
 
 --- Whether a logind inhibitor is out in our name. Not derived from [`idle.reasons`]: the calls are
 --- counted, and a wrong count leaks one.
