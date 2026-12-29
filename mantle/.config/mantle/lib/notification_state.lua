@@ -249,6 +249,7 @@ function M.send_reply(id)
         copy.has_reply, copy.has_default_action = false, false
         M.answered:set(util.with(M.answered:get(), tostring(id), copy))
         M.expanded_messages:set(util.with(M.expanded_messages:get(), tostring(id), nil))
+        scroll("notification_feed"):scroll_to(0)
     end
     mantle.notifications:reply(id, text)
     M.clear_reply(id)
