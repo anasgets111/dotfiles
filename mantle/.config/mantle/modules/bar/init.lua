@@ -16,7 +16,7 @@ local RIGHT = {
     { "volume",  "network", "bluetooth", "phone", "keyboard_layout", "battery" },
     { "sys_tray" }, { "date_time" },
 }
-local tooltips = { center.tooltip }
+local tooltips = {}
 
 -- What differs between screens is a function of the output (`button.lua`).
 local function on(output, items)

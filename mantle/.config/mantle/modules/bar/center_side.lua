@@ -8,7 +8,6 @@ local caption = require("modules.bar.indicators.active_window")
 local media_panel = require("modules.bar.panels.media_panel")
 local media_state = require("lib.media")
 local ui_state = require("lib.ui_state")
-local tooltip = require("components.tooltip")
 local glyph = require("components.glyph")
 local menu = require("components.menu")
 local tray_menu = require("modules.bar.panels.tray_menu")
@@ -19,9 +18,7 @@ local SLOT = "media"
 local REST_MS = 250
 local LEAVE_MS = 500
 
-local has_track = media_state.selected:map(function(player)
-    return player ~= false and player.play_state ~= "stopped"
-end)
+local has_player = media_state.selected:map(function(player) return player ~= false end)
 
 -- Hides when the opened workspace strip reaches it. Growth counts from the pass that starts an ease, not the
 -- one after it, so the centre hides before the strip gets there; a shrink waits for the ease to settle.
@@ -43,14 +40,14 @@ local hovered = hover("bar-center")
 local showing = ui_state.panel_showing(media_panel.kind)
 
 local place = button.place(SLOT, showing, clear_on)
--- The title on the screen the pointer is on: what the panel and the tooltip hang from, wherever in the middle it is.
+-- The title on the screen the pointer is on: what the panel hangs from, wherever in the middle it is.
 local titled = ui_state.pointer_output:map(function(output) return place(output):get() end)
 
 local playing = media_state.selected:map(function(player)
     return player ~= false and player.play_state == "playing"
 end)
 
--- While a track plays, a pointer at rest anywhere in the middle opens the panel, once per visit; a click pins it.
+-- While there is a player, a pointer at rest anywhere in the middle opens the panel, once per visit; a click pins it.
 local at = pointer("bar-center")
 local armed, resting = false, nil
 
@@ -58,7 +55,7 @@ local function rest(on)
     if resting then resting:cancel() end
     resting = on and timer(REST_MS, function()
         resting = nil
-        if armed and hovered:get() and playing:get() and not tray_menu.shown:get() then
+        if armed and hovered:get() and has_player:get() and not tray_menu.shown:get() then
             armed = false
             ui_state.peek_panel(media_panel.kind, titled:get())
         end
@@ -68,7 +65,7 @@ at:map(function(point) return point and point.x .. " " .. point.y or "" end)
     :on_change(function() if armed then rest(true) end end)
 
 local function visit(inside)
-    armed = inside and playing:get()
+    armed = inside and has_player:get()
     rest(armed)
 end
 
@@ -90,12 +87,12 @@ in_use:on_change(function(used)
     end) or nil
 end)
 
--- The pill's end, wider by a note while there is a track.
+-- The pill's end, wider by a note while there is a player.
 local note = rect {
-    width = util.choose(has_track, theme.icon.sm + theme.spacing.sm * 2, theme.spacing.sm),
+    width = util.choose(has_player, theme.icon.sm + theme.spacing.sm * 2, theme.spacing.sm),
     height = "fill",
     clip = "box",
-    opacity = util.choose(has_track, 1, 0),
+    opacity = util.choose(has_player, 1, 0),
     animate = { width = theme.spring_tracking, opacity = theme.motion.hover },
     children = { glyph(icons.music_note, util.choose(playing, theme.ACCENT, theme.DIM), theme.icon.sm, {
         align = "center",
@@ -118,10 +115,10 @@ local function middle(output)
         on_hover = visit,
         pointer = at,
         accessible_name = "Music",
-        cursor = util.choose(has_track, "pointer", "default"),
+        cursor = util.choose(has_player, "pointer", "default"),
         on_click = function()
             armed = false
-            if has_track:get() then ui_state.toggle_panel(media_panel.kind, titled:get()) end
+            if has_player:get() then ui_state.toggle_panel(media_panel.kind, titled:get()) end
         end,
         children = { media },
     }
@@ -139,8 +136,8 @@ local function title(output)
             align_v = "center",
             padding = { left = theme.spacing.sm },
             radius = theme.bar_button_height / 2,
-            background = computed({ hovered, has_track, showing }, function(hot, track, open)
-                return hot and track and not open and theme.FILL_HOVER or theme.CLEAR
+            background = computed({ hovered, has_player, showing }, function(hot, player, open)
+                return hot and player and not open and theme.FILL_HOVER or theme.CLEAR
             end),
             animate = { background = theme.motion.hover },
             children = { caption, note },
@@ -151,16 +148,4 @@ end
 return {
     middle = middle,
     indicator = title,
-    tooltip = tooltip {
-        slot = SLOT,
-        -- A playing track's panel says it.
-        hovered = computed({ hovered, playing, has_track }, function(hot, plays, track)
-            return hot and track and not plays
-        end),
-        anchor_rect = titled,
-        max_width = theme.title_width,
-        lines = media_state.selected:map(function(player)
-            return player and { player.title ~= "" and player.title or player.identity, player.artist } or {}
-        end),
-    },
 }
