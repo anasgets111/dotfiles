@@ -3,14 +3,30 @@
 local theme = require("config.theme")
 local util = require("lib.util")
 local ui_state = require("lib.ui_state")
+local modal = require("components.modal")
+local panel_card = require("components.panel_card")
 local scrim = require("components.scrim")
 
 local launcher = require("modules.global.launcher")
 local wallpaper_picker = require("modules.global.wallpaper_picker")
-local idle_settings = require("modules.global.idle_settings")
+local settings = require("modules.global.settings")
 local rescue_details = require("modules.global.rescue_details")
 
-local modals = { launcher, wallpaper_picker, idle_settings, rescue_details }
+local modals = { launcher, wallpaper_picker, rescue_details }
+
+-- A module that brings only its content: `{ kind, width, height, body, keyboard }`.
+table.insert(modals, modal {
+    kind = settings.kind,
+    card = rect {
+        width = settings.width,
+        height = settings.height,
+        align_v = "start",
+        margin = { top = theme.window_top },
+        children = { panel_card({ settings.body }, {
+            width = "fill", height = "fill", padding = 0, tone = "dialog",
+        }) },
+    },
+})
 
 local any_modal = ui_state.active_modal:map(function(kind)
     return kind ~= ""
