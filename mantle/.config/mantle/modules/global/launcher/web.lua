@@ -3,7 +3,7 @@ local icons = require("config.icons")
 
 local M = {}
 
-M.ENGINE = "DuckDuckGo"
+local ENGINE = "DuckDuckGo"
 local SEARCH_URL = "https://duckduckgo.com/?q="
 -- `open_url` refuses a longer one.
 local MAX_URL = 2048
@@ -25,7 +25,7 @@ local FILE_ENDINGS = {
 }
 
 ---@param text string Already trimmed by the launcher.
----@return LauncherRow
+---@return Answer
 function M.claims(text)
     -- An `@` before any path is an email address; `youtube.com/@name` is a link.
     local host = not text:find("%s") and not text:find("^[^/?#]*@") and text:match("^[%w%-]+%.[%w%-%.]+%w") or ""
@@ -47,12 +47,12 @@ function M.claims(text)
         end
     end
     return {
-        kind = "web",
-        hint = is_url and "Open" or "Search",
         icon = icons.web,
-        title = is_url and target:gsub("^https?://", "") or text,
-        subtitle = is_url and "Link" or M.ENGINE,
-        payload = target,
+        name = is_url and target:gsub("^https?://", "") or "Search the web for “" .. text .. "”",
+        note = is_url and "Web address" or ENGINE,
+        verb = is_url and "Open in the browser" or "Search in the browser",
+        url = target,
+        address = is_url,
     }
 end
 

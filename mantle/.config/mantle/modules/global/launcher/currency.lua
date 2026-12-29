@@ -1,4 +1,4 @@
--- "50 usd to egp" becomes one row whose Enter copies the converted amount.
+-- "50 usd to egp" becomes the converted amount, which Enter copies, and the same money in the other usual ones.
 --
 -- Rates come from `util.fetch_json` and are stored in `lib/store.lua`, so a restart inside the day
 -- reuses them; staleness is checked on `mantle.clock`'s 1 Hz push, which a reload cannot drop.
@@ -26,6 +26,17 @@ local FLAGS = {
     usdt = "₮",
     usdc = "₵",
 }
+
+-- What people call them, longest first.
+local NAMES = {
+    { "egyptian pounds?", "egp" }, { "us dollars?", "usd" }, { "dollars?", "usd" }, { "euros?", "eur" },
+    { "british pounds?",  "gbp" }, { "pounds?", "gbp" }, { "saudi riyals?", "sar" }, { "riyals?", "sar" }, { "rials?", "sar" },
+}
+
+-- The usual ones, shown under the answer: the sign to draw and the name to say.
+local USUAL = { "usd", "eur", "gbp", "egp", "sar" }
+local MARKS = { usd = "$", eur = "€", gbp = "£", egp = "E£", sar = "SR" }
+local TITLES = { usd = "US dollars", eur = "Euros", gbp = "British pounds", egp = "Egyptian pounds", sar = "Saudi riyals" }
 
 -- Matched against a lowercased query, so the word forms need no case class.
 -- The earliest match wins.
@@ -72,7 +83,8 @@ local function parse_source(text, allow_implicit_amount)
 end
 
 -- Unicode regional indicators start 127397 code points after ASCII letters.
-local function flag(code)
+local function mark(code)
+    if MARKS[code] then return MARKS[code] end
     local country = FLAGS[code] or code:sub(1, 2)
     if not country:match("^%a%a$") then
         return country:upper()
@@ -81,11 +93,19 @@ local function flag(code)
     return utf8.char(0x1F1E6 + first - 65, 0x1F1E6 + second - 65)
 end
 
-local function updated_text(at, now)
+local function rate_text(at, today)
     if not at or at == 0 then
         return ""
     end
-    return ", updated " .. util.stamp(at, now)
+    local same_day = os.date("%Y%j", at) == os.date("%Y%j", today)
+    return ", rate from " .. (same_day and "today" or (os.date("%d %b", at):gsub("^0", "")))
+end
+
+local function worth(amount)
+    if amount ~= 0 and math.abs(amount) < 1 then
+        return string.format("%.4g", amount)
+    end
+    return util.thousands(string.format("%.2f", amount))
 end
 
 -- One request in flight. A reload kills a live one, and its callback clears this guard.
@@ -134,10 +154,15 @@ mantle.clock:on_change(function(system)
 end)
 
 -- `allow_bare` lets a code with no amount and no separator claim the row.
----@return LauncherRow|nil
+---@return Answer|nil
 function M.claims(query, rates, updated_at, allow_bare, today)
     -- A comma left over is a decimal elsewhere, so `1,50` goes to a web search.
     local text = util.ungroup((util.trim(query):lower():gsub("%s+", " ")))
+    for _, name in ipairs(NAMES) do
+        text = text:gsub("%f[%a]" .. name[1] .. "%f[%A]", name[2])
+    end
+    -- "100 usd eur" names both without a word between.
+    text = text:gsub("^([%d%.]+ ?%a%a%a) (%a%a%a)$", "%1 to %2")
     local source, target = split(text)
     local amount, from = parse_source(source or text, source ~= nil or allow_bare)
     if not (amount and from) then
@@ -147,30 +172,29 @@ function M.claims(query, rates, updated_at, allow_bare, today)
     if not to or from == to then
         return nil
     end
-    local from_rate, to_rate = tonumber(rates[from]), tonumber(rates[to])
-    if not from_rate or not to_rate or from_rate <= 0 or to_rate <= 0 then
-        return nil
+    local function convert(code)
+        local from_rate, to_rate = tonumber(rates[from]), tonumber(rates[code])
+        if not from_rate or not to_rate or from_rate <= 0 or to_rate <= 0 then
+            return nil
+        end
+        local converted = (amount / from_rate) * to_rate
+        if converted ~= converted or converted == math.huge then
+            return nil
+        end
+        local result = worth(converted)
+        return { mark = mark(code), name = result .. " " .. code:upper(), note = TITLES[code], payload = result }
     end
-    local converted = (amount / from_rate) * to_rate
-    if converted ~= converted or converted == math.huge then
-        return nil
+    local answer = convert(to)
+    if answer then
+        answer.note = string.format("%.14g %s%s", amount, from:upper(), rate_text(updated_at, today))
+        answer.more = {}
+        for _, code in ipairs(USUAL) do
+            if code ~= from and code ~= to and #answer.more < 3 then
+                answer.more[#answer.more + 1] = convert(code)
+            end
+        end
     end
-    local result
-    if math.abs(converted) < 0.01 and converted ~= 0 then
-        result = string.format("%.6g", converted)
-    else
-        local decimals = converted >= 100 and 2 or (converted >= 1 and 4 or 6)
-        result = util.thousands(string.format("%." .. decimals .. "f", converted))
-    end
-    return {
-        kind = "currency",
-        hint = "Copy",
-        icon = flag(from),
-        icon_is_text = true,
-        title = result .. " " .. to:upper(),
-        subtitle = string.format("%.14g %s%s", amount, from:upper(), updated_text(updated_at, today)),
-        payload = result,
-    }
+    return answer
 end
 
 return M

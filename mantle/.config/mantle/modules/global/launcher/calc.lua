@@ -12,8 +12,12 @@ local M = {}
 local ALLOWED = "^[%d%s%+%-%*/%(%)%.,%%%^]+$"
 
 ---@param input string Already trimmed by the launcher.
----@return LauncherRow|nil
+---@return Answer|nil
 function M.claims(input)
+    -- "2 x 3", "2 × 3" and "6 ÷ 2" as people type them, and "15% of 200".
+    local typed = input
+    input = input:lower():gsub("([%d%)])%s*x%s*%f[%d%(%.]", "%1*"):gsub("×", "*"):gsub("÷", "/")
+        :gsub("^([%d%.]+)%s*%%%s*of%s+", "%1%%*")
     if not input:match(ALLOWED) or not input:match("%d") or not input:match("[%+%-%*/%^%%]") then
         return nil
     end
@@ -44,11 +48,9 @@ function M.claims(input)
     local result = value == math.floor(value) and util.thousands(string.format("%.0f", value))
         or string.format("%.12g", value)
     return {
-        kind = "calc",
-        hint = "Copy",
         icon = icons.calc,
-        title = result,
-        subtitle = input,
+        name = result,
+        note = typed,
         payload = result,
     }
 end

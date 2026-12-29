@@ -1,466 +1,570 @@
--- Autofocus search, Tab for the mode rail, arrows and Enter. A layer surface, not an `xdg_toplevel`,
--- which niri would tile beside other windows.
+-- One search over five tabs: Everything, Apps, Windows, Actions and Wallpapers, in the window
+-- `modules/global/modal_host.lua` draws.
 --
--- `selected_id` holds the last key or hover choice; `effective_selected` keeps it while visible
--- and falls back to the first. Mouse and arrows move the same selection.
---
--- Search mode shows a row of recent apps over every other app while the query is empty, then one
--- row of app tiles, one of open windows, and the first provider to claim the query: currency,
--- calculator, then web.
--- Windows mode shows live pictures of the open windows and focuses one.
--- Apps mode is the whole grid, A-Z until a query ranks it.
--- Ranking, the providers, the search box and the mode rail live in `launcher/`.
+-- Each tab is a sheet from `launcher/layout.lua`, drawn by `launcher/draw.lua`; the plate, the arrow keys and the
+-- scrolling read its places. `selected_id` holds the last key or click; `selected` keeps it while it shows and
+-- falls back to the first. Actions come from `lib/actions.lua`, sums, currency and the web from `launcher/`.
 local theme = require("config.theme")
 local icons = require("config.icons")
-local cell = require("components.cell")
-local section_header = require("components.section_header")
-local glyph = require("components.glyph")
 local util = require("lib.util")
 local store = require("lib.store")
 local ui_state = require("lib.ui_state")
-local modal = require("components.modal")
-local app_provider = require("modules.global.launcher.apps")
+local actions = require("lib.actions")
+local wallpaper = require("lib.wallpaper")
+local cell = require("components.cell")
+local chip = require("components.chip")
+local fade = require("components.fade")
+local glyph = require("components.glyph")
+local spinner = require("components.spinner")
+local segmented = require("components.segmented")
+local section_header = require("components.section_header")
+local action_button = require("components.action_button")
+local panel_empty_state = require("components.panel_empty_state")
+local apps = require("modules.global.launcher.apps")
 local calc = require("modules.global.launcher.calc")
 local currency = require("modules.global.launcher.currency")
-local rail = require("modules.global.launcher.rail")
-local search_box = require("modules.global.launcher.search_box")
-local web_provider = require("modules.global.launcher.web")
-local window_tile = require("components.window_tile")
+local draw = require("modules.global.launcher.draw")
+local layout = require("modules.global.launcher.layout")
+local search = require("modules.global.launcher.search")
+local web = require("modules.global.launcher.web")
 
----What a provider returns when it claims a query, and the whole of what the special row draws. One
----table carries these fields because a `computed` can hold it.
----@class LauncherRow
----@field kind "currency"|"calc"|"web" What `activate` does with `payload`: copy it, or open it.
----@field hint string The verb beside the Enter keycap: what Enter does to this row.
----@field icon string
----@field icon_is_text? boolean A flag or a sign for the text fonts, not an icon.
----@field title string The answer itself, or the query a web row searches.
----@field subtitle string
----@field payload string
+---What `calc`, `currency` and `web` answer a query with.
+---@class Answer
+---@field name string
+---@field note string
+---@field icon? string
+---@field mark? string A flag or a sign for the text fonts, in place of `icon`.
+---@field payload? string What Enter copies.
+---@field url? string What Enter opens.
+---@field verb? string
+---@field address? boolean A web address, which leads the results.
+---@field more? Answer[]
 
 local KIND = "launcher"
-local PROMPTS = {
-    search = "Search",
+-- The Wallpapers tab has its own `modal` value, so its key opens and closes just that.
+local WALLPAPERS = "wallpaper_picker"
+local OURS = { [KIND] = true, [WALLPAPERS] = true }
+
+local TABS = { "everything", "apps", "windows", "actions", "wallpapers" }
+local HINTS = {
+    everything = "Search or type a sum",
     apps = "Search apps",
     windows = "Search windows",
-    calc = "Enter an expression",
-    web = "Search the web",
+    actions = "Search actions",
+    wallpapers = "Search wallpapers",
 }
--- Special-row id in `selected_id`, not a desktop-file id; desktop-file ids never start with a space.
-local SPECIAL = " special"
 
-local PANEL_MS = 210
+local COUNTDOWN = 10
+-- A double click must not start a countdown and confirm it.
+local ARM_GUARD = 0.6
+-- Hyprland refuses to focus a window while the launcher holds the keyboard, and a screenshot must not show it.
+local GONE_MS = theme.motion.close.duration + 50
+local MESSAGE_MS = 8000
+-- A pointer on its way elsewhere tries no wallpaper.
+local REST_MS = 120
+local SETTLE_MS = 120
 
-local RESULTS_PADDING = theme.spacing.sm
--- Selections nest in the results card's corners.
-local SELECTION_RADIUS = theme.launcher_radius - RESULTS_PADDING
-local COLUMNS = math.floor((theme.launcher_width - 2 * RESULTS_PADDING) / theme.launcher_tile_width)
-local VISIBLE_ROWS = 5
-local WINDOW_COLUMNS = 3
-local WINDOW_WIDTH = math.floor(COLUMNS * theme.launcher_tile_width / WINDOW_COLUMNS)
-local STEPS = { Left = -1, Right = 1, Up = -1, Down = 1, Home = -1, End = 1 }
-local SCROLL = scroll("launcher_grid")
-
+local tab = state("launcher_tab", "everything")
+local home = state("launcher_home", "everything")
 local query = state("launcher_query", "")
 local selected_id = state("launcher_selected", "")
-local mode = state("launcher_mode", "search")
+local armed = state("launcher_armed", "")
+local asking = state("launcher_asking", false)
+local deadline = state("launcher_deadline", 0)
+local message = state("launcher_message", "")
+-- The wallpapers to go back to, under `before`, while the message offers it.
+local undo = state("launcher_undo", {})
+-- The app whose own actions show, and the one keys point at.
+local menu_id = state("launcher_menu", "")
+local menu_at = state("launcher_menu_at", 1)
 local search_focus = focus_target("launcher_search")
+local SCROLL = scroll("launcher_results")
+local view_box = geometry("launcher_results-view")
 
-local EMPTY_MATCHES = { apps = {}, best = 0, used = 0 }
 local trimmed = query:map(util.trim)
--- Gate ranking on mode and lowercased trimmed query: calc, web and windows never show apps, and trailing
--- spaces or case changes leave the ranked list intact.
-local app_needle = computed({ mode, trimmed }, function(current, text)
-    if current == "calc" or current == "web" or current == "windows" then
-        return false
-    end
-    return text:lower()
-end)
-local app_index = mantle.applications:map(app_provider.index, {})
-local matches = computed({ app_index, app_needle, store.app_usage }, function(index, text, usage)
-    if text == false then
-        return EMPTY_MATCHES
-    end
-    return app_provider.rank(index, text, usage)
-end)
-local function by_name(left, right)
-    return left.name:lower() < right.name:lower()
-end
--- By workspace while the query is empty, else best match first; ties keep the workspace order.
-local open_windows = computed({ mode, trimmed, mantle.windows, mantle.applications },
-    function(current, text, open, applications)
-        if current ~= "windows" and (current ~= "search" or text == "") then return {} end
-        if text == "" then return open.windows end
-        local needle, scores, found = text:lower(), {}, {}
-        for index, window in ipairs(open.windows) do
-            local app = util.app_entry(applications, window.app_id)
-            local title = window.title:lower()
-            -- A long title holds almost any few letters in order, so it needs the query whole.
-            local score = math.max(app_provider.score((app and app.name or window.app_id):lower(), needle, 80),
-                title:find(needle, 1, true) and app_provider.score(title, needle, 60) or -1)
-            if score >= 0 then
-                found[#found + 1] = window
-                scores[window] = score - index / 1000
-            end
+local typed = trimmed:map(function(text) return text ~= "" end)
+local showing = ui_state.active_modal:map(function(kind) return OURS[kind] == true end)
+
+-- What there is to find.
+local app_index = mantle.applications:map(apps.index, {})
+local recent_apps = computed({ app_index, store.app_usage }, apps.recent, {})
+local workspace_names = mantle.workspaces:map(function(workspaces)
+    local names = {}
+    for _, output in ipairs(workspaces.outputs) do
+        for _, workspace in ipairs(output.workspaces) do
+            names[workspace.id] = workspace.name or workspace.number and tostring(workspace.number)
         end
-        table.sort(found, function(left, right) return scores[left] > scores[right] end)
-        return found
-    end, {})
--- Tile groups, titled where one search shows two: recent apps over the rest, or apps over open windows.
-local sections = computed({ matches, mode, trimmed, open_windows }, function(found, current, text, windows)
-    if current == "windows" then
-        return { { apps = windows, windows = true } }
     end
-    local apps = found.apps
+    return names
+end, {})
+local windows = computed({ mantle.windows, mantle.applications, workspace_names }, function(open, applications, names)
+    return util.map(open.windows, function(window)
+        local app = util.app_entry(applications, window.app_id)
+        local app_name = app and app.name or window.app_id
+        local place = names[window.workspace_id]
+        return search.prepare({
+            id = "window:" .. window.id,
+            window = window,
+            name = window.title ~= "" and window.title or app_name,
+            note = app_name .. (place and ", workspace " .. place or ""),
+        }, window.title, { app_name }, 0.3)
+    end)
+end, {})
+-- Prepared once; the lists below only pick from them.
+local action_items = {}
+for index, action in ipairs(actions.list) do
+    local page = action.kind == "page"
+    action_items[action.id] = search.prepare({
+            id = "action:" .. action.id,
+            action = action,
+            name = page and action.name .. " settings" or action.name,
+            careful = action.careful,
+        }, page and action.name .. " settings" or action.name, search.words(action.words),
+        page and 0.47 or 0.6 - index / 1000)
+end
+local WALLPAPER_TAB = search.prepare(
+    { id = "tab:wallpapers", name = "Wallpapers", note = "Pictures for the desktop", icon = icons.wallpaper },
+    "Wallpapers", { "background", "picture", "change wallpaper" }, 0.45)
+
+-- The same item without its kind beside it, where the heading already says it.
+local plain_items = {}
+for id, item in pairs(action_items) do
+    plain_items[id] = util.with(item, "plain", true)
+    plain_items[id].name = item.action.name
+end
+
+local LEFT = { "Power", "Screen", "Settings" }
+local RIGHT = { "Quick switches", "System", "Look", "Phone" }
+local QUICK = { "stop-recording", "record-region", "screenshot-region", "lock", "dnd", "awake", "mute", "screenshot",
+    "random-wallpaper" }
+
+local function web_item(answer)
+    return util.with(answer, "id", "web")
+end
+
+---What a typed query finds under Everything: an address or an answer, then what fits best, what it takes care not
+---to lead with, and a web search.
+local function find_everything(text, index, open, available, rates, updated_at, today)
+    local entries = util.concat(
+        util.concat(index, util.map(available, function(action) return action_items[action.id] end)), open)
+    entries[#entries + 1] = WALLPAPER_TAB
+    local found, late, best = search.rank(entries, text)
+    local link = web.claims(text)
+    -- A bare currency code yields to a name that starts with it.
+    local money = currency.claims(text, rates, updated_at, best < 5, today)
+    local answer = money or calc.claims(text)
+    local out = {}
+    if link.address then out[1] = web_item(link) end
+    for at, each in ipairs(answer and util.concat({ answer }, answer.more) or {}) do
+        out[#out + 1] = util.with(each, "id", "answer:" .. at)
+    end
+    local room = math.max(0, 8 - #out)
+    table.move(found, 1, math.min(#found, room), #out + 1, out)
+    local nothing = #out == 0
+    if nothing then out[1] = web_item(link) end
+    table.move(late, 1, math.min(#late, 3), #out + 1, out)
+    if not nothing and not link.address and (money or not answer) then out[#out + 1] = web_item(link) end
+    return out
+end
+
+local function pictures(folder, needle)
+    local out = {}
+    for _, entry in ipairs(folder.entries) do
+        if needle == "" or entry.name:lower():find(needle, 1, true) then
+            out[#out + 1] = { id = "picture:" .. entry.path, path = entry.path, name = entry.name }
+        end
+    end
+    return out
+end
+
+local function groups_of(names, available)
+    return util.map(names, function(name)
+        local items = {}
+        for _, action in ipairs(available) do
+            if action.group == name then items[#items + 1] = plain_items[action.id] end
+        end
+        return { title = name, items = items }
+    end)
+end
+
+local function first(items, count)
+    return { table.unpack(items, 1, math.min(#items, count)) }
+end
+
+local FILL = {}
+function FILL.everything(sheet, text, found)
     if text ~= "" then
-        if current ~= "search" then
-            return { { apps = apps } }
-        end
-        -- Under the apps, so Enter still launches the best match.
-        return {
-            { apps = { table.unpack(apps, 1, math.min(#apps, COLUMNS)) } },
-            {
-                title = #windows > 0 and "Open windows" or nil,
-                apps = { table.unpack(windows, 1, math.min(#windows, WINDOW_COLUMNS)) },
-                windows = true,
-            },
-        }
+        return sheet:results(find_everything(text, found.apps, found.windows, found.actions, found.rates,
+            found.updated_at, found.today))
     end
-    local recent = current == "search" and math.min(found.used, COLUMNS) or 0
-    local rest = { table.unpack(apps, recent + 1) }
-    table.sort(rest, by_name)
-    if recent == 0 then
-        return { { apps = rest } }
+    local recent = first(found.recent, 6)
+    if #found.apps > 0 then
+        sheet:label(#recent > 0 and "Recent" or "Apps")
+        sheet:tiles(#recent > 0 and recent or first(found.apps, 6))
     end
-    return { { title = "Recent", apps = { table.unpack(apps, 1, recent) } }, { title = "All apps", apps = rest } }
-end)
-local results = sections:map(function(groups)
-    return util.concat(groups[1] and groups[1].apps, groups[2] and groups[2].apps)
-end)
--- The grid's items: a title, or one row of tiles.
-local rows = sections:map(function(groups)
-    local items = {}
-    for _, group in ipairs(groups) do
-        items[#items + 1] = group.title and { title = group.title } or nil
-        for _, chunk in ipairs(util.chunk(group.apps, group.windows and WINDOW_COLUMNS or COLUMNS)) do
-            items[#items + 1] = { apps = chunk, windows = group.windows }
-        end
-    end
-    return items
-end)
-
--- The first provider that claims wins; web takes every other query.
-local special = computed(
-    { trimmed, matches, store.currency_rates, store.currency_updated_at, util.today, mode },
-    function(text, found, rates, updated_at, today, current)
-        if text == "" or current == "apps" or current == "windows" then
-            return nil
-        end
-        if current == "calc" then
-            return calc.claims(text)
-        end
-        if current == "web" then
-            return web_provider.claims(text)
-        end
-        -- A bare currency code yields to a good app match; a subsequence is weak.
-        local weak = found.best < 2000
-        return currency.claims(text, rates, updated_at, weak, today) or calc.claims(text) or web_provider.claims(text)
-    end
-)
--- Web mode draws no panel, as the reference; Enter still opens its row.
-local special_shown = computed({ special, mode }, function(row, current)
-    return row ~= nil and current ~= "web"
-end)
-
--- `selected_id` when its row shows, else the first. Calculator and currency answers lead; a web
--- fallback trails the apps.
-local effective_selected = computed({ selected_id, results, special }, function(id, apps, row)
-    if id == SPECIAL and row then
-        return id
-    end
-    if util.find(apps, function(app) return app.id == id end) then
-        return id
-    end
-    if row and (row.kind ~= "web" or #apps == 0) then
-        return SPECIAL
-    end
-    return apps[1] and apps[1].id or ""
-end)
-
--- Left and right stay on their row, up and down keep the column the next row allows, and down from
--- the last row reaches the special row. Home and End jump to the first and last app.
-local function move(key)
-    local items = rows:get()
-    local lines = {}
-    for index, item in ipairs(items) do
-        lines[#lines + 1] = item.apps and { index = index, apps = item.apps } or nil
-    end
-    local id = effective_selected:get()
-    local line, column = #lines + 1, 1
-    for at, entry in ipairs(lines) do
-        for position, app in ipairs(entry.apps) do
-            if app.id == id then
-                line, column = at, position
-            end
-        end
-    end
-    if key == "Left" or key == "Right" then
-        column = column + STEPS[key]
-    elseif key == "Home" or key == "End" then
-        line = key == "Home" and 1 or #lines
-        column = key == "Home" and 1 or math.huge
-    else
-        line = line + STEPS[key]
-    end
-    local entry = lines[line]
-    if not entry then
-        if key == "Down" and line > #lines and special_shown:get() then
-            selected_id:set(SPECIAL)
-        end
-        return
-    end
-    local app = entry.apps[(key == "Left" or key == "Right") and column or math.min(column, #entry.apps)]
-    if app then
-        selected_id:set(app.id)
-        -- Up and Home show a row's title with it.
-        local titled = (key == "Up" or key == "Home") and items[entry.index - 1] and items[entry.index - 1].title
-        SCROLL:reveal(titled and entry.index - 1 or entry.index)
+    sheet:label("Quick actions")
+    sheet:pairs(util.map(util.filter(QUICK, function(id)
+        return util.find(found.actions, function(action) return action.id == id end) ~= nil
+    end), function(id) return plain_items[id] end))
+    if #found.windows > 0 then
+        sheet:label("Open windows")
+        sheet:pairs(found.windows)
     end
 end
 
--- Every open starts a blank search. On close it would refill the grid while the card fades out.
-ui_state.active_modal:on_change(function(kind)
-    if kind ~= KIND then
-        return
+function FILL.apps(sheet, text, found)
+    sheet:tiles(text == "" and found.apps or (search.rank(found.apps, text)))
+end
+
+function FILL.windows(sheet, text, found)
+    sheet:windows(text == "" and found.windows or (search.rank(found.windows, text)))
+end
+
+function FILL.actions(sheet, text, found)
+    if text == "" then
+        return sheet:columns({ groups_of(LEFT, found.actions), groups_of(RIGHT, found.actions) })
     end
-    mode:set("search")
-    query:set("")
-    selected_id:set("")
-    search_focus:set_text("")
+    local fitting, late = search.rank(
+        util.map(util.filter(found.actions, function(action) return action.group ~= "" end),
+            function(action) return action_items[action.id] end), text)
+    sheet:rows(util.concat(fitting, late))
+end
+
+function FILL.wallpapers(sheet, text, found)
+    sheet:pictures(pictures(found.folder, text:lower()))
+end
+
+local sheet = computed(
+    { tab, trimmed, app_index, recent_apps, windows, actions.available, wallpaper.folder, store.currency_rates,
+        store.currency_updated_at, util.today },
+    function(current, text, index, recent, open, available, folder, rates, updated_at, today)
+        local out = layout.sheet()
+        FILL[current](out, text, {
+            apps = index,
+            recent = recent,
+            windows = open,
+            actions = available,
+            folder = folder,
+            rates = rates,
+            updated_at = updated_at,
+            today = today,
+        })
+        return out:done()
+    end, layout.sheet())
+
+local function index_of(cells, id)
+    for index, place in ipairs(cells) do
+        if place.item.id == id then return index end
+    end
+end
+
+-- The chosen cell: `selected_id` while it shows, on Wallpapers else the one in use, else the first.
+local place = computed({ sheet, selected_id, tab, wallpaper.current }, function(now, id, current, in_use)
+    return now.cells
+        [index_of(now.cells, id) or current == "wallpapers" and index_of(now.cells, "picture:" .. in_use) or 1]
 end)
--- On close, or the buttons would fold away in view on the next open.
-ui_state.on_modal_close(KIND, function() rail.open:set(false) end)
+local selected = place:map(function(now) return now and now.item.id or "" end)
+
+local function disarm()
+    armed:set("")
+    asking:set(false)
+end
+-- An update that ended has nothing left to ask about.
+actions.blocked_by_update:on_change(function(count)
+    if not count and asking:get() then disarm() end
+end)
+
+local message_timer
+local function forget_message()
+    if message_timer then
+        message_timer:cancel()
+        message_timer = nil
+    end
+    message:set("")
+    undo:set({})
+end
+local function say(words, before)
+    forget_message()
+    message:set(words)
+    undo:set({ before = before })
+    message_timer = timer(MESSAGE_MS, forget_message)
+end
+-- A changed wallpaper or accent reloads the shell, which drops the timer but keeps the words.
+if message:get() ~= "" then
+    message_timer = timer(MESSAGE_MS, forget_message)
+end
+
+local function select_item(id)
+    if id ~= selected:get() then
+        disarm()
+        forget_message()
+    end
+    selected_id:set(id)
+end
 
 local function close()
-    ui_state.close_modal(KIND)
+    if showing:get() then
+        ui_state.active_modal:set("")
+    end
 end
 
-local function choose_mode(target)
-    rail.open:set(false)
-    if target == "wallpapers" then
-        return ui_state.active_modal:set("wallpaper_picker")
-    end
-    mode:set(target)
+local function start_over(target, text)
+    disarm()
+    forget_message()
+    menu_id:set("")
+    tab:set(target)
+    query:set(text)
     selected_id:set("")
     SCROLL:scroll_to(0)
+end
+
+local function choose_tab(target)
+    start_over(target, query:get())
+    ui_state.active_modal:set(target == "wallpapers" and WALLPAPERS or KIND)
     search_focus:request()
 end
 
-local function activate()
-    -- The card still takes clicks and Enter while it fades out.
-    if ui_state.active_modal:get() ~= KIND then
+-- Where the pointer was at the open or when a key last moved the plate: a tile that comes under a still pointer is
+-- not chosen.
+local still_at
+-- Every open starts a blank search. On close it would refill the sheet while the window fades out.
+ui_state.active_modal:on_change(function(kind, before)
+    if not OURS[kind] then
+        disarm()
+        menu_id:set("")
         return
     end
-    local id = effective_selected:get()
-    if id == "" then
-        return
+    local on_wallpapers = tab:get() == "wallpapers"
+    if not OURS[before] then
+        local target = kind == WALLPAPERS and "wallpapers" or "everything"
+        home:set(target)
+        still_at = ui_state.modal_pointer:get()
+        start_over(target, "")
+        search_focus:set_text("")
+    elseif (kind == WALLPAPERS) ~= on_wallpapers then
+        start_over(kind == WALLPAPERS and "wallpapers" or "everything", query:get())
     end
-    if util.find(open_windows:get(), function(window) return window.id == id end) then
-        -- Hyprland refuses to focus a window while the launcher holds the keyboard, until it unmaps.
-        timer(theme.animation_ms + 50, function() mantle.windows:focus(id) end)
-        return close()
-    end
-    if id == SPECIAL then
-        local row = special:get()
-        if not row then
+end)
+
+-- The picture the plate is on shows on the desktop until another one does, or the launcher goes.
+computed({ ui_state.active_modal, place, wallpaper.current }, function(kind, now, in_use)
+    local path = kind == WALLPAPERS and now and now.item.path
+    return path and path ~= in_use and path or ""
+end):on_change(function(path) wallpaper.preview:set(path) end)
+
+local function count_launch(id)
+    -- Counted once the window is gone: a new count reorders the tiles under the fade.
+    timer(GONE_MS, function()
+        local usage = store.app_usage:get()
+        local count = usage[id] and usage[id].count or 0
+        store:set("app_usage", util.with(usage, id, { count = count + 1, last = os.time() }))
+    end)
+end
+
+local function run_action(item)
+    local action = item.action
+    if action.danger then
+        if armed:get() ~= item.id then
+            asking:set(actions.blocked_by_update:get() ~= false)
+            deadline:set(mantle.clock:now() + COUNTDOWN)
+            armed:set(item.id)
+            return
+        elseif mantle.clock:now() - (deadline:get() - COUNTDOWN) < ARM_GUARD then
+            return
+        elseif asking:get() then
+            deadline:set(mantle.clock:now() + COUNTDOWN)
+            asking:set(false)
             return
         end
-        if row.kind == "web" then
-            mantle.applications:open_url(row.payload)
-        else
-            -- A Wayland selection lives as long as its owner, and a `process.run` child is
-            -- reaped with its Renderer, taking the clipboard with it.
-            process.detach("wl-copy", { "--", row.payload })
-        end
-    else
-        mantle.applications:launch(id)
-        -- Counted once the card is gone: a new count reorders the grid under the fade.
-        timer(theme.animation_ms + 50, function()
-            local usage = store.app_usage:get()
-            local count = usage[id] and usage[id].count or 0
-            store:set("app_usage", util.with(usage, id, { count = count + 1, last = os.time() }))
-        end)
+        disarm()
     end
+    if action.after_close then
+        close()
+        timer(GONE_MS, function() action.run("") end)
+        return
+    end
+    local words, before = action.run(trimmed:get())
+    if words then
+        return say(words, before)
+    elseif action.kind == "action" and action.id ~= "updates" then
+        close()
+    end
+end
+
+local function run(item)
+    -- The window still takes clicks and Enter while it fades out.
+    if not item or not showing:get() then
+        return
+    end
+    select_item(item.id)
+    if item.action then
+        run_action(item)
+    elseif item.app then
+        mantle.applications:launch(item.app.id)
+        count_launch(item.app.id)
+        close()
+    elseif item.window then
+        timer(GONE_MS, function() mantle.windows:focus(item.window.id) end)
+        close()
+    elseif item.path then
+        if item.path == wallpaper.current:get() then
+            return close()
+        end
+        local before = store.wallpapers:get()
+        wallpaper.set(wallpaper.targets(), item.path)
+        say(item.name .. " is on your desktop", before)
+    elseif item.payload then
+        -- A Wayland selection lives as long as its owner, and a `process.run` child is reaped with its Renderer,
+        -- taking the clipboard with it.
+        process.detach("wl-copy", { "--", item.payload })
+        close()
+    elseif item.url then
+        mantle.applications:open_url(item.url)
+        close()
+    else
+        search_focus:set_text("")
+        query:set("")
+        choose_tab("wallpapers")
+    end
+end
+
+local seconds = computed({ mantle.clock, deadline }, function(system, at)
+    return math.max(0, math.min(COUNTDOWN, math.ceil(at - system.monotonic)))
+end, COUNTDOWN)
+mantle.clock:on_change(function(system)
+    if armed:get() == "" or asking:get() or system.monotonic < deadline:get() then
+        return
+    end
+    local item = util.find(sheet:get().cells, function(now) return now.item.id == armed:get() end)
+    if item then run(item.item) else disarm() end
+end)
+
+-- An app's own actions, then the plain one.
+local function offers_of(app)
+    return util.concat(util.map(app.actions, function(offer) return { key = offer.key, name = offer.name } end),
+        { { name = "Open new window" } })
+end
+local menu_place = computed({ sheet, menu_id }, function(now, id)
+    return id ~= "" and now.cells[index_of(now.cells, id)] or nil
+end)
+
+local function open_menu(item)
+    select_item(item.id)
+    menu_at:set(1)
+    menu_id:set(item.id)
+end
+local function run_offer(app, offer)
+    menu_id:set("")
+    if offer.key then
+        mantle.applications:launch_action(app.id, offer.key)
+    else
+        mantle.applications:launch(app.id)
+    end
+    count_launch(app.id)
     close()
 end
 
--- Enter and leave count as crossings, so the selection follows a pointer already in place.
-local function selectable(id, node)
-    node.background = effective_selected:map(function(selected)
-        return selected == id and theme.ACCENT_LIGHT or theme.CLEAR
-    end)
-    node.animate = { background = theme.animation_fast_ms }
-    node.on_hover = function(inside)
-        if inside then
-            selected_id:set(id)
-        end
+-- Keeps the chosen cell clear of both faded edges.
+local function reveal(now)
+    local room, top = theme.spacing.xl, SCROLL:get()
+    local height = view_box:get().height
+    if now.y + now.height > top + height - room then
+        SCROLL:scroll_to(now.y + now.height - height + room)
+    elseif now.y < top + room then
+        SCROLL:scroll_to(math.max(0, now.y - (now.y > theme.section_header_height + 2 * room and room or now.y)))
     end
-    node.on_click = util.on_left(function()
-        selected_id:set(id)
-        activate()
+end
+
+local rest_timer
+local function point(item, inside)
+    if rest_timer then
+        rest_timer:cancel()
+        rest_timer = nil
+    end
+    if not inside then return end
+    rest_timer = timer(REST_MS, function()
+        rest_timer = nil
+        local at = ui_state.modal_pointer:get()
+        if showing:get() and at and not (still_at and at.x == still_at.x and at.y == still_at.y) then
+            select_item(item.id)
+        end
     end)
-    return node
 end
 
----@param app AppSummary
-local function app_tile(app)
-    return column(selectable(app.id, {
-        hover = hover("launcher-app-" .. app.id),
-        width = theme.launcher_tile_width,
-        height = theme.launcher_tile_height,
-        radius = SELECTION_RADIUS,
-        -- Top-aligned, so icons line up across one- and two-line names.
-        spacing = theme.spacing.xs,
-        padding = { top = theme.spacing.md, left = theme.spacing.xs, right = theme.spacing.xs },
-        children = {
-            icon {
-                name = app.icon or "application-x-executable",
-                size = theme.launcher_icon,
-                align_h = "center",
-                scale = effective_selected:map(function(selected)
-                    return selected == app.id and theme.selected_scale or 1
-                end),
-                animate = { scale = { duration = theme.animation_fast_ms, easing = "out_cubic" } },
-            },
-            -- Two lines, so "LibreOffice Calc" and "LibreOffice Writer" stay apart.
-            cell(app.name, theme.FG, theme.font.sm, { width = "fill", align = "center", wrap = "word", max_lines = 2 }),
-        },
-    }))
+local function move(target)
+    if target then
+        still_at = ui_state.modal_pointer:get()
+        select_item(target.item.id)
+        reveal(target)
+    end
 end
 
----@param window WindowEntry
-local function open_window_tile(window)
-    return window_tile.new(window, selectable(window.id, {
-        hover = hover("launcher-window-" .. window.id),
-        width = WINDOW_WIDTH,
-        radius = SELECTION_RADIUS,
-    }))
-end
-
-local grid_height = rows:map(function(items)
-    return util.fit_height(items, VISIBLE_ROWS * theme.launcher_tile_height, 0, function(item)
-        return item.title and theme.section_header_height
-            or item.windows and window_tile.height(WINDOW_WIDTH) or theme.launcher_tile_height
-    end, theme.list_peek)
-end)
-
-local grid = list {
-    width = "fill",
-    height = grid_height,
-    visible = grid_height:map(function(height)
-        return height > 0
-    end),
-    scroll = SCROLL,
-    items = rows,
-    each = function(item)
-        local child
-        if item.title then
-            child = section_header(item.title)
+local PAGE_ROWS = 3
+local function on_key(press)
+    local key, shift = press.name, press.modifiers.shift
+    local open = menu_place:get()
+    if open then
+        local offers = offers_of(open.item.app)
+        if key == "Up" or key == "Down" then
+            menu_at:set((menu_at:get() - 1 + (key == "Down" and 1 or -1)) % #offers + 1)
+        elseif key == "Escape" or key == "Left" then
+            menu_id:set("")
+        elseif key ~= "Tab" and key ~= "ISO_Left_Tab" and key ~= "Right" then
+            -- Enter comes through `on_submit`; anything typed goes on in the search.
+            return false
+        end
+        return true
+    end
+    local cells = sheet:get().cells
+    local now = place:get()
+    local at = now and index_of(cells, now.item.id)
+    if key == "Escape" then
+        if armed:get() ~= "" then
+            disarm()
+        elseif query:get() ~= "" then
+            search_focus:set_text("")
+            start_over(tab:get(), "")
+        elseif tab:get() ~= home:get() then
+            choose_tab(home:get())
         else
-            child = row { children = util.map(item.apps, item.windows and open_window_tile or app_tile) }
+            close()
         end
-        -- Centred as a block, so a short last row stays in its columns.
-        return rect {
-            width = COLUMNS * theme.launcher_tile_width,
-            align_h = "center",
-            padding = item.title and { left = theme.spacing.sm } or nil,
-            children = { child },
-        }
-    end,
-    -- A desktop-file id never starts with a space, so a title never keys like a row.
-    key = function(item)
-        if item.title then
-            return " " .. item.title
+    elseif key == "Tab" or key == "ISO_Left_Tab" then
+        for index, name in ipairs(TABS) do
+            if name == tab:get() then
+                choose_tab(TABS[(index - 1 + (key == "Tab" and 1 or -1)) % #TABS + 1])
+                break
+            end
         end
-        return table.concat(util.map(item.apps, function(app) return app.id end), "\n")
-    end,
-}
-
-local function special_field(key)
-    return special:map(function(row)
-        return row and row[key] or ""
-    end)
-end
-
--- Leading glyph, the answer over its source, then what Enter does, shown only while it would.
-local special_row = row(selectable(SPECIAL, {
-    hover = hover("launcher-special"),
-    width = "fill",
-    height = theme.control.xl,
-    radius = SELECTION_RADIUS,
-    visible = special_shown,
-    spacing = theme.spacing.sm,
-    padding = { left = theme.spacing.sm, right = theme.spacing.sm },
-    children = {
-        -- One node, the family chosen by signal: a flag or a coin sign needs the text fonts, whose
-        -- fallback chain ends in the colour emoji face.
-        cell(special_field("icon"), theme.FG, theme.icon.xl, {
-            align_v = "center",
-            font = special:map(function(row)
-                return not (row and row.icon_is_text) and theme.symbol_font or nil
-            end),
-            font_variations = theme.symbol_axes.outline,
-        }),
-        column {
-            width = "fill",
-            align_v = "center",
-            children = {
-                -- An answer is the news; a web query is only echoed.
-                cell(special_field("title"), theme.FG, theme.font.lg, {
-                    width = "fill",
-                    bold = special:map(function(row)
-                        return row ~= nil and row.kind ~= "web"
-                    end),
-                }),
-                cell(special_field("subtitle"), theme.DIM, theme.font.sm, { width = "fill" }),
-            },
-        },
-        row {
-            align_v = "center",
-            spacing = theme.spacing.sm,
-            visible = util.is(effective_selected, SPECIAL),
-            children = {
-                cell(special_field("hint"), theme.DIM, theme.font.sm, { align_v = "center" }),
-                rect {
-                    width = theme.control.xs,
-                    height = theme.control.xs,
-                    radius = theme.radius.sm,
-                    border_width = theme.border_width,
-                    border_color = theme.GLASS_BORDER_HOVER,
-                    children = { glyph(icons.enter, theme.FG, theme.icon.sm, { align = "center", align_v = "center" }) },
-                },
-            },
-        },
-    },
-}))
-
-local body_height = computed({ grid_height, special_shown }, function(height, has_row)
-    if has_row then
-        height = height + (height > 0 and theme.spacing.xs or 0) + theme.control.xl
+    elseif not at then
+        return false
+    elseif key == "Right" and now.item.app and (shift or now.look ~= "tile") then
+        open_menu(now.item)
+    elseif key == "Up" or key == "Down" then
+        move(cells[layout.step(cells, at, key)])
+    elseif key == "Left" or key == "Right" then
+        -- One wide line has nothing beside it, so the arrow is the text's.
+        if now.width >= layout.WIDE then return false end
+        move(cells[layout.step(cells, at, key)])
+    elseif key == "Page_Up" or key == "Page_Down" then
+        local target = at
+        for _ = 1, PAGE_ROWS do
+            target = layout.step(cells, target, key == "Page_Up" and "Up" or "Down") or target
+        end
+        move(cells[target])
+    elseif key == "Home" or key == "End" then
+        move(cells[key == "Home" and 1 or #cells])
+    else
+        return false
     end
-    return height > 0 and height + 2 * RESULTS_PADDING or 0
-end)
-local expanded = body_height:map(function(height)
-    return height > 0
-end)
-local card_height = body_height:map(function(height)
-    return theme.launcher_search_height + (height > 0 and theme.spacing.md + height or 0)
-end)
+    return true
+end
 
 -- Enter empties the field after `on_submit`; this puts the text back, and the next open blanks it.
 local kept
 local field = textfield {
     id = "launcher_input",
+    accessible_name = "Search",
     focus_target = search_focus,
     -- Above the longest link that opens, so a longer one is refused, not cut.
     max_length = 4096,
@@ -469,89 +573,347 @@ local field = textfield {
     autofocus = true,
     focus_ring = false,
     font_size = theme.font.lg,
+    font_variations = { opsz = 32 },
     foreground = theme.FG,
-    placeholder = computed({ mode, rail.pointed }, function(current, label)
-        return label or PROMPTS[current]
-    end),
+    placeholder_color = theme.DIM,
+    placeholder = tab:map(function(current) return HINTS[current] end),
+    -- `on_key` takes Escape in steps.
+    escape = "pass",
     on_change = function(text)
         text, kept = kept or text, nil
         -- Enter reports its emptied field after it closed the launcher.
-        if ui_state.active_modal:get() ~= KIND then
+        if not showing:get() or text == query:get() then
             return
         end
-        query:set(text)
-        selected_id:set("")
-        SCROLL:scroll_to(0)
-        if text ~= "" then
-            rail.open:set(false)
-        end
+        start_over(tab:get(), text)
     end,
     on_submit = function(text)
         kept = text ~= "" and text or nil
-        if rail.open:get() then
-            choose_mode(rail.focused())
+        local open = menu_place:get()
+        if open then
+            run_offer(open.item.app, offers_of(open.item.app)[menu_at:get()])
         else
-            activate()
+            local now = place:get()
+            run(now and now.item)
         end
         search_focus:set_text(text)
     end,
-    -- Escape closes the rail, leaves a mode, then closes; the engine clears text first and
-    -- drops focus on every Escape, so each stage that stays takes it back.
-    on_cancel = function(cleared)
-        if rail.open:get() then
-            rail.open:set(false)
-        elseif not cleared and mode:get() ~= "search" then
-            choose_mode("search")
-        elseif not cleared then
-            return close()
-        end
-        search_focus:request()
-    end,
-    on_key = function(press)
-        local key = press.name
-        if rail.on_key(key, mode:get()) then
-            return true
-        elseif STEPS[key] then
-            move(key)
-        else
-            return false
-        end
-        return true
-    end,
+    on_key = on_key,
 }
 
-return modal({
-    kind = KIND,
-    reset_on_close = { SCROLL },
-    card = column {
-        width = theme.launcher_width,
-        height = card_height,
-        align_h = "center",
-        align_v = "start",
-        margin = { top = theme.launcher_top_margin },
-        spacing = theme.spacing.md,
-        children = {
-            search_box.new(field, mode, choose_mode),
-            column {
-                width = "fill",
-                height = body_height,
-                visible = util.linger(expanded, PANEL_MS),
-                opacity = util.choose(expanded, 1, 0),
-                animate = {
-                    height = { duration = PANEL_MS, easing = "out_cubic" },
-                    opacity = { duration = PANEL_MS, easing = "out_cubic", from = 0 },
-                },
-                spacing = theme.spacing.xs,
-                padding = RESULTS_PADDING,
-                background = theme.LAUNCHER_RESULTS,
-                compositor_blur = expanded,
-                radius = theme.launcher_radius,
-                clip = "rounded",
-                border_width = theme.border_width,
-                border_color = theme.GLASS_BORDER,
-                shadows = search_box.SHADOWS,
-                children = { grid, special_row },
-            },
+local header = row {
+    width = "fill",
+    height = theme.modal_header,
+    align_v = "center",
+    spacing = theme.spacing.sm,
+    padding = { left = theme.spacing.xl, right = theme.spacing.xl },
+    children = {
+        glyph(icons.search, theme.FG, theme.icon.lg, { align_v = "center", width = theme.icon.lg + theme.spacing.xs }),
+        field,
+        segmented {
+            slot = "launcher-tab",
+            hug = true,
+            options = TABS,
+            value = tab,
+            format = util.humanize,
+            on_select = choose_tab,
         },
     },
-})
+}
+
+local hands = {
+    selected = selected,
+    armed = armed,
+    asking = asking,
+    seconds = seconds,
+    total = COUNTDOWN,
+    run = run,
+    more = open_menu,
+    say = say,
+    disarm = disarm,
+    point = point,
+}
+
+---@param line LauncherLine
+local function line_node(line)
+    local children = {}
+    for _, label in ipairs(line.labels) do
+        children[#children + 1] = rect {
+            width = label.width,
+            margin = { left = label.x, top = label.y },
+            children = { section_header(label.text) },
+        }
+    end
+    for _, now in ipairs(line.cells) do
+        children[#children + 1] = rect {
+            width = now.width,
+            height = now.height,
+            margin = { left = now.x, top = now.y - line.top },
+            children = { draw[now.look](now.item, now, hands) },
+        }
+    end
+    return rect { width = "fill", height = line.height, children = children }
+end
+
+local results = list {
+    width = "fill",
+    height = "fill",
+    scroll = SCROLL,
+    animate = { scroll = theme.scroll_ease },
+    items = sheet:map(function(now) return now.lines end),
+    each = line_node,
+    key = function(line) return line.key end,
+}
+local area = fade(results, { name = "launcher_results", content = sheet:map(function(now) return now.height end) })
+-- The sheet's own places start at the ground's edge and hold the room above and below.
+results.padding = { top = theme.spacing.lg, bottom = theme.spacing.md }
+area.height, area.clip, area.margin = "fill", "box", nil
+
+local function plate_of(name, fallback)
+    return place:map(function(now) return now and now[name] or fallback end)
+end
+-- Moved by the scroll at once and by a choice in its own time, so two boxes. A new tab has a new plate, which
+-- starts where it belongs.
+local plate = rect {
+    width = "fill",
+    height = "fill",
+    hittable = false,
+    translate = SCROLL:map(function(offset) return { y = -offset } end),
+    children = tab:map(function(current)
+        return { rect {
+            id = "plate-" .. current,
+            visible = computed({ place, armed }, function(now, waiting)
+                return now ~= nil and now.item.id ~= waiting
+            end),
+            translate = place:map(function(now) return { x = now and now.x or 0, y = now and now.y or 0 } end),
+            width = plate_of("width", 0),
+            height = plate_of("height", 0),
+            radius = place:map(function(now)
+                return (now and (now.look == "window" or now.look == "picture")) and theme.radius.md + theme.spacing.xs or
+                    theme.radius.md
+            end),
+            background = theme.ACCENT_LIGHT,
+            animate = { translate = theme.motion.plate, width = theme.motion.plate, height = theme.motion.plate },
+        } }
+    end),
+}
+table.insert(area.children, 1, plate)
+
+local EMPTY = {
+    apps = "No app has that name",
+    windows = "Nothing matches",
+    actions = "Nothing matches",
+    wallpapers = "No wallpaper has that name",
+}
+local loading = computed({ tab, wallpaper.folder }, function(current, folder)
+    return current == "wallpapers" and not folder.ready
+end)
+local nothing = sheet:map(function(now) return #now.cells == 0 end)
+local empty_words = computed({ tab, typed, wallpaper.folder }, function(current, searching, folder)
+    if current == "wallpapers" and folder.error then
+        return string.format("Cannot read %s: %s", wallpaper.FOLDER, folder.error)
+    elseif current == "wallpapers" and #folder.entries == 0 then
+        return "No pictures in " .. wallpaper.FOLDER
+    elseif current == "windows" and not searching then
+        return "No open windows"
+    end
+    return EMPTY[current] or ""
+end)
+
+local function verb_of(item)
+    local action = item.action
+    if action then
+        if armed:get() == item.id then
+            return action.name .. (asking:get() and " anyway" or " now")
+        elseif action.danger then
+            return action.name .. " in " .. COUNTDOWN .. " s"
+        elseif action.verb then
+            return type(action.verb) == "function" and action.verb() or action.verb --[[@as string]]
+        end
+        return action.kind == "panel" and "Open " .. action.name or action.name
+    elseif item.app then
+        return "Open " .. item.name
+    elseif item.window then
+        return "Switch to " .. item.name
+    elseif item.path then
+        return item.path == wallpaper.current:get() and "Close" or "Keep " .. item.name
+    end
+    return item.payload and "Copy " .. item.name or item.verb or "Show wallpapers"
+end
+-- What Enter does. The reads inside are tracked, so it follows an action's own state.
+local verb = place:map(function(now) return now and verb_of(now.item) or "" end)
+local quiet = message:map(function(words) return words == "" end)
+local on_wallpapers = util.is(tab, "wallpapers")
+
+local function hint(key, words, visible)
+    return row {
+        visible = visible,
+        align_v = "center",
+        spacing = theme.spacing.sm,
+        children = { chip(key, "key"), cell(words, theme.DIM, nil, { align_v = "center" }) },
+    }
+end
+
+local footer = row {
+    width = "fill",
+    height = theme.modal_footer,
+    align_v = "center",
+    spacing = theme.spacing.sm,
+    padding = { left = theme.spacing.xl, right = theme.spacing.xl },
+    background = theme.SHADE,
+    children = {
+        row {
+            visible = computed({ quiet, place }, function(on, now) return on and now ~= nil end),
+            width = "fill",
+            align_v = "center",
+            spacing = theme.spacing.lg,
+            children = {
+                row {
+                    align_v = "center",
+                    spacing = theme.spacing.sm,
+                    children = {
+                        chip("Enter", "key"),
+                        cell(verb, theme.FG, nil, { align_v = "center", max_width = math.floor(theme.modal_width / 2) }),
+                    },
+                },
+                hint(place:map(function(now) return now and now.look == "tile" and "Shift →" or "→" end), "More",
+                    place:map(function(now) return now ~= nil and now.item.app ~= nil end)),
+                hint("Esc", "Put the old one back", computed({ on_wallpapers, wallpaper.preview }, function(on, path)
+                    return on and path ~= ""
+                end)),
+            },
+        },
+        cell("Esc clears the search", theme.DIM, nil, {
+            width = "fill",
+            align_v = "center",
+            visible = computed({ quiet, place, typed }, function(on, now, searching)
+                return on and now == nil and
+                    searching
+            end),
+        }),
+        row {
+            visible = message:map(function(words) return words ~= "" end),
+            width = "fill",
+            align_v = "center",
+            spacing = theme.spacing.xs,
+            children = {
+                glyph(icons.check, theme.FG, theme.icon.sm, { align_v = "center" }),
+                cell(message, theme.FG, nil, { width = "fill", align_v = "center" }),
+            },
+        },
+        rect { width = "fill", visible = computed({ quiet, place, typed }, function(on, now, searching)
+            return on and now == nil and not searching
+        end) },
+        action_button("Undo", function()
+            local before = undo:get().before
+            if before then store:set("wallpapers", before) end
+            forget_message()
+            selected_id:set("")
+            search_focus:request()
+        end, "launcher-undo", { visible = undo:map(function(held) return held.before ~= nil end) }),
+        action_button(util.choose(on_wallpapers, "Appearance settings", "Settings"), function()
+            actions.open_settings(on_wallpapers:get() and "appearance" or nil)
+        end, "launcher-settings", { glyph = icons.settings }),
+    },
+}
+
+-- Only a search shrinks the window, once the typing rests.
+local natural = computed({ sheet, nothing }, function(now, none)
+    local content = none and theme.panel_empty_height + 2 * theme.spacing.lg or now.height
+    return math.min(theme.modal_height, theme.modal_header + content + theme.modal_footer)
+end)
+local height = computed({ typed, delay(natural, SETTLE_MS) }, function(searching, settled)
+    return searching and settled or theme.modal_height
+end)
+
+local body = {
+    header,
+    rect { width = "fill", height = theme.border_width, background = theme.LINE, margin = { bottom = -theme.border_width } },
+    rect {
+        width = "fill",
+        height = "fill",
+        padding = { left = theme.spacing.xl - theme.spacing.md, right = theme.spacing.xl - theme.spacing.md },
+        children = {
+            area,
+            panel_empty_state(empty_words, computed({ nothing, loading }, function(none, busy) return none and not busy end),
+                { icon = icons.search }),
+            panel_empty_state("Loading wallpapers…", loading, { icon = spinner(loading, theme.icon.xl) }),
+        },
+    },
+    footer,
+}
+
+local MENU_WIDTH = theme.tray_menu_width
+local function menu_node(now)
+    local app = now.item.app
+    local offers = offers_of(app)
+    local rows = { cell(app.name, theme.DIM, theme.font.xs, { width = "fill" }) }
+    rows[1].margin = {
+        left = theme.spacing.sm,
+        right = theme.spacing.sm,
+        top = theme.spacing.xs,
+        bottom = theme.spacing
+            .xs
+    }
+    for index, offer in ipairs(offers) do
+        local chosen = util.is(menu_at, index)
+        rows[#rows + 1] = rect {
+            width = "fill",
+            height = theme.control.md,
+            radius = theme.radius.sm,
+            padding = { left = theme.spacing.sm, right = theme.spacing.sm },
+            hover = hover("launcher-offer-" .. index),
+            background = util.choose(chosen, theme.ACCENT_LIGHT, theme.CLEAR),
+            on_hover = function(inside) if inside then menu_at:set(index) end end,
+            on_click = util.on_left(function() run_offer(app, offer) end),
+            children = { cell(offer.name, util.choose(chosen, theme.ACCENT, theme.FG), nil, { width = "fill", align_v = "center" }) },
+        }
+    end
+    local tall = #offers * theme.control.md + theme.font.xs * 2 + 2 * theme.spacing.xs
+    return column {
+        id = "launcher-menu",
+        width = MENU_WIDTH,
+        translate = computed({ geometry("modal_glass"), geometry("modal_host"), SCROLL }, function(glass, host, offset)
+            local top = glass.y + theme.modal_header + now.y - offset
+            local below = top + now.height + theme.spacing.xs
+            return {
+                x = glass.x + theme.spacing.xl - theme.spacing.md + now.x,
+                y = below + tall <= host.y + host.height and below or top - tall - theme.spacing.xs,
+            }
+        end),
+        padding = theme.spacing.xs,
+        radius = theme.radius.md,
+        background = theme.POP,
+        shadows = { { color = theme.LAUNCHER_SHADOW, blur = theme.spacing.xl, offset = { x = 0, y = theme.spacing.sm } } },
+        opacity = 1,
+        animate = { opacity = { duration = theme.motion.tooltip_open, from = 0 }, exit = { duration = theme.motion.tooltip_close, opacity = 0 } },
+        on_click = function() end,
+        cursor = "default",
+        children = rows,
+    }
+end
+-- Over the window rather than in it, which would cut it. A click beside it only closes it.
+local overlay = menu_place:map(function(now)
+    return now and { rect {
+        id = "launcher-menu-catcher",
+        width = "fill",
+        height = "fill",
+        cursor = "default",
+        on_click = function() menu_id:set("") end,
+        children = { menu_node(now) },
+    } } or {}
+end)
+
+local function window(kind)
+    return {
+        kind = kind,
+        id = KIND,
+        width = theme.modal_width,
+        height = height,
+        body = body,
+        overlay = overlay,
+        clear =
+            kind == WALLPAPERS
+    }
+end
+return { search = window(KIND), wallpapers = window(WALLPAPERS) }

@@ -1,0 +1,194 @@
+-- Where everything on a tab sits, worked out before it is drawn: the selection plate, the arrow keys and the
+-- scrolling read the same places, and a long list builds only the lines in view.
+local theme = require("config.theme")
+local util = require("lib.util")
+
+---@class LauncherCell
+---@field item table
+---@field look "tile"|"row"|"top"|"window"|"picture"
+---@field x number From the left of the scrolling area, which reaches `theme.spacing.md` past the text.
+---@field y number From the top of everything that scrolls.
+---@field width number
+---@field height number
+---@field column? integer Set where up and down stay in one column.
+
+---@class LauncherLine
+---@field key string
+---@field height number
+---@field top number
+---@field labels { text: string, x: number, y: number, width: number }[]
+---@field cells LauncherCell[]
+
+local REACH = theme.spacing.md
+local INNER = theme.modal_width - 2 * theme.spacing.xl
+local WIDE = INNER + 2 * REACH
+local GUTTER = 2 * theme.spacing.xl
+local HALF = (INNER - GUTTER) / 2
+-- A picture's ground is 8 px around it, so the pictures keep the text's edge.
+local FRAME = theme.spacing.sm
+local LABEL = theme.section_header_height
+local ROW = theme.control.lg
+local WINDOW_TEXT = 2 * math.floor(theme.font.sm * 1.375 + 0.5)
+
+local M = { WIDE = WIDE, FRAME = FRAME }
+
+local Sheet = {}
+Sheet.__index = Sheet
+
+function M.sheet()
+    return setmetatable({ lines = {}, cells = {}, height = theme.spacing.lg }, Sheet)
+end
+
+---@return LauncherLine
+function Sheet:line(key, height)
+    local line = { key = key, height = height, top = self.height, labels = {}, cells = {} }
+    self.lines[#self.lines + 1] = line
+    self.height = self.height + height
+    return line
+end
+
+function Sheet:place(line, cell)
+    cell.y = cell.y + line.top
+    line.cells[#line.cells + 1] = cell
+    self.cells[#self.cells + 1] = cell
+end
+
+function Sheet:label(text)
+    local above = #self.lines > 0 and theme.spacing.xl or 0
+    local line = self:line("label:" .. text, above + LABEL)
+    line.labels[1] = { text = text, x = REACH, y = above, width = INNER }
+end
+
+-- `columns` cells to a line, `gap` between lines.
+function Sheet:grid(items, columns, look, left, width, height, gap)
+    local rows = util.chunk(items, columns)
+    for index, row in ipairs(rows) do
+        local ids = table.concat(util.map(row, function(item) return item.id end), "\n")
+        local line = self:line(look .. ":" .. ids, height + (index < #rows and gap or 0))
+        for at, item in ipairs(row) do
+            self:place(line,
+                { item = item, look = look, x = left + (at - 1) * width, y = 0, width = width, height = height })
+        end
+    end
+end
+
+function Sheet:tiles(items)
+    self:grid(items, 6, "tile", 0, WIDE / 6, theme.tile_tall, theme.spacing.md)
+end
+
+function Sheet:pictures(items)
+    local width = (INNER + 2 * FRAME) / 4
+    self:grid(items, 4, "picture", REACH - FRAME, width, math.floor((width - 2 * FRAME) * 0.62 + 0.5) + 2 * FRAME, 0)
+end
+
+-- Fewer than five windows get two to a line, so a few do not leave the window empty.
+function Sheet:windows(items)
+    local columns = #items < 5 and 2 or 3
+    local width = (INNER + 2 * FRAME) / columns
+    self:grid(items, columns, "window", REACH - FRAME, width,
+        math.floor((width - 2 * FRAME) / 1.6 + 0.5) + WINDOW_TEXT + 3 * FRAME, theme.spacing.md)
+end
+
+function Sheet:pairs(items)
+    for _, row in ipairs(util.chunk(items, 2)) do
+        local line = self:line("pair:" .. row[1].id .. "\n" .. (row[2] and row[2].id or ""), ROW)
+        for at, item in ipairs(row) do
+            self:place(line,
+                {
+                    item = item,
+                    look = "row",
+                    x = (at - 1) * (HALF + GUTTER),
+                    y = 0,
+                    width = HALF + 2 * REACH,
+                    height =
+                        ROW
+                })
+        end
+    end
+end
+
+-- The best match, larger, over the rest.
+function Sheet:results(items)
+    for index, item in ipairs(items) do
+        local top = index == 1
+        local height = top and theme.top_result_height or ROW
+        local line = self:line((top and "top:" or "row:") .. item.id,
+            height + (top and #items > 1 and theme.spacing.sm or 0))
+        self:place(line, { item = item, look = top and "top" or "row", x = 0, y = 0, width = WIDE, height = height })
+    end
+end
+
+function Sheet:rows(items)
+    for _, item in ipairs(items) do
+        self:place(self:line("row:" .. item.id, ROW),
+            { item = item, look = "row", x = 0, y = 0, width = WIDE, height = ROW })
+    end
+end
+
+---Two columns of titled groups, side by side in one line since their rows do not meet.
+---@param columns { title: string, items: table[] }[][]
+function Sheet:columns(columns)
+    local tallest, placed, labels = 0, {}, {}
+    for column, groups in ipairs(columns) do
+        local x, y = (column - 1) * (HALF + GUTTER), 0
+        for _, group in ipairs(groups) do
+            if #group.items > 0 then
+                y = y + (y > 0 and theme.spacing.xl or 0)
+                labels[#labels + 1] = { text = group.title, x = x + REACH, y = y, width = HALF }
+                y = y + LABEL
+                for _, item in ipairs(group.items) do
+                    placed[#placed + 1] = {
+                        item = item,
+                        look = "row",
+                        x = x,
+                        y = y,
+                        width = HALF + 2 * REACH,
+                        height =
+                            ROW,
+                        column = column
+                    }
+                    y = y + ROW
+                end
+            end
+        end
+        tallest = math.max(tallest, y)
+    end
+    local line = self:line("columns", tallest)
+    line.labels = labels
+    for _, cell in ipairs(placed) do self:place(line, cell) end
+end
+
+---The finished sheet, with the room under it.
+function Sheet:done()
+    self.height = self.height + theme.spacing.md
+    return self
+end
+
+---The cell an arrow leads to from `from`, or nil at the edge.
+---@param cells LauncherCell[]
+---@param from integer
+---@param key "Left"|"Right"|"Up"|"Down"
+---@return integer?
+function M.step(cells, from, key)
+    local here = cells[from]
+    local forward = key == "Right" or key == "Down"
+    if (key == "Left" or key == "Right") and not here.column then
+        return math.max(1, math.min(#cells, from + (forward and 1 or -1)))
+    end
+    local sideways = key == "Left" or key == "Right"
+    local best, nearest = nil, math.huge
+    for index, cell in ipairs(cells) do
+        local along = (sideways and cell.x - here.x or cell.y - here.y) * (forward and 1 or -1)
+        if along > 1 then
+            local across = math.abs(sideways and cell.y - here.y or cell.x - here.x)
+            -- In a column the nearest row; in a grid the next line, then the nearest cell on it.
+            local distance = sideways and across or along * 10 + across * (here.column and 99 or 1)
+            if distance < nearest then
+                best, nearest = index, distance
+            end
+        end
+    end
+    return best
+end
+
+return M
