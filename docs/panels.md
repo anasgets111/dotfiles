@@ -37,13 +37,13 @@ One part per job, all from `components/`. Read the file's header for its options
 
 ## Bar
 
-- Every button is `modules/bar/button.lua`: a 25 px pill, clickable over the bar's whole height. Pass `open` and the shared plate slides to it; a button never draws its own selected ground. What differs between screens is a function of the output, with the output in its `geometry` name.
+- Every button is `modules/bar/button.lua`: a 25 px pill, clickable over the bar's whole height. `button.line` lays them out so no point beside one is dead: the ends of a capsule take half the gap to the next, and the outermost take the screen's edge. A click hands over the pill's rect (`ui_state.bar_rect`), not the wider box's. Pass `open` and the shared plate slides to it; a button never draws its own selected ground. What differs between screens is a function of the output, with the output in its `geometry` name.
 - A box centred in another needs a size odd or even as its own, or its edges blur on half pixels: give its token `in_bar`, or `match` with the other size, in `config/theme.lua`. Sizes round differently on each screen, so draw a 1200 and a 1440 px high one.
 - A panel opened from anywhere but its button goes through `ui_state.open_from_bar(kind)`, which hangs it from that button on the screen in use.
-- Left click opens a panel or does the one thing the button is for, right click does the same or opens its settings. A click only a tooltip can teach is named in its second line.
+- Left click opens a panel or does the one thing the button is for, right click does the same or opens its settings. A middle click does something of its own or nothing. A click only a tooltip can teach is named in its second line. A button that only tells does not light. Where the bar is empty, a click closes the open panel.
 - Icons say what is, in `FG`: outlined, or filled while on. Peach asks for a look, and `dot` marks something waiting.
-- A playing track's title also opens Media once the pointer rests on it (`ui_state.peek_panel`): it goes when the pointer leaves both, never takes the keyboard or a click beside it, and a click on the title pins it. No other button opens on hover.
-- `tooltip { text, detail }`: a bold line, then dim ones. None shows while a panel is open, whose header it would cover. Volume has none; the button widens to its number.
+- While there is a player, playing or not, the whole middle also opens Media once the pointer rests on it (`ui_state.peek_panel`): it goes when the pointer leaves both, never takes the keyboard or a click beside it, and a click on the middle pins it. No other button opens on hover.
+- `tooltip { text, detail }`: a bold line, then dim ones. None shows while a panel is open, whose header it would cover. None shows on the button whose click just closed something (`ui_state.on_bar_click`), until the pointer comes back to it. Volume has none; the button widens to its number once the pointer rests, so its neighbours never move under a passing one.
 
 ## Motion
 

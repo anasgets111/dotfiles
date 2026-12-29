@@ -34,7 +34,7 @@ return {
             return not bluetooth.enabled and icons.bt_off or #bluetooth.connected_devices > 0 and icons.bt_conn or
                 icons.bt_on
         end, icons.bt_off),
-        on = { left = open, right = open, middle = open },
+        on = { left = open, right = open },
         open = ui_state.panel_showing(bluetooth_panel.kind),
     },
     tooltips = { tooltip {

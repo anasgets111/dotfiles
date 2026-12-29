@@ -4,8 +4,12 @@ local util = require("lib.util")
 local cell = require("components.cell")
 local preview = require("modules.bar.workspace_preview")
 
+-- Each one's clickable box takes the gap after it, the last one's the wider gap before the numbered strip.
 local function specials_of(workspaces)
-    return workspaces.special or {}
+    local listed = workspaces.special or {}
+    return util.map(listed, function(special)
+        return util.with(special, "gap", special == listed[#listed] and theme.spacing.sm or theme.spacing.xs)
+    end)
 end
 
 local function special_button(special)
@@ -15,6 +19,7 @@ local function special_button(special)
     local on = special.shown_on ~= nil
     local art = util.app_icon(special)
     return rect {
+        width = theme.workspace_size + special.gap,
         height = "fill",
         hover = hover(slot),
         accessible_name = short,
@@ -25,6 +30,7 @@ local function special_button(special)
         children = { rect {
             width = theme.workspace_size,
             height = theme.workspace_size,
+            align_h = "start",
             align_v = "center",
             radius = theme.workspace_size / 2,
             background = on and theme.ACCENT or util.choose(hover(slot), theme.FILL_HOVER, theme.FILL),
@@ -45,7 +51,6 @@ return {
     indicator = list {
         direction = "horizontal",
         height = "fill",
-        spacing = theme.spacing.xs,
         visible = mantle.workspaces:map(function(workspaces) return #specials_of(workspaces) > 0 end, false),
         items = mantle.workspaces:map(specials_of, {}),
         each = special_button,

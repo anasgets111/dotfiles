@@ -18,16 +18,29 @@ local RIGHT = {
 }
 local tooltips = {}
 
--- What differs between screens is a function of the output (`button.lua`).
-local function on(output, items)
-    return util.map(items, function(item) return type(item) == "function" and item(output) or item end)
-end
+-- The gap between two capsules is half the one's and half the other's, and the screen's edge is the outermost one's,
+-- so no point of the bar beside a button misses it.
+local GAP = theme.spacing.sm
+local HALF = GAP // 2
 
--- An indicator may colour its capsule with `ground`, and hide it with `shown`.
-local function capsule(names, collect)
+-- An indicator may colour its capsule with `ground`, and hide it with `shown`. `outer` holds what stands between it
+-- and the screen's edge at its left, if that is where it stands.
+local function capsule(names, collect, outer, before, after)
     local children = collect(names, {})
     local owner = require("modules.bar.indicators." .. names[1])
     local visible = owner.shown and util.linger(owner.shown, theme.animation_ms)
+    if outer then
+        local kept = { table.unpack(outer) }
+        before = util.computed_or(kept, function(...)
+            for _, there in ipairs({ ... }) do
+                if there then return HALF end
+            end
+            return theme.spacing.md
+        end)
+        outer[#outer + 1] = visible or true
+    end
+    local pad = theme.spacing.xs
+    local left = util.lift(before, function(gap) return gap + pad end)
     return function(output)
         return rect {
             height = "fill",
@@ -35,6 +48,7 @@ local function capsule(names, collect)
             children = {
                 rect {
                     width = "fill",
+                    margin = util.lift(before, function(gap) return { left = gap, right = after } end),
                     height = theme.item_height,
                     align_v = "center",
                     radius = theme.item_radius,
@@ -42,16 +56,19 @@ local function capsule(names, collect)
                     opacity = owner.shown and util.choose(owner.shown, 1, 0),
                     animate = { opacity = theme.animation_ms },
                 },
-                row { height = "fill", padding = { left = theme.spacing.xs, right = theme.spacing.xs }, children = on(output, children) },
+                row { height = "fill", children = button.line(children, output, left, after + pad) },
             },
         }
     end
 end
 
-local function collect(names, into)
-    for _, module in ipairs(names) do
+---@param edge? "left"|"right" The side of the screen `names` stands at; none inside a capsule.
+local function collect(names, into, edge)
+    local outer = edge == "left" and {} or nil
+    for index, module in ipairs(names) do
         if type(module) == "table" then
-            into[#into + 1] = capsule(module, collect)
+            local after = index == #names and theme.spacing.md or type(names[index + 1]) == "table" and GAP - HALF or GAP
+            into[#into + 1] = capsule(module, collect, outer, HALF, after)
         else
             local indicator = require("modules.bar.indicators." .. module)
             into[#into + 1] = indicator.indicator
@@ -69,12 +86,12 @@ local function side(output, items, name, align)
         width = "fill", height = "fill", align_h = align, align_v = "center",
         children = { row {
             geometry = geometry("bar-" .. name .. "-" .. output), hover = hover("bar-" .. name), height = "fill", align_v = "center",
-            spacing = theme.spacing.sm, children = on(output, items),
+            children = util.map(items, function(item) return type(item) == "function" and item(output) or item end),
         } },
     }
 end
 
-local left, right = collect(LEFT, {}), collect(RIGHT, {})
+local left, right = collect(LEFT, {}, "left"), collect(RIGHT, {}, "right")
 
 ---@param output string
 local function indicator(output)
@@ -83,7 +100,6 @@ local function indicator(output)
         background = theme.GLASS, compositor_blur = true,
         children = { center.middle(output), button.plate(output), row {
             width = "fill", height = "fill",
-            padding = { left = theme.spacing.md, right = theme.spacing.md },
             children = {
                 side(output, left, "left", "start"), center.indicator(output), side(output, right, "right", "end"),
             },

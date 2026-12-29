@@ -59,8 +59,8 @@ return {
     tooltips = { tooltip {
         slot = SLOT,
         lines = recorder.mode:map(function(mode)
-            return mode == "recording" and { "Recording", "Click to stop and save, right-click to pause" }
-                or mode == "paused" and { "Recording paused", "Click to stop and save, right-click to go on" }
+            return mode == "recording" and { "Recording", "Click to stop and save, right-click for Pause" }
+                or mode == "paused" and { "Recording paused", "Click to stop and save, right-click for Resume" }
                 or { "Record the screen", "Shift+Print for a region, middle-click for all of it" }
         end),
     } },

@@ -116,9 +116,12 @@ local function middle(output)
         pointer = at,
         accessible_name = "Music",
         cursor = util.choose(has_player, "pointer", "default"),
-        on_click = function()
+        on_click = function(_, mouse_button)
             armed = false
-            if has_player:get() then ui_state.toggle_panel(media_panel.kind, titled:get()) end
+            if mouse_button == "middle" then return end
+            -- With no player it is empty bar, where a click closes what is open.
+            if not has_player:get() then return ui_state.close_panel() end
+            ui_state.toggle_panel(media_panel.kind, titled:get())
         end,
         children = { media },
     }

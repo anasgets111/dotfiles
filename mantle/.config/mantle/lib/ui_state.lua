@@ -59,6 +59,27 @@ function M.open_panel(kind, rect)
     M.panel_open:set(true)
 end
 
+--- A bar button's pill on one screen, whose clickable box may reach further.
+---@param slot string
+---@param output string
+function M.bar_rect(slot, output)
+    return geometry("bar-" .. slot .. "-" .. output)
+end
+
+--- Set by a click that closed what was open: the button under the pointer has nothing to say until the pointer comes
+--- back to it.
+M.tooltip_quiet = state("tooltip_quiet", false)
+
+local function something_open() return M.panel_open:get() or M.active_modal:get() ~= "" end
+
+--- Runs what a click on the bar does.
+---@param run fun()
+function M.on_bar_click(run)
+    local was = something_open()
+    run()
+    if was and not something_open() then M.tooltip_quiet:set(true) end
+end
+
 -- The bar button a panel hangs from, where it is not named as the panel is.
 local SLOTS = { audio = "volume", notifications = "clock" }
 
@@ -67,7 +88,7 @@ local SLOTS = { audio = "volume", notifications = "clock" }
 function M.open_from_bar(kind)
     local output = M.panel_open:get() and M.panel_output:get() or ""
     if output == "" then output = util.focused_output(mantle.workspaces:get()) end
-    local rect = geometry("bar-" .. (SLOTS[kind] or kind) .. "-" .. output):get()
+    local rect = M.bar_rect(SLOTS[kind] or kind, output):get()
     if rect.width <= 1 then
         -- Its button is hidden: near the end most of them sit at.
         local screens = mantle.screens:get() or {}
@@ -86,7 +107,10 @@ function M.peek_panel(kind, rect)
 end
 
 function M.toggle_panel(kind, rect)
-    if M.panel_is(kind) and not M.panel_peek:get() then
+    local on = M.panel_output:get()
+    -- From another screen's bar it moves there.
+    local here = on == "" or on == M.pointer_output:get()
+    if M.panel_is(kind) and here and not M.panel_peek:get() then
         M.close_panel()
         return
     end

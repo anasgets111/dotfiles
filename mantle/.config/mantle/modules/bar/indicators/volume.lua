@@ -1,5 +1,5 @@
--- The pointer widens the button to show the level. The wheel changes it, a middle click mutes, and a click
--- opens Sound.
+-- A pointer that rests on it widens the button to show the level; one on its way past moves nothing under itself.
+-- The wheel changes it, a middle click mutes, and a click opens Sound.
 local theme = require("config.theme")
 local util = require("lib.util")
 local audio_lib = require("lib.audio")
@@ -39,13 +39,16 @@ end
 
 local muted = mantle.audio:map(function(audio) return sink(audio).muted == true end, false)
 local open = ui_state.panel_toggler(audio_panel.kind)
+local REST_MS = 250
+local resting = computed({ hover(SLOT), delay(hover(SLOT), REST_MS) },
+    function(over, rested) return over and rested == true end)
 local wide = theme.bar_button_width + theme.spacing.xs + theme.volume_value_width
 
 return {
     indicator = button.new {
         slot = SLOT,
         name = "Volume",
-        width = util.choose(hover(SLOT), wide, theme.bar_button_width),
+        width = util.choose(resting, wide, theme.bar_button_width),
         content = {
             swap(mantle.audio:map(audio_lib.volume_glyph, audio_lib.volume_glyph()), function(shown)
                 return glyph(shown, theme.FG, theme.icon.md, {

@@ -27,7 +27,7 @@ return {
         name = "Keyboard layout",
         content = { cell(mantle.keyboard:map(layout_short, "?"), theme.FG, theme.font.sm, { align_v = "center" }) },
         dot = caps,
-        on = { left = next_layout },
+        on = { left = next_layout, right = next_layout },
         -- One configured layout has nothing to switch to.
         visible = mantle.keyboard:map(function(keyboard) return keyboard.layout_count >= 2 end, false),
     },

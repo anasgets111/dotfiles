@@ -10,6 +10,8 @@ local error_log = require("lib.rescue")
 local SLOT = "rescue"
 local shown = error_log:map(function(text) return text ~= "" end)
 
+local function open() ui_state.toggle_modal("rescue") end
+
 return {
     shown = shown,
     ground = theme.RED,
@@ -19,7 +21,7 @@ return {
         glyph = icons.warning,
         filled = true,
         color = theme.text_contrast(theme.RED, theme.BG, theme.FG),
-        on = { left = function() ui_state.toggle_modal("rescue") end },
+        on = { left = open, right = open },
         visible = shown,
     },
     tooltips = { tooltip {

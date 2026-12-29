@@ -26,6 +26,20 @@ function util.lift(value, fn)
     return fn(value)
 end
 
+--- `computed` where any of `values` may be plain: `fn` of them, a signal only when one of them is.
+function util.computed_or(values, fn)
+    local deps, at, plain = {}, {}, { table.unpack(values) }
+    for index, value in ipairs(values) do
+        if type(value) == "userdata" then deps[#deps + 1], at[#at + 1] = value, index end
+    end
+    if #deps == 0 then return fn(table.unpack(plain)) end
+    return computed(deps, function(...)
+        local now = { table.unpack(plain) }
+        for index, value in ipairs({ ... }) do now[at[index]] = value end
+        return fn(table.unpack(now))
+    end)
+end
+
 function util.choose(value, yes, no)
     return util.lift(value, function(on)
         if on then return yes end

@@ -269,6 +269,11 @@ local devices = column {
     },
 }
 
+-- The last battery went, and its button with it.
+settings.battery_name:on_change(function(name)
+    if name == "" and ui_state.panel_is(KIND) then ui_state.close_panel() end
+end)
+
 return {
     kind = KIND,
     spacing = 0,

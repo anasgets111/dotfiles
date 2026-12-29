@@ -61,7 +61,7 @@ return {
             phone_battery(shown:map(function(device) return device and device.battery or 0 end),
                 shown:map(function(device) return device and device.charging == true end), charged),
         },
-        on = { left = open, right = open, middle = open },
+        on = { left = open, right = open },
         open = ui_state.panel_showing(phone_panel.kind),
         visible = phone_panel.usable,
     },
