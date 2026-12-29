@@ -422,7 +422,11 @@ return {
             line("Screen on while an app blocks sleep", flag("sleep_holds_keep_awake"),
                 { words = "inhibit, awake when an app asks" })),
         parts.section("Battery", { visible = has_limit }),
-        line("Charge limit", limit_switch, { words = "battery", visible = has_limit }),
+        line("Charge limit", limit_switch, {
+            words = "battery",
+            visible = has_limit,
+            needs = function() return not has_limit:get() and "This PC has no charge limit" or nil end,
+        }),
     }),
     live = words:map(function(held) return held[3] end),
 }
