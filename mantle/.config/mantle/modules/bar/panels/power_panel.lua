@@ -138,7 +138,7 @@ local function question(item)
                     align_v = "center",
                     children = {
                         cell(title, theme.FG, theme.font.sm,
-                            { bold = true, width = "fill" }),
+                            { bold = true, width = "fill", wrap = "word", max_lines = 2 }),
                         cell(detail, theme.DIM, theme.font.xs, { width = "fill" }),
                     },
                 } },

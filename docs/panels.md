@@ -39,6 +39,7 @@ One part per job, all from `components/`. Read the file's header for its options
 
 - Every button is `modules/bar/button.lua`: a 25 px pill, clickable over the bar's whole height. Pass `open` and the shared plate slides to it; a button never draws its own selected ground. What differs between screens is a function of the output, with the output in its `geometry` name.
 - A box centred in another needs a size odd or even as its own, or its edges blur on half pixels: give its token `in_bar`, or `match` with the other size, in `config/theme.lua`. Sizes round differently on each screen, so draw a 1200 and a 1440 px high one.
+- A panel opened from anywhere but its button goes through `ui_state.open_from_bar(kind)`, which hangs it from that button on the screen in use.
 - Left click opens a panel or does the one thing the button is for, right click does the same or opens its settings. A click only a tooltip can teach is named in its second line.
 - Icons say what is, in `FG`: outlined, or filled while on. Peach asks for a look, and `dot` marks something waiting.
 - A playing track's title also opens Media once the pointer rests on it (`ui_state.peek_panel`): it goes when the pointer leaves both, never takes the keyboard or a click beside it, and a click on the title pins it. No other button opens on hover.
