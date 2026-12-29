@@ -30,7 +30,7 @@ local function ask_to_pair(id, name)
     process.run("notify-send", {
         "-a", "KDE Connect", "-i", "phone", "-e", "-t", "30000", "-p",
         -- `--`: the device picks its name, which could otherwise pass options and relabel Accept.
-        "-A", "accept=Accept", "-A", "reject=Reject", "--",
+        "-A", "accept=Accept", "-A", "reject=Decline", "--",
         name .. " wants to pair", "Accept only a device you are pairing right now",
     }, function(line)
         if tonumber(line) then

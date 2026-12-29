@@ -13,7 +13,6 @@ local hero = require("components.hero")
 local tile = require("components.tile")
 local meter = require("components.meter")
 local callout = require("components.callout")
-local section_header = require("components.section_header")
 local section_list = require("components.section_list")
 local panel_row = require("components.panel_row")
 local panel_action_icon = require("components.panel_action_icon")
@@ -205,11 +204,13 @@ end)
 -- The daemon does not say which phone a file goes to.
 local progress = android:map(function(state) return state.transfer_progress or -1 end, -1)
 local sending = progress:map(function(percent) return percent >= 0 end)
-local function transfer()
+-- In the middle of the hero's own `gap`, so what is below holds still.
+local function transfer(gap)
+    local below = (gap - theme.meter_height) // 2
     return column {
         width = "fill",
         visible = sending,
-        margin = { top = -theme.spacing.sm, bottom = theme.spacing.md },
+        margin = { top = -theme.meter_height - below, bottom = below },
         children = { meter(progress, theme.ACCENT) },
     }
 end
@@ -232,7 +233,7 @@ local function linked_phone(item)
             width = "fill",
             children = {
                 hero { fit = "phone-" .. id, icon = item.icon, title = item.name, detail = sending_or(live:map(status)) },
-                transfer(),
+                transfer(theme.spacing.xl),
                 trouble,
                 device_actions(item, live),
             },
@@ -242,7 +243,7 @@ local function linked_phone(item)
     return panel_row {
         slot = "phone-linked-" .. id,
         icon = item.icon,
-        title = util.bold(item.name),
+        title = util.bold(util.name(item.name)),
         subtitle = live:map(status),
         expanded = expanded,
         on_activate = function() open_id:set(expanded:get() and "" or id) end,
@@ -259,49 +260,79 @@ local function start()
     flash_for("start", 10000)
     process.detach("sh", { "-c", WITH_CARGO .. "exec kdeconnect-service" })
 end
--- With no phone, or several, the hero counts them.
+-- Paired but not here, which the panel is about while no phone is linked.
+local away = android:map(function(state)
+    local paired = #linked(state) == 0 and
+        util.filter(util.sorted_by_name(state.devices), function(device)
+            return device.paired and not device.pairing_requested
+        end) or {}
+    return util.find(paired, function(device) return device.device_type == "phone" end) or paired[1] or false
+end, false)
+-- With no phone linked: `{ title, detail, live }`, `live` for the Settings sidebar.
+local unlinked = computed({ android, away, starting, usable }, function(state, lost, is_starting, is_usable)
+    if not state.available then
+        return is_starting and { "No phone", "Starting KDE Connect", "Starting" }
+            or is_usable and { "No phone", "KDE Connect is not running", "KDE Connect is off" }
+            or { "No phone", "Install kdeconnect-service to link a phone", "Not installed" }
+    elseif lost then
+        return { lost.name, "Out of reach. Open KDE Connect on it to link again", "Out of reach" }
+    end
+    local asked = util.find(state.devices, function(device) return device.pairing_requested end)
+    return { "No phone", asked and "Accept only a device you are pairing right\u{A0}now"
+    or "Open KDE Connect on your phone to link", "No phone" }
+end, { "No phone", "", "No phone" })
+
+local function forget_button(slot, id_of)
+    return action_button("Forget", function() android:unpair(id_of()) end, slot, { confirm = "Forget?" })
+end
+local ANSWERS = {
+    start = action_button("Start", start, "phone-start"),
+    forget = forget_button("phone-forget", function() return away:get().id end),
+}
+local answer = computed({ available, usable, starting, away }, function(running, is_usable, is_starting, lost)
+    return running and (lost and "forget" or "") or is_usable and not is_starting and "start" or ""
+end, "")
+local missing = hero {
+    fit = "phone-missing",
+    icon = icons.phone_link_off,
+    title = unlinked:map(function(held) return held[1] end),
+    detail = unlinked:map(function(held) return held[2] end),
+    detail_lines = 2,
+    action = row {
+        visible = answer:map(function(name) return name ~= "" end),
+        children = answer:map(function(name) return { ANSWERS[name] } end),
+    },
+    bottom = 0,
+}
+-- With several linked, the hero counts them and the rows below name them.
 local summary = column {
     width = "fill",
-    children = computed({ available, items }, function(running, devices)
-        if not running then
-            return { hero {
-                icon = icons.phone_link_off,
-                title = "No phone",
-                detail = util.choose(starting, "Starting KDE Connect", "KDE Connect is not running"),
-                action = action_button("Start", start, "phone-start", { visible = util.choose(starting, false, true) }),
-                bottom = 0,
-            } }
-        elseif #devices == 0 then
-            return { hero {
-                icon = icons.phone_link_off,
-                title = "No phone",
-                detail = "Open KDE Connect on your phone to link",
-                bottom = 0,
-            } }
-        elseif #devices > 1 then
-            return { hero {
-                icon = icons.phone_link,
-                title = #devices .. " connected",
-                detail = sending_or(table.concat(util.map(devices, function(device) return device.name end), ", ")),
-                bottom = theme.spacing.md,
-            }, transfer() }
+    children = items:map(function(devices)
+        if #devices == 0 then
+            return { missing }
+        elseif #devices == 1 then
+            return {}
         end
-        return {}
-    end, {}),
+        return { hero {
+            icon = icons.phone_link,
+            title = sending_or(#devices .. " connected"),
+            bottom = theme.spacing.lg,
+        }, transfer(theme.spacing.lg) }
+    end),
 }
 
 -- ## Every other device
 -- Requests first, as they lapse; then paired phones out of reach. An unpaired device out of reach has nothing to
 -- offer.
-local rows = android:map(function(state)
+local rows = computed({ android, away }, function(state, lost)
     if not state.available then return {} end
-    local requests, away, near = {}, {}, {}
+    local requests, paired, near = {}, {}, {}
     for _, device in ipairs(util.sorted_by_name(state.devices)) do
         local kind = device.pairing_requested and "request"
-            or device.paired and not device.reachable and not device.reconnecting and "away"
+            or device.paired and not is_linked(device) and "away"
             or not device.paired and device.reachable and (device.pairing_sent and "sent" or "near")
-        local group = kind == "request" and requests or kind == "away" and away or near
-        if kind then
+        local group = kind == "request" and requests or kind == "away" and paired or near
+        if kind and device.id ~= (lost and lost.id) then
             group[#group + 1] = {
                 kind = kind,
                 device = device,
@@ -310,7 +341,12 @@ local rows = android:map(function(state)
             }
         end
     end
-    return util.concat(util.concat(requests, away), near)
+    local out = {}
+    util.add_section(out, "Pairing requests", requests)
+    -- Without a phone the search has a place for its answer.
+    util.add_section(out, #paired > 0 and "Other devices" or "Nearby", util.concat(paired, near),
+        #requests == 0 and #linked(state) == 0)
+    return out
 end, {})
 
 local LINES = { request = "Wants to pair", away = "Out of reach", sent = "Accept on the device" }
@@ -320,13 +356,11 @@ local function device_row(item)
     local controls
     if item.kind == "request" then
         controls = {
-            panel_action_icon(icons.close, function() android:reject_pairing(id) end,
-                { slot = "phone-reject-" .. id, tint = theme.RED }),
-            action_button("Accept", function() android:accept_pairing(id) end, "phone-accept-" .. id),
+            action_button("Decline", function() android:reject_pairing(id) end, "phone-decline-" .. id),
+            action_button("Accept", function() android:accept_pairing(id) end, "phone-accept-" .. id, { tone = "main" }),
         }
     elseif item.kind == "away" then
-        controls = { action_button(nil, function() android:unpair(id) end, "phone-unpair-" .. id,
-            { size = "small", tone = "text", glyph = icons.trash, confirm = "Forget?" }) }
+        controls = { forget_button("phone-unpair-" .. id, function() return id end) }
     elseif item.kind == "sent" then
         -- `unpair` withdraws the request; the daemon reports no rejection, so the engine lapses it at 30 s.
         controls = { action_button("Cancel", function() android:unpair(id) end, "phone-cancel-" .. id) }
@@ -342,8 +376,6 @@ local function device_row(item)
 end
 
 local searching = util.is(flash, "search")
-local alone = computed({ available, items }, function(running, devices) return running and #devices == 0 end, false)
-local none_near = rows:map(function(out) return #out == 0 end)
 
 local body = {
     panel_header {
@@ -366,17 +398,13 @@ local body = {
     },
     column {
         width = "fill",
-        visible = computed({ alone, none_near }, function(nobody, empty) return nobody or not empty end, false),
+        margin = { top = theme.spacing.xl },
+        visible = rows:map(function(out) return #out > 0 end),
         children = {
-            section_header("Nearby", { top = theme.spacing.xl }),
-            section_list(rows, "phone_devices", device_row, {
-                max_height = rows:map(function(out)
-                    return util.fit_height(out, 4 * theme.control.lg + theme.list_peek, 0, function(item)
-                        return item.height or theme.control.lg
-                    end, theme.list_peek)
-                end),
-            }),
-            panel_empty_state(util.choose(searching, "Looking for phones", "No devices nearby"), none_near),
+            section_list(rows, "phone_devices", device_row),
+            -- Only a header, whose section is empty.
+            panel_empty_state(util.choose(searching, "Looking for phones", "No devices nearby"),
+                rows:map(function(out) return #out == 1 end)),
         },
     },
     panel_row {
@@ -401,5 +429,7 @@ return {
     sending_or = sending_or,
     usable = usable,
     start = start,
+    away = away,
+    unlinked = unlinked,
     starting = starting,
 }

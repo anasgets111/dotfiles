@@ -142,7 +142,12 @@ local function at_edge(icon)
 end
 
 local function output(slot, height)
-    return column { width = "fill", children = { log.header(slot, theme.spacing.xl), log_well(height) } }
+    return column {
+        width = "fill",
+        -- A run that ended without a word has none to come.
+        visible = height ~= nil or log.has_lines,
+        children = { log.header(slot, theme.spacing.xl), log_well(height) },
+    }
 end
 
 -- ## Shared by the views
@@ -209,7 +214,7 @@ end
 
 local function pacnew_row(slot)
     return panel_row {
-        icon = icons.command,
+        icon = icons.tune,
         title = service.pacnew:map(function(files) return model.plural(#files, "config file") .. " to merge" end),
         subtitle = "Pacman left new copies beside yours",
         visible = service.pacnew:map(function(files) return #files > 0 end),
@@ -255,18 +260,16 @@ local function view(name, children)
     return column { id = "updates-" .. name, width = "fill", children = children }
 end
 
--- "Update everything" takes the developer tools too, which are never checked: their own button is for when nothing else waits.
+-- "Update everything" takes the developer tools too, which are never checked: this is for when nothing else waits.
 local tools_row = panel_row {
     icon = icons.command,
     title = "Developer tools",
-    visible = service.runnable:map(function(names) return #names > 0 end),
-    value = computed({ service.runnable, has_packages }, function(names, pending)
-        if pending then return tostring(#names) end
-        return ""
+    visible = computed({ service.runnable, has_packages }, function(names, pending)
+        return #names > 0 and not pending
     end),
     trailing = action_button(service.runnable:map(function(names) return "Update " .. #names end),
         function() service.update_tools() end, "updates-tools-only",
-        { visible = util.choose(has_packages, false, true), disabled = service.busy }),
+        { disabled = service.busy }),
 }
 
 local idle = view("idle", {

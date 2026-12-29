@@ -31,13 +31,7 @@ local picked = state("settings_phone", "")
 local phone = computed({ linked, picked }, function(list, id)
     return util.find(list, function(device) return device.id == id end) or list[1] or false
 end, false)
--- Paired but not here, named while no phone is linked.
-local away = computed({ devices, phone }, function(list, device)
-    local paired = device and {} or util.filter(list, function(item)
-        return item.paired and not item.pairing_requested and not daemon.is_linked(item)
-    end)
-    return util.find(paired, function(item) return item.device_type == "phone" end) or paired[1] or false
-end, false)
+local away = daemon.away
 local any = phone:map(function(device) return device ~= false end)
 local settled = phone:map(function(device) return device and not device.reconnecting end)
 
@@ -59,25 +53,16 @@ local requests = devices:map(function(list)
 end)
 
 -- ## The state in words: `{ title, detail, live }`.
-local stopped = computed({ daemon.starting, daemon.usable }, function(starting, usable)
-    return starting and { "No phone", "Starting KDE Connect", "Starting" }
-        or usable and { "No phone", "KDE Connect is not running", "KDE Connect is off" }
-        or { "No phone", "Install kdeconnect-service to link a phone", "Not installed" }
-end)
-local words = computed({ android, phone, linked, away, stopped, requests },
-    function(state, device, list, lost, why, asking)
-        if not state.available then return why end
+local words = computed({ android, phone, linked, daemon.unlinked, requests },
+    function(state, device, list, none, asking)
+        if not state.available then return none end
         local request = asking[1] and "A phone wants to pair"
         if device then
             local name = util.name(device.name)
             return { device.name, daemon.status(device), request or #list > 1 and #list .. " phones"
             or device.battery and string.format("%s, %d%%", name, device.battery) or name }
-        elseif lost then
-            return { lost.name, "Out of reach. Open KDE Connect on it to link again", request or "Out of reach" }
         end
-        return { "No phone", request and "Accept only a device you are pairing right now" or
-        "Open KDE Connect on your phone to link",
-            request or "No phone" }
+        return { none[1], none[2], request or none[3] }
     end, { "No phone", "", "No phone" })
 
 -- ## Verbs
