@@ -24,7 +24,7 @@ function battery.at_most(reading, percent)
         and reading.percent <= percent
 end
 
--- `"2h 14m left"`, or `""`. UPower estimates one duration at a time, and neither while it learns
+-- `"2 h 14 min left"`, or `""`. UPower estimates one duration at a time, and neither while it learns
 -- the rate, so an empty answer is ordinary in the first minute after a plug or a boot. A charge
 -- `limit` above the percent scales UPower's time to 100% down to it.
 function battery.eta(reading, limit)
@@ -38,8 +38,8 @@ function battery.eta(reading, limit)
         suffix = "to " .. limit .. "%"
     end
     local hours, minutes = seconds // 3600, seconds % 3600 // 60
-    return hours > 0 and string.format("%dh %02dm %s", hours, minutes, suffix)
-        or string.format("%dm %s", minutes, suffix)
+    return hours > 0 and string.format("%d h %d min %s", hours, minutes, suffix)
+        or string.format("%d min %s", minutes, suffix)
 end
 
 -- The percent each `icons.battery_charging` glyph draws.
