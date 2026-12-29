@@ -1,8 +1,45 @@
 # Panels and modals
 
-| Topic | Rule |
+One part per job, all from `components/`. Read the file's header for its options before adding a new part.
+
+| Job | Part |
 | --- | --- |
-| Panels | Four bands, top down. `panel_header` first, its subtitle one live state line, trailing only a badge (count), `panel_action_icon` (verb) or `toggle` (the subject's power). Then one row of controls, `accent` `action_button`s; a radio anywhere is one `segmented` bar, never a row of tiles; every primary in a panel is that tinted glass, `solid` belongs to a modal's confirm, `danger` to the one action that ends something running. Then a flat body: `section_header` + `panel_row`s; "more" is always `panel_row { expanded }` in place, never a view swap; a `panel_card` only wraps a composite control (row + slider, status + meter, a table). Last, text buttons that conclude what the body showed. A modal is the same panel with a `theme.font.xl` masthead (`on_close` included), `lg` padding, `md` spacing and its one scroll area on an `outlined` card; a search modal's search bar is its masthead |
+| Name of the panel, its switch and its verbs | `panel_header { title, trailing }` |
+| What the panel is about right now | `hero`: an icon or a big number, a name, one dim line, one button |
+| Label over a group | `section_header`, or a header row from `util.add_section` in a `section_list` |
+| A line | `panel_row`: 39 px, 48 px with a second line. `value` at the right, `hint` and `aside` only under the pointer |
+| More about a line | `panel_row { expanded, details }`. It unfolds in place, never a view swap |
+| On or off | `toggle`, which says On or Off |
+| One of a few | `segmented` for words, `tile` for pictures and devices |
+| A short fact or a key | `chip` |
+| A verb | `action_button`: `main` for the one thing the panel is for, `danger` for ending something or what cannot be undone, plain for the rest, `size = "small"` inside a row |
+| An action that cannot be undone | `action_button { confirm = "Forget?" }`: the first click asks in its place |
+| A level | `slider`; the track is 100%, and `split_at` fills it again in peach past that |
+| More rows than fit | `section_list`: whole rows, 28 px of the next one, a fade only on the edge that hides more |
+| Typing | `input`: the ring is focus, red and one line under it say what is wrong. The words stay in the field where Lua can read them |
+| Something about to happen | `countdown`, with a way to do it now and a way out |
+| Nothing to show | `panel_empty_state`: what is missing, and the button that fixes it |
+
+## Rules
+
+- Type: 11 labels and small facts, 13 everything, 16 titles, 20 modal titles, 28 heroes, 44 the one big number. Weight 600 for titles and names in use, 400 elsewhere. Sentence case.
+- Grounds: glass for the panel, `FILL` for controls, `WELL` for fields, `ACCENT_MEDIUM` for the selected plate, `RED_FILL` for danger. No outline on a card, a button or a list. A ring is focus.
+- Text and icons sit on the panel's edge. A row's ground reaches `spacing.md` past it, so a card around rows needs that much padding.
+- Peach means look here, red means wrong or ending, accent means chosen. Everything else is `FG` or `DIM`.
+- A panel keeps its height while it is used: an open fold takes its room from the list, in whole rows.
+- Say what a click does and what went wrong, in words. Never only an icon colour.
+- `section_list` counts rows to end between them: pass `row_height`, or `height` on the item, for any row that is not 39 px.
+
+## Motion
+
+- `theme.motion` holds it: `open`, `close`, `resize` (folds, switching panels), `plate` (what slides to the chosen option), `hover` and the tooltip pair. Pass the entry whole.
+- A plate slides, it never fades out here and in there.
+- Do not drive a fold from `geometry`: its readers wait until every running size has settled, so the fold starts late. Leave `height` unset while open and animate it (`components/reveal.lua`).
+- A leaving child keeps its room in a content-sized parent, which then snaps. Cap the parent with `max_height` or keep the exit near 80 ms.
+
+## Modals
+
+- The same parts in a `modal` card with a 20 px title, `lg` padding and one scroll area. A search modal's search bar is its title.
 
 ## Interaction checks, every iteration
 
