@@ -1,15 +1,13 @@
--- The lock, login and polkit cards' body: a round badge beside a title and its dim line, then a secure
--- field in a pill with a spinning submit, a border that turns accent while checking and red on failure, a shake per
--- failure, then the layout, Caps Lock and one feedback line reserved so nothing moves the input,
--- or with a `footer`, one line of Caps Lock, feedback and that footer. A `submit_label` turns the
--- chevron into a labelled solid button ending that line.
+-- The lock and login cards' body: a round badge beside a title and its dim line, then a secure field in a pill
+-- with a spinning submit, a border that turns accent while checking and red on failure, a shake per failure, then
+-- the layout, Caps Lock and one feedback line, reserved so nothing moves the input.
 local theme = require("config.theme")
 local icons = require("config.icons")
 local util = require("lib.util")
+local password = require("lib.password")
 local cell = require("components.cell")
 local glyph = require("components.glyph")
 local icon_button = require("components.icon_button")
-local action_button = require("components.action_button")
 
 local FIELD_HEIGHT = theme.control.xl
 local BADGE_SIZE = FIELD_HEIGHT
@@ -53,68 +51,20 @@ local MARKS = {
         return dot
     end,
 }
--- A wrong password shakes the pill left and right, damping out.
-local SHAKE = {
-    duration = 60,
-    easing = "in_out_quad",
-    keyframes = { { x = 0 }, { x = -10 }, { x = 10 }, { x = -6 }, { x = 6 }, { x = -2 }, { x = 0 } },
-}
-local ERROR_TEXT = {
-    ["authentication failed"] = "Incorrect password. Try again.",
-    ["too many attempts"] = "Too many attempts. Try again later.",
-}
-
 ---@class PasswordPromptOpts
----@field capability "lock"|"polkit"|"greeter" Takes the secure submit; its state drives busy and failure.
+---@field capability "lock"|"greeter" Takes the secure submit; its state drives busy and failure.
 ---@field slot string Unique per output.
 ---@field idle? string Feedback while waiting for input.
 ---@field status? fun(state: table?): string? A message that outranks the default feedback.
----@field on_cancel? fun() Escape in the field.
----@field font_size? number
 ---@field badge table Centred in the round badge.
 ---@field title string|Bound Bold.
 ---@field title_size number
 ---@field subtitle string|Bound Dim, below the title.
----@field footer? table Ends one compact line of Caps Lock and feedback, in place of the layout and hint lines.
----@field submit_label? string With `footer`: a solid submit after it, in place of the field's chevron.
 
 ---@param opts PasswordPromptOpts
 return function(opts)
-    local source = mantle[opts.capability]
-    local busy = source:map(function(state)
-        return state.authenticating or (opts.capability == "lock" and state.unlocking)
-    end, false)
-    local failed = source:map(function(state)
-        return (opts.capability == "greeter" or state.active) and not state.authenticating and
-            not (opts.capability == "lock" and state.unlocking) and
-            state.error ~= ""
-    end, false)
-    -- Each failure ends an attempt, so the falling edge of `authenticating` replays the shake.
-    local authenticating = source:map(function(state) return state.authenticating end, false)
-    local shaking = computed({ pulse(authenticating, SHAKE.duration * #SHAKE.keyframes), failed },
-        function(fresh, error_shown)
-            return fresh and error_shown
-        end)
-    local feedback = source:map(function(state)
-        local status = opts.status and opts.status(state)
-        if status then
-            return status
-        end
-        -- PAM's own lines, such as a lockout: its verdict alone reads as a typing mistake. A retry sends them again.
-        local said, error = {}, state.error
-        for _, message in ipairs(state.messages) do
-            if not util.find(said, function(text) return text == message.text end) then said[#said + 1] = message.text end
-        end
-        if #said > 0 then
-            if error ~= "" and not ERROR_TEXT[error] then said[#said + 1] = error end
-            return table.concat(said, " ")
-        end
-        if state.authenticating then
-            return "Checking…"
-        end
-        return ERROR_TEXT[error] or (error ~= "" and error) or opts.idle or ""
-    end)
-    local font_size = opts.font_size or theme.font.md
+    local attempt = password(opts.capability, { idle = opts.idle, status = opts.status })
+    local busy, failed = attempt.busy, attempt.failed
 
     -- Ink by `text_contrast`, since white on yellow is unreadable.
     local caps = row {
@@ -131,22 +81,15 @@ return function(opts)
         children = { cell(util.bold("Caps lock"), theme.text_contrast(theme.YELLOW), theme.font.xs,
             { align = "center", align_v = "center" }) },
     }
-    local message = cell(feedback, util.choose(failed, theme.RED, theme.DIM), font_size, {
+    local message = cell(attempt.feedback, util.choose(failed, theme.RED, theme.DIM), theme.font.md, {
         width = "fill",
         align = "start",
-        align_v = opts.footer and "center" or "start",
+        align_v = "start",
         wrap = "word",
-        -- Beside a footer the width is short, and a lockout says how long it lasts at the end.
-        max_lines = opts.footer and 4 or 2,
+        max_lines = 2,
     })
 
-    local armed = util.choose(busy, false, true)
-    local submit = opts.submit_label and action_button(opts.submit_label, nil, opts.slot, {
-        tone = "main",
-        spinning = busy,
-        submits_secure = armed,
-    })
-    local unlock = not submit and icon_button(icons.chevron_right, nil, {
+    local unlock = icon_button(icons.chevron_right, nil, {
         slot = opts.slot,
         size = theme.control.lg,
         icon_size = theme.icon.md,
@@ -156,9 +99,7 @@ return function(opts)
         spinning = busy,
         cursor = util.choose(busy, "default", "pointer"),
     })
-    if unlock then
-        unlock.submits_secure = armed
-    end
+    unlock.submits_secure = util.choose(busy, false, true)
 
     return column {
         width = "fill",
@@ -189,7 +130,7 @@ return function(opts)
             row {
                 width = "fill",
                 height = FIELD_HEIGHT,
-                padding = { right = submit and ICON_INSET or BUTTON_INSET, left = ICON_INSET },
+                padding = { right = BUTTON_INSET, left = ICON_INSET },
                 spacing = theme.spacing.sm,
                 background = theme.WELL,
                 radius = FIELD_HEIGHT / 2,
@@ -198,8 +139,8 @@ return function(opts)
                     return checking and theme.ACCENT or error_shown and theme.RED or theme.GLASS_BORDER
                 end),
                 translate = { x = 0, y = 0 },
-                animate = shaking:map(function(on)
-                    return { border_color = theme.animation_ms, translate = on and SHAKE or nil }
+                animate = attempt.shake:map(function(shake)
+                    return { border_color = theme.animation_ms, translate = shake }
                 end),
                 children = {
                     glyph(icons.lock, theme.DIM, theme.icon.md, {
@@ -214,21 +155,14 @@ return function(opts)
                         accessible_name = "Password",
                         mask_slots = MARKS,
                         secure_submit = { capability = opts.capability, action = "authenticate" },
-                        on_cancel = opts.on_cancel,
-                        font_size = font_size,
+                        font_size = theme.font.md,
                         foreground = theme.FG,
                         align_v = "center",
                     },
-                    unlock or nil,
+                    unlock,
                 },
             },
-            opts.footer and row {
-                width = "fill",
-                padding = { left = ICON_INSET },
-                spacing = theme.spacing.sm,
-                align_v = "center",
-                children = { caps, message, opts.footer, submit },
-            } or column {
+            column {
                 width = "fill",
                 padding = { left = ICON_INSET, right = BUTTON_INSET },
                 spacing = theme.spacing.sm,

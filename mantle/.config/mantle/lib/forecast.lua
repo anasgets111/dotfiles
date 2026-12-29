@@ -32,6 +32,14 @@ function forecast.date(now, offset)
     return tostring(os.date("%Y-%m-%d", midnight(now, offset) + 43200))
 end
 
+-- The source leaves holes: the closest hour that has a value stands in.
+local function nearest(values, index, count)
+    for step = 0, count do
+        local value = (values or {})[index - step] or (values or {})[index + step]
+        if value then return value end
+    end
+end
+
 -- One day of `hourly`: today's next 24 hours, any other day from midnight, with `OVERRUN` more on both sides.
 -- By time string: the arrays start yesterday, and a forecast stored before midnight one day earlier still.
 ---@return ForecastHour[]
@@ -53,7 +61,8 @@ function forecast.hours(hourly, daily, now, offset)
         local time = times[index]
         local sun = light[time:sub(1, 10)] or { "", "~" }
         local function read(name, default) return (hourly[name] or {})[index] or default end
-        local temperature = read("temperature_2m", 0)
+        local temperature = nearest(hourly.temperature_2m, index, #times)
+        if not temperature then return {} end
         out[#out + 1] = {
             hour = tonumber(time:sub(12, 13)) or 0,
             temperature = temperature,
@@ -97,22 +106,31 @@ end
 ---@param next_wet integer|nil Days until the next rain after today.
 ---@return string
 function forecast.headline(day, now, offset, snows, next_wet)
-    local first, last, chance, snow = nil, nil, 0, false
+    -- Spells of rain as first and last hour; one dry hour does not end one.
+    local spells, chance, snow = {}, 0, false
     for index, hour in ipairs(day) do
         chance = math.max(chance, hour.rain)
         if hour.rain >= LIKELY then
-            first, last = first or index, index
             snow = snow or snows(hour.code)
+            local spell = spells[#spells]
+            if spell and index - spell[2] <= 2 then spell[2] = index else spells[#spells + 1] = { index, index } end
         end
     end
     local what = snow and "snow" or "rain"
+    local times = util.map(spells, function(spell)
+        if spell[1] == 1 and offset == 0 then return "until " .. word(day[spell[2]].hour + 1) end
+        return span(day[spell[1]].hour, day[spell[2]].hour + 1)
+    end)
     local text
-    if first and last - first >= 21 then
+    if spells[1] and spells[1][2] - spells[1][1] >= 21 then
         text = what .. " all day"
-    elseif first == 1 and offset == 0 then
-        text = what .. " until " .. word(day[last].hour + 1)
-    elseif first then
-        text = what .. " " .. span(day[first].hour, day[last].hour + 1)
+    elseif #spells == 1 then
+        text = what .. " " .. times[1]
+    elseif #spells == 2 and offset == 0 then
+        text = what .. " " .. times[1] .. " and " .. times[2]
+    elseif #spells > 1 then
+        -- With a day's name before it, more would not fit; the curve says when.
+        text = what .. " on and off"
     elseif chance >= forecast.POSSIBLE then
         text = "small chance of rain"
     elseif offset > 0 then

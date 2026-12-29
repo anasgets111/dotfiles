@@ -18,6 +18,7 @@ One part per job, all from `components/`. Read the file's header for its options
 | A level | `slider`; the track is 100%, and `split_at` fills it again in peach past that. `line` keeps a tall drag target round a thin track, `thumb` is a dot for a level with a neutral middle |
 | More rows than fit | `section_list`: whole rows, 28 px of the next one, a fade only on the edge that hides more |
 | Typing | `input`: the ring is focus, red and one line under it say what is wrong. The words stay in the field, except a password, which Lua never sees and Enter empties |
+| What a dialog asks | `dialog_title`: 28 px while it fits a line, else 16 |
 | Something about to happen | `countdown`, with a way to do it now and a way out |
 | Nothing to show | `panel_empty_state`: what is missing, and the button that fixes it |
 
@@ -31,6 +32,13 @@ One part per job, all from `components/`. Read the file's header for its options
 - A panel keeps its height while it is used: an open fold takes its room from the list, in whole rows.
 - Say what a click does and what went wrong, in words. Never only an icon colour.
 - `section_list` counts rows to end between them: pass `row_height`, or `height` on the item, for any row that is not 39 px.
+
+## Bar
+
+- Every button is `modules/bar/button.lua`: a 24 px pill, clickable over the bar's whole height. Pass `open` and the shared plate slides to it; a button never draws its own selected ground. What differs between screens is a function of the output, with the output in its `geometry` name.
+- Left click opens a panel or does the one thing the button is for, right click does the same or opens its settings. A click only a tooltip can teach is named in its second line.
+- Icons say what is, in `FG`: outlined, or filled while on. Peach asks for a look, and `dot` marks something waiting.
+- `tooltip { text, detail }`: a bold line, then dim ones. Give it `panel`, so it stays away while that panel says more. Volume has none; the button widens to its number.
 
 ## Motion
 

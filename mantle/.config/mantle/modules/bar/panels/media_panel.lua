@@ -10,7 +10,6 @@ local slider = require("components.slider")
 local tooltip = require("components.tooltip")
 local panel_action_icon = require("components.panel_action_icon")
 local panel_empty_state = require("components.panel_empty_state")
-local ui_state = require("lib.ui_state")
 local panel_row = require("components.panel_row")
 local section_list = require("components.section_list")
 local icon_button = require("components.icon_button")
@@ -243,13 +242,14 @@ local progress = column {
     width = "fill",
     margin = { top = theme.spacing.sm },
     children = {
-        slider {
+        -- The level always shows; a player that cannot seek only refuses the pointer.
+        rect { width = "fill", hittable = selected:map(function(player) return player ~= false and player.can_seek end), children = { slider {
             name = "media_seek",
             signal = media.position,
             read = function(microseconds)
                 local player = selected:get()
                 local length = player and player.length
-                if not (player and player.can_seek) or not length or length <= 0 or microseconds < 0 then
+                if not length or length <= 0 or microseconds < 0 then
                     return nil
                 end
                 return microseconds / length
@@ -263,11 +263,11 @@ local progress = column {
             steps = 0,
             height = theme.control.sm,
             line = theme.meter_height,
-            -- A stream reports a `nil` length, so it has no fraction to drag to.
+            -- A stream reports a `nil` length, so it has no fraction to show.
             fill_visible = selected:map(function(player)
-                return player ~= false and player.can_seek and (player.length or 0) > 0
+                return player ~= false and (player.length or 0) > 0
             end),
-        },
+        } } },
         row {
             width = "fill",
             children = {
@@ -424,42 +424,11 @@ local body = {
     panel_empty_state("Nothing playing", util.choose(has_player, false, true), { icon = icons.media }),
 }
 
-local media_hover = state("media_hover", { trigger = false, panel = false })
-local media_close_timer
-
-local function set_hover(region, inside)
-    media_hover:set(util.with(media_hover:get(), region, inside == true))
-    local media_open = ui_state.panel_is(KIND)
-    if media_close_timer and (inside or media_open) then
-        media_close_timer:cancel()
-        media_close_timer = nil
-    end
-    if inside or not media_open then
-        return
-    end
-    media_close_timer = timer(theme.animation_slow_ms, function()
-        media_close_timer = nil
-        -- A slider dragged past the edge keeps the panel until it is released.
-        if state("media_seek_dragging", false):get() or state("media_volume_dragging", false):get() then
-            return set_hover(region, false)
-        end
-        local hovered = media_hover:get()
-        if not hovered.trigger and not hovered.panel and ui_state.panel_is(KIND) then
-            -- The menu of players hangs over the panel's edge.
-            if menu.is_open:get() then return set_hover(region, false) end
-            ui_state.close_panel()
-        end
-    end)
-end
-
 return {
     kind = KIND,
     glass = cover_art.glass,
     -- Escape closes the menu of players.
     keyboard = "on_demand",
-    hover = hover("media_panel"),
-    on_hover = function(is_hovered) set_hover("panel", is_hovered) end,
-    set_hover = set_hover,
     body = body,
     spacing = 0,
     tooltips = { tooltip({

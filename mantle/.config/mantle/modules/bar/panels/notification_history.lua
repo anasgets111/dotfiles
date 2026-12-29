@@ -38,13 +38,15 @@ local groups = feed:map(function(shown) return shown.groups end)
 local waiting = feed:map(function(shown) return shown.waiting end)
 
 ui_state.panel_showing(KIND):on_change(function(showing)
-    if showing then
-        ui.open_history()
-    else
-        ui.mark_popups_seen(waiting:get())
-        ui.finish_dismiss()
-    end
+    if showing then ui.open_history() else ui.finish_dismiss() end
     ui.composing:set(false)
+end)
+
+-- Seen once the list goes, to another view or with the panel. What comes in under another view is not.
+computed({ ui_state.panel_showing(KIND), ui.shown_view }, function(showing, view)
+    return showing and view == "messages"
+end):on_change(function(listed)
+    if not listed then ui.mark_popups_seen(waiting:get()) end
 end)
 
 ui.held:on_change(function(held)
@@ -52,7 +54,10 @@ ui.held:on_change(function(held)
 end)
 
 local function clear_all()
-    ui.dismiss(ui.history:get())
+    -- Not what waits behind "Show N new".
+    local shown = {}
+    for _, group in ipairs(groups:get()) do shown = util.concat(shown, group.items) end
+    ui.dismiss(shown)
 end
 
 -- Arrivals join on top. The answered message keeps its place at the head of its own group, open to

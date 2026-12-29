@@ -121,6 +121,11 @@ end)
 M.shown_view = computed({ M.view, M.count, M.can_undo }, function(view, count, undoable)
     return view ~= "" and view or (count > 0 or undoable) and "messages" or "month"
 end)
+-- The panel is open on another view, so what arrives is not seen: its time to pop up waits, and an urgent one
+-- pops up over it.
+M.elsewhere = computed({ ui_state.panel_showing("notifications"), M.shown_view }, function(showing, view)
+    return showing and view ~= "messages"
+end)
 -- A second click on an open view goes back.
 function M.toggle_view(view)
     M.weather_day:set(0)
@@ -206,6 +211,8 @@ end)
 M.composing = state("notification_composing", false)
 
 function M.set_reply_draft(id, text)
+    -- A field reports its empty text as it takes the keys, which must not drop another message's draft.
+    if text == "" and draft:get().id ~= id then return end
     M.composing:set(true)
     draft:set({ id = id, text = text or "" })
     -- Each keystroke renews the capped hold.
@@ -232,8 +239,13 @@ M.reply_pending = computed({ M.composing, M.reply_active_id, mantle.notification
 M.reading = state("notification_reading", false)
 -- Being read or answered: nothing expires and the popups keep their order.
 M.held = computed({ M.reading, M.reply_pending }, function(reading, pending) return reading or pending end, false)
-M.held:on_change(function(held)
-    mantle.notifications:hold_expiry(held and 300 or 0)
+local waits = computed({ M.held, M.elsewhere }, function(held, elsewhere) return held or elsewhere end)
+waits:on_change(function(on)
+    mantle.notifications:hold_expiry(on and 300 or 0)
+end)
+-- The hold is capped: each arrival renews it.
+mantle.notifications:on_change(function()
+    if M.elsewhere:get() then mantle.notifications:hold_expiry(300) end
 end)
 
 -- Blank is a no-op: `reply` removes the notification either way.

@@ -33,17 +33,18 @@ local on_screen = {}
 -- The newest unseen cards. One signal, so `visible` and the list cannot disagree.
 local visible_groups = computed(
     { mantle.notifications, notification_state.popup_seen, navigation.panel_open, mantle.lock, mantle.applications,
-        notification_state.sharing, held_places },
-    function(service, seen, panel_open, lock, applications, is_sharing, places)
+        notification_state.sharing, held_places, notification_state.elsewhere },
+    function(service, seen, panel_open, lock, applications, is_sharing, places, elsewhere)
         -- A panel shares this corner, and a popup over the lock screen is readable without a
         -- password. Neither marks the card seen, so it returns unless its countdown expires first.
-        if panel_open or lock.active then
+        -- An urgent one does not wait for the clock panel's other views.
+        if panel_open and not elsewhere or lock.active then
             on_screen = {}
             return {}
         end
         -- Expiry, history's seen set and DND each drop a card here; none removes it from history.
         -- A screen capture is DND for its length.
-        local dnd = service.dnd or is_sharing
+        local dnd = service.dnd or is_sharing or elsewhere
         local unseen = {}
         for _, notification in ipairs(service.feed) do
             local quiet = dnd and notification.urgency ~= "critical"

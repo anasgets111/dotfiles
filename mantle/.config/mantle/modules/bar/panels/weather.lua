@@ -35,16 +35,19 @@ local week = computed({ weather.daily, util.today }, function(daily, noon)
     if not first then return out end
     local low, high = math.huge, -math.huge
     for index = first, math.min(#daily.time, first + DAYS - 1) do
+        -- The last day can come without its numbers.
+        if not (daily.temperature_2m_min[index] and daily.temperature_2m_max[index]) then break end
         local day = {
             index = index,
             name = index == first and "Today" or weather.weekday(daily.time[index]),
             code = math.floor(daily.weathercode[index] or -1),
-            low = daily.temperature_2m_min[index] or 0,
-            high = daily.temperature_2m_max[index] or 0,
+            low = daily.temperature_2m_min[index],
+            high = daily.temperature_2m_max[index],
         }
         low, high = math.min(low, day.low), math.max(high, day.high)
         out.days[#out.days + 1] = day
     end
+    if #out.days == 0 then return out end
     -- The same scale for every day, so they compare.
     out.low, out.high = low, math.max(low + 1, high)
     return out

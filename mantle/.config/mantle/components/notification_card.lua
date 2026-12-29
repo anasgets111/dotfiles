@@ -41,6 +41,9 @@ local SHEET_INSET = theme.spacing.md
 local ICON = theme.notification_app_icon
 local INDENT = ICON + theme.spacing.sm
 
+-- "12 more from" a long name leaves room for its chevron and Clear.
+local NAME_CAP = theme.notification_width * 0.6
+
 local URGENT_POPUP = theme.mix(theme.GLASS, theme.RED, 0.28)
 
 -- Popup entry travels in from the right edge, fast off the mark and long to settle. Paint-only
@@ -383,7 +386,8 @@ return function(group, ui, opts)
             children = {
                 action_button(util.choose(open, "Show less", string.format("%d more from %s", #items - 1, group.app_name)),
                     toggle, "notification-fold-" .. scope .. "-" .. group.key,
-                    { tone = "text", size = "small", glyph_after = util.choose(open, icons.chevron_up, icons.chevron_down) }),
+                    { tone = "text", size = "small", label_width = NAME_CAP,
+                        glyph_after = util.choose(open, icons.chevron_up, icons.chevron_down) }),
                 action_button("Clear", function() if in_history then ui.dismiss(items) else notifications.dismiss(items) end end,
                     "notification-clear-" .. scope .. "-" .. group.key, { tone = "text", size = "small", visible = open }),
             },
