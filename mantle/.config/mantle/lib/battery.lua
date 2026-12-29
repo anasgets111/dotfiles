@@ -24,6 +24,12 @@ function battery.at_most(reading, percent)
         and reading.percent <= percent
 end
 
+-- Green while it charges, as the phone's; low colours only while it drains.
+function battery.ink(reading)
+    return reading.state == "charging" and theme.GREEN
+        or battery.at_most(reading, battery.thresholds.low) and battery.tint(reading.percent) or theme.FG
+end
+
 -- `"2 h 14 min left"`, or `""`. UPower estimates one duration at a time, and neither while it learns
 -- the rate, so an empty answer is ordinary in the first minute after a plug or a boot. A battery held at
 -- its limit still gets one, days long, from a stray trickle: only a real charge or drain counts. A charge

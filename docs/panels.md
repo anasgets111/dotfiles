@@ -30,7 +30,7 @@ One part per job, all from `components/`. Read the file's header for its options
 - A sheet over windows (a bar panel, the launcher, Settings) has a 1 px `GLASS_EDGE` inside its outline and a soft shadow.
 - A panel tints its glass by returning `glass`, a signal; only media does, with the cover's hue.
 - Text and icons sit on the panel's edge. A row's ground reaches `spacing.md` past it, so a card around rows needs that much padding.
-- Peach means look here, red means wrong or ending, accent means chosen. Everything else is `FG` or `DIM`.
+- Peach means look here, red means wrong or ending, accent means chosen. A battery is green while it charges, yellow when low, red when nearly empty. Everything else is `FG` or `DIM`.
 - A panel keeps its height while it is used: an open fold takes its room from the list, in whole rows, give or take the peek.
 - Say what a click does and what went wrong, in words. Never only an icon colour.
 - `section_list` counts rows to end between them: pass `row_height`, or `height` on the item, for any row that is not 39 px, and `extra` for what an open row adds. The fade counts the same rows.
