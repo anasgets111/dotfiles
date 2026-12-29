@@ -16,17 +16,10 @@ local callout = require("components.callout")
 local section_list = require("components.section_list")
 local panel_row = require("components.panel_row")
 local panel_action_icon = require("components.panel_action_icon")
-local panel_empty_state = require("components.panel_empty_state")
 local action_button = require("components.action_button")
 
 local KIND = "phone"
 local android = mantle.android_connect
-
-ui_state.panel_showing(KIND):on_change(function(showing)
-    if showing then
-        android:broadcast()
-    end
-end)
 
 -- The pressed action's key (`"<id>:ring"`, `"search"`) while its feedback shows, one at a time.
 local flash = state("phone_flash", "")
@@ -43,6 +36,15 @@ local function flash_for(key, ms)
         flash:set("")
     end)
 end
+local searching = util.is(flash, "search")
+-- A broadcast asks every phone in range to answer; no answer looks the same as no phone.
+local function search()
+    flash_for("search", 3000)
+    android:broadcast()
+end
+ui_state.panel_showing(KIND):on_change(function(showing)
+    if showing and flash:get() ~= "start" then search() end
+end)
 -- A mount answers its button, whichever way it went, and the daemon its start.
 android:on_change(function(state)
     for _, device in ipairs(state.devices) do
@@ -269,24 +271,25 @@ local away = android:map(function(state)
     return util.find(paired, function(device) return device.device_type == "phone" end) or paired[1] or false
 end, false)
 -- With no phone linked: `{ title, detail, live }`, `live` for the Settings sidebar.
-local unlinked = computed({ android, away, starting, usable }, function(state, lost, is_starting, is_usable)
-    if not state.available then
-        return is_starting and { "No phone", "Starting KDE Connect", "Starting" }
-            or is_usable and { "No phone", "KDE Connect is not running", "KDE Connect is off" }
-            or { "No phone", "Install kdeconnect-service to link a phone", "Not installed" }
-    elseif lost then
-        return { lost.name, "Out of reach. Open KDE Connect on it to link again", "Out of reach" }
-    end
-    local asked = util.find(state.devices, function(device) return device.pairing_requested end)
-    return { "No phone", asked and "Accept only a device you are pairing right\u{A0}now"
-    or "Open KDE Connect on your phone to link", "No phone" }
-end, { "No phone", "", "No phone" })
+local unlinked = computed({ android, away, starting, usable, searching },
+    function(state, lost, is_starting, is_usable, looking)
+        if not state.available then
+            return is_starting and { "No phone", "Starting KDE Connect", "Starting" }
+                or is_usable and { "No phone", "KDE Connect is not running", "KDE Connect is off" }
+                or { "No phone", "Install kdeconnect-service to link a phone", "Not installed" }
+        elseif lost then
+            return { lost.name, "Out of reach. Open KDE Connect on it to link again", "Out of reach" }
+        end
+        local asked = util.find(state.devices, function(device) return device.pairing_requested end)
+        return { "No phone", asked and "Accept only a device you are pairing right\u{A0}now"
+        or looking and "Looking for phones" or "Open KDE Connect on your phone to link", "No phone" }
+    end, { "No phone", "", "No phone" })
 
 local function forget_button(slot, id_of)
     return action_button("Forget", function() android:unpair(id_of()) end, slot, { confirm = "Forget?" })
 end
 local ANSWERS = {
-    start = action_button("Start", start, "phone-start"),
+    start = action_button("Start", start, "phone-start", { tone = "main" }),
     forget = forget_button("phone-forget", function() return away:get().id end),
 }
 local answer = computed({ available, usable, starting, away }, function(running, is_usable, is_starting, lost)
@@ -316,8 +319,7 @@ local summary = column {
         return { hero {
             icon = icons.phone_link,
             title = sending_or(#devices .. " connected"),
-            bottom = theme.spacing.lg,
-        }, transfer(theme.spacing.lg) }
+        }, transfer(theme.spacing.xl) }
     end),
 }
 
@@ -343,9 +345,7 @@ local rows = computed({ android, away }, function(state, lost)
     end
     local out = {}
     util.add_section(out, "Pairing requests", requests)
-    -- Without a phone the search has a place for its answer.
-    util.add_section(out, #paired > 0 and "Other devices" or "Nearby", util.concat(paired, near),
-        #requests == 0 and #linked(state) == 0)
+    util.add_section(out, #paired > 0 and "Other devices" or "Nearby", util.concat(paired, near))
     return out
 end, {})
 
@@ -353,7 +353,7 @@ local LINES = { request = "Wants to pair", away = "Out of reach", sent = "Accept
 
 local function device_row(item)
     local id = item.device.id
-    local controls
+    local controls, pair
     if item.kind == "request" then
         controls = {
             action_button("Decline", function() android:reject_pairing(id) end, "phone-decline-" .. id),
@@ -365,28 +365,25 @@ local function device_row(item)
         -- `unpair` withdraws the request; the daemon reports no rejection, so the engine lapses it at 30 s.
         controls = { action_button("Cancel", function() android:unpair(id) end, "phone-cancel-" .. id) }
     else
-        controls = { action_button("Pair", function() android:pair(id) end, "phone-pair-" .. id) }
+        pair = function() android:pair(id) end
+        controls = { action_button("Pair", pair, "phone-pair-" .. id) }
     end
     return panel_row {
         icon = device_icon(item.device),
         title = item.device.name,
         subtitle = LINES[item.kind],
         trailing = row { spacing = theme.spacing.sm, align_v = "center", children = controls },
+        slot = "phone-device-" .. id,
+        on_activate = pair,
     }
 end
-
-local searching = util.is(flash, "search")
 
 local body = {
     panel_header {
         title = "Phone",
         bottom = theme.spacing.lg,
         trailing = {
-            -- A broadcast asks every phone in range to answer; no answer looks the same as no phone.
-            panel_action_icon(icons.refresh, function()
-                flash_for("search", 3000)
-                android:broadcast()
-            end, { slot = "phone-search", spinning = searching, visible = available }),
+            panel_action_icon(icons.refresh, search, { slot = "phone-search", spinning = searching, visible = available }),
         },
     },
     summary,
@@ -400,12 +397,7 @@ local body = {
         width = "fill",
         margin = { top = theme.spacing.xl },
         visible = rows:map(function(out) return #out > 0 end),
-        children = {
-            section_list(rows, "phone_devices", device_row),
-            -- Only a header, whose section is empty.
-            panel_empty_state(util.choose(searching, "Looking for phones", "No devices nearby"),
-                rows:map(function(out) return #out == 1 end)),
-        },
+        children = { section_list(rows, "phone_devices", device_row) },
     },
     panel_row {
         slot = "phone-settings",

@@ -238,11 +238,11 @@ local function charge_of(device)
     return device.percent and device.percent .. "%" or util.humanize(device.level or "")
 end
 
--- Coloured when low, unless it is charging.
+-- Green while it charges, coloured when low.
 local LEVELS = { critical = battery_lib.thresholds.critical, low = battery_lib.thresholds.low }
 local function charge_ink(device)
     local percent = device.percent or LEVELS[device.level]
-    return percent and device.state ~= "charging" and battery_lib.tint(percent) or nil
+    return device.state == "charging" and theme.GREEN or percent and battery_lib.tint(percent) or nil
 end
 
 local devices = column {

@@ -59,7 +59,7 @@ local words = computed({ android, phone, linked, daemon.unlinked, requests },
         local request = asking[1] and "A phone wants to pair"
         if device then
             local name = util.name(device.name)
-            return { device.name, daemon.status(device), request or #list > 1 and #list .. " phones"
+            return { device.name, daemon.status(device), request or #list > 1 and #list .. " connected"
             or device.battery and string.format("%s, %d%%", name, device.battery) or name }
         end
         return { none[1], none[2], request or none[3] }

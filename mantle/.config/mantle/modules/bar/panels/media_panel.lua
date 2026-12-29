@@ -10,6 +10,7 @@ local slider = require("components.slider")
 local tooltip = require("components.tooltip")
 local panel_action_icon = require("components.panel_action_icon")
 local panel_empty_state = require("components.panel_empty_state")
+local panel_header = require("components.panel_header")
 local panel_row = require("components.panel_row")
 local section_list = require("components.section_list")
 local icon_button = require("components.icon_button")
@@ -491,7 +492,14 @@ local body = {
         visible = has_player,
         children = { track, progress, transport, up_next, level },
     },
-    panel_empty_state("Nothing playing", util.choose(has_player, false, true), { icon = icons.media }),
+    column {
+        width = "fill",
+        visible = util.choose(has_player, false, true),
+        children = {
+            panel_header { title = "Media" },
+            panel_empty_state("Nothing playing", true, { icon = icons.media }),
+        },
+    },
 }
 
 return {
