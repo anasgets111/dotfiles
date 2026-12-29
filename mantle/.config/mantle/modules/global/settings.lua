@@ -87,8 +87,6 @@ local function on_key(key)
     elseif searching:get() then
         picked:set(math.max(1, math.min(#results:get(), picked:get() + step)))
         results_scroll:reveal(picked:get())
-        -- A click on the top result's control took the keyboard.
-        search_focus:request()
     else
         local at = settings.PAGES[settings.page:get()].index + step
         settings.page:set(settings.PAGES[math.max(1, math.min(#settings.PAGES, at))].id)
@@ -99,6 +97,7 @@ end
 local search = input {
     slot = "settings-search",
     field = textfield {
+        padding = { left = theme.spacing.sm, right = theme.spacing.md },
         placeholder = "Search settings",
         accessible_name = "Search settings",
         autofocus = true,
@@ -124,7 +123,7 @@ search.children = { row {
     width = "fill",
     height = "fill",
     align_v = "center",
-    spacing = theme.spacing.sm,
+    padding = { left = theme.spacing.md },
     children = { glyph(icons.search, theme.FG, theme.icon.md, { align_v = "center" }), search.children[1] },
 } }
 
@@ -135,28 +134,37 @@ local function section(page)
     local hovered = hover(slot)
     local chosen = computed({ settings.page, searching }, function(current, on) return current == page.id and not on end)
     local ink = util.choose(chosen, theme.ACCENT, theme.FG)
-    return row {
+    return rect {
         width = "fill",
-        height = theme.settings_nav_height,
-        padding = { left = theme.spacing.md, right = theme.spacing.md },
-        spacing = theme.spacing.md,
-        radius = theme.radius.md,
-        align_v = "center",
+        -- Clickable up to the next one.
+        height = PITCH,
+        padding = { bottom = theme.spacing.xs },
         hover = hovered,
-        background = computed({ hovered, chosen }, function(hot, on) return hot and not on and theme.FILL or theme.CLEAR end),
-        animate = { background = theme.motion.hover },
         accessible_name = page.name,
         on_click = util.on_left(function()
             clear_search()
             settings.page:set(page.id)
         end),
-        children = {
-            glyph(page.icon, ink, theme.icon.lg, { align_v = "center" }),
-            column { width = "fill", align_v = "center", children = {
-                cell(page.name, ink, theme.font.sm, { bold = true, width = "fill" }),
-                cell(PAGES[page.id].live, theme.DIM, theme.font.xs, { width = "fill" }),
-            } },
-        },
+        children = { row {
+            width = "fill",
+            height = theme.settings_nav_height,
+            padding = { left = theme.spacing.md, right = theme.spacing.md },
+            spacing = theme.spacing.md,
+            radius = theme.radius.md,
+            align_v = "center",
+            background = computed({ hovered, chosen }, function(hot, on)
+                return hot and not on and theme.FILL or
+                    theme.CLEAR
+            end),
+            animate = { background = theme.motion.hover },
+            children = {
+                glyph(page.icon, ink, theme.icon.lg, { align_v = "center" }),
+                column { width = "fill", align_v = "center", children = {
+                    cell(page.name, ink, theme.font.sm, { bold = true, width = "fill" }),
+                    cell(PAGES[page.id].live, theme.DIM, theme.font.xs, { width = "fill" }),
+                } },
+            },
+        } },
     }
 end
 
@@ -183,7 +191,7 @@ local sidebar = column {
                     translate = settings.page:map(function(id) return { x = 0, y = (settings.PAGES[id].index - 1) * PITCH } end),
                     animate = { translate = theme.motion.plate },
                 },
-                column { width = "fill", spacing = theme.spacing.xs, children = util.map(settings.PAGES, section) },
+                column { width = "fill", children = util.map(settings.PAGES, section) },
             } } },
         },
         action_button("Launcher", function() ui_state.open_launcher("launcher") end, "settings-launcher",
@@ -246,7 +254,7 @@ local function result(item)
                 end),
                 animate = { background = theme.motion.hover },
                 cursor = "default",
-                on_click = function() end,
+                on_click = function() util.clicked() end,
                 children = { control.node },
             } or nil,
         },
@@ -305,6 +313,7 @@ return {
     -- The desktop is what the page changes.
     clear = util.is(settings.page, "appearance"),
     focus = search_focus,
+    back = menu.close,
     body = { rect {
         width = "fill",
         height = "fill",

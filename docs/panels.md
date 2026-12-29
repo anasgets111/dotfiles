@@ -58,11 +58,12 @@ One part per job, all from `components/`. Read the file's header for its options
 
 - The launcher and Settings share one glass of one size, which `modules/global/modal_host.lua` draws; a search in the launcher alone shortens it. Such a module returns `{ kind, width, height, body, keyboard }` and stands in the host's `modals`. `body` is its children: a header, one scroll area, a footer.
 - Two `kind`s with one `id` are one page, as the launcher and its Wallpapers tab are, so each has its own key.
-- `clear` leaves the desktop sharp where it is what the page changes. `overlay` is for a menu, which the glass would cut. `focus` is the field that gets the typing back after a click on the glass; a click on anything else must ask for it itself.
+- `clear` leaves the desktop sharp where it is what the page changes. `overlay` is for a menu, which the glass would cut. `focus` is the field that gets the typing back after a click: a control made with `util.on_left` or `action_button` gives it back by itself, a handler of its own calls `util.clicked()` first. `back` closes what lies over the page, before a click outside closes the window.
 - Any other modal is a `modal` card with a 20 px title, `lg` padding and one scroll area.
 
 ## Interaction checks, every iteration
 
+- What looks like one target is one: a line of Settings does what its switch, list or button does, and neighbours leave no dead gap between them.
 - Every button takes its real size in the layout. Never stack buttons in lines of text and hide the overlap with negative margins; give the button its own column. A negative margin only lines a glyph up with the panel's edge.
 - A popup closes on outside click and opener re-click (a panel open by hover is pinned by its first), and on Escape when it holds the keyboard (a bar panel with nothing to type in leaves it to the window); the wheel changes sliders and volume; keyboard-only works; empty states and long text hold.
 - A target is as large as what it looks like: a card answers up to its edges, and a word that is a button takes a few px round its letters, where a miss would open the row. What takes a button's place must not do the opposite, since a second click lands on it.

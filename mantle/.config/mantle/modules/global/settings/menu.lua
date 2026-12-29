@@ -19,8 +19,6 @@ local shown = util.linger(open, theme.motion.tooltip_close)
 local on_select = function(_) end
 local list_scroll = scroll("settings_menu")
 local window = geometry("settings-window")
--- A click here leaves no control with the keyboard.
-local search = focus_target("settings_search")
 
 M.window = window
 
@@ -114,10 +112,7 @@ local function choice(item)
             if inside then menu:set(util.with(menu:get(), "at", item.index)) end
         end,
         background = util.choose(hot, theme.FILL_HOVER, theme.CLEAR),
-        on_click = util.on_left(function()
-            pick(item.value)
-            search:request()
-        end),
+        on_click = util.on_left(function() pick(item.value) end),
         children = {
             cell(item.label, ink, theme.font.sm, { width = "fill", align_v = "center" }),
             item.chosen and glyph(icons.check, ink, theme.icon.sm, { align_v = "center" }) or nil,
@@ -134,8 +129,8 @@ function M.node()
         hittable = open,
         cursor = "default",
         on_click = function()
+            util.clicked()
             M.close()
-            search:request()
         end,
         children = { column {
             width = WIDTH,
@@ -144,7 +139,7 @@ function M.node()
             radius = theme.radius.md,
             background = theme.POP,
             shadows = { { color = theme.with_opacity(theme.CRUST, 0.6), blur = theme.spacing.xl, offset = { x = 0, y = theme.spacing.sm } } },
-            on_click = function() end,
+            on_click = function() util.clicked() end,
             cursor = "default",
             opacity = util.choose(open, 1, 0),
             animate = { opacity = {

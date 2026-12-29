@@ -121,26 +121,32 @@ local source_tiles = rect {
 }
 
 local swatches = row {
-    spacing = theme.spacing.sm,
+    margin = { right = -theme.spacing.xs },
     children = colour_choice.candidates:map(function(colours)
         return util.map(colours, function(colour)
             local chosen, hovered = util.is(colour_choice.seed, colour), hover("settings-accent-" .. colour)
             return rect {
                 id = colour,
-                width = theme.control.xs,
-                height = theme.control.xs,
-                radius = theme.control.xs / 2,
-                background = colour,
+                -- Up to its neighbours and over the whole line.
+                height = theme.control.lg,
+                padding = { left = theme.spacing.xs, right = theme.spacing.xs },
                 hover = hovered,
-                ring = computed({ chosen, hovered }, function(on, hot)
-                    return {
-                        width = on and theme.border_width_medium or hot and theme.border_width or 0,
-                        offset = theme.border_width_medium,
-                        color = colour,
-                    }
-                end),
                 accessible_name = "Accent " .. colour,
                 on_click = util.on_left(function() colour_choice.set_accent(colour) end),
+                children = { rect {
+                    width = theme.control.xs,
+                    height = theme.control.xs,
+                    align_v = "center",
+                    radius = theme.control.xs / 2,
+                    background = colour,
+                    ring = computed({ chosen, hovered }, function(on, hot)
+                        return {
+                            width = on and theme.border_width_medium or hot and theme.border_width or 0,
+                            offset = theme.border_width_medium,
+                            color = colour,
+                        }
+                    end),
+                } },
             }
         end)
     end),

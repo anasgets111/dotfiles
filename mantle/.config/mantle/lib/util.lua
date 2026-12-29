@@ -60,10 +60,16 @@ function util.find(items, predicate)
     end
 end
 
+-- Called first by every control's click. `modules/global/modal_host.lua` gives the typing back to its field here, since
+-- the engine takes it on any press and gives it only to a click; what the click itself asks for comes after and wins.
+util.clicked = function() end
+
 -- A click handler that runs `fn` on the left button only.
 function util.on_left(fn)
     return function(_, button)
-        if button == "left" then fn() end
+        if button ~= "left" then return end
+        util.clicked()
+        fn()
     end
 end
 

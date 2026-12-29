@@ -12,7 +12,9 @@ local util = require("lib.util")
 return function(opts)
     local field = opts.field
     field.width = field.width or "fill"
-    field.align_v = field.align_v or "center"
+    -- The whole box takes the click.
+    field.height = "fill"
+    field.padding = field.padding or { left = theme.spacing.md, right = theme.spacing.md }
     field.font_size = field.font_size or theme.font.sm
     field.line_height = theme.line_height(field.font_size) / field.font_size
     field.foreground = field.foreground or theme.FG
@@ -34,7 +36,6 @@ return function(opts)
                 color = wrong and theme.RED or theme.ACCENT,
             }
         end),
-        padding = { left = theme.spacing.md, right = theme.spacing.md },
         animate = { background = theme.motion.hover },
         children = { field },
     }

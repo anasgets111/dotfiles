@@ -16,6 +16,7 @@ local callout = require("components.callout")
 local segmented = require("components.segmented")
 local action_button = require("components.action_button")
 local parts = require("modules.global.settings.parts")
+local menu = require("modules.global.settings.menu")
 
 local PAGE = "screens"
 local function line(...) return parts.line(PAGE, ...) end
@@ -64,6 +65,8 @@ local screen = computed({ screens, picked }, function(list, id)
     return util.find(list, function(item) return item.id == id end)
         or util.find(list, function(item) return not item.laptop end) or list[1]
 end)
+-- An open list belongs to the screen it was opened for, which may be unplugged.
+screen:map(function(item) return item and item.id end):on_change(function() menu.close() end)
 local function read(fn, before)
     return screen:map(function(item)
         if item == nil then return before end
@@ -231,6 +234,7 @@ local brightness = row {
             max = 100,
             on_commit = function(value) mantle.brightness:set(math.max(1, math.floor(value + 0.5))) end,
             height = theme.control.sm,
+            on_click = function() util.clicked() end,
             color = theme.FG,
             accessible_name = "Brightness",
             label = function(ground)

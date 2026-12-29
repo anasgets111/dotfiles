@@ -30,7 +30,7 @@ return function(opts)
         return rect {
             width = (not opts.hug or last and filled) and "fill" or nil,
             height = "fill",
-            padding = opts.hug and { left = theme.spacing.sm, right = theme.spacing.sm } or nil,
+            padding = opts.hug and { left = theme.spacing.sm + INSET / 2, right = theme.spacing.sm + INSET / 2 } or nil,
             geometry = opts.hug and geometry(opts.slot .. "-at-" .. tostring(value)) or nil,
             hover = hovered,
             on_click = util.on_left(function() opts.on_select(value) end),
@@ -50,11 +50,12 @@ return function(opts)
         end
         return { at = 0, count = math.max(1, #values), none = true }
     end)
+    -- The segments fill the bar, each up to the middle of the gap beside it; only the plate keeps the inset.
     -- Percentages of the bar and one gap, so each segment's share holds its own gap and nothing is measured.
     local plate = row {
         width = "fill",
         height = "fill",
-        margin = { right = -INSET },
+        padding = { left = INSET, top = INSET, bottom = INSET },
         children = {
             rect {
                 width = place:map(function(now) return util.percent(now.at / now.count) end),
@@ -75,11 +76,12 @@ return function(opts)
     if bar then
         local at = computed({ bar, opts.value }, function(box, value)
             local own = geometry(opts.slot .. "-at-" .. tostring(value)):get()
-            return { x = own.x - box.x - INSET, width = own.width }
+            return { x = own.x - box.x + INSET / 2, width = math.max(0, own.width - INSET) }
         end)
         plate = rect {
             -- Hidden until it is measured, or it would fly in from the corner.
             visible = at:map(function(now) return now.width > 0 end),
+            margin = { top = INSET, bottom = INSET },
             translate = at:map(function(now) return { x = now.x } end),
             width = at:map(function(now) return now.width end),
             height = "fill",
@@ -94,13 +96,13 @@ return function(opts)
         height = opts.height or theme.control.md,
         align_v = "center",
         visible = opts.visible,
-        padding = INSET,
         radius = theme.radius.md,
         background = opts.background or theme.FILL,
         children = {
             plate,
             row {
-                width = filled and "fill", height = "fill", homogeneous = not opts.hug, spacing = INSET,
+                width = filled and "fill", height = "fill", homogeneous = not opts.hug,
+                padding = { left = INSET / 2, right = INSET / 2 },
                 children = util.lift(opts.options, function(values)
                     return util.map(values, function(value) return segment(value, value == values[#values]) end)
                 end),

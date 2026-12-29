@@ -106,7 +106,9 @@ return function(label, on_activate, slot, opts)
             if mouse_button ~= "left" or not on_activate or opts.spinning and opts.spinning:get()
                 or opts.disabled and opts.disabled:get() then
                 return
-            elseif asked and not asked:get() then
+            end
+            util.clicked()
+            if asked and not asked:get() then
                 asked:set(true)
                 return
             end

@@ -167,6 +167,7 @@ local function marker(profile, key, places, current)
                 })
             end,
             on_click = function(rect, button)
+                util.clicked()
                 if button ~= "left" or moved then return end
                 local sec = here:get().sec
                 -- Clear of the words under it too.

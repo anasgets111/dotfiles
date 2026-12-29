@@ -4,8 +4,12 @@ local search = require("modules.global.launcher.search")
 
 local M = {}
 
+local made_from, index
+---The engine runs a signal's function again on every read, and several signals read this one: the same payload gives
+---the same list.
 function M.index(applications)
-    local index = {}
+    if applications == made_from then return index end
+    made_from, index = applications, {}
     for _, app in ipairs(applications.entries) do
         if not app.no_display then
             local words = { app.generic_name or "", (app.id:gsub("%.desktop$", "")) }

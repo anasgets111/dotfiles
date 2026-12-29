@@ -4,7 +4,8 @@
 -- The launcher and Settings are pages of one glass, which grows from one to the other. Such a module returns
 -- `{ kind, width, height, body, keyboard }`: `body` is the page's children, top to bottom, and `height` and
 -- `keyboard` may be signals. Optional: `id`, the same for two kinds that are one page; `overlay`, children over the
--- glass; `focus`, the field a click on the glass itself gives the typing back to; `clear`, true (or a signal) where the desktop is what is being changed, so it is left sharp.
+-- glass; `focus`, the field that gets the typing back after a click on the glass or a control; `back`, which closes what lies over
+-- the page and says whether there was something, asked before Escape or a click outside closes the window; `clear`, true (or a signal) where the desktop is what is being changed, so it is left sharp.
 -- The other modals are `components/modal.lua` cards.
 local theme = require("config.theme")
 local util = require("lib.util")
@@ -40,6 +41,14 @@ local function read(value)
 end
 
 local windows, nodes = {}, {}
+-- Only after the mouse: Enter on a control Tab reached leaves the keyboard there.
+local pressed = false
+---@diagnostic disable-next-line: duplicate-set-field
+util.clicked = function()
+    local window = windows[active:get()]
+    if pressed and window and window.focus then window.focus:request() end
+    pressed = false
+end
 -- Only cards open or fading out are children: a hidden card would be frozen, not dropped.
 local cards, lingering = {}, {}
 -- Scrolls only: a state reset here would miss a switch between modals, so each modal resets its
@@ -96,7 +105,11 @@ end)
 local clear = of_page("clear", false)
 
 local function close()
-    ui_state.close_modal(active:get())
+    local window = windows[active:get()]
+    util.clicked()
+    if not (window and window.back and window.back()) then
+        ui_state.close_modal(active:get())
+    end
 end
 
 local function fades(showing)
@@ -153,10 +166,7 @@ local function glass(instance)
         align_h = "center",
         margin = { top = theme.window_top },
         -- A press on the window's own ground would walk up to the catcher and close it.
-        on_click = function()
-            local window = windows[page:get()]
-            if window and window.focus then window.focus:request() end
-        end,
+        on_click = function() util.clicked() end,
         cursor = "default",
         geometry = geometry("modal_glass"),
         opacity = util.choose(windowed, 1, 0),
@@ -237,6 +247,7 @@ return panel {
                 pointer = ui_state.modal_pointer,
                 cursor = "default",
                 on_click = close,
+                on_press = function() pressed = true end,
                 children = layers,
             },
             rect { width = "fill", height = "fill", children = of_page("overlay", {}) },

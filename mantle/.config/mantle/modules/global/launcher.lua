@@ -431,7 +431,15 @@ local function close()
     end
 end
 
+-- Where the pointer came in, or was when a key last moved the plate or changed the list: a tile that comes under a
+-- pointer at rest, or one that was only nudged, is not chosen.
+local still_at
+local function moved(at)
+    return not still_at or math.abs(at.x - still_at.x) + math.abs(at.y - still_at.y) > theme.spacing.sm
+end
+
 local function start_over(target, text)
+    still_at = ui_state.modal_pointer:get()
     disarm()
     forget_message()
     menu_id:set("")
@@ -451,9 +459,6 @@ local function choose_tab(target)
     search_focus:request()
 end
 
--- Where the pointer came in or was when a key last moved the plate: a tile that comes under a still pointer is
--- not chosen.
-local still_at
 -- Every open starts its search anew. On close it would refill the sheet while the window fades out.
 ui_state.active_modal:on_change(function(kind, before)
     if not OURS[kind] then
@@ -626,7 +631,7 @@ local function rest()
     rest_timer = over and timer(REST_MS, function()
         rest_timer = nil
         local at = ui_state.modal_pointer:get()
-        if over and at and previewing:get() and not (still_at and at.x == still_at.x and at.y == still_at.y) then
+        if over and at and previewing:get() and moved(at) then
             select_item(over.id)
         end
     end) or nil
@@ -796,7 +801,6 @@ local hands = {
     more = open_menu,
     say = say,
     disarm = disarm,
-    typing = function() search_focus:request() end,
     point = point,
 }
 
@@ -1005,10 +1009,7 @@ local footer = row {
                     local action = now and now.item.action
                     return action and action.danger and action.danger .. " in " .. left or ""
                 end), theme.RED, nil, { bold = true, align_v = "center" }),
-                action_button("Cancel", function()
-                    disarm()
-                    search_focus:request()
-                end, "launcher-away-cancel"),
+                action_button("Cancel", disarm, "launcher-away-cancel"),
             },
         },
         action_button("Undo", function()
@@ -1017,7 +1018,6 @@ local footer = row {
             if back.notifications and notification_state.can_undo:get() then notification_state.undo() end
             forget_message()
             selected_id:set("")
-            search_focus:request()
         end, "launcher-undo", { visible = computed({ undo, notification_state.can_undo }, function(back, undoable)
             return back.wallpapers ~= nil or back.notifications == true and undoable
         end) }),
@@ -1093,7 +1093,7 @@ local function menu_node(now)
         shadows = { { color = theme.LAUNCHER_SHADOW, blur = theme.spacing.xl, offset = { x = 0, y = theme.spacing.sm } } },
         opacity = 1,
         animate = { opacity = { duration = theme.motion.tooltip_open, from = 0 }, exit = { duration = theme.motion.tooltip_close, opacity = 0 } },
-        on_click = function() end,
+        on_click = function() search_focus:request() end,
         cursor = "default",
         children = rows,
     }

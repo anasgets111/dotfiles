@@ -25,7 +25,6 @@ local window_tile = require("components.window_tile")
 ---@field more fun(item: table)
 ---@field say fun(words: string)
 ---@field disarm fun()
----@field typing fun() Gives the typing back to the search, which a click takes it from.
 ---@field point fun(item: table, inside: boolean) The pointer over a wallpaper.
 
 local ROW_ICON = theme.icon.lg + theme.spacing.xs
@@ -77,7 +76,6 @@ local function control_of(item, hands)
             else
                 hands.run(item)
             end
-            hands.typing()
         end, "launcher-toggle-" .. action.id, { words = action.state })
     elseif action.swatch then
         return rect { width = theme.icon.sm, height = theme.icon.sm, radius = theme.icon.sm / 2, align_v = "center", background = action.swatch }
@@ -87,12 +85,12 @@ end
 ---@param hands LauncherHands
 local function clicks(item, hands)
     return function(_, button)
+        util.clicked()
         if button == "left" then
             hands.run(item)
         elseif button == "right" and item.app then
             hands.more(item)
         end
-        hands.typing()
     end
 end
 
@@ -119,14 +117,8 @@ local function question(item, hands, hero)
                     cell(detail, theme.DIM, hero and theme.font.sm or theme.font.xs, { width = "fill" }),
                 } } }),
             },
-            action_button(item.name, function()
-                hands.run(item)
-                hands.typing()
-            end, "launcher-anyway", { tone = "danger", height = height }),
-            action_button("Cancel", function()
-                hands.disarm()
-                hands.typing()
-            end, "launcher-anyway-cancel", { height = height }),
+            action_button(item.name, function() hands.run(item) end, "launcher-anyway", { tone = "danger", height = height }),
+            action_button("Cancel", hands.disarm, "launcher-anyway-cancel", { height = height }),
         },
     }
 end
@@ -149,14 +141,8 @@ local function arming(item, hands, node, hero)
             seconds = hands.seconds,
             total = hands.total,
             size = hero and "hero" or "row",
-            on_now = function()
-                hands.run(item)
-                hands.typing()
-            end,
-            on_cancel = function()
-                hands.disarm()
-                hands.typing()
-            end,
+            on_now = function() hands.run(item) end,
+            on_cancel = hands.disarm,
         } }
     end)
 end

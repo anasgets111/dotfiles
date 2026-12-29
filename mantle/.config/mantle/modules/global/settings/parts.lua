@@ -55,8 +55,23 @@ function M.line(page, name, control, opts)
         if shown == nil then shown = opts.visible == nil or opts.visible end
         controls[page .. "/" .. name] = control and shown and { node = control, shown = shown }
     end
-    return M.lit(name,
-        panel_row { title = name, subtitle = opts.sub, note = opts.note, trailing = control, visible = opts.visible })
+    local press = control and control.on_click
+    local node = panel_row {
+        title = name,
+        subtitle = opts.sub,
+        note = opts.note,
+        trailing = control,
+        visible = opts.visible,
+        slot = "settings-line-" .. page .. "-" .. name,
+        on_activate = press and function() end,
+    }
+    if press then
+        -- The whole line does what its button does, as in the launcher. A list hangs from the button's own edge.
+        node.on_click = function(rect, button)
+            press({ x = rect.x, y = rect.y, width = rect.width - theme.spacing.md, height = rect.height }, button)
+        end
+    end
+    return M.lit(name, node)
 end
 
 --- Lights `node` once when a search leads to `name`.
@@ -123,6 +138,7 @@ function M.choice(slot, label, menu_of)
         on_key = function(key) return menu.key(key.name) end,
         on_click = function(rect, button)
             if button == "left" then
+                util.clicked()
                 local opts = menu_of()
                 opts.align = "end"
                 menu.open(rect, opts)
