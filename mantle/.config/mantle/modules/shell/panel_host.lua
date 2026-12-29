@@ -46,8 +46,6 @@ for _, panel_item in ipairs(panels) do
     }
 end
 
--- The leaving panel fades fast on top of the next, whose own fade is slower: a leaving node keeps its room,
--- and the glass must not wait for it.
 for _, section in pairs(sections) do
     section.opacity = 1
     section.animate = {
@@ -55,8 +53,15 @@ for _, section in pairs(sections) do
         exit = { duration = theme.motion.tooltip_close, opacity = 0 },
     }
 end
+local last_height = {}
+local kind_before = delay(ui_state.panel_kind, theme.motion.resize.duration)
 local shown_section = rect {
     width = "fill",
+    -- A leaving panel keeps its room and the glass snaps once it is gone, so a switch goes straight to the
+    -- next panel's last height. Its rect is empty until it is drawn again.
+    max_height = computed({ ui_state.panel_kind, kind_before }, function(kind, before)
+        return kind ~= before and last_height[kind] or nil
+    end),
     children = ui_state.panel_kind:map(function(kind) return { sections[kind] } end),
 }
 
@@ -91,7 +96,11 @@ local CARD_PADDING = theme.spacing.lg
 -- A `:get()` inside a map is tracked, so these follow the shown panel's own signal.
 local card_height = ui_state.panel_kind:map(function(kind)
     local rect = section_rects[kind] and section_rects[kind]:get()
-    return rect and rect.height > 0 and rect.height + CARD_PADDING * 2 or nil
+    if not rect or rect.height <= 0 then
+        return nil
+    end
+    last_height[kind] = rect.height
+    return rect.height + CARD_PADDING * 2
 end)
 local hidden_top = card_height:map(function(height)
     return height and -(height + theme.spacing.xs) or -theme.panel_slide
