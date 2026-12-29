@@ -15,7 +15,7 @@ local pulses = {}
 ---@param on_activate fun()?
 ---@param opts { slot: string, background: Color|Bound, background_hover?: Color|Bound, foreground?: Color|Bound, size?: integer, icon_size?: integer, radius?: integer, filled?: boolean, disabled?: Signal, spinning?: Signal, visible?: boolean|Bound, cursor?: any, accessible_name?: string|Bound, on_buttons?: table }
 return function(glyph, on_activate, opts)
-    local side = opts.size or theme.item_height
+    local side = opts.size or theme.control.md
     local icon_size = opts.icon_size or theme.icon.md
     local base = opts.background
     -- A custom ground lifts on hover by default, so a coloured state survives the pointer.
