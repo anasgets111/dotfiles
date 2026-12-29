@@ -10,12 +10,17 @@ local M = {}
 
 local openable = {}
 
---- The rect the plate takes while `open` is true: bind the returned signal as the `geometry` of what it lights.
+local function rect_of(slot, output) return geometry("bar-" .. slot .. "-" .. output) end
+
+--- The rect the plate takes while `open` is true. Screens differ in width, so each has its own: bind what the
+--- returned function gives for an output as the `geometry` of what the plate lights there.
 ---@param slot string
 ---@param open Signal<boolean>
-function M.place(slot, open)
-    openable[#openable + 1] = { slot = slot, open = open }
-    return geometry("bar-" .. slot)
+---@param drawn_on? fun(output: string): Signal<boolean> Whether that screen has room for it.
+---@return fun(output: string): Signal<Rect>
+function M.place(slot, open, drawn_on)
+    openable[#openable + 1] = { slot = slot, open = open, drawn_on = drawn_on }
+    return function(output) return rect_of(slot, output) end
 end
 
 ---@class BarButtonOpts
@@ -34,7 +39,9 @@ end
 ---@field spinning? Signal<boolean> Turns the refresh glyph in its place.
 ---@field dot? Signal<boolean> A peach dot at its corner: something here waits for you.
 
+--- With `open`, a function that makes the button for one output; else the button.
 ---@param opts BarButtonOpts
+---@return Node|fun(output: string): Node
 function M.new(opts)
     local hovered = hover(opts.slot)
     local place = opts.open and M.place(opts.slot, opts.open)
@@ -52,8 +59,7 @@ function M.new(opts)
         end
         children = { picture, opts.spinning and spinner(opts.spinning, theme.icon.md, color) or nil }
     end
-    local face = row {
-        geometry = place,
+    local face = {
         width = opts.width,
         min_width = theme.bar_button_width,
         height = theme.bar_button_height,
@@ -77,44 +83,57 @@ function M.new(opts)
         visible = opts.dot,
     }
     local grows = opts.glyph and opts.visible
-    local node = rect {
-        height = "fill",
-        align_v = "center",
-        geometry = opts.geometry,
-        hover = hovered,
-        accessible_name = opts.name,
-        visible = not grows and opts.visible or nil,
-        on_wheel = opts.on_wheel,
-        on_click = opts.on and function(rect_, mouse_button)
-            local handler = opts.on[mouse_button]
-            if handler then handler(rect_) end
-        end or nil,
-        children = { rect { align_v = "center", children = { face, dot } } },
-    }
-    if not grows then return node end
-    return rect {
-        width = util.choose(opts.visible, theme.bar_button_width, 0),
-        height = "fill",
-        clip = "box",
-        opacity = util.choose(opts.visible, 1, 0),
-        visible = util.linger(opts.visible, theme.animation_ms),
-        animate = { width = theme.animation_ms, opacity = theme.animation_ms },
-        children = { node },
-    }
+    -- Out here: a `linger` made while a surface builds would rebuild it on each change.
+    local kept = grows and util.linger(opts.visible, theme.animation_ms)
+    local function build(output)
+        local node = rect {
+            height = "fill",
+            align_v = "center",
+            geometry = opts.geometry,
+            hover = hovered,
+            accessible_name = opts.name,
+            visible = not grows and opts.visible or nil,
+            on_wheel = opts.on_wheel,
+            on_click = opts.on and function(rect_, mouse_button)
+                local handler = opts.on[mouse_button]
+                if handler then handler(rect_) end
+            end or nil,
+            children = { rect { align_v = "center", children = {
+                row(util.with(face, "geometry", place and place(output))), dot,
+            } } },
+        }
+        if not grows then return node end
+        return rect {
+            width = util.choose(opts.visible, theme.bar_button_width, 0),
+            height = "fill",
+            clip = "box",
+            opacity = util.choose(opts.visible, 1, 0),
+            visible = kept,
+            animate = { width = theme.animation_ms, opacity = theme.animation_ms },
+            children = { node },
+        }
+    end
+    if place then return build end
+    return build()
 end
 
---- The plate, for the bottom of the bar's stack. Call it once every button is made.
-function M.plate()
+--- One output's plate, for the bottom of its bar's stack. Call it once every button is made.
+---@param output string
+function M.plate(output)
     local slots, order = {}, {}
     for index, item in ipairs(openable) do slots[index], order[item.slot] = item.slot, index end
-    local open_slot = computed(util.map(openable, function(item) return item.open end), function(...)
+    local open_slot = computed(util.map(openable, function(item)
+        return item.drawn_on and computed({ item.open, item.drawn_on(output) }, function(open, drawn)
+            return open and drawn
+        end) or item.open
+    end), function(...)
         for index, open in ipairs({ ... }) do
             if open then return slots[index] end
         end
         return ""
     end)
     local place = util.hold(open_slot:map(function(slot)
-        local rect_ = slot ~= "" and geometry("bar-" .. slot):get()
+        local rect_ = slot ~= "" and rect_of(slot, output):get()
         return rect_ and rect_.width > 0 and rect_ or nil
     end), { x = 0, y = 0, width = 0, height = 0 })
     -- A capsule's own ground lies over it, so it takes a stronger colour to look the same in there. Between two

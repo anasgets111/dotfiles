@@ -15,10 +15,12 @@ local mic_shown = computed({ mantle.privacy, mic_muted }, function(privacy, mute
     return #privacy.microphone_users > 0 or muted
 end, false)
 
+---@return Node
 local function alert(slot, name, glyph, visible, on)
-    return button.new {
+    local node = button.new {
         slot = slot, name = name, glyph = glyph, filled = true, color = theme.PEACH, visible = visible, on = on,
     }
+    return node --[[@as Node]]
 end
 local function used(field)
     return mantle.privacy:map(function(privacy) return #privacy[field] > 0 end, false)

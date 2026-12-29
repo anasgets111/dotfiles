@@ -9,7 +9,6 @@ local panel_card = require("components.panel_card")
 local ui_state = require("lib.ui_state")
 local menu = require("components.menu")
 local bar_mod = require("modules.bar")
-local bar = bar_mod.indicator
 local drag_ghost = bar_mod.drag_ghost
 
 local network_panel = require("modules.bar.panels.network_panel")
@@ -41,8 +40,6 @@ for _, panel_item in ipairs(panels) do
         width = "fill",
         spacing = panel_item.spacing or theme.spacing.md,
         geometry = rect,
-        hover = panel_item.hover,
-        on_hover = panel_item.on_hover,
         children = panel_item.body,
     }
 end
@@ -265,7 +262,7 @@ local host = panel {
                     end),
                 },
                 -- Last, so it paints over the catcher and hit-testing reaches its indicators first.
-                bar,
+                bar_mod.indicator(output),
                 drag_ghost,
             },
         }
