@@ -1,4 +1,4 @@
--- Hidden while the KDE Connect daemon is absent. Yellow for a phone waiting to pair, which times out on the
+-- Hidden without KDE Connect, dim while it is stopped. Yellow for a phone waiting to pair, which times out on the
 -- phone, and the battery's own colour once the phone runs low.
 local theme = require("config.theme")
 local icons = require("config.icons")
@@ -26,7 +26,9 @@ local SIGNAL = { [0] = "no signal", "weak signal", "fair signal", "good signal",
 local function lines_of(state)
     local devices = phone_panel.linked(state)
     local first = devices[1]
-    if requested(state) then
+    if not state.available then
+        return { "KDE Connect is not running", "Click to start it" }
+    elseif requested(state) then
         return { "A phone wants to pair", "Click to answer" }
     elseif first == nil then
         return { "No phone", "Click to link one" }
@@ -49,12 +51,12 @@ return {
         end, icons.phone_link_off),
         color = android:map(function(state)
             local first = phone_panel.linked(state)[1]
-            return requested(state) and theme.YELLOW
+            return not state.available and theme.DIM or requested(state) and theme.YELLOW
                 or first and first.battery and not first.charging and battery_lib.tint(first.battery) or theme.FG
         end, theme.FG),
         on = { left = open, right = open, middle = open },
         open = ui_state.panel_showing(phone_panel.kind),
-        visible = android:map(function(state) return state.available end, false),
+        visible = phone_panel.usable,
     },
     tooltips = { tooltip { slot = SLOT, panel = phone_panel.kind, lines = android:map(lines_of, { "Phone" }) } },
 }

@@ -77,6 +77,16 @@ local function linked(state)
     end))
 end
 
+-- Cargo's folder is on the session's `PATH` only for what the compositor starts.
+local WITH_CARGO = 'PATH="${CARGO_HOME:-$HOME/.local/share/cargo}/bin:$PATH"; '
+
+-- KDE Connect is installed, runs, or has linked a phone: a stopped one can be started from here.
+local known = state("phone_known", false)
+process.capture("sh", { "-c", WITH_CARGO .. 'command -v kdeconnect-service >/dev/null'
+    .. ' || [ -s "${XDG_CONFIG_HOME:-$HOME/.config}/kdeconnect/trusted_devices" ]' },
+    function(_, code) if code then known:set(code == 0 or known:get()) end end)
+local usable = computed({ android, known }, function(state, is_known) return state.available or is_known end, false)
+
 local available = android:map(function(state) return state.available end, false)
 local phones = android:map(function(state) return state.available and linked(state) or {} end, {})
 
@@ -251,9 +261,7 @@ local summary = column {
                 detail = util.choose(starting, "Starting KDE Connect", "KDE Connect is not running"),
                 action = action_button("Start", function()
                     flash_for("start", 10000)
-                    -- Cargo's folder is on the session's `PATH` only for what the compositor starts.
-                    process.detach("sh", { "-c",
-                        'PATH="${CARGO_HOME:-$HOME/.local/share/cargo}/bin:$PATH" exec kdeconnect-service' })
+                    process.detach("sh", { "-c", WITH_CARGO .. "exec kdeconnect-service" })
                 end, "phone-start", { visible = util.choose(starting, false, true) }),
                 bottom = 0,
             } }
@@ -373,9 +381,9 @@ local body = {
 return {
     kind = KIND,
     spacing = 0,
-    battery_colour = battery_colour,
     body = body,
     linked = linked,
+    usable = usable,
     -- Exclusive while the add-command form shows: its name field takes keys as it opens.
     keyboard = commands.adding:map(function(typing) return typing and "exclusive" or "none" end),
 }
