@@ -338,6 +338,11 @@ function util.percent(fraction)
     return string.format("%.2f%%", math.max(0, math.min(1, fraction)) * 100)
 end
 
+-- "1:33 PM".
+function util.time(at)
+    return (os.date("%I:%M %p", at):gsub("^0", ""))
+end
+
 -- The time when `at` is on `now`'s day, otherwise the date and time. Fixed twelve-hour clock.
 function util.stamp(at, now)
     local same_day = os.date("%Y%j", at) == os.date("%Y%j", now)

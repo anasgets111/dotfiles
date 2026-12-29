@@ -24,34 +24,34 @@ local GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search?count=5&na
 
 -- WMO codes are sparse, so a lookup, and an unlisted one is "Unknown" rather than a `nil` to test.
 local CODES = {
-    [0] = { glyph = "weather_sunny", desc = "Clear sky" },
+    [0] = { glyph = "weather_sunny", desc = "Clear" },
     [1] = { glyph = "weather_sunny", desc = "Mainly clear" },
     [2] = { glyph = "weather_cloud", desc = "Partly cloudy" },
-    [3] = { glyph = "weather_cloud", desc = "Overcast" },
+    [3] = { glyph = "weather_cloud", desc = "Cloudy" },
     [45] = { glyph = "weather_fog", desc = "Fog" },
-    [48] = { glyph = "weather_fog", desc = "Depositing rime fog" },
-    [51] = { glyph = "weather_rain", desc = "Drizzle: Light" },
-    [53] = { glyph = "weather_rain", desc = "Drizzle: Moderate" },
-    [55] = { glyph = "weather_rain", desc = "Drizzle: Dense" },
-    [56] = { glyph = "weather_snow", desc = "Freezing Drizzle: Light" },
-    [57] = { glyph = "weather_snow", desc = "Freezing Drizzle: Dense" },
-    [61] = { glyph = "weather_rain", desc = "Rain: Slight" },
-    [63] = { glyph = "weather_rain", desc = "Rain: Moderate" },
-    [65] = { glyph = "weather_rain", desc = "Rain: Heavy" },
-    [66] = { glyph = "weather_snow", desc = "Freezing Rain: Light" },
-    [67] = { glyph = "weather_snow", desc = "Freezing Rain: Heavy" },
-    [71] = { glyph = "weather_snow", desc = "Snow fall: Slight" },
-    [73] = { glyph = "weather_snow", desc = "Snow fall: Moderate" },
-    [75] = { glyph = "weather_snow", desc = "Snow fall: Heavy" },
+    [48] = { glyph = "weather_fog", desc = "Freezing fog" },
+    [51] = { glyph = "weather_rain", desc = "Light drizzle" },
+    [53] = { glyph = "weather_rain", desc = "Drizzle" },
+    [55] = { glyph = "weather_rain", desc = "Heavy drizzle" },
+    [56] = { glyph = "weather_snow", desc = "Light freezing drizzle" },
+    [57] = { glyph = "weather_snow", desc = "Freezing drizzle" },
+    [61] = { glyph = "weather_rain", desc = "Light rain" },
+    [63] = { glyph = "weather_rain", desc = "Rain" },
+    [65] = { glyph = "weather_rain", desc = "Heavy rain" },
+    [66] = { glyph = "weather_snow", desc = "Light freezing rain" },
+    [67] = { glyph = "weather_snow", desc = "Freezing rain" },
+    [71] = { glyph = "weather_snow", desc = "Light snow" },
+    [73] = { glyph = "weather_snow", desc = "Snow" },
+    [75] = { glyph = "weather_snow", desc = "Heavy snow" },
     [77] = { glyph = "weather_snow", desc = "Snow grains" },
-    [80] = { glyph = "weather_rain", desc = "Rain showers: Slight" },
-    [81] = { glyph = "weather_rain", desc = "Rain showers: Moderate" },
-    [82] = { glyph = "weather_rain", desc = "Rain showers: Violent" },
-    [85] = { glyph = "weather_snow", desc = "Snow showers: Slight" },
-    [86] = { glyph = "weather_snow", desc = "Snow showers: Heavy" },
-    [95] = { glyph = "weather_storm", desc = "Thunderstorm: Slight or moderate" },
-    [96] = { glyph = "weather_storm", desc = "Thunderstorm with slight hail" },
-    [99] = { glyph = "weather_storm", desc = "Thunderstorm with heavy hail" },
+    [80] = { glyph = "weather_rain", desc = "Light showers" },
+    [81] = { glyph = "weather_rain", desc = "Showers" },
+    [82] = { glyph = "weather_rain", desc = "Violent showers" },
+    [85] = { glyph = "weather_snow", desc = "Light snow showers" },
+    [86] = { glyph = "weather_snow", desc = "Heavy snow showers" },
+    [95] = { glyph = "weather_storm", desc = "Thunderstorm" },
+    [96] = { glyph = "weather_storm", desc = "Thunderstorm, light hail" },
+    [99] = { glyph = "weather_storm", desc = "Thunderstorm, heavy hail" },
 }
 
 ---@param code integer|nil
@@ -60,14 +60,17 @@ function weather.info(code)
     return CODES[code or -1] or { glyph = "weather_cloud", desc = "Unknown" }
 end
 
-function weather.glyph(code)
-    return icons[weather.info(code).glyph]
+---@param night? boolean A clear sky draws the moon.
+function weather.glyph(code, night)
+    local name = weather.info(code).glyph
+    return icons[night and name == "weather_sunny" and "weather_night" or name]
 end
 
 -- Off `lib/store.lua`, so a restart inside the hour draws before any request.
 weather.code = store.weather_code
 weather.temperature = store.weather_temperature
 weather.daily = store.weather_daily
+weather.hourly = store.weather_hourly
 weather.updated_at = store.weather_updated_at
 weather.location = store.weather_location
 
@@ -92,36 +95,31 @@ function weather.today_index(daily, now)
     end
 end
 
----Where `now` falls in today's light: whether the sun is up, the share `travelled` of this day or night
----already gone, and the sunrise or sunset that ends it. `nil` without times, as in a polar winter.
----@return { day: boolean, travelled: number, turn: integer }|nil
-local function sun(daily, now)
+---Whether the sun is down at `now`.
+---@return boolean
+function weather.night(daily, now)
     local index = weather.today_index(daily, now)
-    if not index then return nil end
-    local rises, sets = daily.sunrise or {}, daily.sunset or {}
-    local rise, set = epoch(rises[index]), epoch(sets[index])
-    if not (rise and set) then return nil end
-    local from, to = rise, set
-    if now < rise then
-        from, to = epoch(sets[index - 1]) or set - 86400, rise
-    elseif now >= set then
-        from, to = set, epoch(rises[index + 1]) or rise + 86400
-    end
-    return { day = from == rise, travelled = (now - from) / (to - from), turn = to }
+    local rise, set = epoch((daily.sunrise or {})[index]), epoch((daily.sunset or {})[index])
+    return rise ~= nil and set ~= nil and (now < rise or now >= set)
 end
 
--- The clock panel's sky: `shaders/sky.frag`'s condition index and the sun, once a minute.
-local CONDITIONS = { weather_sunny = 0, weather_rain = 2, weather_storm = 2, weather_snow = 3 }
-weather.sky = computed({ weather.code, weather.daily, util.minute }, function(code, daily, at)
-    return {
-        now = at * 60,
-        condition = code < 0 and 4 or code == 2 and 5 or CONDITIONS[weather.info(code).glyph] or 1,
-        sun = at > 0 and sun(daily, at * 60) or nil,
-    }
-end)
+---"6:50 AM to 5:04 PM", or "" without times, as in a polar winter.
+function weather.daylight(daily, index)
+    local rise, set = epoch((daily.sunrise or {})[index]), epoch((daily.sunset or {})[index])
+    return rise and set and util.time(rise) .. " to " .. util.time(set) or ""
+end
 
 -- Not cached: a stale failure would read back as "Weather Unavailable" over a forecast on screen.
 weather.failed = state("weather_failed", false)
+
+-- What there is to show: "ok", "old" when the last fetch failed, "loading" or "none".
+weather.status = computed({ weather.failed, weather.daily, weather.hourly, util.today },
+    function(failed, daily, hourly, noon)
+        if not (weather.today_index(daily, noon) and hourly.time) then
+            return failed and "none" or "loading"
+        end
+        return failed and "old" or "ok"
+    end)
 
 -- `state`, not locals: a save keeps the backoff. A reload kills a live fetch, and its `exit_cb(nil)`
 -- clears `in_flight` before the new evaluation runs. `0` means nothing is scheduled yet.
@@ -163,13 +161,15 @@ local function fetch_weather(latitude, longitude)
     http_get(string.format(
         "https://api.open-meteo.com/v1/forecast?latitude=%s&longitude=%s&current_weather=true"
         .. "&timezone=auto&forecast_days=10&past_days=1"
-        .. "&daily=temperature_2m_max,temperature_2m_min,weathercode,sunrise,sunset",
+        .. "&daily=temperature_2m_max,temperature_2m_min,weathercode,sunrise,sunset"
+        .. "&hourly=temperature_2m,apparent_temperature,precipitation_probability,weathercode,windspeed_10m",
         latitude, longitude), function(data)
         local current = data.current_weather
-        assert(type(current) == "table", "no current_weather")
+        assert(type(current) == "table" and type(data.hourly) == "table", "no current_weather or hourly")
         store:set("weather_code", math.floor(current.weathercode or -1))
         store:set("weather_temperature", math.floor((current.temperature or 0) + 0.5))
         store:set("weather_daily", data.daily)
+        store:set("weather_hourly", data.hourly)
         store:set("weather_updated_at", os.time())
         in_flight:set(false)
         weather.failed:set(false)
@@ -237,7 +237,7 @@ local function due(system)
     end
     -- A reading from the future means the clock was set back; fetch rather than wait it out.
     local age = system.time - store.weather_updated_at:get()
-    return age < 0 or age >= REFRESH_SECONDS
+    return age < 0 or age >= REFRESH_SECONDS or store.weather_hourly:get().time == nil
 end
 
 mantle.clock:on_change(function(system)

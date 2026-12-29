@@ -63,11 +63,11 @@ local function option_row(option, index)
             M.close()
             if not option.active then option.run() end
         end),
-        children = {
+        -- Joined, since a gap in the middle of the list is refused.
+        children = util.concat({
             cell(option.label, ink, theme.font.sm, { width = "fill", align_v = "center" }),
             option.detail and cell(option.detail, theme.DIM, theme.font.xs, { align_v = "center" }) or nil,
-            option.active and glyph(icons.check, ink, theme.icon.sm, { align_v = "center" }) or nil,
-        },
+        }, { option.active and glyph(icons.check, ink, theme.icon.sm, { align_v = "center" }) or nil }),
     }
 end
 

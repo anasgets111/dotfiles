@@ -396,17 +396,19 @@ theme.meter_height             = s(6, 4)
 theme.section_header_height    = s(20, 16)
 -- Where a closed panel sits before `geometry` has measured it; after that it uses `-height`.
 theme.panel_slide              = s(760, 570)
--- History holds the popup's cards plus the weather and sysinfo widgets.
-theme.notification_panel_width = s(460, 380)
-theme.notification_list_height = s(640, 480)
--- The clock panel's forecast columns: a weekday, then a degree either side of its range bar.
-theme.weather_day_width        = s(44, 36)
-theme.weather_degree_width     = s(28, 24)
--- The clock panel's System section: a row's name and value columns, its graphs and the tiles' meters.
-theme.system_label_width       = s(64, 52)
-theme.system_value_width       = s(58, 48)
-theme.system_graph_height      = s(28, 24)
-theme.system_spark_height      = s(16, 14)
+-- The clock panel: 430 px, its two buttons at the top, and one 324 px room every view fills.
+theme.notification_panel_width = s(461, 380)
+theme.clock_tab_height         = s(69, 54)
+theme.clock_view_height        = s(347, 272)
+-- The curve, a day's button and the wider column of "Today".
+theme.weather_curve_height     = s(90, 70)
+theme.weather_day_height       = s(99, 78)
+theme.weather_today_width      = s(56, 46)
+-- A graph's card, then a row's name, what is left and its percentage.
+theme.system_graph_height      = s(101, 80)
+theme.system_name_width        = s(75, 60)
+theme.system_left_width        = s(105, 84)
+theme.system_percent_width     = s(40, 32)
 
 -- As wide as its longest entry, between these.
 theme.tray_menu_min_width      = s(150, 120)
@@ -439,8 +441,10 @@ theme.rescue_log_height        = s(320, 240)
 -- rather than a gap.
 theme.panel_empty_height       = s(118, 90)
 theme.notification_width       = s(380, 300)
--- A notification card's sender icon and thumbnail.
-theme.notification_app_icon    = s(40, 32)
+-- A message's sender icon, its picture, and the room its time keeps.
+theme.notification_app_icon    = s(26, 20)
+theme.notification_picture     = s(39, 30)
+theme.notification_time_width  = s(64, 50)
 -- The level popup: fixed, so a held volume key moves nothing but the fill, with room for "Muted".
 theme.osd_width                = s(283, 220)
 theme.osd_height               = s(51, 40)

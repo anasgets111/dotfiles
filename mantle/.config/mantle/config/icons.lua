@@ -132,6 +132,7 @@ icons.trash            = "\u{E872}" -- delete
 
 -- The WMO code bucketed into six glyphs.
 icons.weather_sunny    = "\u{E81A}" -- sunny
+icons.weather_night    = icons.idle
 icons.weather_cloud    = "\u{E2BD}" -- cloud
 icons.weather_fog      = "\u{E818}" -- foggy
 icons.weather_rain     = "\u{F176}" -- rainy
@@ -154,6 +155,7 @@ icons.close            = "\u{E14C}" -- close
 -- moves. `send` submits a notification's inline reply.
 icons.chevron_up       = "\u{E5CE}" -- expand_less
 icons.chevron_down     = "\u{E5CF}" -- expand_more
+icons.chevron_left     = "\u{E408}" -- chevron_left
 icons.chevron_right    = "\u{E409}" -- chevron_right
 icons.send             = "\u{E163}" -- send
 

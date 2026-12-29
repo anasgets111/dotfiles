@@ -1,5 +1,5 @@
--- Notification feed helpers with no nodes or signals: body runs and links, popup identity, grouping
--- and history sections.
+-- Notification feed helpers with no nodes or signals: body runs and links, popup identity and
+-- grouping.
 local util = require("lib.util")
 
 local notifications = {}
@@ -168,33 +168,11 @@ function notifications.group_held(feed, applications, places)
     return groups, fresh
 end
 
--- History sections flattened for `list`.
-function notifications.notification_sections(groups, now)
-    local today = os.date("*t", now)
-    local today_start = os.time({ year = today.year, month = today.month, day = today.day, hour = 0 })
-    local buckets = {
-        { label = "urgent",    items = {} },
-        { label = "today",     items = {} },
-        { label = "yesterday", items = {} },
-        { label = "earlier",   items = {} },
-    }
-    for _, group in ipairs(groups or {}) do
-        local index = group.urgency == "critical" and 1 or group.latest >= today_start and 2
-            or group.latest >= today_start - 86400 and 3 or 4
-        table.insert(buckets[index].items, group)
-    end
-    local sections = {}
-    for _, bucket in ipairs(buckets) do
-        util.add_section(sections, bucket.label, bucket.items)
-    end
-    return sections
-end
-
--- History arrival: "02:32 PM" today, else "Wed 02:32 PM". Sections name the day, but a group listed
--- under today can hold older messages.
+-- History arrival: "2:32 PM" today, else "Wed 2:32 PM".
 function notifications.absolute_time(timestamp)
-    local today = os.date("%x", timestamp or 0) == os.date("%x")
-    return os.date(today and "%I:%M %p" or "%a %I:%M %p", timestamp or 0)
+    local at = timestamp or 0
+    local today = os.date("%x", at) == os.date("%x")
+    return (today and "" or os.date("%a ", at)) .. util.time(at)
 end
 
 return notifications

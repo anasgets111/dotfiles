@@ -23,7 +23,7 @@ mantle/.config/mantle/
   components/   Reusable widgets with no domain state; hover, press and drag state is keyed by `slot` or `name`, so keep those unique
   lib/          Node-free domain logic and state; ui_state owns navigation, disclosure owns panel resets
   modules/      bar/{indicators,panels}, global/, notification/, osd/, shell/panel_host.lua
-  shaders/      `.frag` sources compiled by the engine at runtime: wallpaper transitions, the launcher rail and glass cards, the media visualizer, the clock panel's sky
+  shaders/      `.frag` sources compiled by the engine at runtime: wallpaper transitions, the launcher rail and glass cards, the media visualizer
   templates/    App colour files `lib/app_colours.lua` fills from the wallpaper
 ```
 

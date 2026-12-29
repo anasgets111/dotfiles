@@ -1,4 +1,4 @@
--- The newest cards stacked in one corner, on one surface rather than one per card.
+-- The newest messages stacked in one corner, on one surface rather than one per card.
 -- `components/notification_card.lua` draws them; this file owns placement, keyboard mode and the
 -- expiry hold.
 local theme = require("config.theme")
@@ -15,8 +15,8 @@ local icons = require("config.icons")
 -- The feed carries up to 200, too many for a screen; the rest belong one click away in history.
 local MAX_CARDS = 4
 
--- The engine never expires a critical card. After this long unread it retires to history's urgent
--- section, red ring and count intact, instead of holding the corner.
+-- The engine never expires a critical card. After this long unread it retires to the top of history,
+-- red and counted, instead of holding the corner.
 local CRITICAL_POPUP_SECONDS = 60
 
 local HOVER = hover("notification_stack_region")
@@ -33,17 +33,18 @@ local on_screen = {}
 -- The newest unseen cards. One signal, so `visible` and the list cannot disagree.
 local visible_groups = computed(
     { mantle.notifications, notification_state.popup_seen, navigation.panel_open, mantle.lock, mantle.applications,
-        notification_state.sharing, held_places },
-    function(service, seen, panel_open, lock, applications, is_sharing, places)
+        notification_state.sharing, held_places, notification_state.elsewhere },
+    function(service, seen, panel_open, lock, applications, is_sharing, places, elsewhere)
         -- A panel shares this corner, and a popup over the lock screen is readable without a
         -- password. Neither marks the card seen, so it returns unless its countdown expires first.
-        if panel_open or lock.active then
+        -- An urgent one does not wait for the clock panel's other views.
+        if panel_open and not elsewhere or lock.active then
             on_screen = {}
             return {}
         end
         -- Expiry, history's seen set and DND each drop a card here; none removes it from history.
         -- A screen capture is DND for its length.
-        local dnd = service.dnd or is_sharing
+        local dnd = service.dnd or is_sharing or elsewhere
         local unseen = {}
         for _, notification in ipairs(service.feed) do
             local quiet = dnd and notification.urgency ~= "critical"
@@ -95,7 +96,7 @@ notification_state.held:on_change(function(held)
 end)
 
 -- A critical arrival waiting past the bottom edge of a tall held stack, where nobody would see it.
-local buried_alarm = computed({ visible_groups, geometry(ALARM), geometry(FEED) }, function(groups, box, view)
+local buried_alarm = computed({ visible_groups, geometry(ALARM), geometry(FEED .. "-view") }, function(groups, box, view)
     local alarm = util.find(groups, function(group) return group.alarms end)
     -- Zero height: too far down for the list to have built it.
     return alarm and (box.height == 0 or box.y + box.height > view.y + view.height + 1) and alarm or nil
@@ -108,10 +109,8 @@ local alarm_bar = row {
     padding = theme.spacing.md,
     radius = theme.radius.md,
     hover = alarm_hover,
-    background = util.choose(alarm_hover, theme.mix(theme.BG, theme.RED, theme.opacity.subtle), theme.BG),
-    animate = { background = theme.animation_ms },
-    border_width = theme.border_width,
-    border_color = theme.RED,
+    background = util.choose(alarm_hover, theme.mix(theme.POP, theme.RED, 0.36), theme.mix(theme.POP, theme.RED, 0.28)),
+    animate = { background = theme.motion.hover },
     visible = buried_alarm:map(function(alarm) return alarm ~= nil end),
     on_click = function(_, mouse_button)
         local alarm = buried_alarm:get()
@@ -193,7 +192,7 @@ return panel {
                 -- The whole surface, not the cards' height: a viewport cuts cards still moving past it.
                 height = "fill",
                 scroll = scroll(FEED),
-                geometry = geometry(FEED),
+                geometry = geometry(FEED .. "-view"),
                 animate = { scroll = theme.scroll_ease },
                 items = visible_groups:map(function(groups)
                     return util.filter(groups, function(group) return group.rank ~= nil end)
