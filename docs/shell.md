@@ -40,6 +40,7 @@ mantle/.config/mantle/
 | Processes | `process.run` dies with the generation, `process.detach` outlives the shell, `session_process` survives reloads |
 | Compositor | Per-compositor commands go in `lib/compositor.lua`; behavior reads `mantle.workspaces:get().compositor` |
 | Theme | `config/theme.lua` tokens and `config/icons.lua` glyphs. Never hardcode colours, sizes or spacing |
+| Type | Inter first in `fonts`, then the Nerd Font for the glyphs it lacks. `theme.mono_font` only for command output. `cell { bold = true }` is weight 600; a text run's `bold` is always 700 |
 | Shaders | A new `shaders/wallpaper_<name>.frag` shows in the picker as `<name>`; other `.frag` files stay out of it. Add a `lib/wallpaper.lua` row only for non-zero uniforms |
 
 ## Login screen
@@ -79,5 +80,7 @@ fails at boot: Ctrl+Alt+F3, log in, `sudo systemctl disable greetd`, reboot to a
 | A `state` table with sparse integer keys (notification ids) works in Lua but is missing from `mantle set` | Key it by `tostring(id)` |
 | `process.run` reports a command missing from `PATH` as `on_exit(nil)`, the same as a reload's kill | Run it through `env --`, which exits 127 and says why (`lib/dev_tools.lua`) |
 | `timer`, `action` and `on_change` last one evaluation | Expect them to re-register on every reload |
+| `geometry` readers resolve again only once every running size on the surface settles, and a node's rect is empty while it is not drawn | Animate a natural size by leaving it unset; copy a rect into a local if it is needed after the node goes |
+| A size left unset eases to a new natural value, but has none to start from when it is then set | Give that `animate` entry a `from` |
 | UPower's `PendingCharge` also follows `Discharging` | Only `Charging` to `PendingCharge` means charging stopped (`modules/global/power_events.lua`) |
 | `delay` and `pulse` (so `util.linger`) read their source when made: inside a `child` or `:map` function, each change rebuilds them and the exit animation is lost | Make them at the top level and derive a `computed` from them inside |
