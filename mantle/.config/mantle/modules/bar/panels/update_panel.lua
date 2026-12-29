@@ -278,7 +278,13 @@ local idle = view("idle", {
         slot = "updates-refresh", spinning = checking, disabled = service.busy,
     })) }),
     lead(),
-    callout(warning, { tone = "neutral", bottom = theme.spacing.md }),
+    callout(warning, {
+        tone = "neutral",
+        bottom = theme.spacing.md,
+        visible = computed({ warning, service.phase },
+            function(words, now) return words ~= "" and now ~= "check_failed" end)
+    }),
+    callout(warning, { bottom = theme.spacing.md, visible = util.is(service.phase, "check_failed") }),
     -- A check drops the one an update asks for at its end, so the button waits for it.
     big(util.choose(checking, "Checking", "Update everything"), service.install, "updates-install",
         { visible = has_packages, disabled = service.busy }),

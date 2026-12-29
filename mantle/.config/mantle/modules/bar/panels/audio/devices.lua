@@ -321,7 +321,7 @@ local output_hero = hero {
         return not muted and value and value > 100 and theme.PEACH or theme.FG
     end),
     -- The lit button names it where there is a choice.
-    detail = util.name(computed({ mantle.audio, choosable(outputs) }, function(audio, choice)
+    title = util.name(computed({ mantle.audio, choosable(outputs) }, function(audio, choice)
         return not choice and audio_lib.device_name(active(audio, OUTPUT)) or ""
     end, "")),
     bottom = theme.spacing.md,

@@ -119,7 +119,7 @@ end
 function rows.level_row(opts)
     local live = rows.live(opts)
     local mute_hover, name_hover = hover("audio-mute-" .. opts.key), hover("audio-name-" .. opts.key)
-    local off = glyph(opts.is_input and icons.mic_muted or icons.vol_muted, theme.RED, theme.icon.lg,
+    local off = glyph(opts.is_input and icons.mic_muted or icons.vol_muted, theme.FG, theme.icon.lg,
         { align = "center", align_v = "center" })
     local leading = opts.leading
     local on = leading

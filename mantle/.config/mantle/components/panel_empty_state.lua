@@ -6,7 +6,7 @@ local glyph = require("components.glyph")
 
 ---@param message string|Bound
 ---@param visible boolean|Bound
----@param opts? { icon?: string|Bound|table, action?: Node }
+---@param opts? { icon?: string|Bound|table, action?: Node, bottom?: integer }
 return function(message, visible, opts)
     opts = opts or {}
     local lines = {}
@@ -26,6 +26,7 @@ return function(message, visible, opts)
         width = "fill",
         min_height = opts.icon and theme.panel_empty_height or theme.control.lg,
         align_v = "center",
+        margin = { bottom = opts.bottom or 0 },
         spacing = theme.spacing.sm,
         visible = visible,
         children = lines,

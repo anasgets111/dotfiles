@@ -777,6 +777,7 @@ local hands = {
     seconds = seconds,
     total = COUNTDOWN,
     run = run,
+    select = select_item,
     more = open_menu,
     say = say,
     disarm = disarm,

@@ -11,11 +11,18 @@
 -- The font chain has to precede text measurement, and is read once at startup: editing it changes
 -- nothing until a restart. Without it the engine resolves `sans-serif` and Nerd Font glyphs go tofu.
 fonts {
+    -- Only the first family loads its bold by itself.
+    files = {
+        "/usr/share/fonts/noto/NotoSansArabic-Regular.ttf",
+        "/usr/share/fonts/noto/NotoSansArabic-SemiBold.ttf",
+    },
     "Inter Variable",
-    -- The Nerd Font fills in the glyphs Inter lacks.
+    -- Both before the Nerd Font, a code font with stretched Arabic and colourless emoji of its own.
+    "Noto Sans Arabic",
+    "Noto Color Emoji",
+    -- The glyphs the others lack.
     "CaskaydiaCove Nerd Font Propo",
     "Noto Sans",
-    "Noto Color Emoji",
 }
 
 local wallpaper = require("modules.global.wallpaper")

@@ -436,7 +436,7 @@ end, {
     filled = true,
     background = theme.CLEAR,
     background_hover = theme.FILL_HOVER,
-    foreground = util.choose(muted, theme.RED, theme.FG),
+    foreground = theme.FG,
 })
 -- The glyph, not its ground, sits on the panel's edge.
 mute.margin = { left = -theme.spacing.xs }
@@ -497,7 +497,7 @@ local body = {
         visible = util.choose(has_player, false, true),
         children = {
             panel_header { title = "Media" },
-            panel_empty_state("Nothing playing", true, { icon = icons.media }),
+            panel_empty_state("Nothing playing", true, { icon = icons.media, bottom = theme.spacing.lg }),
         },
     },
 }

@@ -42,6 +42,7 @@ local SHEET_INSET = theme.spacing.md
 local ICON = theme.notification_app_icon
 local INDENT = ICON + theme.spacing.sm
 local LINE = math.ceil(theme.font.sm * 1.375)
+local OVERHANG = theme.spacing.xs
 -- Centres the first line on the icon.
 local INSET = (ICON - LINE) / 2
 
@@ -83,14 +84,15 @@ local function app_icon(group, critical)
             font_variations = theme.symbol_axes.filled
         })
     end
-    local art = group.app_icon and icon { name = group.app_icon, size = ICON, foreground = theme.FG } or rect {
-        width = ICON,
-        height = ICON,
-        radius = ICON / 2,
-        background = theme.FILL,
-        children = { cell((group.app_name:match(utf8.charpattern) or "?"):upper(), theme.FG, theme.font.xs,
-            { bold = true, width = "fill", align = "center", align_v = "center" }) },
-    }
+    local art = group.app_icon and
+        icon { name = { group.app_icon, "application-x-executable" }, size = ICON, foreground = theme.FG } or rect {
+            width = ICON,
+            height = ICON,
+            radius = ICON / 2,
+            background = theme.FILL,
+            children = { cell((group.app_name:match(utf8.charpattern) or "?"):upper(), theme.FG, theme.font.xs,
+                { bold = true, width = "fill", align = "center", align_v = "center" }) },
+        }
     return rect { width = ICON, height = ICON, children = { art, critical and rect {
         width = theme.icon.sm,
         height = theme.icon.sm,
@@ -211,17 +213,23 @@ local function message(notification, ui, context)
 
     local body, images = notifications.notification_body(notification.body, theme.ACCENT)
     local thumbnail = notification.image_path or images[1]
+    local picture = image_status("notification-picture-" .. key)
+    -- Senders delete theirs early.
+    local picture_size = picture:map(function(load) return load.state == "failed" and 0 or theme.notification_picture end)
     local answer = in_history and ui.answered:get()[tostring(id)]
     local fold = context.fold
+    -- As wide as its words, so short Arabic stays by its icon and a paragraph of it reads from the right.
     -- One run of words, cut until `open`; `drawn` lasts through the fold that closes it. Each eases its own height,
     -- so what is below moves with it.
     local function words(content, colour, limit, bold, open, drawn)
         local function text_of(most)
-            return cell(content, colour, theme.font.sm, {
+            local one_line = bold and most == 1
+            return cell(one_line and util.name(content) or content, colour, theme.font.sm, {
                 bold = bold,
-                width = "fill",
+                -- Without wrapping only a set width is cut.
+                width = one_line and "fill" or nil,
                 -- A long word after the cut would end a title far too early.
-                wrap = bold and most == 1 and "none" or "word",
+                wrap = one_line and "none" or "word",
                 -- `0` is no limit.
                 max_lines = most or 0,
                 elided = most and clipped,
@@ -236,6 +244,9 @@ local function message(notification, ui, context)
         return rect {
             width = "fill",
             clip = "box",
+            -- Arabic dots and marks reach past their line.
+            margin = { top = -OVERHANG, bottom = -OVERHANG },
+            padding = { top = OVERHANG, bottom = OVERHANG },
             animate = { height = theme.motion.resize },
             children = { cut, rect {
                 -- While it closes, the cut copy gives the height to close to, and this one paints past its none.
@@ -312,7 +323,7 @@ local function message(notification, ui, context)
     local function either(own, group)
         return group and computed({ own, group }, function(a, b) return a or b end) or own
     end
-    local title = words(util.name(notification.summary), theme.FG, in_history and 1 or 2, true,
+    local title = words(notification.summary, theme.FG, in_history and 1 or 2, true,
         either(opened, fold and fold.open), either(shown, fold and fold.shown))
     local content = row {
         width = "fill",
@@ -352,9 +363,10 @@ local function message(notification, ui, context)
                 thumbnail and image {
                     source = thumbnail,
                     async = true,
+                    status = picture,
                     radius = theme.radius.sm,
-                    width = theme.notification_picture,
-                    height = theme.notification_picture,
+                    width = picture_size,
+                    height = picture_size,
                 } or nil,
             },
         } or nil }, {

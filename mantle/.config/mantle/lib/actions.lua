@@ -255,7 +255,6 @@ local list = {
         group = "Switches",
         words = "keep awake, stay awake, caffeine",
         on = idle.manual,
-        toggle = function() idle.manual:set(not idle.manual:get()) end,
         verb = function() return idle.manual:get() and "Turn off" or "Turn on" end,
         run = function()
             idle.manual:set(not idle.manual:get())
@@ -269,7 +268,6 @@ local list = {
         group = "Switches",
         words = "mute, unmute, silent",
         on = sound_muted,
-        toggle = function() toggle_mute(sink()) end,
         verb = function() return sound_muted:get() and "Unmute sound" or "Mute sound" end,
         run = function()
             toggle_mute(sink())
@@ -283,7 +281,6 @@ local list = {
         group = "Switches",
         words = "mute, unmute",
         on = mic_muted,
-        toggle = function() toggle_mute(source()) end,
         verb = function() return mic_muted:get() and "Unmute microphone" or "Mute microphone" end,
         run = function()
             toggle_mute(source())

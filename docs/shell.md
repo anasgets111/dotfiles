@@ -41,7 +41,7 @@ mantle/.config/mantle/
 | Processes | `process.run` dies with the generation, `process.detach` outlives the shell, `session_process` survives reloads |
 | Compositor | Per-compositor commands go in `lib/compositor.lua`; behavior reads `mantle.workspaces:get().compositor` |
 | Theme | `config/theme.lua` tokens and `config/icons.lua` glyphs. Never hardcode colours, sizes or spacing |
-| Type | Inter first in `fonts`, then the Nerd Font for the glyphs it lacks. `theme.mono_font` only for command output. `cell { bold = true }` is weight 600; a text run's `bold` is always 700 |
+| Type | Inter first in `fonts`, then Noto Sans Arabic and the colour emoji, then the Nerd Font for the glyphs they lack: before them its own stretched Arabic and colourless emoji win. Only the first family loads its bold by itself, so the Arabic one is listed in `files` too. `theme.mono_font` only for command output. `cell { bold = true }` is weight 600; a text run's `bold` is always 700 |
 | Shaders | A new `shaders/wallpaper_<name>.frag` shows under Settings, Appearance, Transition effect as `<name>`; other `.frag` files stay out of it. Add a `lib/wallpaper.lua` row only for non-zero uniforms |
 
 ## Login screen
@@ -75,6 +75,7 @@ fails at boot: Ctrl+Alt+F3, log in, `sudo systemctl disable greetd`, reboot to a
 | A signal nested in `children`, a `list`'s `items`, a structural field (a panel's `anchor`) or a table a signal returns does not resolve; elsewhere in a property table it does | Derive the whole value there |
 | A node rejects unknown fields (`node.expanded = x`) only when its subtree resolves, so `mantle check` misses ones under a closed panel | Export signals from a `lib/` module, never on a node; check `mantle log` after opening the panel |
 | `text_align` `"start"` and `"end"` follow the words, so an Arabic name in a `fill` cell goes to the far end, away from its icon | `util.name(text)`; `panel_row` and `hero` titles have it, text runs do not |
+| A `clip = "box"` as tall as its text cuts the dots under the last Arabic line, which turns ي into ى | Pad the clip and take it back with a negative margin, as `words` in `notification_card.lua` does |
 | `visible = false` keeps a frozen subtree | Switch views through `children` |
 | `clip` defaults to `"none"`, except `"box"` on a surface or a `scroll` viewport: elsewhere children, shadows and transforms paint past a box | Set `clip = "box"` where a box must cut: a fill hiding its label copy, a slide-in, an animated width |
 | A `row`'s `align_h` packs its children and also places the row in a stacking parent, so a fixed-width row centres itself | Wrap it in a `rect` (or `width = "fill"`) to centre only the children |

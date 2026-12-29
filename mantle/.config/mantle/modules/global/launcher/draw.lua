@@ -21,6 +21,7 @@ local window_tile = require("components.window_tile")
 ---@field seconds Signal<integer>
 ---@field total integer
 ---@field run fun(item: table)
+---@field select fun(id: string)
 ---@field more fun(item: table)
 ---@field say fun(words: string)
 ---@field disarm fun()
@@ -68,7 +69,9 @@ local function control_of(item, hands)
         return nil
     elseif action.on then
         return toggle(action.on, function(on)
+            -- Enter opens a panel's row, so only its switch turns it on.
             if action.toggle then
+                hands.select(item.id)
                 action.toggle()
                 hands.say(action.name .. (on and " is on" or " is off"))
             else
