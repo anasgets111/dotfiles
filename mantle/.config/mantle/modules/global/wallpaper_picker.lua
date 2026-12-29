@@ -22,11 +22,9 @@ local store = require("lib.store")
 local colour_choice = require("lib.colour_choice")
 local presets = require("config.colour_presets")
 
-local KIND = "wallpaper_picker"
+local KIND = "appearance"
 local SCROLL = scroll("wallpaper_grid")
 local COLUMNS = theme.wallpaper_columns
--- `"all"` is the "All displays" option; no connector has that name.
-local ALL = "all"
 local STEPS = {
     ISO_Left_Tab = -1,
     Tab = 1,
@@ -40,7 +38,6 @@ local STEPS = {
 
 local query = state("wallpaper_query", "")
 local selected_path = state("wallpaper_selected", "")
-local monitor = state("wallpaper_monitor", ALL)
 
 -- Fit whole tiles and gaps inside the grid card's inner width.
 local card_padding = theme.spacing.lg
@@ -88,37 +85,7 @@ local rows = filtered:map(function(entries)
     return util.chunk(entries, COLUMNS)
 end)
 
--- An unplugged selection reads as "all" but is kept, so a replugged screen gets it back.
-local effective_monitor = computed({ monitor, mantle.screens }, function(chosen, screens)
-    return util.find(screens, function(screen) return screen.name == chosen end) and chosen or ALL
-end)
-
-local function targets_now()
-    local chosen = effective_monitor:get()
-    return chosen == ALL and wallpaper.outputs() or { chosen }
-end
-
--- `read`'s answer for the targeted screens, or `""` where they disagree, so the badge and the ring
--- never pick between conflicting answers.
-local function targeted(read)
-    return computed({ store.wallpapers, mantle.screens, effective_monitor },
-        function(wallpapers, screens, chosen)
-            local first
-            for _, screen in ipairs(screens) do
-                if chosen == ALL or chosen == screen.name then
-                    local value = read(wallpapers, screen.name)
-                    if first ~= nil and value ~= first then
-                        return ""
-                    end
-                    first = value
-                end
-            end
-            return first or ""
-        end)
-end
-
-local current_path = targeted(wallpaper.path_in)
-local current_fit = targeted(wallpaper.fit_in)
+local current_path, current_fit = wallpaper.current, wallpaper.current_fit
 
 local function index_of(entries, path)
     for index, entry in ipairs(entries) do
@@ -159,7 +126,7 @@ local function close()
 end
 
 local function apply(path)
-    wallpaper.set(targets_now(), path)
+    wallpaper.set(wallpaper.targets(), path)
 end
 
 -- A pointer resting where the picker opens enters a tile without moving; that tile takes the
@@ -329,13 +296,13 @@ local search = search_bar(textfield {
 -- Each option set is one segmented bar. The monitor bar's options are a signal, since screens change.
 local monitor_row = segmented {
     slot = "wallpaper-monitor",
-    options = mantle.screens:map(function(screens) return util.concat({ ALL }, wallpaper.outputs(screens)) end),
-    value = effective_monitor,
+    options = mantle.screens:map(function(screens) return util.concat({ wallpaper.ALL }, wallpaper.outputs(screens)) end),
+    value = wallpaper.monitor,
     format = function(value)
-        return value == ALL and "All displays" or value
+        return value == wallpaper.ALL and "All displays" or value
     end,
     on_select = function(value)
-        monitor:set(value)
+        wallpaper.set_monitor(value)
         reset_selection()
     end,
 }
@@ -346,7 +313,7 @@ local fit_row = segmented {
     labels = { cover = "Fill", contain = "Fit", stretch = "Stretch" },
     value = current_fit,
     on_select = function(value)
-        wallpaper.set_fit(targets_now(), value)
+        wallpaper.set_fit(wallpaper.targets(), value)
     end,
 }
 

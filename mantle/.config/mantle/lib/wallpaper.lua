@@ -1,9 +1,10 @@
 -- File and fit per output, stored as one `{ path, fit }` table per output under `wallpapers`, plus `all` for a
 -- display without its own.
--- Drawing and picking live in `modules/global/wallpaper{,_picker}.lua`. The `mantle.folders` watches
--- start during evaluation, so the picker and the bar's right-click have their listings before they open.
+-- `modules/global/wallpaper.lua` draws it and the launcher picks it. The `mantle.folders` watches start during
+-- evaluation, so the launcher and the bar's right-click have their listings before they open.
 local store = require("lib.store")
 local util = require("lib.util")
+local theme = require("config.theme")
 
 local wallpaper = {}
 
@@ -51,10 +52,20 @@ wallpaper.effect = computed({ store.wallpaper_transition, wallpaper.effects }, f
     return util.find(names, function(name) return name == stored end) or NO_SHADER
 end)
 
+-- The picture tried on the desktop, or `""`. Only `path_of` reads it: the colours and the login screen follow
+-- what is stored.
+wallpaper.preview = state("wallpaper_preview", "")
+-- Trying a picture and taking it back are quick; only keeping one plays the chosen effect.
+wallpaper.PREVIEW_MS = theme.motion.open.duration
+local trying = pulse(wallpaper.preview, wallpaper.PREVIEW_MS)
+
 ---The `transition` table for the wallpaper `image`. It depends on the stored wallpapers too, so
 ---every change draws fresh parameters; a run under way keeps the spec the engine copied.
 function wallpaper.transition()
-    return computed({ wallpaper.effect, store.wallpapers }, function(effect)
+    return computed({ wallpaper.effect, trying, store.wallpapers }, function(effect, quick)
+        if quick then
+            return { duration = wallpaper.PREVIEW_MS }
+        end
         -- Not `in_out_cubic`: 99.6% done at t=0.9, so its last 150ms stalls.
         local spec = { duration = 1500, easing = "in_out_sine" }
         if effect ~= NO_SHADER then
@@ -64,6 +75,17 @@ function wallpaper.transition()
         end
         return spec
     end)
+end
+
+-- The screen a pick goes to, or every one; no connector is called "all". An unplugged choice reads as all but is
+-- kept, so a replugged screen gets it back.
+wallpaper.ALL = "all"
+local monitor = state("wallpaper_monitor", wallpaper.ALL)
+wallpaper.monitor = computed({ monitor, mantle.screens }, function(chosen, screens)
+    return util.find(screens, function(screen) return screen.name == chosen end) and chosen or wallpaper.ALL
+end)
+function wallpaper.set_monitor(name)
+    monitor:set(name)
 end
 
 -- What the folder reads as until its first listing.
@@ -107,9 +129,13 @@ function wallpaper.fit_in(wallpapers, output)
 end
 
 function wallpaper.path_of(output)
-    return computed({ store.wallpapers, mantle.folders }, function(wallpapers, files)
-        return wallpaper.path_in(wallpapers, output, files)
-    end, "")
+    return computed({ store.wallpapers, mantle.folders, wallpaper.preview, wallpaper.monitor },
+        function(wallpapers, files, preview, chosen)
+            if preview ~= "" and (chosen == wallpaper.ALL or chosen == output) then
+                return preview
+            end
+            return wallpaper.path_in(wallpapers, output, files)
+        end, "")
 end
 
 function wallpaper.fit_of(output)
@@ -155,6 +181,30 @@ end
 
 function wallpaper.set_fit(outputs, fit)
     write(outputs, "fit", fit, wallpaper.fit_in)
+end
+
+-- `read`'s answer for the chosen screens, or `""` where they disagree, so no tick picks between two answers.
+local function chosen_screens(read)
+    return computed({ store.wallpapers, mantle.screens, wallpaper.monitor }, function(wallpapers, screens, chosen)
+        local first
+        for _, screen in ipairs(screens) do
+            if chosen == wallpaper.ALL or chosen == screen.name then
+                local value = read(wallpapers, screen.name)
+                if first ~= nil and value ~= first then
+                    return ""
+                end
+                first = value
+            end
+        end
+        return first or ""
+    end)
+end
+wallpaper.current = chosen_screens(wallpaper.path_in)
+wallpaper.current_fit = chosen_screens(wallpaper.fit_in)
+
+function wallpaper.targets()
+    local chosen = wallpaper.monitor:get()
+    return chosen == wallpaper.ALL and wallpaper.outputs() or { chosen }
 end
 
 ---Connector names of every screen, now or in the given list.
