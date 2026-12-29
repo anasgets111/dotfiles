@@ -86,31 +86,35 @@ local function shape(output)
     return (tonumber(width) or 1920) / scale, (tonumber(height) or 1080) / scale
 end
 
-local function picture(item, factor)
+local function picture(item, factor, alone)
     local width, height = shape(item.output)
+    width, height = math.floor(width * factor), math.floor(height * factor)
     local on = item.output.enabled
     local hovered = hover("settings-screen-" .. item.id)
     local chosen = screen:map(function(now) return now ~= nil and now.id == item.id end)
     local bezel = theme.spacing.xs
+    -- A long name ends with its picture, so the row fits the page.
+    local words = math.max(width, theme.tile_tall)
     return column {
         id = item.id,
         padding = theme.spacing.sm,
         spacing = theme.spacing.sm,
         radius = theme.radius.md + theme.spacing.xs,
         align_v = "end",
-        hover = hovered,
+        hover = not alone and hovered or nil,
         opacity = on and 1 or theme.opacity.muted,
-        background = computed({ chosen, hovered }, function(now, hot)
+        -- Nothing to choose from: no plate, no click.
+        background = not alone and computed({ chosen, hovered }, function(now, hot)
             return now and theme.ACCENT_LIGHT or hot and theme.FILL or theme.CLEAR
-        end),
+        end) or nil,
         animate = { background = theme.motion.hover },
         accessible_name = item.name,
-        on_click = util.on_left(function() picked:set(item.id) end),
+        on_click = not alone and util.on_left(function() picked:set(item.id) end) or nil,
         children = {
             rect {
                 align_h = "center",
-                width = math.floor(width * factor),
-                height = math.floor(height * factor),
+                width = width,
+                height = height,
                 padding = bezel,
                 radius = theme.radius.sm,
                 background = theme.mix(theme.CRUST, "#000000", 0.35),
@@ -124,8 +128,8 @@ local function picture(item, factor)
             },
             column { align_h = "center", children = {
                 -- The only screen's name is the page's title.
-                cell(item.name, theme.FG, theme.font.sm, { bold = true, align = "center", max_width = theme.tile_tall * 3, visible = several }),
-                cell(on and item.detail or "Off", theme.DIM, theme.font.sm, { align = "center", max_width = theme.tile_tall * 3 }),
+                cell(item.name, theme.FG, theme.font.sm, { bold = true, align = "center", max_width = words, visible = several }),
+                cell(on and item.detail or "Off", theme.DIM, theme.font.sm, { align = "center", max_width = words }),
             } },
         },
     }
@@ -143,7 +147,7 @@ local pictures = row {
             wide, tall = wide + width, math.max(tall, height)
         end
         local factor = math.min(PICTURE_HEIGHT / tall, PICTURE_WIDTH / math.max(1, wide))
-        return util.map(list, function(item) return picture(item, factor) end)
+        return util.map(list, function(item) return picture(item, factor, #list == 1) end)
     end),
 }
 
@@ -273,9 +277,12 @@ local headline = screens:map(function(list)
     return #list > 1 and #list .. " screens" or list[1] and list[1].name or "No screens"
 end)
 
+local chevron = glyph(icons.chevron_right, theme.DIM, theme.icon.sm, { align_v = "center" })
+-- The glyph's own blank side, as in `panel_row`.
+chevron.margin = { right = -theme.spacing.xs }
 local after_row = line("When the screens turn off", row { spacing = theme.spacing.xs, align_v = "center", children = {
     cell(off_after, theme.DIM, theme.font.sm, { align_v = "center" }),
-    glyph(icons.chevron_right, theme.DIM, theme.icon.sm, { align_v = "center" }),
+    chevron,
 } }, { words = "timeout" })
 after_row.hover = hover("settings-screens-off-after")
 after_row.on_click = util.on_left(function() settings.open("sleep") end)

@@ -1,6 +1,5 @@
 -- The waiting packages or the running install, and what an update takes in. `lib/updates.lua` does the work.
 local theme = require("config.theme")
-local icons = require("config.icons")
 local dev_tools = require("config.dev_tools")
 local util = require("lib.util")
 local store = require("lib.store")
@@ -17,17 +16,21 @@ local callout = require("components.callout")
 local segmented = require("components.segmented")
 local panel_row = require("components.panel_row")
 local action_button = require("components.action_button")
-local panel_action_icon = require("components.panel_action_icon")
+local log = require("components.update_log")
 local parts = require("modules.global.settings.parts")
 
 local PAGE = "updates"
 local SOURCES = "Sources"
 local ROW_HEIGHT = theme.control.md + theme.spacing.xs
 local VERSION_WIDTH = theme.tile_tall + theme.spacing.sm
+-- What a version column holds, for `model.short_versions`.
+local ROOM = 15
 local SIZE_WIDTH = theme.settings_gap + theme.spacing.lg
+local PAGE_WIDTH = 2 * parts.CONTROL + theme.settings_gap
+-- What the other columns and their gaps leave.
+local NAME_WIDTH = PAGE_WIDTH - 2 * VERSION_WIDTH - SIZE_WIDTH - theme.font.sm - 4 * theme.spacing.sm
 
-local phase, look, log_lines = service.phase, service.look, service.log_lines
-local names = computed({ store.updates_dev_tools, tools.present }, tools.runnable)
+local phase, look = service.phase, service.look
 local running = util.is(phase, "running")
 -- Something to read on the first tab: packages, an install, or how one went.
 local busy = phase:map(function(now)
@@ -49,15 +52,10 @@ end, ""):map(function()
 end)
 
 -- ## The state in words: `{ title, detail, live }`.
-local function tools_words(list)
-    return #list > 0 and "and " .. model.plural(#list, "developer tool") or nil
-end
-
-local words = computed({ phase, look, mantle.updates, service.progress, names, service.run },
-    function(now, seen, updates, progress, runnable, run)
+local words = computed({ phase, look, mantle.updates, service.progress, service.run },
+    function(now, seen, updates, progress, run)
         if now == "pending" then
-            local count = #updates.packages
-            return { model.plural(count, "update"), tools_words(runnable) or "", count .. " waiting" }
+            return { seen.title, seen.detail, #updates.packages .. " waiting" }
         elseif now == "running" then
             local at = progress.count
             if at == "" then return { "Updating now", seen.hero.detail, "Updating" } end
@@ -70,7 +68,8 @@ local words = computed({ phase, look, mantle.updates, service.progress, names, s
             return { "Updated", "Restart to finish", "Restart to finish" }
         end
         local detail = now == "failed" and run.reason or now == "check_failed" and seen.warning or seen.detail
-        return { seen.title, detail, seen.title }
+        -- The bar's title may name config files to merge, which only the panel can do.
+        return { seen.hero.title, detail, seen.hero.title }
     end, { "Updates", "", "" })
 
 -- ## Buttons
@@ -85,16 +84,16 @@ local checking = mantle.updates:map(function(updates) return updates.checking en
 local buttons = row {
     spacing = theme.spacing.sm,
     children = {
-        action_button(util.choose(checking, "Checking", "Check now"), function() mantle.updates:check() end, "settings-updates-check",
+        action_button(computed({ checking, phase }, function(on, now)
+                return on and "Checking" or now == "check_failed" and "Try again" or "Check now"
+            end), function() mantle.updates:check() end, "settings-updates-check",
             { disabled = service.busy, visible = shown_in("pending", "idle", "done", "checking", "check_failed") }),
+        action_button("Dismiss", service.dismiss, "settings-updates-dismiss", { visible = shown_in("failed", "issues") }),
         action_button("Update everything", service.install, "settings-updates-install",
             { tone = "main", disabled = service.busy, visible = shown_in("pending") }),
         action_button("Try again", service.install, "settings-updates-retry",
             { tone = "main", disabled = service.busy, visible = shown_in("failed") }),
-        action_button(service.run:map(function(run)
-                return #(run.failures or {}) == 1 and "Try it again" or
-                    "Try those again"
-            end),
+        action_button(service.run:map(function(run) return "Retry " .. model.plural(#(run.failures or {}), "tool") end),
             service.retry_tools, "settings-updates-retry-tools",
             { tone = "main", disabled = service.busy, visible = shown_in("issues") }),
         -- The panel holds the countdown, which stops when it is closed.
@@ -106,13 +105,16 @@ local buttons = row {
 -- ## Waiting
 local function package_row(package)
     local name = package.name or "?"
-    local old, new = model.short_versions(package.old_version or "", package.new_version or "")
+    local old, new = model.short_versions(package.old_version or "", package.new_version or "", ROOM)
     local function version(text, ink, align)
         return cell(text, ink, theme.font.sm, { width = VERSION_WIDTH, align = align, align_v = "center" })
     end
-    local label = { cell(name, theme.FG, theme.font.sm, { max_width = VERSION_WIDTH * 1.6, align_v = "center" }) }
-    if model.needs_restart(name) then label[#label + 1] = chip("Restart", "warn") end
+    local label = {}
+    if model.needs_restart(name) then label[1] = chip("Restart", "warn") end
     if package.repository == "aur" then label[#label + 1] = chip("AUR") end
+    -- A tag is no wider than a size.
+    table.insert(label, 1, cell(name, theme.FG, theme.font.sm,
+        { max_width = NAME_WIDTH - #label * SIZE_WIDTH, align_v = "center" }))
     return row {
         width = "fill",
         height = ROW_HEIGHT,
@@ -148,10 +150,10 @@ local package_list = fade(column {
             panel_row {
                 slot = "settings-updates-tools",
                 title = "Developer tools",
-                value = names:map(function(list) return #list .. ", chosen in " .. SOURCES end),
+                value = service.runnable:map(function(list) return #list .. ", chosen in " .. SOURCES end),
                 top = theme.spacing.md,
                 chevron = true,
-                visible = names:map(function(list) return #list > 0 end),
+                visible = service.runnable:map(function(list) return #list > 0 end),
                 on_activate = function() show_tab(SOURCES) end,
             },
         },
@@ -174,34 +176,10 @@ local waiting = parts.view(column {
 })
 
 -- ## A run
-local LOG_SCROLL = scroll("settings_update_log")
-log_lines:on_change(function(lines)
-    if #lines > 0 then LOG_SCROLL:reveal(#lines) end
-end)
-
-local log = rect {
-    width = "fill",
-    height = "fill",
-    margin = { bottom = theme.spacing.xl },
-    padding = theme.spacing.md,
-    radius = theme.radius.md,
-    background = theme.WELL,
-    children = { list {
-        width = "fill",
-        height = "fill",
-        scroll = LOG_SCROLL,
-        items = log_lines:map(function(lines)
-            local key_of = util.unique_keys()
-            return util.map(lines, function(text) return { id = key_of(text), text = text } end)
-        end),
-        key = function(entry) return entry.id end,
-        each = function(entry)
-            local bad = entry.text:lower():find("error:", 1, true) or entry.text:lower():find("[fail", 1, true)
-            return cell(entry.text, bad and theme.RED or theme.DIM, theme.font.xs,
-                { width = "fill", font = theme.mono_font })
-        end,
-    } },
-}
+local output = log.wells("settings_update_log")("fill")
+output.margin = { bottom = theme.spacing.xl }
+local output_header = log.header("settings-updates-copy")
+output_header.margin = phase:map(function(now) return { top = now == "failed" and 0 or theme.spacing.xl } end)
 
 -- What is being installed; the count is in the title's line, which says it all until there is one.
 local subject = computed({ look, mantle.updates, service.progress }, function(seen, updates, progress)
@@ -223,7 +201,8 @@ local run_view = parts.view(column {
                     return progress.total > 0 and 100 * progress.done / progress.total or 0
                 end), theme.ACCENT, theme.control.sm, {
                     indeterminate = service.progress:map(function(progress) return progress.count == "" end),
-                    track = 2 * parts.CONTROL + theme.settings_gap,
+                    track = PAGE_WIDTH,
+                    radius = theme.radius.sm,
                 }),
                 row { width = "fill", margin = { top = theme.spacing.sm }, align_v = "center", children = {
                     cell(subject, theme.DIM, theme.font.sm, { width = "fill" }),
@@ -240,10 +219,8 @@ local run_view = parts.view(column {
                 return callout(failure.name .. ": " .. failure.reason, { tone = "neutral", bottom = theme.spacing.xs })
             end,
         },
-        parts.section("Output", { first = util.is(phase, "failed"), trailing = panel_action_icon(icons.copy, function()
-            process.detach("wl-copy", { table.concat(log_lines:get(), "\n") })
-        end, { slot = "settings-updates-copy" }) }),
-        log,
+        output_header,
+        output,
     },
 })
 
@@ -265,7 +242,7 @@ local function tool_line(tool)
     local on = store.updates_dev_tools:map(function(flags) return flags[tool.name] ~= false end)
     -- Read when a run starts, so only a run locks it.
     return included(tool.name, on, tool.about, running, function()
-        store:set("updates_dev_tools", util.with(store.updates_dev_tools:get(), tool.name, not on:get()))
+        service.set_tool(tool.name, not on:get())
     end, tools.present:map(function(present) return present[tool.requires] == true end))
 end
 local tool_lines = {}
@@ -284,10 +261,7 @@ local sources = parts.view(column {
                 return updates.aur_helper and "Made by the community, through " .. updates.aur_helper or
                     "No AUR helper found"
             end, ""), service.busy, function()
-                local on = not store.updates_aur:get()
-                store:set("updates_aur", on)
-                mantle.updates:configure({ interval = service.CHECK_INTERVAL, aur = on })
-                mantle.updates:check()
+                service.set_aur(not store.updates_aur:get())
             end)),
         parts.section("Developer tools", { visible = tools.present:map(function(present) return next(present) ~= nil end) }),
         column { width = "fill", children = tools.present:map(function(present)
@@ -321,6 +295,7 @@ return {
     node = parts.page(PAGE, {
         title = words:map(function(held) return held[1] end),
         detail = words:map(function(held) return held[2] end),
+        detail_lines = 2,
         action = buttons,
     }, {
         rect { width = "fill", visible = busy, margin = { bottom = theme.spacing.lg }, children = { tabs } },

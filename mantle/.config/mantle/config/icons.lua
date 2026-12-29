@@ -141,6 +141,7 @@ icons.weather_storm    = "\u{EBDB}" -- thunderstorm
 
 -- Screen recorder: the bar's idle circle, paused, and the two captures the panel can start.
 icons.record_start     = "\u{E061}" -- fiber_manual_record
+icons.record_dot       = "\u{E837}" -- radio_button_checked
 icons.record_ring      = "\u{E836}" -- radio_button_unchecked
 icons.record_paused    = "\u{E035}" -- pause_circle
 icons.tune             = "\u{E429}" -- tune

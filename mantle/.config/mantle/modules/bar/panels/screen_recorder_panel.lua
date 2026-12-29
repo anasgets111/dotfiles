@@ -100,9 +100,12 @@ local ready = {
             },
         },
     },
-    cell(recorder.screen_note, theme.DIM, theme.font.xs, {
-        width = "fill", align = "center", visible = recorder.screen_note:map(function(text) return text ~= "" end),
-    }),
+    rect {
+        width = "fill",
+        padding = { top = theme.spacing.sm },
+        visible = recorder.screen_note:map(function(text) return text ~= "" end),
+        children = { cell(recorder.screen_note, theme.DIM, theme.font.xs, { width = "fill", align = "center" }) },
+    },
     rect { height = theme.spacing.lg },
     segmented {
         slot = "recorder-audio",
@@ -142,7 +145,7 @@ local ready = {
 -- ## Starting
 local starting = {
     hero {
-        icon = icons.record_start,
+        icon = icons.record_dot,
         title = "Starting",
         detail = recorder.STARTING,
     },

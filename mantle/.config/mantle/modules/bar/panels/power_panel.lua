@@ -92,8 +92,10 @@ local tiles = row {
     spacing = theme.spacing.sm,
     children = util.map(ENDINGS, function(item)
         local picture = glyph(item.icon, theme.FG, theme.icon.lg, { align = "center" })
-        -- This one glyph is drawn smaller than its neighbours.
-        picture.scale = item.key == "restart" and 1.25 or nil
+        -- This one glyph is drawn smaller than its neighbours; a lighter one, scaled, has their stroke.
+        if item.key == "restart" then
+            picture.scale, picture.font_variations = 1.25, util.with(theme.symbol_axes.outline, "wght", 400)
+        end
         return tile {
             slot = "power-" .. item.key,
             size = "plain",
