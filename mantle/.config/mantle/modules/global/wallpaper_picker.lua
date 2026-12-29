@@ -382,6 +382,7 @@ local source_bars = {}
 for index, names in ipairs(util.chunk(SOURCES, EFFECTS_PER_ROW)) do
     source_bars[index] = segmented {
         slot = "wallpaper-colour-source-" .. index,
+        font_size = theme.font.xs,
         options = names,
         value = store.colour_source,
         format = function(name) return presets[name] and presets[name].label or "Wallpaper" end,

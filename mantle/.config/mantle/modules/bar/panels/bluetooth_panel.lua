@@ -169,7 +169,7 @@ local rows = computed({ mantle.bluetooth, unnamed_open }, function(bluetooth, sh
     local available = device_rows(util.filter(discovered, function(device) return not unnamed(device) end))
     local nameless = util.filter(discovered, unnamed)
     if #nameless > 0 then
-        available[#available + 1] = { kind = "fold", count = #nameless, key = "fold" }
+        available[#available + 1] = { kind = "fold", count = #nameless, key = "fold", height = theme.control.lg }
         if show_unnamed then
             available = util.concat(available, device_rows(nameless))
         end
@@ -267,6 +267,7 @@ local body = {
         key = function(item) return item.mac end,
     },
     section_list(rows, "bluetooth_devices", device_row, {
+        row_height = theme.control.xl,
         busy = { available = util.shown_when(mantle.bluetooth, function(bluetooth) return bluetooth.discovering end) },
     }),
     panel_empty_state(

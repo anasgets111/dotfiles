@@ -80,6 +80,6 @@ return column {
             } },
         } } },
         rect { width = "fill", height = theme.border_width, background = theme.LINE },
-        column { width = "fill", padding = theme.spacing.xs, children = { weather_widget } },
+        column { width = "fill", padding = theme.spacing.md, children = { weather_widget } },
     },
 }

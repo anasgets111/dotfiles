@@ -12,7 +12,7 @@ local reveal = require("components.reveal")
 -- `text.content` unchanged, a notification span array included.
 ---@class PanelRowOpts
 ---@field title string|TextRun[]|Bound
----@field note? string|Bound Dim words right after the name.
+---@field note? string|Bound Dim words right after the name, which must then be plain text.
 ---@field subtitle? string|TextRun[]|Bound A small line under the name; the row grows to 48 px. Runs let a summary tint its parts, such as a hot CPU readout.
 ---@field icon? string|Bound A glyph drawn as text and recoloured with the row.
 ---@field leading? Node A composed leading slot in place of `icon`, such as an app's own icon.
@@ -52,18 +52,16 @@ return function(opts)
     end) or base_color
     local hovered = (opts.on_activate and opts.slot) and hover(opts.slot) or nil
 
-    local name = cell(opts.title, title_color, opts.title_size, {
-        width = not opts.note and "fill" or nil,
+    -- One text, so a long name cuts the note before it reaches the right edge.
+    local title = opts.note and {
+        { text = opts.title },
+        { text = util.lift(opts.note, function(note) return note ~= "" and "  " .. note or "" end), color = theme.DIM },
+    } or opts.title
+    local name = cell(title, title_color, opts.title_size, {
+        width = "fill",
         bold = selected,
         animate = { foreground = theme.motion.hover },
     })
-    if opts.note then
-        name = row {
-            width = "fill",
-            spacing = theme.spacing.sm,
-            children = { name, cell(opts.note, theme.DIM, opts.title_size, { width = "fill" }) },
-        }
-    end
     local lines = { name }
     if opts.subtitle then
         lines[2] = cell(opts.subtitle, theme.DIM, opts.subtitle_size or theme.font.xs, { width = "fill" })

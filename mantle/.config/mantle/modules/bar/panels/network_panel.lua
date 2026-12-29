@@ -391,6 +391,7 @@ local body = {
         end, false),
         on_dismiss = join.clear,
         slot = "network-error-dismiss",
+        bottom = theme.spacing.sm,
     }),
     section_list(rows, LIST, access_point_row, {
         max_height = list_height,

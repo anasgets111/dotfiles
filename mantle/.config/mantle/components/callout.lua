@@ -12,7 +12,7 @@ local TONES = {
 }
 
 ---@param content string|Bound
----@param opts? { tone?: "error"|"neutral", visible?: boolean|Bound, on_dismiss?: fun(), slot?: string } `visible` defaults to non-empty `content`; `on_dismiss` adds a cross and needs `slot`.
+---@param opts? { tone?: "error"|"neutral", visible?: boolean|Bound, on_dismiss?: fun(), slot?: string, bottom?: integer } `visible` defaults to non-empty `content`; `on_dismiss` adds a cross and needs `slot`.
 return function(content, opts)
     opts = opts or {}
     local ink, ground = table.unpack(TONES[opts.tone or "error"])
@@ -22,6 +22,7 @@ return function(content, opts)
     end
     return row {
         width = "fill",
+        margin = { bottom = opts.bottom or 0 },
         align_v = "center",
         spacing = theme.spacing.sm,
         padding = { left = theme.spacing.md, right = theme.spacing.sm, top = theme.spacing.xs, bottom = theme.spacing.xs },

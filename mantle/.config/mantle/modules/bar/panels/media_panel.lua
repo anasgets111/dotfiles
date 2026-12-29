@@ -360,7 +360,7 @@ local body = {
                     mantle.mpris:track_list_go_to(player.id, track_id)
                 end),
             }
-        end),
+        end, { row_height = theme.control.xl }),
     },
     panel_empty_state("Play something to control it here", has_player:map(function(on)
         return not on

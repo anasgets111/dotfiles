@@ -399,7 +399,7 @@ local body = {
         each = linked_card,
         key = function(item) return item.device.id end,
     },
-    section_list(rows, "phone_devices", device_row),
+    section_list(rows, "phone_devices", device_row, { row_height = theme.control.xl }),
     panel_empty_state(
         util.label(android, function(state)
             return state.available and "No devices nearby" or "Start kdeconnect-service to link a phone"
