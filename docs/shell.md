@@ -41,7 +41,7 @@ mantle/.config/mantle/
 | Processes | `process.run` dies with the generation, `process.detach` outlives the shell, `session_process` survives reloads |
 | Compositor | Per-compositor commands go in `lib/compositor.lua`; behavior reads `mantle.workspaces:get().compositor` |
 | Theme | `config/theme.lua` tokens and `config/icons.lua` glyphs. Never hardcode colours, sizes or spacing |
-| Type | Inter first in `fonts`, then Noto Sans Arabic and the colour emoji, then the Nerd Font for the glyphs they lack: before them its own stretched Arabic and colourless emoji win. Only the first family loads its bold by itself, so the Arabic one is listed in `files` too. `theme.mono_font` only for command output. `cell { bold = true }` is weight 600; a text run's `bold` is always 700 |
+| Type | Inter first in `fonts`, then Noto Sans Arabic, then the Nerd Font for the glyphs they lack, whose own stretched Arabic would win before it. The colour emoji stand anywhere: the engine picks them by what the text asks for, so a one-colour icon that is an emoji needs U+FE0E. Only the first family loads its bold by itself, so the Arabic one is listed in `files` too. `theme.mono_font` only for command output. `cell { bold = true }` is weight 600; a text run's `bold` is always 700 |
 | Shaders | A new `shaders/wallpaper_<name>.frag` shows under Settings, Appearance, Transition effect as `<name>`; other `.frag` files stay out of it. Add a `lib/wallpaper.lua` row only for non-zero uniforms |
 
 ## Login screen

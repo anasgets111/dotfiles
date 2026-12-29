@@ -17,12 +17,12 @@ fonts {
         "/usr/share/fonts/noto/NotoSansArabic-SemiBold.ttf",
     },
     "Inter Variable",
-    -- Both before the Nerd Font, a code font with stretched Arabic and colourless emoji of its own.
+    -- Before the Nerd Font, a code font with stretched Arabic of its own.
     "Noto Sans Arabic",
-    "Noto Color Emoji",
     -- The glyphs the others lack.
     "CaskaydiaCove Nerd Font Propo",
     "Noto Sans",
+    "Noto Color Emoji",
 }
 
 local wallpaper = require("modules.global.wallpaper")

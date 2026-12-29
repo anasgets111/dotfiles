@@ -110,8 +110,11 @@ local here = computed({ mantle.workspaces, places }, function(workspaces, names)
     local output = util.find(workspaces.outputs, function(item) return item.focused_workspace ~= nil end)
     return output and names[output.focused_workspace] or ""
 end, "")
-local all_windows = computed({ mantle.windows, mantle.applications, places }, function(open, applications, names)
-    return util.map(open.windows, function(window)
+-- The window in use first, then the one before it, and so on.
+local windows = computed({ mantle.windows, mantle.applications, places }, function(open, applications, names)
+    local recent = { table.unpack(open.windows) }
+    table.sort(recent, function(left, right) return left.focus_order < right.focus_order end)
+    return util.map(recent, function(window)
         local app = util.app_entry(applications, window.app_id)
         local app_name = app and app.name or window.app_id
         local name = window.title ~= "" and window.title or app_name
@@ -131,11 +134,12 @@ local all_windows = computed({ mantle.windows, mantle.applications, places }, fu
         }, window.title, { app_name }, 0.3)
     end)
 end, {})
--- The current workspace's first, here and on their tab.
-local windows = computed({ all_windows, here }, function(all, place)
-    local function on_it(item) return item.place == place end
-    return util.concat(util.filter(all, on_it), util.filter(all, function(item) return not on_it(item) end))
-end, {})
+-- Where their tab starts, so Enter goes back: the window used before the one in use, or the last one used from a
+-- workspace without any.
+local previous = computed({ windows, here }, function(open, workspace)
+    local back = open[1] and (open[1].place ~= workspace and open[1] or open[2])
+    return back and back.id or ""
+end, "")
 local pictured = mantle.workspaces:map(function(workspaces) return window_tile.pictured(workspaces) end, false)
 -- Prepared once; the lists below only pick from them.
 local action_items = {}
@@ -292,7 +296,7 @@ function FILL.windows(sheet, text, found)
     if text ~= "" then
         return sheet:windows({ { items = (search.rank(found.windows, text)) } }, found.pictured)
     end
-    -- One group to a workspace.
+    -- One group to a workspace, the one used last first.
     local groups, by_title = {}, {}
     for _, item in ipairs(found.windows) do
         local title = item.place or "Other windows"
@@ -344,12 +348,14 @@ local function index_of(cells, id)
     end
 end
 
--- The chosen cell: `selected_id` while it shows, else the first. Wallpapers starts on the one in use, or on none
+-- The chosen cell: `selected_id` while it shows, else the first. Windows starts on the one used before, a search in
+-- it on its best match. Wallpapers starts on the one in use, or on none
 -- when the screens differ or its file is gone: the first would show on every screen, one Enter from staying there.
-local place = computed({ sheet, selected_id, tab, wallpaper.current, typed },
-    function(now, id, current, in_use, searching)
+local place = computed({ sheet, selected_id, tab, wallpaper.current, typed, previous },
+    function(now, id, current, in_use, searching, back)
         local on_pictures = current == "wallpapers"
         return now.cells[index_of(now.cells, id) or on_pictures and index_of(now.cells, "picture:" .. in_use)
+        or current == "windows" and not searching and index_of(now.cells, back)
         or on_pictures and not searching and 0 or 1]
     end)
 local selected = place:map(function(now) return now and now.item.id or "" end)

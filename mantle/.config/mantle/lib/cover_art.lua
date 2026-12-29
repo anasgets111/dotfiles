@@ -47,7 +47,7 @@ local path = computed({ media.selected, held, failed }, function(player, fetched
     if not player or bad[player.id] == art_of(player) then
         return ""
     end
-    if player.album_art_path ~= "" then
+    if player.album_art_path:sub(1, 1) == "/" then
         return player.album_art_path
     end
     -- Only this track's cover, never the last one while the new one downloads.

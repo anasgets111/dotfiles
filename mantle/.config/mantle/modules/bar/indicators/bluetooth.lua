@@ -19,7 +19,7 @@ local function lines_of(bluetooth)
     elseif not bluetooth.enabled then
         return { "Bluetooth is off" }
     end
-    local devices = util.map(util.sorted_by_name(bluetooth.connected_devices), words)
+    local devices = util.map(util.sorted_by_name(bluetooth.connected_devices, "mac"), words)
     if #devices == 0 then
         return { "No device connected", bluetooth.discovering and "Looking for devices" or "Click to pick one" }
     end
