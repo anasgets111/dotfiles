@@ -55,7 +55,8 @@ local function sync_polling(on)
 end
 local notifications_showing = ui_state.panel_showing("notifications")
 notifications_showing:on_change(function(on)
-    readings.history:set({})
+    -- Not on the way out, where the graphs still show.
+    if on then readings.history:set({}) end
     sync_polling(on)
 end)
 sync_polling(notifications_showing:get())

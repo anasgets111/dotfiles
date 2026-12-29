@@ -103,13 +103,13 @@ end
 
 ---@param day ForecastHour[] The 24 hours on show.
 ---@param snows fun(code: integer): boolean
----@param next_wet integer|nil Days until the next rain after today.
+---@param next_wet { offset: integer, code: integer }|nil The next day after today with rain or snow.
 ---@return string
 function forecast.headline(day, now, offset, snows, next_wet)
     -- Spells of rain as first and last hour; one dry hour does not end one.
-    local spells, chance, snow = {}, 0, false
+    local spells, likeliest, snow = {}, day[1], false
     for index, hour in ipairs(day) do
-        chance = math.max(chance, hour.rain)
+        if hour.rain > likeliest.rain then likeliest = hour end
         if hour.rain >= LIKELY then
             snow = snow or snows(hour.code)
             local spell = spells[#spells]
@@ -117,26 +117,33 @@ function forecast.headline(day, now, offset, snows, next_wet)
         end
     end
     local what = snow and "snow" or "rain"
+    -- Today's hours run on into tomorrow, and stop there: a spell in the last one has no known end.
+    local function tomorrow(spell) return offset == 0 and day[spell[1]].hour < day[1].hour end
     local times = util.map(spells, function(spell)
-        if spell[1] == 1 and offset == 0 then return "until " .. word(day[spell[2]].hour + 1) end
-        return span(day[spell[1]].hour, day[spell[2]].hour + 1)
+        local from, to = day[spell[1]].hour, day[spell[2]].hour + 1
+        if spell[1] == 1 and offset == 0 then return "until " .. word(to) end
+        local late = tomorrow(spell)
+        if spell[2] == #day and offset == 0 then return (late and "tomorrow " or "") .. "from " .. word(from) end
+        return (late and "tomorrow, " or "") .. span(from, to)
     end)
     local text
     if spells[1] and spells[1][2] - spells[1][1] >= 21 then
         text = what .. " all day"
     elseif #spells == 1 then
         text = what .. " " .. times[1]
-    elseif #spells == 2 and offset == 0 then
-        text = what .. " " .. times[1] .. " and " .. times[2]
+    elseif #spells == 2 and offset == 0 and not tomorrow(spells[1]) then
+        -- The second one's hours would not fit; the curve says when.
+        text = what .. " " .. times[1] .. " and " .. (tomorrow(spells[2]) and "tomorrow" or "later")
     elseif #spells > 1 then
         -- With a day's name before it, more would not fit; the curve says when.
         text = what .. " on and off"
-    elseif chance >= forecast.POSSIBLE then
-        text = "small chance of rain"
+    elseif likeliest.rain >= forecast.POSSIBLE then
+        text = (snows(likeliest.code) and "snow" or "rain") .. " possible"
     elseif offset > 0 then
         text = "no rain"
     elseif next_wet then
-        text = "no rain until " .. (next_wet == 1 and "tomorrow" or day_name(now, next_wet))
+        text = (snows(next_wet.code) and "no snow until " or "no rain until ")
+            .. (next_wet.offset == 1 and "tomorrow" or day_name(now, next_wet.offset):gsub("^N", "n"))
     else
         text = "no rain in sight"
     end

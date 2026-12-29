@@ -135,11 +135,32 @@ local verdict = computed({ mantle.sysinfo, alarm, util.minute, boot, turned },
         return runs
     end, { { text = "" } })
 
+-- ## Room
+-- Names only, so the list rebuilds when the layout changes and each row follows its own reading.
+local rows = computed({ has_gpu, shared_gpu, mantle.sysinfo, memory, disk_volumes },
+    function(on, shared, sysinfo, m, all)
+        local out = { "memory" }
+        if on then table.insert(out, 1, "gpu") end
+        if m.swap_total > 0 then out[#out + 1] = "swap" end
+        if not shared and gpu_of(sysinfo, "mem_total") then out[#out + 1] = "vram" end
+        local mounts = {}
+        each_volume(all, function(volume) mounts[#mounts + 1] = "volume:" .. volume.mounts end)
+        table.sort(mounts)
+        return util.concat(out, mounts)
+    end, {})
+
+local ROW = theme.control.sm
+local ROOM = theme.clock_view_height - theme.system_graph_height
+    - theme.control.md - theme.spacing.sm - theme.spacing.xs
+local list_height = rows:map(function(names) return math.min(#names * ROW, ROOM) end)
+-- The graphs take what the rows leave.
+local spare = list_height:map(function(height) return ROOM - height end)
+
 -- ## Graphs
-local CARD = theme.system_graph_height
-local PLOT = math.floor(CARD * 0.32)
+local PLOT = math.floor(theme.system_graph_height * 0.32)
+local plot_height = spare:map(function(room) return PLOT + room end)
 -- Two share the panel's width.
-local BOX = { width = (theme.notification_panel_width - theme.spacing.lg * 2 - theme.spacing.sm) / 2, height = PLOT }
+local PLOT_WIDTH = (theme.notification_panel_width - theme.spacing.lg * 2 - theme.spacing.sm) / 2
 local AXIS = theme.section_header_height
 -- Odd in an odd line, even in an even one, so it is centred on whole pixels.
 local DOT = theme.spacing.xs + (theme.spacing.xs + AXIS) % 2
@@ -147,8 +168,8 @@ local PARTNER = theme.with_opacity(theme.FG, theme.opacity.disabled)
 
 -- `values` at a minute's scale, however few, newest at the right edge, from `low` to `high`. `closed` drops it to the
 -- baseline for the fill; the stroke stays open so a zero reads as no line at all.
-local function trace(series, closed)
-    local values, width, height = series.values, BOX.width, BOX.height
+local function trace(series, height, closed)
+    local values, width = series.values, PLOT_WIDTH
     if #values < 2 then return {} end
     local inset, step = theme.border_width * 3, width / (readings.SAMPLES - 1)
     local first = width - (#values - 1) * step
@@ -207,7 +228,7 @@ end
 local function card(slot, face, turn, at, count)
     local more = count:map(function(faces) return faces > 1 end)
     local function commands(source, closed)
-        return source:map(function(s) return trace(s, closed) end)
+        return computed({ source, plot_height }, function(s, height) return trace(s, height, closed) end)
     end
     local colour = util.lift(face.tint, function(tint) return tint or theme.FG end)
     local hovered = hover("sysinfo-card-" .. slot)
@@ -221,7 +242,7 @@ local function card(slot, face, turn, at, count)
     }
     return rect {
         width = "fill",
-        height = CARD,
+        height = spare:map(function(room) return theme.system_graph_height + room end),
         radius = theme.radius.md,
         clip = "rounded",
         hover = hovered,
@@ -229,7 +250,7 @@ local function card(slot, face, turn, at, count)
         animate = { background = theme.motion.hover },
         on_click = util.on_left(function() if more:get() then turn() end end),
         children = {
-            rect { width = "fill", height = PLOT, align_v = "end", margin = { bottom = AXIS }, children = lines },
+            rect { width = "fill", height = plot_height, align_v = "end", margin = { bottom = AXIS }, children = lines },
             rect { width = "fill", height = theme.border_width, align_v = "end", margin = { bottom = AXIS },
                 background = theme.LINE },
             row {
@@ -357,15 +378,17 @@ local function flow(name, main_key, partner_key, floor, first, second)
     return {
         name = name,
         value = history:map(function(h)
-            local a, b = h[main_key] or {}, h[partner_key] or {}
-            local x, y, unit = rates(a[#a] or 0, b[#b] or 0):match("^(%S+) (%S+) (.+)$")
+            local a, b = h[main_key], h[partner_key]
+            -- Nothing is measured yet.
+            if not (a and b) then return "" end
+            local x, y, unit = rates(a[#a], b[#b]):match("^(%S+) (%S+) (.+)$")
             return string.format("%s %s %s %s %s", first, x, second, y, unit)
         end),
         tint = computed({}, function() return nil end),
         main = main,
         partner = partner,
         scale = scale,
-        caption = scale:map(function(top) return "Top " .. ceiling(top) end),
+        caption = scale:map(function(top) return "Scale " .. ceiling(top) end),
     }
 end
 
@@ -397,7 +420,7 @@ local graphs = row {
             -- Read and written.
             local face = flow("Disk", "read:" .. name, "write:" .. name, IO_FLOOR, "R", "W")
             face.caption = computed({ busy, face.scale }, function(percent, top)
-                return string.format("%s%d%% busy, top %s", #names > 1 and name .. ", " or "", percent, ceiling(top))
+                return string.format("%s%d%% busy, scale %s", #names > 1 and name .. ", " or "", percent, ceiling(top))
             end)
             return { card("disk-" .. name, face, function() right:set((at + 1) % (#names + 1)) end, at + 1,
                 right_faces) }
@@ -406,7 +429,6 @@ local graphs = row {
 }
 
 -- ## Rows
-local ROW = theme.control.sm
 local function share(part, whole) return whole > 0 and part / whole or 0 end
 
 -- `percent` is a number signal, `room` what remains and `detail` what the pointer asks for, after the whole name.
@@ -494,22 +516,7 @@ local function volume_row(mounts)
         reading:map(function(v) return string.format("%s of %s, %s", util.bytes(v.used), util.bytes(v.total), mounts) end))
 end
 
--- Names only, so the list rebuilds when the layout changes and each row follows its own reading.
-local rows = computed({ has_gpu, shared_gpu, mantle.sysinfo, memory, disk_volumes },
-    function(on, shared, sysinfo, m, all)
-        local out = { "memory" }
-        if on then table.insert(out, 1, "gpu") end
-        if m.swap_total > 0 then out[#out + 1] = "swap" end
-        if not shared and gpu_of(sysinfo, "mem_total") then out[#out + 1] = "vram" end
-        local mounts = {}
-        each_volume(all, function(volume) mounts[#mounts + 1] = "volume:" .. volume.mounts end)
-        table.sort(mounts)
-        return util.concat(out, mounts)
-    end, {})
-
 local LIST = "sysinfo_rows"
-local ROOM = theme.clock_view_height - theme.control.md - theme.spacing.sm - CARD - theme.spacing.xs
-local list_height = rows:map(function(names) return math.min(#names * ROW, ROOM) end)
 return {
     alarm = alarm,
     view = column {
