@@ -69,6 +69,19 @@ end)
 local heading = dialog_title(title)
 heading.visible = util.choose(has_code, false, true)
 
+-- A PIN may have 16 characters, and every one must show.
+local function code(size, long)
+    return cell(text(function(asked)
+        -- Six digits read in two halves.
+        return (asked.code or ""):gsub("^(%d%d%d)(%d%d%d)$", "%1 %2")
+    end), theme.FG, size, {
+        bold = true,
+        width = "fill",
+        wrap = "word",
+        visible = when(function(asked) return asked.code ~= nil and (#asked.code > 10) == long end),
+    })
+end
+
 local field = input {
     field = textfield {
         placeholder = text(function(asked)
@@ -118,14 +131,8 @@ return panel {
                 visible = when(function(asked) return asked.name ~= "" end),
             }),
             rect { height = theme.spacing.lg },
-            cell(text(function(asked)
-                -- Six digits read in two halves.
-                return (asked.code or ""):gsub("^(%d%d%d)(%d%d%d)$", "%1 %2")
-            end), theme.FG, theme.font.xxl, {
-                bold = true,
-                width = "fill",
-                visible = has_code,
-            }),
+            code(theme.font.xxl, false),
+            code(theme.font.xl, true),
             field,
             rect {
                 height = theme.spacing.xs,

@@ -216,7 +216,7 @@ local function linked_phone(item)
         return column {
             width = "fill",
             children = {
-                hero { icon = item.icon, title = item.name, detail = sending_or(live:map(status)) },
+                hero { fit = "phone-" .. id, icon = item.icon, title = item.name, detail = sending_or(live:map(status)) },
                 transfer(),
                 trouble,
                 device_actions(item, live),
@@ -279,7 +279,7 @@ local summary = column {
 -- ## Every other device
 -- Requests first, as they lapse; then paired phones out of reach. An unpaired device out of reach has nothing to
 -- offer.
-local rows = android:map(function(state)
+local rows = computed({ android, settings.open }, function(state, settling)
     if not state.available then return {} end
     local requests, away, near = {}, {}, {}
     for _, device in ipairs(util.sorted_by_name(state.devices)) do
@@ -296,6 +296,8 @@ local rows = android:map(function(state)
             }
         end
     end
+    -- Open settings take the others' room, or the panel would pass the end of a small screen.
+    if settling and #linked(state) > 0 then return requests end
     return util.concat(util.concat(requests, away), near)
 end, {})
 
@@ -352,10 +354,7 @@ local body = {
     },
     column {
         width = "fill",
-        -- Open settings take its room, or the panel would pass the end of a small screen.
-        visible = computed({ alone, none_near, settings.open }, function(nobody, empty, taken)
-            return not taken and (nobody or not empty)
-        end, false),
+        visible = computed({ alone, none_near }, function(nobody, empty) return nobody or not empty end, false),
         children = {
             section_header("Nearby", { top = theme.spacing.xl }),
             section_list(rows, "phone_devices", device_row, {

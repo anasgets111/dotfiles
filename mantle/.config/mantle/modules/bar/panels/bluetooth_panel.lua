@@ -176,6 +176,7 @@ local function connected_device(item)
         width = "fill",
         children = {
             hero {
+                fit = "bluetooth-" .. mac,
                 icon = device_icon(item),
                 title = item.name,
                 detail = live:map(status),

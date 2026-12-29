@@ -255,6 +255,7 @@ local wifi_row = panel_row {
 
 local wifi_hero = {
     hero {
+        fit = "network-wifi",
         icon = joined:map(function(ap) return ap and fan(ap) or icons.wifi_none end),
         title = joined:map(function(ap) return ap and ap.ssid or "" end),
         detail = computed({ joined, device }, function(ap, target)
