@@ -16,16 +16,16 @@ local panel_row = require("components.panel_row")
 local section_header = require("components.section_header")
 local section_list = require("components.section_list")
 local tooltip = require("components.tooltip")
+local log = require("components.update_log")
 local ui = require("lib.ui_state")
 local disclosure = require("lib.disclosure")
 local settings = require("lib.settings")
 local service = require("lib.updates")
 local model = require("lib.update_model")
 
-local look, run, log_lines = service.look, service.run, service.log_lines
+local look, run = service.look, service.run
 local subject = look:map(function(current) return current.hero end)
-local LOG = "update_log"
-local LOG_SCROLL = scroll(LOG)
+local log_well = log.wells("update_log")
 local PACKAGE = "updates-package-"
 
 local pacnew_open = disclosure.state("updates_pacnew_open", false)
@@ -34,7 +34,6 @@ local output_open = disclosure.state("updates_output_open", false)
 local checking = mantle.updates:map(function(updates) return updates.checking end, false)
 local restart_due = service.restart_due
 local counting = service.restart_left:map(function(left) return left > 0 end)
-local has_log = log_lines:map(function(lines) return #lines > 0 end)
 local warning = look:map(function(current) return current.warning end)
 
 local function check()
@@ -136,91 +135,14 @@ local package_list = column {
 }
 
 -- ## Output
--- Failures stand out in two hundred lines of pacman output.
-local function log_colour(line)
-    local lowered = line:lower()
-    -- Prefixes, not words: package names such as libgpg-error fill the transaction summary.
-    return (lowered:find("error:", 1, true) or lowered:find("failed", 1, true) or lowered:find("[fail", 1, true))
-        and theme.RED or lowered:find("warning:", 1, true) and theme.PEACH
-        or (line:find("^▶") or line:find("^%[ OK %]") or line:find("^::")) and theme.FG or theme.DIM
-end
-
-local log_entries = log_lines:map(function(lines)
-    local key_of = util.unique_keys()
-    return util.map(lines, function(line) return { id = key_of(line), text = line } end)
-end)
-
--- ponytail: the log follows its newest line even after a scroll back. The offset trails `reveal` by a
--- layout pass, so user scrolls are undetectable; needs an engine "wheel moved this viewport" signal.
-log_lines:on_change(function(lines)
-    if #lines > 0 then
-        LOG_SCROLL:reveal(#lines)
-    end
-end)
-
 -- An icon at the panel's edge: its blank side hangs past it.
 local function at_edge(icon)
     icon.margin = { right = -(theme.control.sm - theme.icon.md) // 2 }
     return icon
 end
 
-local function copy_log(slot)
-    return panel_action_icon(icons.copy, function()
-        process.detach("wl-copy", { table.concat(log_lines:get(), "\n") })
-    end, { slot = slot, visible = has_log })
-end
-
--- The newest line at the bottom.
----@param height? integer Default: its lines, up to `theme.update_log_height`.
-local function log_well(height)
-    return rect {
-        width = "fill",
-        height = height,
-        padding = theme.spacing.md,
-        radius = theme.radius.md,
-        background = theme.WELL,
-        children = {
-            cell("No output yet", theme.DIM, theme.font.sm, {
-                align = "center", align_v = "center", visible = util.choose(has_log, false, true),
-            }),
-            -- Whatever has scrolled off the top fades out there.
-            rect {
-                width = "fill",
-                height = height and "fill",
-                visible = has_log,
-                mask = LOG_SCROLL:map(function(offset)
-                    return {
-                        gradient = "linear",
-                        stops = { { 0, theme.with_opacity("#000000", offset > 0 and 0.3 or 1) }, { 0.15, "#000000" }, { 1, "#000000" } },
-                    }
-                end),
-                children = { list {
-                    width = "fill",
-                    max_height = theme.update_log_height - 2 * theme.spacing.md,
-                    align_v = "end",
-                    scroll = LOG_SCROLL,
-                    items = log_entries,
-                    key = function(entry) return entry.id end,
-                    each = function(entry)
-                        return cell(entry.text, log_colour(entry.text), theme.font.xs, {
-                            width = "fill",
-                            wrap = "word",
-                            max_lines = 3,
-                            font = theme.mono_font,
-                            line_height = theme.update_log_line / theme.font.xs,
-                        })
-                    end,
-                } },
-            },
-        },
-    }
-end
-
 local function output(slot, height)
-    local label = section_header("Output", { top = theme.spacing.xl, trailing = at_edge(copy_log(slot)) })
-    -- The copy button comes with the first line; its room is there before.
-    label.min_height = theme.control.sm + theme.spacing.xs
-    return column { width = "fill", children = { label, log_well(height) } }
+    return column { width = "fill", children = { log.header(slot, theme.spacing.xl), log_well(height) } }
 end
 
 -- ## Shared by the views
@@ -435,8 +357,8 @@ local done = view("result", {
     panel_row {
         icon = icons.log,
         title = "Output",
-        visible = has_log,
-        trailing = copy_log("updates-copy-done"),
+        visible = log.has_lines,
+        trailing = log.copy("updates-copy-done"),
         slot = "updates-output",
         expanded = output_open,
         details = log_well(),

@@ -84,7 +84,10 @@ M.replying = disclosure.state("notification_replying", {})
 -- A fold's length and the frame that settles it.
 local FOLD_MS = theme.motion.resize.duration + 32
 -- Those that were open a fold ago, so an open one among them has its whole height.
-M.unfolded_messages = delay(M.expanded_messages, FOLD_MS):map(function(was) return type(was) == "table" and was or {} end)
+local function unfolded(open)
+    return delay(open, FOLD_MS):map(function(was) return type(was) == "table" and was or {} end)
+end
+M.unfolded_messages, M.unfolded_groups = unfolded(M.expanded_messages), unfolded(M.expanded_groups)
 -- With those still folding. Not in the row, which can be rebuilt halfway: a new `delay` forgets.
 M.shown_messages = computed({ M.expanded_messages, delay(M.expanded_messages, theme.motion.resize.duration) },
     function(now, was)
@@ -106,7 +109,7 @@ function M.moving(name, groups, ms)
         end
         return ids
     end)
-    listed:on_change(function(now, before) way:set(#now > #(before or {}) and "down" or "up") end)
+    listed:on_change(function(now, before) way:set(#now < #(before or {}) and "up" or "down") end)
     return computed({ pulse(listed:map(table.concat), ms), way }, function(on, to) return on and to or "" end, "")
 end
 

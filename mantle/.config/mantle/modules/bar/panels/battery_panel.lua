@@ -16,6 +16,7 @@ local segmented = require("components.segmented")
 local panel_row = require("components.panel_row")
 local panel_header = require("components.panel_header")
 local action_button = require("components.action_button")
+local reveal = require("components.reveal")
 local section_header = require("components.section_header")
 
 local KIND = "battery"
@@ -41,7 +42,7 @@ local doing = computed({ mantle.battery, charge_end, full_once_on }, function(ba
     if battery.state == "fully_charged" then
         return "Full"
     elseif battery.state == "pending_charge" then
-        return limit and math.abs(battery.percent - limit) <= 5 and "Stops at " .. limit .. "%" or "Not charging"
+        return limit and battery.percent >= limit - 5 and "Stops at " .. limit .. "%" or "Not charging"
     elseif battery.state == "charging" then
         if once and eta == "" then return "Charging to 100%" end
         if limit and battery.percent >= limit or eta == "" then
@@ -67,9 +68,7 @@ local supply = computed({ mantle.power, mantle.battery }, function(power, batter
     return table.concat(parts, ", ")
 end, "")
 
-local ink = mantle.battery:map(function(battery)
-    return battery_lib.at_most(battery, battery_lib.thresholds.low) and battery_lib.tint(battery.percent) or theme.FG
-end, theme.FG)
+local ink = mantle.battery:map(battery_lib.ink, theme.FG)
 
 local charge = column {
     width = "fill",
@@ -163,7 +162,6 @@ local asusd_limit = panel_row {
         format = function(value) return value == 100 and "Full" or value .. "%" end,
         on_select = asusd.set_charge_end,
     },
-    visible = asusd.available,
 }
 
 local upower_limit = panel_row {
@@ -195,10 +193,10 @@ local full_once = panel_row {
             or action_button("Start", asusd.charge_full_once, "battery-full-once") }
         end),
     },
-    visible = computed({ asusd.state, on_battery }, function(asus, battery)
-        return asus ~= false and asus.charge_end < 100 and (asus.full_once or not battery)
-    end),
 }
+local full_once_offered = computed({ asusd.state, on_battery }, function(asus, battery)
+    return asus ~= false and asus.charge_end < 100 and (asus.full_once or not battery)
+end)
 
 -- ## Health
 -- Cycles and capacity in Wh are not in UPower's payload. `energy_*` is in µWh.
@@ -240,6 +238,13 @@ local function charge_of(device)
     return device.percent and device.percent .. "%" or util.humanize(device.level or "")
 end
 
+-- Coloured when low, unless it is charging.
+local LEVELS = { critical = battery_lib.thresholds.critical, low = battery_lib.thresholds.low }
+local function charge_ink(device)
+    local percent = device.percent or LEVELS[device.level]
+    return percent and device.state ~= "charging" and battery_lib.tint(percent) or nil
+end
+
 local devices = column {
     width = "fill",
     visible = peripherals:map(function(items) return #items > 0 end),
@@ -253,6 +258,7 @@ local devices = column {
                     icon = icons.device[device.kind] or icons.device.generic,
                     title = device.name,
                     value = charge_of(device) .. (device.state == "charging" and ", charging" or ""),
+                    value_color = charge_ink(device),
                 }
             end,
             key = function(device) return device.id end,
@@ -272,7 +278,12 @@ return {
         column {
             width = "fill",
             margin = { top = theme.spacing.sm },
-            children = { asusd_limit, upower_limit, full_once, health },
+            children = {
+                reveal(asusd_limit, full_once, full_once_offered,
+                    { slot = "battery-full-once", spacing = 0, visible = asusd.available }),
+                upower_limit,
+                health,
+            },
         },
         devices,
         panel_row {

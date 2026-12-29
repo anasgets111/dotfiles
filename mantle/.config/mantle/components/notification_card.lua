@@ -212,8 +212,10 @@ local function message(notification, ui, context)
     local body, images = notifications.notification_body(notification.body, theme.ACCENT)
     local thumbnail = notification.image_path or images[1]
     local answer = in_history and ui.answered:get()[tostring(id)]
-    -- One run of words, cut until the row opens. Each eases its own height, so what is below moves with it.
-    local function words(content, colour, limit, bold)
+    local fold = context.fold
+    -- One run of words, cut until `open`; `drawn` lasts through the fold that closes it. Each eases its own height,
+    -- so what is below moves with it.
+    local function words(content, colour, limit, bold, open, drawn)
         local function text_of(most)
             return cell(content, colour, theme.font.sm, {
                 bold = bold,
@@ -228,8 +230,8 @@ local function message(notification, ui, context)
         -- An urgent popup is never cut: its deadline is the point.
         if critical and not in_history then return text_of() end
         local cut = text_of(limit)
-        cut.visible = util.choose(opened, false, true)
-        cut.opacity = util.choose(shown, 0, 1)
+        cut.visible = util.choose(open, false, true)
+        cut.opacity = util.choose(drawn, 0, 1)
         return rect {
             width = "fill",
             clip = "box",
@@ -237,8 +239,8 @@ local function message(notification, ui, context)
             children = { cut, rect {
                 -- While it closes, the cut copy gives the height to close to, and this one paints past its none.
                 width = "fill",
-                height = opened:map(function(open) return not open and 0 or nil end),
-                visible = shown,
+                height = open:map(function(on) return not on and 0 or nil end),
+                visible = drawn,
                 children = { text_of() },
             } },
         }
@@ -261,7 +263,6 @@ local function message(notification, ui, context)
         { slot = "notification-close-" .. key, size = LINE, icon_size = theme.icon.sm, visible = hovered })
     cross.align_h = "end"
 
-    local fold = context.fold
     -- One chevron opens the row and the group behind it.
     local function toggle_all()
         if not fold then return end
@@ -306,6 +307,12 @@ local function message(notification, ui, context)
             visible = foldable,
         })
 
+    -- Clear is wider than the count it replaces: an open group shows its first title whole, never cut shorter.
+    local function either(own, group)
+        return group and computed({ own, group }, function(a, b) return a or b end) or own
+    end
+    local title = words(util.name(notification.summary), theme.FG, in_history and 1 or 2, true,
+        either(opened, fold and fold.open), either(shown, fold and fold.shown))
     local content = row {
         width = "fill",
         spacing = theme.spacing.sm,
@@ -317,7 +324,7 @@ local function message(notification, ui, context)
                     rect {
                         width = "fill",
                         padding = { top = INSET, bottom = INSET },
-                        children = { words(util.name(notification.summary), theme.FG, in_history and 1 or 2, true) },
+                        children = { title },
                     },
                     row {
                         margin = { top = INSET },
@@ -338,7 +345,8 @@ local function message(notification, ui, context)
             spacing = theme.spacing.sm,
             children = {
                 -- Two lines are as tall as a picture.
-                #body > 0 and words(body, critical and theme.FG or theme.DIM, in_history and not thumbnail and 1 or 2)
+                #body > 0 and words(body, critical and theme.FG or theme.DIM, in_history and not thumbnail and 1 or 2,
+                    false, opened, shown)
                 or rect { width = "fill" },
                 thumbnail and image {
                     source = thumbnail,
@@ -410,7 +418,8 @@ local function message(notification, ui, context)
         opacity = 1,
         animate = {
             background = theme.motion.hover,
-            exit = FADE,
+            -- A popup's card closes up at once: a leaving message would hold its room, over the one that takes it.
+            exit = in_history and FADE or nil,
         },
         -- With nothing to open, a click shows what the row holds. Inert while it is answered; only the cross dismisses.
         on_click = util.on_left(function()
@@ -472,8 +481,18 @@ return function(group, ui, opts)
     local function clear() if in_history then ui.dismiss(items) else notifications.dismiss(items) end end
     local lead = part(items[1], true, is_group
         and { open = open, shown = shown, count = #items - 1, toggle = toggle, clear = clear } or nil)
+    -- Eased only while another message takes its place: its own folds ease themselves.
+    if not in_history then
+        lead = rect {
+            width = "fill",
+            clip = "box",
+            animate = opts.changing:map(function(on) return on and { height = theme.motion.resize } or {} end),
+            children = { lead },
+        }
+    end
 
-    if is_group then
+    -- A popup keeps its fold with one message, so what comes and goes behind it never rebuilds the first.
+    if is_group or not in_history then
         -- Unfolded, a popup shows the newest few and leaves the rest to the panel, so a busy chat
         -- cannot fill the screen.
         local limit = not in_history and #items - 1 - POPUP_MEMBERS > 1 and 1 + POPUP_MEMBERS or #items
@@ -495,9 +514,9 @@ return function(group, ui, opts)
         lead = reveal(lead, column {
             width = "fill",
             spacing = in_history and 0 or theme.spacing.md,
-            padding = { top = in_history and 0 or theme.spacing.md },
+            padding = { top = (in_history or not is_group) and 0 or theme.spacing.md },
             children = shown:map(function(on) return on and tail() or {} end),
-        }, open, {
+        }, open or shown, {
             slot = "notification-members-" .. scope .. "-" .. group.key,
             spacing = 0,
             shown = shown,
@@ -549,10 +568,14 @@ return function(group, ui, opts)
         -- Resting pose: an exit eases from what the node holds.
         translate = { x = 0 },
         opacity = 1,
-        children = { card, is_group and column {
+        children = { card, column {
             width = "fill",
-            visible = util.choose(open, false, true),
+            height = open and util.choose(open, 0, SHEET_PEEK * 2) or 0,
+            -- At no height a sheet still leaves a line under the card.
+            opacity = open and util.choose(open, 0, 1) or 0,
+            clip = "box",
+            animate = { height = theme.motion.resize, opacity = theme.motion.resize },
             children = { sheet(SHEET_INSET), sheet(SHEET_INSET * 2) },
-        } or nil },
+        } },
     }
 end
