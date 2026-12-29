@@ -34,11 +34,12 @@ local weather_now = row {
     },
 }
 
--- Do Not Disturb wins over the waiting count.
-local inbox = computed({ mantle.notifications, notification_state.count }, function(payload, waiting)
-    local count = payload.dnd and 0 or waiting
+-- Pop-ups held back, by Do Not Disturb or a shared screen, win over the waiting count.
+local inbox = computed({ mantle.notifications, notification_state.count, notification_state.sharing }, function(payload, waiting, sharing)
+    local muted = payload.dnd or sharing
+    local count = muted and 0 or waiting
     return {
-        glyph = payload.dnd and icons.bell_off or count > 0 and icons.bell_active or icons.bell,
+        glyph = muted and icons.bell_off or count > 0 and icons.bell_active or icons.bell,
         count = count,
     }
 end, { glyph = icons.bell, count = 0 })

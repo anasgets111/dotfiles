@@ -11,7 +11,6 @@ local idle = require("lib.idle")
 local asusd = require("lib.asusd")
 local updates = require("lib.updates")
 local recorder = require("lib.screen_recording")
-local notifications = require("lib.notifications")
 local notification_state = require("lib.notification_state")
 local wallpaper = require("lib.wallpaper")
 local colour_choice = require("lib.colour_choice")
@@ -34,7 +33,7 @@ local colour_choice = require("lib.colour_choice")
 ---@field careful? boolean Leads a search only by its own name.
 ---@field after_close? boolean Runs once the launcher is off the screen, for what would picture it or needs the keyboard.
 ---@field verb? string|fun(): string What Enter does. Default its name.
----@field run fun(query: string): string?, table? What happened, to say while the launcher stays open, and the wallpapers to go back to. Without words the launcher closes.
+---@field run fun(query: string): string?, table? What happened, to say while the launcher stays open, and what Undo brings back: `{ wallpapers }` or `{ notifications = true }`. Without words the launcher closes.
 
 local M = {}
 
@@ -64,7 +63,6 @@ local dnd = computed({ mantle.notifications, store.notifications_dnd_while_shari
 end, "sharing")
 
 local waiting = mantle.updates:map(function(state) return #state.packages end, 0)
-local inbox = mantle.notifications:map(function(payload) return #notifications.history(payload) end, 0)
 
 -- asusd's profiles on an ASUS laptop, else power-profiles-daemon's.
 local power_mode = computed({ asusd.state, mantle.power }, function(asus, state)
@@ -394,10 +392,12 @@ local list = {
         icon = icons.bell_active,
         group = "System",
         words = "dismiss",
-        value = inbox:map(function(count) return count > 0 and tostring(count) or "None" end),
+        value = notification_state.count:map(function(count) return count > 0 and tostring(count) or "None" end),
         run = function()
-            notifications.dismiss(notifications.history(mantle.notifications:get()))
-            return "Notifications cleared"
+            local listed = notification_state.history:get()
+            if #listed == 0 then return "No notifications to clear" end
+            notification_state.dismiss(listed)
+            return "Notifications cleared", { notifications = true }
         end,
     },
 
@@ -410,7 +410,7 @@ local list = {
         run = function()
             local before = store.wallpapers:get()
             wallpaper.randomize_all()
-            return "A new wallpaper is on your desktop", before
+            return "A new wallpaper is on your desktop", { wallpapers = before }
         end,
     },
     {

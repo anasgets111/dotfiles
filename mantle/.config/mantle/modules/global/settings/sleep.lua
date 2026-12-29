@@ -225,7 +225,7 @@ local function mode_switch(profile, current)
                 slot = "settings-mode-" .. profile,
                 options = modes,
                 value = value,
-                format = function(name) return name == "power-saver" and "Quiet" or util.humanize(name) end,
+                format = util.humanize,
                 background = theme.WELL,
                 -- Room for "Performance" in each share.
                 width = modes:map(function(names)

@@ -13,6 +13,7 @@ local actions = require("lib.actions")
 local power = require("lib.power")
 local settings = require("lib.settings")
 local wallpaper = require("lib.wallpaper")
+local notification_state = require("lib.notification_state")
 local cell = require("components.cell")
 local chip = require("components.chip")
 local fade = require("components.fade")
@@ -75,7 +76,7 @@ local armed = state("launcher_armed", "")
 local asking = state("launcher_asking", false)
 local deadline = state("launcher_deadline", 0)
 local message = state("launcher_message", "")
--- The wallpapers to go back to, under `before`, while the message offers it.
+-- What the message offers to bring back: `{ wallpapers }` as they were, or `{ notifications = true }`.
 local undo = state("launcher_undo", {})
 -- The app whose own actions show, and the one keys point at.
 local menu_id = state("launcher_menu", "")
@@ -404,10 +405,10 @@ local function forget_message()
     message:set("")
     undo:set({})
 end
-local function say(words, before)
+local function say(words, back)
     forget_message()
     message:set(words)
-    undo:set({ before = before })
+    undo:set(back or {})
     message_timer = timer(MESSAGE_MS, forget_message)
 end
 -- A changed wallpaper or accent reloads the shell, which drops the timer but keeps the words.
@@ -514,9 +515,9 @@ local function run_action(item)
         timer(GONE_MS, function() action.run("") end)
         return
     end
-    local words, before = action.run(trimmed:get())
+    local words, back = action.run(trimmed:get())
     if words then
-        return say(words, before)
+        return say(words, back)
     elseif action.kind == "action" and action.id ~= "updates" then
         close()
     end
@@ -551,7 +552,7 @@ local function run(item)
         end
         local before = store.wallpapers:get()
         wallpaper.set(wallpaper.targets(), item.path)
-        say(item.name .. " is on your desktop", before)
+        say(item.name .. " is on your desktop", { wallpapers = before })
     elseif item.payload then
         -- A Wayland selection lives as long as its owner, and a `process.run` child is reaped with its Renderer,
         -- taking the clipboard with it.
@@ -998,12 +999,15 @@ local footer = row {
             },
         },
         action_button("Undo", function()
-            local before = undo:get().before
-            if before then store:set("wallpapers", before) end
+            local back = undo:get()
+            if back.wallpapers then store:set("wallpapers", back.wallpapers) end
+            if back.notifications and notification_state.can_undo:get() then notification_state.undo() end
             forget_message()
             selected_id:set("")
             search_focus:request()
-        end, "launcher-undo", { visible = undo:map(function(held) return held.before ~= nil end) }),
+        end, "launcher-undo", { visible = computed({ undo, notification_state.can_undo }, function(back, undoable)
+            return back.wallpapers ~= nil or back.notifications == true and undoable
+        end) }),
         action_button(util.choose(on_wallpapers, "Appearance settings", "Settings"), function()
             settings.open(on_wallpapers:get() and "appearance" or settings.page:get())
         end, "launcher-settings", { glyph = icons.settings }),
