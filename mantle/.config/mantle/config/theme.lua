@@ -413,14 +413,6 @@ theme.audio_panel_width        = s(380, 300)
 theme.tray_menu_width          = s(300, 240)
 -- A guard against runaway menus, not a list budget: an ordinary menu never scrolls its Quit away.
 theme.tray_menu_height         = s(560, 420)
-theme.idle_modal_width         = s(820, 640)
--- Leave room for the masthead, card padding and an outer margin below the bar.
-theme.idle_body_height         = math.min(s(480, 360), MAIN_HEIGHT - theme.bar_height - theme.control.lg
-    - theme.spacing.lg * 4 - theme.spacing.md)
--- Duration bars and the AC/battery picker.
-theme.idle_bar_width           = s(440, 340)
-theme.idle_picker_width        = s(220, 170)
-theme.idle_row_height          = s(60, 46)
 -- The launcher and Settings share one place on screen: this far under the bar, this tall.
 theme.window_top               = s(118, 60)
 theme.window_height            = math.min(s(651, 480), MAIN_HEIGHT - theme.bar_height - 2 * theme.spacing.lg)
