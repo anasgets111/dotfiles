@@ -339,7 +339,8 @@ local foot = row {
         cell(place, theme.FG, theme.font.sm, { visible = place:map(function(name) return name ~= "" end) }),
         cell(computed({ weather.status, weather.fetching, weather.updated_at, mantle.clock }, function(status, busy, when,
                                                                                                        clock)
-            return busy and "Updating" or status == "old" and "Couldn't update, showing " .. util.ago(when, clock.time)
+            return busy and "Updating" or
+                status == "old" and "Couldn't update, last reading " .. util.ago(when, clock.time)
                 or util.ago(when, clock.time)
         end, ""), util.choose(util.is(weather.status, "old"), theme.PEACH, theme.DIM), theme.font.sm, { width = "fill" }),
         cell(shown:map(function(now)

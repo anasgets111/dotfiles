@@ -86,17 +86,14 @@ local FOLD_MS = theme.motion.resize.duration + 32
 -- Those that were open a fold ago, so an open one among them has its whole height.
 M.unfolded_messages = delay(M.expanded_messages, FOLD_MS):map(function(was) return type(was) == "table" and was or {} end)
 -- With those still folding. Not in the row, which can be rebuilt halfway: a new `delay` forgets.
-local function with_folding(open)
-    return computed({ open, delay(open, theme.motion.resize.duration) }, function(now, was)
+M.shown_messages = computed({ M.expanded_messages, delay(M.expanded_messages, theme.motion.resize.duration) },
+    function(now, was)
         local shown = {}
         for _, keys in ipairs({ now, was }) do
             for key, on in pairs(type(keys) == "table" and keys or {}) do shown[key] = shown[key] or on end
         end
         return shown
     end)
-end
-M.shown_messages = with_folding(M.expanded_messages)
-M.shown_replies = with_folding(M.replying)
 -- Which way the cards of a list go to close up after one has gone or to make room for one, and "" at rest.
 ---@param groups Signal<table[]>
 ---@return Signal<"up"|"down"|"">
@@ -170,6 +167,14 @@ function M.toggle_view(view)
     M.weather_day:set(0)
     M.month:set(0)
     M.view:set(M.shown_view:get() ~= view and view or (M.count:get() > 0 or M.can_undo:get()) and "messages" or "month")
+end
+
+-- Opens the panel on the messages, on the screen in use.
+function M.show_history()
+    local output = util.focused_output(mantle.workspaces:get())
+    ui_state.pointer_output:set(output)
+    ui_state.open_panel("notifications", geometry("bar-clock-" .. output):get())
+    M.view:set("messages")
 end
 
 function M.finish_dismiss()

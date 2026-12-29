@@ -27,7 +27,7 @@ local weather_now = row {
     spacing = theme.spacing.xs,
     visible = weather.code:map(function(code) return code >= 0 end),
     children = {
-        glyph(weather.code:map(weather.glyph), weather.code:map(function(code)
+        glyph(computed({ weather.code, weather.night }, weather.glyph), weather.code:map(function(code)
             return TINT[weather.info(code).glyph] or theme.DIM
         end), theme.icon.md, { align_v = "center", font_variations = theme.symbol_axes.filled }),
         words(weather.temperature:map(function(celsius) return string.format("%d°", celsius) end)),

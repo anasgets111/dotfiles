@@ -105,29 +105,35 @@ local alarm = computed({ mantle.sysinfo, disk_volumes }, function(sysinfo, all)
     return tints[theme.RED] and theme.RED or tints[theme.PEACH] and theme.PEACH or nil
 end)
 
--- What the header says: how hot and busy the CPU is once that matters, since its graph can be turned away, and
--- the uptime. A row says the rest.
-local verdict = computed({ mantle.sysinfo, alarm, util.minute, boot }, function(sysinfo, tint, minute, info)
-    local runs = {}
-    local function say(text, color)
-        if #runs > 0 then text = ", " .. text end
-        runs[#runs + 1] = { text = #runs == 0 and text:gsub("^%l", string.upper) or text, color = color }
-    end
-    local hot = peak(sysinfo.temp_cores)
-    if heat_tint(hot) then say(string.format("CPU peak %d°", hot), heat_tint(hot)) end
-    if load_tint(sysinfo.cpu_percent) then
-        say(string.format("CPU %d%%", sysinfo.cpu_percent),
-            load_tint(sysinfo.cpu_percent))
-    end
-    local quiet = #runs == 0
-    if not tint then say("all calm") end
-    if info.started > 0 then
-        say("up " .. util.duration(minute * 60 - info.started):gsub(" 0 [hm]$", ""))
-    end
-    -- The CPU needs the room.
-    if quiet and info.duration then say("booted in " .. info.duration) end
-    return runs
-end, { { text = "" } })
+-- The first card shows the graphics instead of the CPU.
+local left = disclosure.state("sysinfo_left", 0)
+local has_gpu = mantle.sysinfo:map(function(sysinfo) return sysinfo.gpu ~= nil end, false)
+local turned = computed({ left, has_gpu }, function(at, on) return at == 1 and on end)
+
+-- What the header says: how hot and busy the CPU is once that matters and its graph is turned away, and the uptime.
+-- A card or a row says the rest.
+local verdict = computed({ mantle.sysinfo, alarm, util.minute, boot, turned },
+    function(sysinfo, tint, minute, info, away)
+        local runs = {}
+        local function say(text, color)
+            if #runs > 0 then text = ", " .. text end
+            runs[#runs + 1] = { text = #runs == 0 and text:gsub("^%l", string.upper) or text, color = color }
+        end
+        local hot = peak(sysinfo.temp_cores)
+        if away and heat_tint(hot) then say(string.format("CPU peak %d°", hot), heat_tint(hot)) end
+        if away and load_tint(sysinfo.cpu_percent) then
+            say(string.format("CPU %d%%", sysinfo.cpu_percent),
+                load_tint(sysinfo.cpu_percent))
+        end
+        local quiet = #runs == 0
+        if not tint then say("all calm") end
+        if info.started > 0 then
+            say("up " .. util.duration(minute * 60 - info.started):gsub(" 0 [hm]$", ""))
+        end
+        -- The CPU needs the room.
+        if quiet and info.duration then say("booted in " .. info.duration) end
+        return runs
+    end, { { text = "" } })
 
 -- ## Graphs
 local CARD = theme.system_graph_height
@@ -347,8 +353,7 @@ local function flow(name, main_key, partner_key, floor, first, second)
 end
 
 local disk_names = disk_volumes:map(function(all) return util.map(all, function(disk) return disk.name end) end)
-local left, right = disclosure.state("sysinfo_left", 0), disclosure.state("sysinfo_right", 0)
-local has_gpu = mantle.sysinfo:map(function(sysinfo) return sysinfo.gpu ~= nil end, false)
+local right = disclosure.state("sysinfo_right", 0)
 local has_disk = disk_names:map(function(names) return #names > 0 end)
 
 local cpu_card = card("cpu", cpu, function() left:set(1) end, has_gpu)
@@ -360,8 +365,8 @@ local graphs = row {
     spacing = theme.spacing.sm,
     homogeneous = true,
     children = {
-        rect { width = "fill", children = computed({ left, has_gpu }, function(at, on)
-            return { at == 1 and on and gpu_card or cpu_card }
+        rect { width = "fill", children = turned:map(function(away)
+            return { away and gpu_card or cpu_card }
         end) },
         rect { width = "fill", children = computed({ right, disk_names }, function(at, names)
             local name = names[at]
@@ -478,10 +483,7 @@ local rows = computed({ has_gpu, shared_gpu, mantle.sysinfo, memory, disk_volume
 
 local LIST = "sysinfo_rows"
 local ROOM = theme.clock_view_height - theme.control.md - theme.spacing.sm - CARD - theme.spacing.xs
--- Half a row says there are more.
-local list_height = rows:map(function(names)
-    return #names * ROW <= ROOM and #names * ROW or (ROOM // ROW - 0.5) * ROW
-end)
+local list_height = rows:map(function(names) return math.min(#names * ROW, ROOM) end)
 return {
     alarm = alarm,
     view = column {

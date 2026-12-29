@@ -22,6 +22,8 @@ return function(content, opts)
     end
     return row {
         width = "fill",
+        -- As tall as the cross makes it, with or without one.
+        min_height = theme.control.sm + 2 * theme.spacing.xs,
         margin = { bottom = opts.bottom or 0 },
         align_v = "center",
         spacing = theme.spacing.sm,

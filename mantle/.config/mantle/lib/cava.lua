@@ -20,13 +20,13 @@ end
 -- A table seed never re-seeds, so a reload keeps the last frame until `sync` writes.
 cava.levels = state("cava_levels", ZERO)
 
-cava.playing = mantle.mpris:map(function(mpris)
+local playing = mantle.mpris:map(function(mpris)
     return util.find(mpris.players, function(player) return player.play_state == "playing" end) ~= nil
 end, false)
 local lock_active = mantle.lock:map(function(lock) return lock.active end, true)
 
 -- Nothing shows the spectrum behind the lock or a blanked screen.
-local active = computed({ cava.playing, idle.blanked, lock_active }, function(is_playing, blanked, locked)
+local active = computed({ playing, idle.blanked, lock_active }, function(is_playing, blanked, locked)
     return is_playing and not blanked and not locked
 end)
 

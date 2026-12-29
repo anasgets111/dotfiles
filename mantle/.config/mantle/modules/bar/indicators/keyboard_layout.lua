@@ -34,8 +34,8 @@ return {
     tooltips = { tooltip {
         slot = SLOT,
         text = mantle.keyboard:map(function(keyboard)
-            return (keyboard.active_layout ~= "" and keyboard.active_layout or "Unknown layout") .. ", click to change"
+            return keyboard.active_layout ~= "" and keyboard.active_layout or "Unknown layout"
         end, ""),
-        detail = caps:map(function(on) return on and "Caps Lock is on" or "" end),
+        detail = caps:map(function(on) return (on and "Caps Lock is on\n" or "") .. "Click to change" end),
     } },
 }
