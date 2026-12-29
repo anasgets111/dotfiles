@@ -516,6 +516,8 @@ end
 
 local PAGE_ROWS = 3
 local function on_key(press)
+    -- A fading field still has the keyboard, and Escape is then for what replaced it.
+    if not showing:get() then return false end
     local key, shift = press.name, press.modifiers.shift
     local open = menu_place:get()
     if open then

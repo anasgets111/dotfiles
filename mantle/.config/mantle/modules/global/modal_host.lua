@@ -179,9 +179,9 @@ local function glass(instance)
     }
 end
 
-local layers = computed({ opening, table.unpack(lingering) }, function(instance, ...)
+local layers = computed({ opening, util.linger(windowed, FADE), table.unpack(lingering) }, function(instance, up, ...)
     local open = {}
-    if instance > 0 then open[1] = glass(instance) end
+    if up then open[1] = glass(instance) end
     for index, card in ipairs(cards) do
         if select(index, ...) then
             open[#open + 1] = card.node
