@@ -1123,7 +1123,6 @@ local function window(kind)
     return {
         kind = kind,
         id = KIND,
-        width = theme.modal_width,
         height = height,
         body = body,
         focus = search_focus,

@@ -307,9 +307,7 @@ local content = rect {
 
 return {
     kind = KIND,
-    width = theme.modal_width,
     height = theme.window_height,
-    keyboard = "exclusive",
     -- The desktop is what the page changes.
     clear = util.is(settings.page, "appearance"),
     focus = search_focus,
