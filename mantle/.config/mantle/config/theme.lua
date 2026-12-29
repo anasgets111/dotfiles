@@ -394,6 +394,8 @@ theme.panel_slide              = s(760, 570)
 theme.notification_panel_width = s(461, 380)
 theme.clock_tab_height         = s(69, 54)
 theme.clock_view_height        = s(347, 272)
+-- The weather at its top and System at its foot, one under the other.
+theme.clock_side_width         = s(148, 122)
 -- The curve, a day's button and the wider column of "Today".
 theme.weather_curve_height     = s(90, 70)
 theme.weather_day_height       = s(99, 78)
@@ -435,10 +437,9 @@ theme.rescue_log_height        = s(320, 240)
 -- rather than a gap.
 theme.panel_empty_height       = s(118, 90)
 theme.notification_width       = s(380, 300)
--- A message's sender icon, its picture, and the room its time keeps.
+-- A message's sender icon and its picture.
 theme.notification_app_icon    = s(26, 20)
 theme.notification_picture     = s(39, 30)
-theme.notification_time_width  = s(64, 50)
 -- The level popup: fixed, so a held volume key moves nothing but the fill, with room for "Muted".
 theme.osd_width                = s(283, 220)
 theme.osd_height               = s(51, 40)
