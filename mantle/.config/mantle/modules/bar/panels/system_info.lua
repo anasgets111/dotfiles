@@ -62,7 +62,8 @@ local function volumes(disk)
         local volume = seen[key]
         if not volume then
             volume = {
-                percent = partition.percent,
+                -- Rounded as its row in the system view.
+                percent = partition.used_bytes * 100 // math.max(1, partition.total_bytes),
                 used = partition.used_bytes,
                 total = partition.total_bytes,
             }

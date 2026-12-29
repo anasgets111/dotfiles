@@ -1,4 +1,4 @@
--- The clock's panel: today and the weather at the top, then a room for the messages, the month, the weather or
+-- The clock's panel: the system's readings, the weather and the month at the top, then a room for the messages, the month, the weather or
 -- the system, and Do Not Disturb under it. The messages take what they need up to `clock_feed_height`; the other
 -- three share one height.
 local theme = require("config.theme")
@@ -139,6 +139,24 @@ local moving = ui.moving("notification_row_way", groups, theme.motion.hover + th
 local after_fade = util.with(theme.motion.resize, "delay", theme.motion.hover)
 local list_motion = util.choose(util.is(moving, "up"), after_fade, theme.motion.resize)
 
+-- The first card shows its buttons. One that moves up there waits until the rows are at rest: a fold among sliding
+-- rows pushes the next one out of sight.
+local rising = state("notification_history_rising", "")
+local rise_timer
+groups:on_change(function(now, before)
+    local first, was = now[1], before and before[1]
+    if not (first and was) or #now >= #before or first.key == was.key then return end
+    rising:set(first.key)
+    if rise_timer then rise_timer:cancel() end
+    rise_timer = timer(theme.motion.hover + theme.motion.resize.duration + 32, function() rising:set("") end)
+end)
+if rising:get() ~= "" then rising:set("") end
+local function leads(key)
+    return computed({ groups, rising }, function(list, late)
+        return list[1] ~= nil and list[1].key == key and late ~= key
+    end)
+end
+
 local content = geometry(FEED .. "-content")
 local empty = util.is(ui.count, 0)
 -- Made as the last row goes, and fades in once that has faded.
@@ -192,7 +210,7 @@ local messages = column {
                                 scope = "history",
                                 feed = FEED,
                                 moving = moving,
-                                first = groups:map(function(shown) return shown[1] and shown[1].key == group.key end),
+                                first = leads(group.key),
                             })
                     end,
                     key = function(group) return group.key end,

@@ -409,14 +409,15 @@ theme.meter_height             = s(6, 4)
 theme.section_header_height    = theme.line_height(theme.font.xs) + theme.spacing.xs
 -- Where a closed panel sits before `geometry` has measured it; after that it uses `-height`.
 theme.panel_slide              = s(760, 570)
--- The clock panel: 430 px, its two buttons at the top, and one 324 px room every view fills.
+-- The clock panel: 430 px, its three buttons at the top, and one 324 px room every view fills.
 theme.notification_panel_width = s(461, 380)
-theme.clock_tab_height         = s(69, 54)
+theme.clock_tab_height         = s(107, 88)
+-- Its narrow side, and a reading's name.
+theme.clock_side_width         = s(200, 164)
+theme.clock_name_width         = s(86, 72)
 theme.clock_view_height        = s(347, 272)
 -- The messages take up to this once there are many: the first whole, six more and part of the next.
 theme.clock_feed_height        = s(470, 368)
--- The weather at its top and System at its foot, one under the other.
-theme.clock_side_width         = s(148, 122)
 -- The curve, a day's button and the wider column of "Today".
 theme.weather_curve_height     = s(90, 70)
 theme.weather_day_height       = s(99, 78)
