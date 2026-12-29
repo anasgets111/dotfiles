@@ -364,8 +364,12 @@ local function set_power(on)
         end
         return
     end
-    if not network.networking_enabled then mantle.network:set_networking_enabled(true) end
-    if network.wifi_present and not network.wifi_enabled then mantle.network:set_wifi_enabled(true) end
+    -- Networking comes back with Wi-Fi as it was, so a cable does not turn it on.
+    if not network.networking_enabled then
+        mantle.network:set_networking_enabled(true)
+    elseif network.wifi_present and not network.wifi_enabled then
+        mantle.network:set_wifi_enabled(true)
+    end
 end
 
 local body = {

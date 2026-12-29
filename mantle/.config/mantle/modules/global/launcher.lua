@@ -112,7 +112,8 @@ end, "")
 -- The window in use first, then the one before it, and so on.
 local windows = computed({ mantle.windows, mantle.applications, places }, function(open, applications, names)
     local recent = { table.unpack(open.windows) }
-    table.sort(recent, function(left, right) return left.focus_order < right.focus_order end)
+    -- Mantle 0.21 has no `focus_order`.
+    table.sort(recent, function(left, right) return (left.focus_order or 0) < (right.focus_order or 0) end)
     return util.map(recent, function(window)
         local app = util.app_entry(applications, window.app_id)
         local app_name = app and app.name or window.app_id
