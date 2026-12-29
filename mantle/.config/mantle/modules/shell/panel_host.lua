@@ -66,12 +66,6 @@ local card_width = ui_state.panel_kind:map(function(kind)
     return (panel and panel.width) or theme.panel_width
 end)
 
--- A panel may tint its glass, as media does with the cover's colour.
-local card_glass = ui_state.panel_kind:map(function(kind)
-    local panel = by_kind[kind]
-    return panel and panel.glass and panel.glass:get() or theme.GLASS
-end)
-
 local CORNER = theme.spacing.xl
 
 -- `popup_anchor` is the indicator's rect in this surface's coordinates, so centring needs no
@@ -211,7 +205,7 @@ local panel_body = rect {
             -- Cuts the content while `height` eases, else the bottom rows paint past the glass.
             clip = "box",
             shape = OUTLINE,
-            background = card_glass,
+            background = theme.GLASS,
             border_width = theme.border_width,
             border_color = theme.GLASS_EDGE,
             shadows = { { color = theme.LAUNCHER_SHADOW, blur = SHADOW } },

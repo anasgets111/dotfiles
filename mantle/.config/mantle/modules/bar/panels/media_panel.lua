@@ -1,4 +1,4 @@
--- The cover tints the glass and stands beside the track and its controls; what comes next and the player's own level
+-- The cover stands beside the track and its controls; what comes next and the player's own level
 -- lie under both. `lib/media.lua` owns the chosen player and its play clock; controls disable from `PlayerState`'s flags.
 local theme = require("config.theme")
 local icons = require("config.icons")
@@ -493,7 +493,6 @@ local body = {
 return {
     kind = KIND,
     width = theme.media_panel_width,
-    glass = cover_art.glass,
     -- Escape closes the menu of players.
     keyboard = "on_demand",
     body = body,

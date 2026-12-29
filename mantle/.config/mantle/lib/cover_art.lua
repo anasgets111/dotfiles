@@ -1,11 +1,8 @@
--- The chosen player's cover: `path`, `""` until there is one, `expected` while one is
--- there or on its way, and
--- `glass`, the panel's glass in the cover's own hue.
+-- The chosen player's cover: `path`, `""` until there is one, and `expected` while one is there or on its way.
 --
 -- `album_art_path` is local covers only; a remote one (Spotify's) arrives as `art_url`. Each player's
 -- latest is downloaded into one file named for it and moved into place whole, so the image never
 -- reads half a cover. A newer cover kills the download it replaces.
-local theme = require("config.theme")
 local util = require("lib.util")
 local media = require("lib.media")
 
@@ -57,29 +54,19 @@ local path = computed({ media.selected, held, failed }, function(player, fetched
     return player.art_url and fetched[player.id] == player.art_url and ART_DIR .. "/" .. player.id or ""
 end, "")
 
--- Only in the dark: over a light ground the hue turns milky.
-local glass = state("media_glass", theme.GLASS)
+-- A file that cannot be drawn is no cover, and reading its colours is what tells.
 local reading
-local function tint(cover)
+local function check(cover)
     if reading then reading:cancel() end
     reading = nil
     local player = media.selected:get()
-    if cover == "" or not player then
-        glass:set(theme.GLASS)
-        return
-    end
+    if cover == "" or not player then return end
     reading = palette.quantize(cover, nil, function(found)
-        if not found then
-            failed:set(util.with(failed:get(), player.id, art_of(player)))
-        end
-        local cast = theme.dark and found and found[1] and palette.hct(found[1].color)
-        glass:set(cast and theme.with_opacity(palette.from_hct {
-            hue = cast.hue, chroma = math.min(cast.chroma, 22), tone = palette.hct(theme.BG).tone,
-        }, theme.opacity.glass) or theme.GLASS)
+        if not found then failed:set(util.with(failed:get(), player.id, art_of(player))) end
     end)
 end
-path:on_change(tint)
-tint(path:get() or "")
+path:on_change(check)
+check(path:get() or "")
 
 return {
     path = path,
@@ -88,5 +75,4 @@ return {
         return cover ~= "" or player ~= false and bad[player.id] ~= art_of(player)
             and (player.art_url or ""):match("^https?://.") ~= nil
     end, false),
-    glass = glass,
 }
