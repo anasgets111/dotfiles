@@ -31,6 +31,7 @@ return persistent_table {
         weather_code = -1,
         weather_temperature = 0,
         weather_daily = {},
+        weather_hourly = {},
         weather_updated_at = 0,
         weather_location = {},
         -- Rates keyed by lowercase code; a restart inside the day reuses them.
