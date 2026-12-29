@@ -2,37 +2,9 @@
 local idle = require("lib.idle")
 local util = require("lib.util")
 
--- The engine starts a capability at its first read; one in the blanking stage itself would find `nil`.
-local outputs = mantle.outputs
-outputs:get()
-
--- The keyboard light before the screens went dark, for the wake; `state`, so a reload in between keeps it.
-local backlight = state("idle_keyboard_backlight", 100)
-
--- Display power and keyboard backlight move together: a lit keyboard under a dark screen means
--- blanking stopped halfway.
-local function set_displays_powered(powered)
-    if idle.blanked:get() == (not powered) then
-        return
-    end
-    -- `idle.blanked` is the `dpms` stage's `done` predicate. Setting it on a no-op arms lock and
-    -- then suspend over a lit screen, and nothing retries until the next input.
-    if outputs:get() == nil then
-        log.warn("no screen list yet; screens left as they are")
-        return
-    end
-    outputs:power_all(powered)
-    idle.blanked:set(not powered)
-    if not powered then
-        local keyboard = mantle.keyboard:get()
-        backlight:set(keyboard and keyboard.backlight_percent or 100)
-    end
-    mantle.keyboard:set_backlight(powered and backlight:get() or 0)
-end
-
 local ACTIONS = {
     dpms = function()
-        set_displays_powered(false)
+        idle.power_screens(false)
     end,
     -- No "already locked?" guard: `idle.armed` cannot return this stage while locked, its `done`
     -- predicate.
@@ -40,6 +12,7 @@ local ACTIONS = {
         mantle.lock:lock()
     end,
     suspend = function()
+        idle.slept:set(mantle.clock:now())
         process.detach("systemctl", { "suspend" })
     end,
 }
@@ -51,7 +24,7 @@ mantle.idle:register_threshold(idle.TICK, function()
 end, function(cause)
     -- Input wakes displays. Other resumes stop the countdown without powering on.
     if cause == "input" then
-        set_displays_powered(true)
+        idle.power_screens(true)
     end
     idle.since:set(0)
     idle.stamp:set({})
@@ -72,7 +45,7 @@ mantle.clock:on_change(function(system)
         return
     end
     local profile = idle.active_profile:get()
-    local armed = idle.armed(idle.schedule:get())
+    local armed = idle.armed(idle.schedule:get(), system.monotonic)
 
     -- Re-stamp the armed stage when the profile changes. Its stamp was taken against the other
     -- profile's timeout, so unplugging at 250s idle with a 180s battery lock fired in the same
@@ -84,9 +57,9 @@ mantle.clock:on_change(function(system)
         stamp = { key = armed.key, profile = profile, at = system.monotonic }
     end
 
-    -- Firing starts the delay over. A stage with `done` is walked past next tick; `suspend` stays armed,
+    -- Firing starts the delay over. A stage is walked past next tick; `suspend` arms again after the others,
     -- so a machine that woke without input, or was refused sleep, tries again. `monotonic` stops asleep.
-    local due = armed and system.monotonic - stamp.at >= armed.delay
+    local due = armed and idle.left(armed, stamp.at, system.monotonic) <= 0
     idle.stamp:set(due and util.with(stamp, "at", system.monotonic) or stamp)
     if armed and due then
         ACTIONS[armed.key]()

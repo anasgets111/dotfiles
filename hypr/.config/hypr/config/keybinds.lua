@@ -74,7 +74,7 @@ local keybinds = {
     { "CTRL + ALT + Delete",                             hl.dsp.exec_cmd("uwsm app -- missioncenter") },
     { mod .. " + space",                                 hl.dsp.exec_cmd(menu) },
     { mod .. " + SHIFT + W",                             hl.dsp.exec_cmd("mantle toggle modal wallpaper_picker") },
-    { mod .. " + CTRL + P",                              hl.dsp.exec_cmd("mantle toggle modal idle_settings") },
+    { mod .. " + CTRL + P",                              hl.dsp.exec_cmd("mantle call settings.toggle sleep") },
     { mod .. " + C",                                     hl.dsp.exec_cmd("uwsm app -- t3code") },
     { mod .. " + Z",                                     hl.dsp.exec_cmd("uwsm app -- zeditor") },
     { mod .. " + H",                                     hl.dsp.exec_cmd("uwsm app -- heroic", { workspace = "6" }) },

@@ -14,6 +14,7 @@ local segmented = require("components.segmented")
 local action_button = require("components.action_button")
 local callout = require("components.callout")
 local ui_state = require("lib.ui_state")
+local settings = require("lib.settings")
 local recorder = require("lib.screen_recording")
 
 local KIND = "screen_recorder"
@@ -145,7 +146,7 @@ local ready = {
         top = theme.spacing.md,
         chevron = true,
         slot = "recorder-settings",
-        on_activate = function() ui_state.open_settings("recording") end,
+        on_activate = function() settings.open("recording") end,
     },
 }
 

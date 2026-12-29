@@ -13,6 +13,8 @@ local colour_choice = {
     candidates = state("colour_candidates", {}),
     -- The seed in use: a chosen candidate, else the best.
     seed = state("colour_seed", ""),
+    -- The first screen's wallpaper's own seeds, whatever the source, for the Settings tile that offers them.
+    from_wallpaper = state("colour_from_wallpaper", {}),
 }
 
 -- Catppuccin mauve, for a wallpaper that cannot be quantized (the shipped SVG).
@@ -29,6 +31,8 @@ end
 
 -- One run at a time; completion rechecks inputs unless the shell-file write reloads the shell.
 local running, last, quantizing = false, nil, nil
+-- The wallpaper `from_wallpaper` was read from.
+local seeds_path = state("colour_wallpaper_path", "")
 local sync
 
 local function use(candidates, seed, choice, compositor)
@@ -41,6 +45,29 @@ local function use(candidates, seed, choice, compositor)
     -- After the call, whose `done` always comes later: a malformed stored style raises in it, and must not
     -- block the next run.
     running = true
+end
+
+-- `path`'s seeds, best first. A newer call drops an older one still under way.
+local function read_seeds(path, done)
+    local function found_seeds(seeds)
+        seeds_path:set(path)
+        colour_choice.from_wallpaper:set(seeds)
+        done(seeds)
+    end
+    if path:match("%.svg$") then
+        return found_seeds({ FALLBACK_SEED })
+    end
+    quantizing = palette.quantize(path, { depth = 7 }, function(found)
+        if not found or not found[1] then
+            return found_seeds({ FALLBACK_SEED })
+        end
+        local seeds = palette.score(found)
+        -- Score's stand-in when no swatch is chromatic; a grey wallpaper keeps its own commonest grey.
+        if seeds[1] == "#4285F4" and not util.find(found, function(swatch) return swatch.color:upper() == "#4285F4" end) then
+            seeds = { found[1].color }
+        end
+        found_seeds(seeds)
+    end)
 end
 
 function sync()
@@ -76,27 +103,14 @@ function sync()
                 candidates[#candidates + 1] = flavour[name]
             end
         end
+        if seeds_path:get() ~= path then read_seeds(path, function() end) end
         return use(candidates, flavour[accent], { preset = source, accent = accent, dark = dark }, compositor)
     end
-    local function start(candidates)
+    read_seeds(path, function(candidates)
         local seed = chosen or candidates[1]
         -- A grey seed under any other variant takes an arbitrary hue at full chroma.
         local style = palette.hct(seed).chroma < 5 and "monochrome" or variant
         use(candidates, seed, { seed = seed, dark = dark, variant = style, contrast = contrast }, compositor)
-    end
-    if path:match("%.svg$") then
-        return start({ FALLBACK_SEED })
-    end
-    quantizing = palette.quantize(path, { depth = 7 }, function(found)
-        if not found or not found[1] then
-            return start({ FALLBACK_SEED })
-        end
-        local seeds = palette.score(found)
-        -- Score's stand-in when no swatch is chromatic; a grey wallpaper keeps its own commonest grey.
-        if seeds[1] == "#4285F4" and not util.find(found, function(swatch) return swatch.color:upper() == "#4285F4" end) then
-            seeds = { found[1].color }
-        end
-        start(seeds)
     end)
 end
 

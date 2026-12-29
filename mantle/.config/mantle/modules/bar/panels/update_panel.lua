@@ -18,6 +18,7 @@ local section_list = require("components.section_list")
 local tooltip = require("components.tooltip")
 local ui = require("lib.ui_state")
 local disclosure = require("lib.disclosure")
+local settings = require("lib.settings")
 local service = require("lib.updates")
 local model = require("lib.update_model")
 
@@ -308,7 +309,7 @@ local function settings_link(slot)
         top = theme.spacing.md,
         slot = slot,
         chevron = true,
-        on_activate = function() ui.open_settings("updates", "sources") end,
+        on_activate = function() settings.open("updates", nil, "Sources") end,
     }
 end
 
