@@ -91,21 +91,6 @@ local function each_volume(all, fn)
     end
 end
 
--- ## Verdict
--- Red when any reading is past its red threshold, peach past its first, else nil.
-local alarm = computed({ mantle.sysinfo, disk_volumes }, function(sysinfo, all)
-    local tints = {
-        [heat_tint(peak(sysinfo.temp_cores)) or 0] = true,
-        [load_tint(sysinfo.cpu_percent) or 0] = true,
-        [load_tint(sysinfo.ram_percent) or 0] = true,
-        [load_tint(sysinfo.swap_percent) or 0] = true,
-        [load_tint(gpu_of(sysinfo, "util_percent") or 0) or 0] = true,
-        [heat_tint(gpu_of(sysinfo, "temp") or 0) or 0] = true,
-    }
-    each_volume(all, function(volume) tints[load_tint(volume.percent) or 0] = true end)
-    return tints[theme.RED] and theme.RED or tints[theme.PEACH] and theme.PEACH or nil
-end)
-
 -- ## Glance
 -- What the panel shows of all this from every view: one reading of each kind, the worst where there are several.
 local RANK = { [theme.PEACH] = 1, [theme.RED] = 2 }
@@ -125,19 +110,10 @@ local function worst(list)
     return found
 end
 
-local function busy(name, percent)
+-- `short` stands in for a long name beside `word`.
+local function gauge(name, percent, word, short)
     return {
-        name = percent >= 90 and name .. " busy" or name,
-        value = percent .. "%",
-        level = percent,
-        tint = load_tint(percent)
-    }
-end
-
--- `short` stands in for a long name beside "full".
-local function filled(name, percent, short)
-    return {
-        name = percent >= 90 and (short or name) .. " full" or name,
+        name = percent >= 90 and (short or name) .. " " .. word or name,
         value = percent .. "%",
         level = percent,
         tint = load_tint(percent),
@@ -155,13 +131,9 @@ local function heat(name, celsius)
     }
 end
 
-local GLANCE = { "cpu", "memory", "disk", "heat" }
-local UNREAD = {
-    cpu = { name = "CPU", value = "--", level = 0 },
-    memory = { name = "Memory", value = "--", level = 0 },
-    disk = { name = "Disk", value = "--", level = 0 },
-    heat = { name = "Heat", value = "--", level = 0 },
-}
+local UNREAD = util.map({ "CPU", "Memory", "Disk", "Heat" }, function(name)
+    return { name = name, value = "--", level = 0 }
+end)
 local readings_now = computed({ mantle.sysinfo, disk_volumes }, function(sysinfo, all)
     local fullest, count = nil, 0
     each_volume(all, function(volume)
@@ -172,20 +144,19 @@ local readings_now = computed({ mantle.sysinfo, disk_volumes }, function(sysinfo
     local disk = fullest and count > 1 and load_tint(fullest.percent) and fullest.name or "Disk"
     local hottest, graphics = peak(sysinfo.temp_cores), gpu_of(sysinfo, "temp")
     return {
-        cpu = worst { busy("CPU", sysinfo.cpu_percent), busy("GPU", gpu_of(sysinfo, "util_percent") or 0) },
-        memory = worst { filled("Memory", sysinfo.ram_percent), filled("Swap", sysinfo.swap_percent) },
-        disk = fullest and filled(disk, fullest.percent, #disk > 8 and "Disk" or nil) or UNREAD.disk,
-        heat = worst(util.concat(hottest > 0 and { heat("CPU", hottest) } or not graphics and { UNREAD.heat } or {},
+        worst { gauge("CPU", sysinfo.cpu_percent, "busy"), gauge("GPU", gpu_of(sysinfo, "util_percent") or 0, "busy") },
+        worst { gauge("Memory", sysinfo.ram_percent, "full"), gauge("Swap", sysinfo.swap_percent, "full") },
+        fullest and gauge(disk, fullest.percent, "full", #disk > 8 and "Disk" or nil) or UNREAD[3],
+        worst(util.concat(hottest > 0 and { heat("CPU", hottest) } or not graphics and { UNREAD[4] } or {},
             { graphics and heat("GPU", graphics) })),
     }
 end, UNREAD)
 
 -- One signal per property, so a tick only repaints what it changed.
----@type table<string, { name: Signal<string>, value: Signal<string>, level: Signal<number>, tint: Signal<Color?> }>
 local glance = {}
-for _, key in ipairs(GLANCE) do
-    local function field(name) return readings_now:map(function(all) return all[key][name] end) end
-    glance[key] = { name = field("name"), value = field("value"), level = field("level"), tint = field("tint") }
+for index = 1, #UNREAD do
+    local function field(name) return readings_now:map(function(all) return all[index][name] end) end
+    glance[index] = { name = field("name"), value = field("value"), level = field("level"), tint = field("tint") }
 end
 
 -- The first card shows the graphics instead of the CPU.
@@ -195,8 +166,8 @@ local turned = computed({ left, has_gpu }, function(at, on) return at == 1 and o
 
 -- What the header says: how hot and busy the CPU is once that matters and its graph is turned away, and the uptime.
 -- A card or a row says the rest.
-local verdict = computed({ mantle.sysinfo, alarm, util.minute, boot, turned },
-    function(sysinfo, tint, minute, info, away)
+local verdict = computed({ mantle.sysinfo, readings_now, util.minute, boot, turned },
+    function(sysinfo, glances, minute, info, away)
         local runs = {}
         local function say(text, color)
             if #runs > 0 then text = ", " .. text end
@@ -209,7 +180,7 @@ local verdict = computed({ mantle.sysinfo, alarm, util.minute, boot, turned },
                 load_tint(sysinfo.cpu_percent))
         end
         local quiet = #runs == 0
-        if not tint then say("all calm") end
+        if not util.find(glances, function(one) return one.tint end) then say("all calm") end
         if info.started > 0 then
             say("up " .. util.duration(minute * 60 - info.started):gsub(" 0 [hm]$", ""))
         end
@@ -307,7 +278,7 @@ end
 ---@field value string|Bound
 ---@field caption string|Bound The small line under them.
 ---@field extra? Node Before `caption`.
----@field tint Signal The colour of a reading past its threshold, or nil.
+---@field tint? Signal The colour of a reading past its threshold, or nil.
 ---@field main Signal
 ---@field partner? Signal A thin line over it.
 
@@ -472,7 +443,6 @@ local function flow(name, main_key, partner_key, floor, first, second)
             local x, y, unit = rates(a[#a], b[#b]):match("^(%S+) (%S+) (.+)$")
             return string.format("%s %s %s %s %s", first, x, second, y, unit)
         end),
-        tint = computed({}, function() return nil end),
         main = main,
         partner = partner,
         scale = scale,
@@ -523,6 +493,7 @@ local function share(part, whole) return whole > 0 and part / whole or 0 end
 ---@param more? Signal<number> A second share of the bar, for what can be freed.
 local function line(slot, name, percent, room, detail, tint, more)
     local hovered = hover("sysinfo-row-" .. slot)
+    local ink = tint:map(function(t) return t or theme.FG end)
     local level = more and row {
         width = "fill",
         height = theme.meter_height,
@@ -532,10 +503,10 @@ local function line(slot, name, percent, room, detail, tint, more)
         background = theme.TRACK,
         children = {
             rect { width = percent:map(function(p) return util.percent(p / 100) end), height = "fill",
-                radius = theme.meter_height / 2, background = tint:map(function(t) return t or theme.FG end) },
+                radius = theme.meter_height / 2, background = ink },
             rect { width = more:map(util.percent), height = "fill", background = theme.with_opacity(theme.FG, theme.opacity.light) },
         },
-    } or meter(percent, tint:map(function(t) return t or theme.FG end))
+    } or meter(percent, ink)
     local short = cell(name, theme.FG, theme.font.sm, { width = theme.system_name_width, align_v = "center" })
     short.opacity = util.choose(hovered, 0, 1)
     local whole = cell(name, theme.FG, theme.font.sm,
@@ -558,7 +529,7 @@ local function line(slot, name, percent, room, detail, tint, more)
                     whole, cell(detail, theme.DIM, theme.font.sm, { width = "fill", align_v = "center" }),
                 } },
             } },
-            cell(percent:map(function(p) return p .. "%" end), tint:map(function(t) return t or theme.FG end), theme.font.sm,
+            cell(percent:map(function(p) return p .. "%" end), ink, theme.font.sm,
                 { bold = true, width = theme.system_percent_width, align = "end", align_v = "center" }),
         },
     }
@@ -606,7 +577,7 @@ end
 
 local LIST = "sysinfo_rows"
 return {
-    glance = util.map(GLANCE, function(key) return glance[key] end),
+    glance = glance,
     view = column {
         width = "fill",
         children = {
