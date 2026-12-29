@@ -10,6 +10,9 @@ M.popup_anchor = state("popup_anchor", { x = 0, y = 0, width = 70, height = 24 }
 M.panel_open = state("panel_open", false)
 M.panel_kind = state("panel_kind", "")
 M.panel_instance = state("panel_instance", 0)
+-- Opened by the pointer resting on its button: it goes when the pointer does, never takes the keyboard and lets
+-- clicks through beside it. Any other opening pins it.
+M.panel_peek = state("panel_peek", false)
 -- The screen whose bar the pointer was last on, and the one the panel opened from; "" is every screen.
 M.pointer_output = state("pointer_output", "")
 M.panel_output = state("panel_output", "")
@@ -25,6 +28,7 @@ end
 
 function M.close_panel()
     M.panel_open:set(false)
+    M.panel_peek:set(false)
 end
 
 -- Its screen unplugged: nothing unseen may stay open and hold the keyboard.
@@ -38,6 +42,7 @@ end)
 function M.open_panel(kind, rect)
     local screen = util.find(mantle.screens:get() or {}, function(item) return item.name == M.pointer_output:get() end)
     M.panel_output:set(screen and screen.name or "")
+    M.panel_peek:set(false)
     local was_open = M.panel_open:get()
     if was_open and M.panel_kind:get() == kind then
         M.popup_anchor:set(rect)
@@ -54,8 +59,15 @@ function M.open_panel(kind, rect)
     M.panel_open:set(true)
 end
 
+--- Never takes the place of a panel or a modal.
+function M.peek_panel(kind, rect)
+    if M.panel_open:get() or M.active_modal:get() ~= "" then return end
+    M.open_panel(kind, rect)
+    M.panel_peek:set(true)
+end
+
 function M.toggle_panel(kind, rect)
-    if M.panel_is(kind) then
+    if M.panel_is(kind) and not M.panel_peek:get() then
         M.close_panel()
         return
     end

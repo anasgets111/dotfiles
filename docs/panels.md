@@ -41,6 +41,7 @@ One part per job, all from `components/`. Read the file's header for its options
 - A box centred in the bar needs a height odd or even as the bar's, or its edges blur on half pixels: give its token `in_bar` in `config/theme.lua`.
 - Left click opens a panel or does the one thing the button is for, right click does the same or opens its settings. A click only a tooltip can teach is named in its second line.
 - Icons say what is, in `FG`: outlined, or filled while on. Peach asks for a look, and `dot` marks something waiting.
+- A playing track's title also opens Media once the pointer rests on it (`ui_state.peek_panel`): it goes when the pointer leaves both, never takes the keyboard or a click beside it, and a click on the title pins it. No other button opens on hover.
 - `tooltip { text, detail }`: a bold line, then dim ones. None shows while a panel is open, whose header it would cover. Volume has none; the button widens to its number.
 
 ## Motion
@@ -62,4 +63,4 @@ One part per job, all from `components/`. Read the file's header for its options
 ## Interaction checks, every iteration
 
 - Every button takes its real size in the layout. Never stack buttons in lines of text and hide the overlap with negative margins; give the button its own column. A negative margin only lines a glyph up with the panel's edge.
-- A popup closes on outside click and opener re-click, and on Escape when it holds the keyboard (a bar panel with nothing to type in leaves it to the window); the wheel changes sliders and volume; keyboard-only works; empty states and long text hold.
+- A popup closes on outside click and opener re-click (a panel open by hover is pinned by its first), and on Escape when it holds the keyboard (a bar panel with nothing to type in leaves it to the window); the wheel changes sliders and volume; keyboard-only works; empty states and long text hold.

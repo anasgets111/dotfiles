@@ -8,8 +8,13 @@ local media_panel = require("modules.bar.panels.media_panel")
 local media_state = require("lib.media")
 local ui_state = require("lib.ui_state")
 local tooltip = require("components.tooltip")
+local menu = require("components.menu")
+local tray_menu = require("modules.bar.panels.tray_menu")
 
 local SLOT = "media"
+-- Long enough to cross the title on the way elsewhere, and to come back after a slip off the panel.
+local REST_MS = 400
+local LEAVE_MS = 300
 
 local has_track = media_state.selected:map(function(player)
     return player ~= false and player.play_state ~= "stopped"
@@ -36,6 +41,39 @@ local showing = ui_state.panel_showing(media_panel.kind)
 
 local place = button.place(SLOT, showing, clear_on)
 
+-- The playing track's title opens the panel once the pointer rests on it; a click pins it. The pill alone, not the
+-- wider visualizer. From `on_hover`, since a longer title must not open it under a still pointer.
+local titled = hover("media-title")
+local resting, leaving
+
+local function rest(inside)
+    if resting then resting:cancel() end
+    resting = inside and timer(REST_MS, function()
+        resting = nil
+        local player = media_state.selected:get()
+        if titled:get() and player and player.play_state == "playing" and not tray_menu.shown:get() then
+            ui_state.peek_panel(media_panel.kind, hover_rect(SLOT):get())
+        end
+    end) or nil
+end
+
+-- A slider dragged past the edge and the menu of players, which hangs over it, keep the panel.
+local in_use = computed({
+    hovered, hover("panel-card"), menu.is_open, state("media_seek_dragging", false), state("media_volume_dragging", false),
+}, function(...)
+    for _, on in ipairs({ ... }) do
+        if on then return true end
+    end
+    return false
+end)
+in_use:on_change(function(used)
+    if leaving then leaving:cancel() end
+    leaving = not used and timer(LEAVE_MS, function()
+        leaving = nil
+        if ui_state.panel_peek:get() then ui_state.close_panel() end
+    end) or nil
+end)
+
 local function center(output)
     return row {
         geometry = geometry("bar-center-" .. output),
@@ -49,23 +87,29 @@ local function center(output)
             accessible_name = "Music",
             cursor = util.choose(has_track, "pointer", "default"),
             on_click = function(rect_)
+                rest(false)
                 if has_track:get() then ui_state.toggle_panel(media_panel.kind, rect_) end
             end,
             -- The visualizer first, so it paints behind the title.
             children = {
                 row { height = "fill", align_h = "center", visible = has_track, children = { media } },
                 rect {
-                    geometry = place(output),
-                    height = theme.bar_button_height,
+                    height = "fill",
                     align_h = "center",
-                    align_v = "center",
-                    padding = { left = theme.spacing.sm, right = theme.spacing.sm },
-                    radius = theme.bar_button_height / 2,
-                    background = computed({ hovered, has_track, showing }, function(hot, track, open)
-                        return hot and track and not open and theme.FILL_HOVER or theme.CLEAR
-                    end),
-                    animate = { background = theme.motion.hover },
-                    children = { caption },
+                    hover = titled,
+                    on_hover = rest,
+                    children = { rect {
+                        geometry = place(output),
+                        height = theme.bar_button_height,
+                        align_v = "center",
+                        padding = { left = theme.spacing.sm, right = theme.spacing.sm },
+                        radius = theme.bar_button_height / 2,
+                        background = computed({ hovered, has_track, showing }, function(hot, track, open)
+                            return hot and track and not open and theme.FILL_HOVER or theme.CLEAR
+                        end),
+                        animate = { background = theme.motion.hover },
+                        children = { caption },
+                    } },
                 },
             },
         } },
@@ -76,7 +120,10 @@ return {
     indicator = center,
     tooltip = tooltip {
         slot = SLOT,
-        hovered = computed({ hovered, has_track }, function(hot, track) return hot and track end),
+        -- A playing track says its name in the bar, and its panel opens by itself.
+        hovered = computed({ hovered, media_state.selected }, function(hot, player)
+            return hot and player ~= false and player.play_state == "paused"
+        end),
         max_width = theme.title_width,
         lines = media_state.selected:map(function(player)
             return player and { player.title ~= "" and player.title or player.identity, player.artist } or {}

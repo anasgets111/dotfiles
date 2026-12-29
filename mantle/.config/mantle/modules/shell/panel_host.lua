@@ -187,8 +187,8 @@ local function panel_catcher(here)
         width = "fill",
         height = "fill",
         cursor = "default",
-        -- Not lingering: clicks reach windows while the card retracts.
-        visible = here,
+        -- Not lingering: clicks reach windows while the card retracts. A peek takes none of them.
+        visible = computed({ here, ui_state.panel_peek }, function(open, peek) return open and not peek end),
         on_click = ui_state.close_panel,
     }
 end
@@ -200,6 +200,7 @@ local panel_body = rect {
         rect { width = "fill", height = "fill", shape = BLUR_OUTLINE, compositor_blur = true },
         column {
             width = card_width,
+            hover = hover("panel-card"),
             -- Content-sized, never `card_height`: a set height squeezes the
             -- scrolling feed, whose geometry then feeds back the cut height.
             animate = {
@@ -234,7 +235,10 @@ local host = panel {
     -- reply field needs only `"on_demand"`, since a click there takes the keyboard and other windows give it back.
     -- The audio sliders step on arrow keys once a click focuses one.
     -- While closed, `none` keeps focus on the active workspace.
-    keyboard_interactivity = computed({ ui_state.panel_open, ui_state.panel_kind }, function(open, kind)
+    keyboard_interactivity = computed({
+        ui_state.panel_open, ui_state.panel_kind, ui_state.panel_peek,
+    }, function(open, kind, peek)
+        if peek then return "none" end
         local wants = open and by_kind[kind] and by_kind[kind].keyboard
         if type(wants) == "userdata" then
             ---@cast wants Signal
