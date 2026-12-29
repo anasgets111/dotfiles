@@ -1,28 +1,15 @@
--- A phone in a ring of its charge, for the bar: hollow on battery, solid with a bolt cut out while it charges.
+-- A phone in a ring of its charge, for the bar. The whole icon takes one colour: green with a bolt while it charges.
 local theme = require("config.theme")
-local util = require("lib.util")
 local battery_lib = require("lib.battery")
 
--- Even sizes and whole steps, so the phone sits on whole pixels in the ring.
-local SIZE, RING = theme.bar_button_height - 2, 2
-local WIDTH, HEIGHT, LINE = 8, 14, 1.4
-local TRACK = theme.with_opacity(theme.FG, 0.24)
-
-local function box(inset, radius, hole)
-    local left, top, right, bottom = inset, inset, WIDTH - inset, HEIGHT - inset
-    return {
-        { op = "M",      points = { WIDTH / 2, top }, hole = hole },
-        { op = "corner", points = { right, top },     radius = radius },
-        { op = "corner", points = { right, bottom },  radius = radius },
-        { op = "corner", points = { left, bottom },   radius = radius },
-        { op = "corner", points = { left, top },      radius = radius },
-        { op = "Z",      points = {} },
-    }
-end
-local SOLID, HOLLOW = box(0, 2), util.concat(box(0, 2), box(LINE, 0.8, true))
+-- Sizes odd or even as the bar's height: centred, an odd one in an even one lands on half pixels and blurs.
+local ODD = theme.bar_height % 2
+local SIZE, RING, TRACK = 24 + ODD, 2, 1.5
+local WIDTH, HEIGHT = 10 - ODD, 16 - ODD
+local TRACK_COLOR = theme.with_opacity(theme.FG, 0.36)
 local BOLT = {
-    { op = "M", points = { 5, 2 } }, { op = "L", points = { 1.4, 7.8 } }, { op = "L", points = { 3.6, 7.8 } },
-    { op = "L", points = { 3, 12 } }, { op = "L", points = { 6.6, 6.2 } }, { op = "L", points = { 4.4, 6.2 } },
+    { op = "M", points = { 5.5, 4 } }, { op = "L", points = { 1, 9 } }, { op = "L", points = { 3.6, 9 } },
+    { op = "L", points = { 3.2, 13 } }, { op = "L", points = { 8, 7.5 } }, { op = "L", points = { 5.2, 7.5 } },
     { op = "Z", points = {} },
 }
 
@@ -30,38 +17,39 @@ local BOLT = {
 ---@param charging Signal<boolean>
 ---@param visible Signal<boolean>
 return function(level, charging, visible)
-    local function arc(color, trim)
+    local function arc(color, thickness, trim)
         return path {
             width = SIZE,
             height = SIZE,
             stroke = color,
-            stroke_width = RING,
+            stroke_width = thickness,
             stroke_cap = "round",
             trim_end = trim,
             commands = { { op = "A", points = { SIZE / 2, SIZE / 2, (SIZE - RING) / 2, -90, 360 } } },
             animate = trim and { trim_end = theme.motion.resize, stroke = theme.motion.hover } or nil,
         }
     end
-    -- The arc alone turns green: the phone keeps the bar's ink, and warns whole when it runs low.
-    local low = computed({ level, charging },
-        function(percent, on) return not on and battery_lib.tint(percent) or theme.FG end)
-    local ink = computed({ low, charging }, function(color, on) return on and theme.GREEN or color end)
+    local ink = computed({ level, charging },
+        function(percent, on) return on and theme.GREEN or battery_lib.tint(percent) or theme.FG end)
     return rect {
         width = SIZE,
         height = SIZE,
         align_v = "center",
         visible = visible,
         children = {
-            arc(TRACK),
-            arc(ink, level:map(function(percent) return percent / 100 end)),
+            arc(TRACK_COLOR, TRACK),
+            arc(ink, RING, level:map(function(percent) return percent / 100 end)),
             rect {
                 width = WIDTH,
                 height = HEIGHT,
                 align_h = "center",
                 align_v = "center",
+                radius = 3,
+                background = ink,
+                animate = { background = theme.motion.hover },
                 children = {
-                    path { width = WIDTH, height = HEIGHT, fill = low, commands = util.choose(charging, SOLID, HOLLOW) },
-                    path { width = WIDTH, height = HEIGHT, fill = theme.BG, commands = BOLT, visible = charging },
+                    rect { width = 4 - ODD, height = 1, align_h = "center", margin = { top = 2 }, background = theme.BG },
+                    path { width = WIDTH, height = HEIGHT, fill = theme.BG, visible = charging, commands = BOLT },
                 },
             },
         },
