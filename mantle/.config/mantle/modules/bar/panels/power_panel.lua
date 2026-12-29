@@ -15,7 +15,7 @@ local panel_header = require("components.panel_header")
 
 local KIND = "power"
 local SECONDS = 10
--- A double-click on a tile must not also run what takes its place.
+-- What appears under the pointer ignores the second half of a double-click.
 local SETTLE_SECONDS = 0.6
 
 local ENDINGS = {
@@ -27,7 +27,7 @@ local function ending(key)
     return util.find(ENDINGS, function(item) return item.key == key end)
 end
 
--- What was picked, `""` for nothing; whether it still waits for an answer; and when it was drawn. The
+-- What was picked, `""` for nothing; whether it still waits for an answer; and when what is on show was drawn. The
 -- deadline is `mantle.clock:now()`'s, so setting the clock cannot fire it.
 local picked = state("power_picked", "")
 local asking = state("power_asking", false)
@@ -37,9 +37,14 @@ local seconds_left = computed({ mantle.clock, deadline }, function(system, at)
     return math.max(1, math.min(SECONDS, math.ceil(at - system.monotonic)))
 end, SECONDS)
 
+-- A panel that is closing or behind the lock screen counts for nothing.
+local watched = computed({ ui_state.panel_showing(KIND), mantle.lock:map(function(lock) return lock.active end, false) },
+    function(showing, locked) return showing and not locked end)
+
 local function stop()
     picked:set("")
     asking:set(false)
+    shown_at:set(mantle.clock:now())
 end
 
 local function settled()
@@ -53,7 +58,7 @@ local function pick(key, warn)
 end
 
 local function run()
-    local item = ending(picked:get())
+    local item = watched:get() and ending(picked:get())
     stop()
     ui_state.close_panel()
     if item then item.run() end
@@ -64,7 +69,7 @@ mantle.clock:on_change(function(system)
 end)
 
 -- Never unseen, and the question goes with the update it is about.
-ui_state.panel_showing(KIND):on_change(function(showing) if not showing then stop() end end)
+watched:on_change(function(seen) if not seen then stop() end end)
 power.blocked_by_update:on_change(function(running) if not running and asking:get() then stop() end end)
 
 local function at_once(key, label, icon)
@@ -74,6 +79,7 @@ local function at_once(key, label, icon)
         icon = icon,
         label = label,
         on_activate = function()
+            if not watched:get() then return end
             stop()
             ui_state.close_panel()
             power[key]()
@@ -93,7 +99,9 @@ local tiles = row {
             size = "plain",
             picture = picture,
             label = item.label,
-            on_activate = function() pick(item.key, power.blocked_by_update:get() ~= false) end,
+            on_activate = function()
+                if watched:get() and settled() then pick(item.key, power.blocked_by_update:get() ~= false) end
+            end,
         }
     end),
 }
