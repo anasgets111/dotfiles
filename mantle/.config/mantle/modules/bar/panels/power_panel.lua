@@ -1,5 +1,5 @@
 -- Lock and Sleep run at once. The three that end the session count down ten seconds first, and ask before
--- that while an update runs.
+-- that while an update runs. What the system refuses comes back as a question.
 local theme = require("config.theme")
 local icons = require("config.icons")
 local util = require("lib.util")
@@ -19,12 +19,13 @@ local SECONDS = 10
 local SETTLE_SECONDS = 0.6
 
 local ENDINGS = {
-    { key = "log_out",   label = "Log out",   doing = "Logging out in",  icon = icons.logout,  run = power.log_out },
-    { key = "restart",   label = "Restart",   doing = "Restarting in",   icon = icons.restart, run = power.restart },
-    { key = "power_off", label = "Power off", doing = "Powering off in", icon = icons.power,   run = power.power_off },
+    { key = "log_out",   label = "Log out",   doing = "Logging out in",  icon = icons.logout },
+    { key = "restart",   label = "Restart",   doing = "Restarting in",   icon = icons.restart },
+    { key = "power_off", label = "Power off", doing = "Powering off in", icon = icons.power },
 }
+local SLEEP = { key = "sleep", label = "Sleep" }
 local function ending(key)
-    return util.find(ENDINGS, function(item) return item.key == key end)
+    return key == "sleep" and SLEEP or util.find(ENDINGS, function(item) return item.key == key end)
 end
 
 -- What was picked, `""` for nothing; whether it still waits for an answer; and when what is on show was drawn. The
@@ -41,7 +42,11 @@ end, SECONDS)
 local watched = computed({ ui_state.panel_showing(KIND), mantle.lock:map(function(lock) return lock.active end, false) },
     function(showing, locked) return showing and not locked end)
 
+-- For the system's answer, which comes in a blink.
+local waiting = false
+
 local function stop()
+    power.refused:set({})
     picked:set("")
     asking:set(false)
     shown_at:set(mantle.clock:now())
@@ -57,22 +62,27 @@ local function pick(key, warn)
     picked:set(key)
 end
 
-local function run()
-    local item = watched:get() and ending(picked:get())
-    stop()
-    ui_state.close_panel()
-    if item then item.run() end
+local function run(key, anyway)
+    if waiting or not watched:get() then return end
+    waiting = true
+    power.run(key, function(problem)
+        waiting = false
+        if not watched:get() then return end
+        if not problem then return ui_state.close_panel() end
+        stop()
+        power.refused:set(problem)
+    end, anyway)
 end
 
 mantle.clock:on_change(function(system)
-    if picked:get() ~= "" and not asking:get() and system.monotonic >= deadline:get() then run() end
+    if picked:get() ~= "" and not asking:get() and system.monotonic >= deadline:get() then run(picked:get()) end
 end)
 
 -- Never unseen, and the question goes with the update it is about.
 watched:on_change(function(seen) if not seen then stop() end end)
 power.blocked_by_update:on_change(function(running) if not running and asking:get() then stop() end end)
 
-local function at_once(key, label, icon)
+local function at_once(key, label, icon, act)
     return tile {
         slot = "power-" .. key,
         size = "tall",
@@ -81,8 +91,7 @@ local function at_once(key, label, icon)
         on_activate = function()
             if not watched:get() then return end
             stop()
-            ui_state.close_panel()
-            power[key]()
+            act()
         end,
     }
 end
@@ -113,6 +122,7 @@ local function question(item)
         return action_button(label, function() if settled() then act() end end, "power-ask-" .. label,
             { tone = tone, height = theme.tile_height })
     end
+    local title, detail = power.question(item.label)
     return row {
         width = "fill",
         spacing = theme.spacing.sm,
@@ -127,13 +137,16 @@ local function question(item)
                     width = "fill",
                     align_v = "center",
                     children = {
-                        cell(power.blocked_by_update:map(function(words) return words or "" end), theme.FG, theme.font.sm,
+                        cell(title, theme.FG, theme.font.sm,
                             { bold = true, width = "fill" }),
-                        cell(item.label .. " anyway?", theme.DIM, theme.font.xs, { width = "fill" }),
+                        cell(detail, theme.DIM, theme.font.xs, { width = "fill" }),
                     },
                 } },
             },
-            button(item.label, "danger", function() pick(item.key, false) end),
+            button(item.label, "danger", function()
+                local refused = power.refused:get()
+                if refused.key then run(refused.key, refused.anyway) else pick(item.key, false) end
+            end),
             button("Cancel", "plain", stop),
         },
     }
@@ -147,7 +160,7 @@ local function counting(item)
         label = item.doing,
         seconds = seconds_left,
         total = SECONDS,
-        on_now = function() if settled() then run() end end,
+        on_now = function() if settled() then run(item.key) end end,
         on_cancel = function() if settled() then stop() end end,
     }
 end
@@ -158,7 +171,7 @@ return {
     -- Escape needs the keyboard, and it is what one reaches for when a countdown starts.
     keyboard = "exclusive",
     on_escape = function()
-        local was = picked:get() ~= ""
+        local was = picked:get() ~= "" or power.refused:get().key ~= nil
         stop()
         return was
     end,
@@ -175,12 +188,19 @@ return {
         row {
             width = "fill",
             spacing = theme.spacing.sm,
-            children = { at_once("lock", "Lock", icons.lock), at_once("sleep", "Sleep", icons.sleep) },
+            children = {
+                at_once("lock", "Lock", icons.lock, function()
+                    ui_state.close_panel()
+                    power.lock()
+                end),
+                at_once("sleep", "Sleep", icons.sleep, function() run("sleep") end),
+            },
         },
         rect {
             width = "fill",
-            children = computed({ picked, asking }, function(key, warn)
-                local item = ending(key)
+            children = computed({ picked, asking, power.refused }, function(key, warn, refused)
+                local item = ending(refused.key or key)
+                warn = warn or refused.key ~= nil
                 local node = not item and tiles or warn and question(item) or counting(item)
                 node.id = not item and "tiles" or warn and "ask" or "count"
                 return { node }

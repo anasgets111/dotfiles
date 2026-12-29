@@ -17,7 +17,7 @@ local window_tile = require("components.window_tile")
 ---@class LauncherHands What the launcher does with a click.
 ---@field selected Signal<string> The selected item's id.
 ---@field armed Signal<string> The item that counts down or asks, or `""`.
----@field asking Signal<boolean> It asks first, since an update is running.
+---@field asking Signal<boolean> It asks first: an update is running, or something refused it.
 ---@field seconds Signal<integer>
 ---@field total integer
 ---@field run fun(item: table)
@@ -96,9 +96,10 @@ local function clicks(item, hands)
     end
 end
 
--- "Updating, 4 of 24. Restart anyway?", before any countdown.
+-- "Updating, 4 of 24. Restart anyway?", before any countdown, or what refused it.
 local function question(item, hands, hero)
     local height = hero and theme.top_result_height or theme.control.lg
+    local title, detail = power.question(item.name)
     return row {
         width = "fill",
         spacing = theme.spacing.sm,
@@ -113,9 +114,9 @@ local function question(item, hands, hero)
                 background = theme.RED_FILL,
                 -- A line has no room for the icon beside two buttons.
                 children = util.concat(hero and { picture_of(item, theme.launcher_icon, theme.icon.xxl) }, { column { width = "fill", align_v = "center", children = {
-                    cell(power.blocked_by_update:map(function(why) return why or "" end), theme.FG, hero and theme.font.xl or theme.font.sm,
+                    cell(title, theme.FG, hero and theme.font.xl or theme.font.sm,
                         { bold = true, width = "fill" }),
-                    cell(item.name .. " anyway?", theme.DIM, hero and theme.font.sm or theme.font.xs, { width = "fill" }),
+                    cell(detail, theme.DIM, hero and theme.font.sm or theme.font.xs, { width = "fill" }),
                 } } }),
             },
             action_button(item.name, function()
@@ -132,7 +133,7 @@ end
 
 -- `node`, or what it turns into while the action waits.
 local function arming(item, hands, node, hero)
-    if not (item.action and item.action.danger) then
+    if not (item.action and item.action.power) then
         return { node }
     end
     return computed({ hands.armed, hands.asking }, function(armed, asking)

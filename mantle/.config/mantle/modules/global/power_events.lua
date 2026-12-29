@@ -6,6 +6,7 @@ local notifications = require("lib.notifications")
 local util = require("lib.util")
 local store = require("lib.store")
 local battery_lib = require("lib.battery")
+local power_lib = require("lib.power")
 local osd = require("modules.osd.service")
 
 local thresholds = battery_lib.thresholds
@@ -47,15 +48,13 @@ local function suspend_soon(told)
             suspend_soon(told)
             return
         end
-        process.capture("systemctl", { "suspend" }, function(_, code)
-            if code == 0 then
+        power_lib.run("sleep", function(problem)
+            if not problem then
                 suspend_pending:set(false)
-            elseif code then
-                if not told then
-                    notify("Could not suspend", "An app may be blocking sleep. Plug in now", true)
-                end
-                suspend_soon(true)
+                return
             end
+            if not told then notify("Plug in now", problem.title, true) end
+            suspend_soon(true)
         end)
     end)
 end

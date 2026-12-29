@@ -386,6 +386,7 @@ end
 local function disarm()
     armed:set("")
     asking:set(false)
+    power.refused:set({})
 end
 -- Behind the lock nobody sees the seconds run.
 mantle.lock:on_change(function(state)
@@ -393,7 +394,7 @@ mantle.lock:on_change(function(state)
 end)
 -- An update that ended has nothing left to ask about.
 power.blocked_by_update:on_change(function(count)
-    if not count and asking:get() then disarm() end
+    if not count and asking:get() and not power.refused:get().title then disarm() end
 end)
 
 local message_timer
@@ -495,7 +496,8 @@ end
 
 local function run_action(item)
     local action = item.action
-    if action.danger then
+    local refused = armed:get() == item.id and power.refused:get() or {}
+    if action.danger or refused.title then
         if armed:get() ~= item.id then
             asking:set(power.blocked_by_update:get() ~= false)
             deadline:set(mantle.clock:now() + COUNTDOWN)
@@ -503,12 +505,22 @@ local function run_action(item)
             return
         elseif mantle.clock:now() - (deadline:get() - COUNTDOWN) < ARM_GUARD then
             return
-        elseif asking:get() then
+        elseif asking:get() and not refused.title then
             deadline:set(mantle.clock:now() + COUNTDOWN)
             asking:set(false)
             return
         end
         disarm()
+    end
+    if action.power then
+        return power.run(action.power, function(problem)
+            if not problem then return close() end
+            if not showing:get() then return end
+            power.refused:set(problem)
+            deadline:set(mantle.clock:now() + COUNTDOWN)
+            asking:set(true)
+            armed:set(item.id)
+        end, refused.anyway)
     end
     if action.after_close then
         close()
@@ -889,7 +901,8 @@ local function verb_of(item)
     local action = item.action
     if action then
         if armed:get() == item.id then
-            return action.name .. (asking:get() and " anyway" or " now")
+            return power.refused:get().anyway == false and "Try again"
+                or action.name .. (asking:get() and " anyway" or " now")
         elseif action.danger then
             return action.name .. " in " .. COUNTDOWN .. " s"
         elseif action.verb then

@@ -201,7 +201,12 @@ local function restart_now()
     if click_guard then
         return
     elseif can_restart() then
-        process.detach("systemctl", { "reboot" })
+        local power = require("lib.power") -- It requires this file.
+        power.run("restart", function(problem)
+            if not problem then return end
+            power.refused:set(problem)
+            ui.open_from_bar("power")
+        end)
     end
     cancel_restart()
 end

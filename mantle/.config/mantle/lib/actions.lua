@@ -33,7 +33,8 @@ local colour_choice = require("lib.colour_choice")
 ---@field careful? boolean Leads a search only by its own name.
 ---@field after_close? boolean Runs once the launcher is off the screen, for what would picture it or needs the keyboard.
 ---@field verb? string|fun(): string What Enter does. Default its name.
----@field run fun(query: string): string?, table? What happened, to say while the launcher stays open, and what Undo brings back: `{ wallpapers }` or `{ notifications = true }`. Without words the launcher closes.
+---@field power? "sleep"|"restart"|"power_off"|"log_out" What `lib/power.lua` runs, in place of `run`.
+---@field run? fun(query: string): string?, table? What happened, to say while the launcher stays open, and what Undo brings back: `{ wallpapers }` or `{ notifications = true }`. Without words the launcher closes.
 
 local M = {}
 
@@ -156,9 +157,9 @@ end
 ---@type Action[]
 local list = {
     { id = "lock",    name = "Lock",    icon = icons.lock,    group = "Power", words = "lock screen",               run = power.lock },
-    { id = "sleep",   name = "Sleep",   icon = icons.idle,    group = "Power", words = "suspend, sleep",            careful = true,  run = power.sleep },
-    { id = "log-out", name = "Log out", icon = icons.logout,  group = "Power", words = "log out, logout, sign out", careful = true,  danger = "Logging out", run = power.log_out },
-    { id = "restart", name = "Restart", icon = icons.restart, group = "Power", words = "restart, reboot",           careful = true,  danger = "Restarting",  run = power.restart },
+    { id = "sleep",   name = "Sleep",   icon = icons.idle,    group = "Power", words = "suspend, sleep",            careful = true,  power = "sleep" },
+    { id = "log-out", name = "Log out", icon = icons.logout,  group = "Power", words = "log out, logout, sign out", careful = true,  danger = "Logging out", power = "log_out" },
+    { id = "restart", name = "Restart", icon = icons.restart, group = "Power", words = "restart, reboot",           careful = true,  danger = "Restarting",  power = "restart" },
     {
         id = "power-off",
         name = "Power off",
@@ -167,7 +168,7 @@ local list = {
         words = "power off, poweroff, shut down, shutdown, turn off, off",
         careful = true,
         danger = "Powering off",
-        run = power.power_off,
+        power = "power_off",
     },
 
     {

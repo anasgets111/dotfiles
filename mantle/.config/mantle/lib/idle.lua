@@ -270,12 +270,12 @@ idle.sleep_held = computed({ idle.settings, mantle.idle }, function(settings, fo
     return settings.sleep_holds_keep_awake and foreign.sleep_inhibited
 end, false)
 
---- Display label for one foreign inhibitor. `who` is empty through xdg-desktop-portal, so `why`
+--- A person's name for one foreign inhibitor. `who` is empty through xdg-desktop-portal, so `why`
 --- ("Playing video") is the only label; Electron apps send their executable path.
---- @param inhibitor IdleInhibitor
+--- @param inhibitor { who: string, why: string }
 --- @param applications ApplicationsState?
 --- @return string
-local function inhibitor_label(inhibitor, applications)
+function idle.holder_name(inhibitor, applications)
     local who = inhibitor.who:match("[^/]*$")
     local app = util.app_entry(applications, who)
     who = app and app.name or who
@@ -292,7 +292,7 @@ idle.reasons = computed({ own_reasons, idle.settings, mantle.idle, mantle.applic
         local unnamed = false
         local function add_foreign(list)
             for _, inhibitor in ipairs(list) do
-                local label = inhibitor_label(inhibitor, applications)
+                local label = idle.holder_name(inhibitor, applications)
                 -- The engine's own words for a window's hold, which names no app.
                 if label:find("^the compositor") then
                     unnamed = true

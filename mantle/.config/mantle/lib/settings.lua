@@ -44,7 +44,7 @@ for _, panel in ipairs({
     { "audio",         "Sound",                      icons.vol_high,          "volume, speaker, headphones, output, microphone" },
     { "network",       "Wi-Fi",                      icons.wifi[4],           "network, internet, ethernet, dns, wifi password" },
     { "bluetooth",     "Bluetooth",                  icons.bt_on,             "headphones, pair, wireless" },
-    { "battery",       M.battery_name,                  icons.battery_levels[5], "battery, charge, health, mouse, headset" },
+    { "battery",       M.battery_name,               icons.battery_levels[5], "battery, charge, health, mouse, headset" },
     { "notifications", "Notifications and calendar", icons.bell,              "do not disturb, weather, date" },
 }) do
     M.entries[#M.entries + 1] = { panel = panel[1], name = panel[2], icon = panel[3], words = panel[4] }
