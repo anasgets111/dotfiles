@@ -15,7 +15,7 @@ One part per job, all from `components/`. Read the file's header for its options
 | A short fact or a key | `chip` |
 | A verb | `action_button`: `main` for the one thing the panel is for, `danger` for ending something or what cannot be undone, plain for the rest, `size = "small"` inside a row |
 | An action that cannot be undone | `action_button { confirm = "Forget?" }`: the first click asks in its place |
-| A level | `slider`; the track is its whole range. A volume runs to 150 with a `tick` at 100, and the fill turns peach past it, in the volume card too (`level_tick`). `line` keeps a tall drag target round a thin track, `thumb` is a dot for a level with a neutral middle |
+| A level | `slider`; the track is its whole range. A volume fills the track at 100, so everyday levels read true, and goes on to 150 as a red fill over it (`split_at`), in the volume card too; a drag gets there past the right end. `line` keeps a tall drag target round a thin track, `thumb` is a dot for a level with a neutral middle |
 | More rows than fit | `section_list`: whole rows, 28 px of the next one, a fade only on the edge that hides more |
 | What the updater printed | `update_log`: `header` over a well from `wells(scroll name)`, in the Updates panel and page |
 | Typing | `input`: the ring is focus, red and one line under it say what is wrong. The words stay in the field, except a password, which Lua never sees and Enter empties |

@@ -318,7 +318,7 @@ local balance = row {
 local output_hero = hero {
     number = output_live.text,
     number_color = computed({ output_live.muted, output_live.value }, function(muted, value)
-        return not muted and value and value > 100 and theme.PEACH or theme.FG
+        return not muted and value and value > 100 and theme.RED or theme.FG
     end),
     -- The lit button names it where there is a choice.
     title = util.name(computed({ mantle.audio, choosable(outputs) }, function(audio, choice)

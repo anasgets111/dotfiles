@@ -33,7 +33,7 @@ osd.visible = pulse(osd_seq, 2000)
 local RULING_SECONDS = 1
 local shown_at = -RULING_SECONDS
 
--- `entry` is `{ glyph, text, level?, max?, color? }`; `level` selects the track layout, `max` the track's end past the default 100.
+-- `entry` is `{ glyph, text, level?, color? }`; `level`, in percent, selects the track layout and may pass 100.
 function osd.show(kind, entry)
     local current, now = osd.entry:get(), mantle.clock:now()
     if now - shown_at < RULING_SECONDS and current.kind ~= kind and (PRIORITY[kind] or 9) > (PRIORITY[current.kind] or 9) then
@@ -75,7 +75,6 @@ mantle.audio:on_change(function(audio, previous)
             glyph = audio_lib.volume_glyph(audio),
             text = sink.muted and "Muted" or string.format("%d%%", percent),
             level = percent,
-            max = audio_lib.MAX_VOLUME,
             color = sink.muted and theme.DIM or nil,
         })
     end

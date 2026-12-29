@@ -27,7 +27,7 @@ end
 ---@field set_volume fun(value: number)
 ---@field set_muted fun(muted: boolean)
 ---@field is_input? boolean Microphone glyphs, and moving the level leaves it muted: a scroll must not start listening.
----@field headroom? boolean Up to `audio_lib.MAX_VOLUME`, marked at 100% and peach past it.
+---@field headroom? boolean Up to `audio_lib.MAX_VOLUME`, a second red fill past 100%.
 ---@field metered? integer|Signal The device id whose live level shows inside the fill.
 
 --- The live side of one level: `muted`, `value` with a drag included, and `text`, "38%" or "Muted".
@@ -76,10 +76,9 @@ function rows.track(opts, live, shape)
     end
     shape.max = max
     shape.steps = max / 5
-    shape.tick = opts.headroom and 100 or nil
-    shape.color = computed({ live.muted, live.value }, function(muted, value)
-        return muted and dim or (value or 0) > 100 and theme.PEACH or theme.FG
-    end)
+    shape.split_at = opts.headroom and 100 or nil
+    shape.color = util.choose(live.muted, dim, theme.FG)
+    shape.over_color = util.choose(live.muted, theme.CLEAR, theme.RED)
     local children = { slider(shape) }
     if opts.metered then
         -- A 0.6 power spreads speech across the fill.
@@ -87,7 +86,7 @@ function rows.track(opts, live, shape)
         local peak = computed({ mantle.audio_levels, live.value, live.muted, opts.metered },
             function(levels, value, muted, id)
                 local level = not muted and util.find(levels.levels, function(found) return found.id == id end)
-                return util.percent(math.min(1, (value or 0) / max) * ((level and level.peak or 0) / 100) ^ 0.6)
+                return util.percent(math.min(1, (value or 0) / 100) * ((level and level.peak or 0) / 100) ^ 0.6)
             end, "0%")
         children[2] = rect {
             width = "fill",

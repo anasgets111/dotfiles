@@ -61,7 +61,7 @@ return {
                     or string.format("%d%%", math.floor(output.volume + 0.5))
             end, ""), mantle.audio:map(function(audio)
                 local output = sink(audio)
-                return not output.muted and (output.volume or 0) > 100 and theme.PEACH or theme.FG
+                return not output.muted and (output.volume or 0) > 100 and theme.RED or theme.FG
             end, theme.FG), theme.font.sm, { width = theme.volume_value_width, align = "center", align_v = "center" }),
         },
         on_wheel = turn,
