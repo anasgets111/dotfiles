@@ -304,7 +304,10 @@ function M.picture(item, _, hands)
         width = "fill",
         height = "fill",
         radius = theme.radius.md + theme.spacing.xs,
-        background = util.choose(hovered, theme.FILL, theme.CLEAR),
+        -- The plate is its edge while it is selected, and this would lie over it.
+        background = computed({ hovered, hands.selected }, function(hot, id)
+            return hot and id ~= item.id and theme.FILL or theme.CLEAR
+        end),
         animate = { background = theme.motion.hover },
         padding = theme.spacing.sm,
         on_hover = function(inside) hands.point(item, inside) end,
@@ -332,7 +335,11 @@ function M.picture(item, _, hands)
                     align_h = "end",
                     margin = theme.spacing.sm,
                     visible = util.is(wallpaper.current, item.path),
-                    children = { glyph(icons.check_circle, "#ffffff", theme.icon.lg, { font_variations = theme.symbol_axes.filled }) },
+                    width = theme.control.xs,
+                    height = theme.control.xs,
+                    radius = theme.control.xs / 2,
+                    background = "#ffffff",
+                    children = { glyph(icons.check, "#000000", theme.icon.sm, { width = "fill", align = "center", align_v = "center" }) },
                 },
             },
         } },

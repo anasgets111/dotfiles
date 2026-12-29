@@ -230,11 +230,18 @@ local function find_everything(text, index, open, available, rates, updated_at, 
     return out
 end
 
+-- File names join their words with dashes and underscores; what is typed has spaces.
+local function spaced(name)
+    return (name:gsub("[-_]", " "))
+end
+
 local function pictures(folder, needle)
     local out = {}
+    needle = spaced(needle)
     for _, entry in ipairs(folder.entries) do
-        if needle == "" or entry.name:lower():find(needle, 1, true) then
-            out[#out + 1] = { id = "picture:" .. entry.path, path = entry.path, name = entry.name:gsub("%.%w+$", "") }
+        local name = spaced(entry.name)
+        if name:lower():find(needle, 1, true) then
+            out[#out + 1] = { id = "picture:" .. entry.path, path = entry.path, name = name:gsub("%.%w+$", "") }
         end
     end
     return out
@@ -839,7 +846,10 @@ local plate = rect {
                     theme.radius.md + theme.spacing.xs or
                     theme.radius.md
             end),
-            background = theme.ACCENT_LIGHT,
+            -- A picture leaves only its edge, which the light plate loses over a bright wallpaper.
+            background = place:map(function(now)
+                return now and now.look == "picture" and theme.ACCENT or theme.ACCENT_LIGHT
+            end),
             animate = { translate = theme.motion.plate, width = theme.motion.plate, height = theme.motion.plate },
         } }
     end),
