@@ -239,7 +239,7 @@ local results_list = fade(list {
 }, {
     name = "settings_results",
     content = results:map(function(found)
-        return BEST_HEIGHT + theme.spacing.sm + (#found - 1) * theme.control.lg
+        return BEST_HEIGHT + (#found > 1 and theme.spacing.sm or 0) + (#found - 1) * theme.control.lg
     end)
 })
 
@@ -261,7 +261,8 @@ for id, page in pairs(PAGES) do
 end
 for _, view in pairs(views) do
     view.opacity = 1
-    view.animate = { opacity = { duration = theme.motion.hover, from = 0 } }
+    -- From 0 the first frame would be bare glass.
+    view.animate = { opacity = { duration = theme.motion.hover, from = 0.4 } }
 end
 
 local content = rect {

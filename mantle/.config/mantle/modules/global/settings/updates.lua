@@ -20,7 +20,7 @@ local panel_action_icon = require("components.panel_action_icon")
 local parts = require("modules.global.settings.parts")
 
 local PAGE = "updates"
-local WAITING, SOURCES = "Waiting", "Sources"
+local SOURCES = "Sources"
 local ROW_HEIGHT = theme.control.md + theme.spacing.xs
 local VERSION_WIDTH = theme.tile_tall + theme.spacing.sm
 local SIZE_WIDTH = theme.settings_gap + theme.spacing.lg
@@ -59,9 +59,8 @@ local words = computed({ phase, look, mantle.updates, service.progress, names, s
             return { model.plural(count, "update"), tools_words(runnable) or "", count .. " waiting" }
         elseif now == "running" then
             local at = progress.count
-            return { "Updating now", run.stage == "tools" and "Developer tool " .. at or at ~= "" and at .. " installed" or
-            "Getting ready",
-                at ~= "" and "Installing " .. at or "Updating" }
+            local step = at ~= "" and (run.stage == "tools" and "Developer tool " or "Installing ") .. at
+            return { "Updating now", step or "Getting ready", step or "Updating" }
         elseif updates.reboot_required and (now == "done" or now == "idle") then
             return { "Updated", "Restart to finish", "Restart to finish" }
         end
@@ -87,7 +86,8 @@ local buttons = row {
             { tone = "main", disabled = service.busy, visible = shown_in("pending") }),
         action_button("Try again", service.install, "settings-updates-retry",
             { tone = "main", disabled = service.busy, visible = shown_in("failed") }),
-        action_button("Try those again", service.retry_tools, "settings-updates-retry-tools",
+        action_button(service.run:map(function(run) return #(run.failures or {}) == 1 and "Try it again" or "Try those again" end),
+            service.retry_tools, "settings-updates-retry-tools",
             { tone = "main", disabled = service.busy, visible = shown_in("issues") }),
         -- The panel holds the countdown, which stops when it is closed.
         action_button("Restart", service.arm_restart, "settings-updates-restart",
@@ -208,6 +208,12 @@ local log = rect {
     } },
 }
 
+-- What is being installed; the count is in the title's line.
+local subject = computed({ look, mantle.updates }, function(seen, updates)
+    local package = updates.install_current_package or ""
+    return seen.hero.detail == "Installing " .. package and package or seen.hero.detail
+end, "")
+
 local run_view = column {
     id = "run",
     width = "fill",
@@ -224,7 +230,7 @@ local run_view = column {
                     track = 2 * parts.CONTROL + theme.settings_gap,
                 }),
                 row { width = "fill", margin = { top = theme.spacing.sm }, align_v = "center", children = {
-                    cell(look:map(function(seen) return seen.title end), theme.DIM, theme.font.sm, { width = "fill" }),
+                    cell(subject, theme.DIM, theme.font.sm, { width = "fill" }),
                     cell("You can close this", theme.DIM, theme.font.xs, { align_v = "center" }),
                 } },
             },
@@ -238,7 +244,7 @@ local run_view = column {
                 return callout(failure.name .. ": " .. failure.reason, { tone = "neutral", bottom = theme.spacing.xs })
             end,
         },
-        parts.section("Output", { trailing = panel_action_icon(icons.copy, function()
+        parts.section("Output", { first = util.is(phase, "failed"), trailing = panel_action_icon(icons.copy, function()
             process.detach("wl-copy", { table.concat(log_lines:get(), "\n") })
         end, { slot = "settings-updates-copy" }) }),
         log,
@@ -293,13 +299,16 @@ local sources = column {
 
 -- ## The page
 -- With nothing waiting there is one tab's worth to show, so no tabs.
-local tab = computed({ settings.tabs, busy }, function(tabs, more)
-    return more and tabs[PAGE] ~= SOURCES and WAITING or SOURCES
+local first_tab = phase:map(function(now)
+    return now == "pending" and "Waiting" or now == "running" and "Progress" or "Result"
+end)
+local tab = computed({ settings.tabs, busy, first_tab }, function(tabs, more, first)
+    return more and tabs[PAGE] ~= SOURCES and first or SOURCES
 end)
 
 local tabs = segmented {
     slot = "settings-updates-tab",
-    options = { WAITING, SOURCES },
+    options = first_tab:map(function(first) return { first, SOURCES } end),
     value = tab,
     on_select = function(name) settings.tabs:set(util.with(settings.tabs:get(), PAGE, name)) end,
     width = theme.settings_sidebar_width * 0.72 // 1,

@@ -54,6 +54,8 @@ local function sample(source, seeds, scheme)
     return colours
 end
 
+settings.add(PAGE, "Change wallpaper", "wallpaper, background, picture")
+
 local function source_tile(source)
     local hovered = hover("settings-colours-" .. source)
     local chosen = util.is(store.colour_source, source)
@@ -179,11 +181,11 @@ local node = parts.page(PAGE, {
     detail = computed({ store.colour_scheme, wallpaper.first }, function(scheme, first)
         return (scheme == "light" and "Light" or "Dark") .. (first.path and ", " .. first.path:match("[^/]+$") or "")
     end),
-    action = action_button("Change wallpaper", function()
+    action = parts.lit("Change wallpaper", action_button("Change wallpaper", function()
             ui_state.active_modal:set("wallpaper_picker")
             focus_target("launcher_search"):request()
         end,
-        "settings-change-wallpaper", { glyph = icons.wallpaper }),
+        "settings-change-wallpaper", { glyph = icons.wallpaper })),
 }, {
     parts.section("Colours", { first = true }),
     source_tiles,
@@ -211,14 +213,14 @@ local node = parts.page(PAGE, {
         words = "wallpaper, fill, stretch",
         note = fit:map(function(value) return value == "" and "differs by screen" or "" end),
     }),
-    line("Change effect", parts.choice("settings-transition", wallpaper.effect:map(util.humanize), function()
+    line("Transition effect", parts.choice("settings-transition", wallpaper.effect:map(util.humanize), function()
         return {
             options = wallpaper.effects:get(),
             format = util.humanize,
             value = wallpaper.effect:get(),
             on_select = function(name) store:set("wallpaper_transition", name) end,
         }
-    end), { words = "transition, wallpaper animation" }),
+    end), { words = "change effect, wallpaper animation" }),
     line("Show on", parts.choice("settings-show-on", wallpaper.monitor:map(screen_words), function()
         return {
             options = util.concat({ wallpaper.ALL }, wallpaper.outputs()),

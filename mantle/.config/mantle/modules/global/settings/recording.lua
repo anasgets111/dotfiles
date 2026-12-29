@@ -70,12 +70,22 @@ end
 
 local last = parts.line(PAGE, "Last recording", nil, { sub = "Click to play, drag to share", words = "share, play" })
 table.insert(last.children, 1, rect {
-    width = theme.settings_nav_height + theme.spacing.md,
-    height = theme.control.lg,
+    width = theme.recording_thumb.width,
+    height = theme.recording_thumb.height,
     align_v = "center",
     radius = theme.radius.sm,
-    background = theme.WELL,
-    children = { glyph(icons.play, theme.FG, theme.icon.lg, { align = "center", align_v = "center", font_variations = theme.symbol_axes.filled }) },
+    clip = "rounded",
+    background = theme.FILL,
+    children = { image {
+        width = "fill",
+        height = "fill",
+        source = recorder.thumbnail,
+        async = true,
+        -- It belongs to this session's last recording; the folder may hold a newer one.
+        visible = computed({ newest, recorder.saved_path, recorder.thumbnail }, function(path, saved, picture)
+            return picture ~= "" and path == saved
+        end),
+    }, glyph(icons.play, theme.FG, theme.icon.lg, { align = "center", align_v = "center", font_variations = theme.symbol_axes.filled }) },
 })
 last.visible = newest:map(function(path) return path ~= "" end)
 last.hover = hover("settings-last-recording")

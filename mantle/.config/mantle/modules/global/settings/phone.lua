@@ -40,6 +40,11 @@ local picked = state("settings_phone", "")
 local phone = computed({ linked, picked }, function(list, id)
     return util.find(list, function(device) return device.id == id end) or list[1] or false
 end, false)
+-- Paired but not here, named while no phone is linked.
+local away = computed({ devices, phone }, function(list, device)
+    local paired = device and {} or util.filter(list, function(item) return item.paired and not is_linked(item) end)
+    return util.find(paired, function(item) return item.device_type == "phone" end) or paired[1] or false
+end, false)
 local any = phone:map(function(device) return device ~= false end)
 local settled = phone:map(function(device) return device and not device.reconnecting end)
 
@@ -57,9 +62,11 @@ local function with_phone(run)
 end
 
 -- ## The state in words: `{ title, detail, live }`.
-local words = computed({ android, phone, linked }, function(state, device, list)
+local words = computed({ android, phone, linked, away }, function(state, device, list, lost)
     if not state.available then
         return { "No phone", "KDE Connect is off. Start kdeconnect-service to link a phone.", "KDE Connect is off" }
+    elseif lost then
+        return { lost.name, "Out of reach. Open KDE Connect on it to link again", lost.name .. ", out of reach" }
     elseif not device then
         return { "No phone", "Open KDE Connect on your phone to link", "No phone" }
     end
@@ -116,29 +123,37 @@ local unmount = verb("unmount", icons.eject, "Close files", "Closing", 3000, "sf
 unmount.visible = mounted
 
 -- ## Shared with this PC
-local function plugin_line(name, plugin, search)
-    local on = shares(plugin)
-    local switch = toggle(on, with_phone(function(device, value)
-        if not device.reconnecting then android:set_plugin_enabled(device.id, plugin, value) end
-    end), "settings-phone-" .. plugin)
-    switch.opacity = util.choose(settled, 1, theme.opacity.disabled)
-    return parts.line(PAGE, name, switch, { words = search })
+-- A change reconnects the phone, and none is taken until it is back.
+local function when_settled(run)
+    return with_phone(function(device, value)
+        if not device.reconnecting then run(device, value) end
+    end)
+end
+local function dimmed(control)
+    control.opacity = util.choose(settled, 1, theme.opacity.disabled)
+    return control
 end
 
-local clipboard = segmented {
+local function plugin_line(name, plugin, search)
+    return parts.line(PAGE, name, dimmed(toggle(shares(plugin), when_settled(function(device, value)
+        android:set_plugin_enabled(device.id, plugin, value)
+    end), "settings-phone-" .. plugin)), { words = search })
+end
+
+local clipboard = dimmed(segmented {
     slot = "settings-phone-clipboard",
     options = { "off", "click", "always" },
     labels = { off = "Off", click = "When I click", always = "Always" },
     value = computed({ phone, shares("clipboard") }, function(device, on)
         return not on and "off" or device and device.clipboard_auto_share and "always" or "click"
     end),
-    on_select = with_phone(function(device, mode)
+    on_select = when_settled(function(device, mode)
         local on = mode ~= "off"
         if shares("clipboard"):get() ~= on then android:set_plugin_enabled(device.id, "clipboard", on) end
         if on then android:set_clipboard_auto_share(device.id, mode == "always") end
     end),
     width = parts.CONTROL,
-}
+})
 
 -- ## Other devices
 local function other_row(device)
@@ -168,13 +183,16 @@ local function other_row(device)
     }
 end
 -- An unpaired device out of reach has nothing to offer. Requests first.
-local others = devices:map(function(list)
+local others = computed({ devices, away }, function(list, lost)
     local out = util.filter(list, function(device) return device.pairing_requested end)
     return util.concat(out, util.filter(list, function(device)
-        return not device.pairing_requested and not is_linked(device) and (device.paired or device.reachable)
+        return not device.pairing_requested and not is_linked(device) and device.id ~= (lost and lost.id) and (device.paired or device.reachable)
     end))
 end)
 local has_others = others:map(function(list) return #list > 0 end)
+local others_name = others:map(function(list)
+    return util.find(list, function(device) return device.paired end) and "Other devices" or "Nearby"
+end)
 
 -- ## Commands
 -- The command whose own words show, and the one before it while it folds.
@@ -285,11 +303,15 @@ return {
     node = parts.page(PAGE, {
         title = words:map(function(held) return held[1] end),
         detail = words:map(function(held) return held[2] end),
-        action = row { children = {
-            action_button("Forget", with_phone(function(device) android:unpair(device.id) end), "settings-phone-forget",
-                { confirm = "Forget?", visible = any }),
+        action = row { spacing = theme.spacing.sm, children = {
             action_button("Search again", function() android:broadcast() end, "settings-phone-search",
                 { visible = computed({ any, available }, function(on, up) return up and not on end) }),
+            action_button("Forget", function()
+                local device = phone:get() or away:get()
+                if device then android:unpair(device.id) end
+            end, "settings-phone-forget", {
+                confirm = "Forget?", visible = computed({ any, away }, function(on, lost) return on or lost ~= false end),
+            }),
         } },
     }, {
         rect {
@@ -334,7 +356,7 @@ return {
                 plugin_line("Receive files from phone", "share", "share")),
         } },
         column { width = "fill", visible = has_others, children = {
-            parts.section("Nearby", { first = util.choose(any, false, true) }),
+            parts.section(others_name, { first = util.choose(any, false, true) }),
             list { width = "fill", items = others, each = other_row, key = function(device) return device.id end },
         } },
         parts.lit("Phone commands", column { width = "fill", radius = theme.radius.md, visible = available, children = {
