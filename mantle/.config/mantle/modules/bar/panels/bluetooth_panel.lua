@@ -217,7 +217,10 @@ local function device_row(item)
         return panel_row {
             slot = "bluetooth-unnamed",
             icon = icons.device.generic,
-            title = string.format("%d unnamed device%s", item.count, item.count == 1 and "" or "s"),
+            title = unnamed_open:map(function(open)
+                return string.format("%s %d unnamed device%s", open and "Hide" or "Show", item.count,
+                    item.count == 1 and "" or "s")
+            end),
             expanded = unnamed_open,
         }
     end
@@ -272,6 +275,8 @@ unnamed_open:on_change(function(open)
     end
 end)
 
+-- Something other than the unnamed fold to pick.
+local named = rows:map(function(out) return out[1] ~= nil and out[1].count == nil end)
 local listed = computed({ powered, rows }, function(on, out) return on and #out > 0 end, false)
 
 local body = {
@@ -290,17 +295,17 @@ local body = {
     column {
         width = "fill",
         visible = powered,
-        children = connected:map(function(devices)
+        children = computed({ connected, named }, function(devices, choice)
             if #devices == 1 then return {} end
             return { hero {
                 icon = #devices > 0 and icons.bt_conn or icons.bt_on,
                 title = #devices > 0 and #devices .. " connected" or "Not connected",
                 detail = #devices > 0 and table.concat(util.map(devices, function(device) return device.name end), ", ")
-                    or "Pick a device below",
+                    or choice and "Pick a device below" or "No named devices nearby",
                 glow = arrived,
                 bottom = #devices == 0 and 0 or nil,
             } }
-        end),
+        end, {}),
     },
     list {
         width = "fill",

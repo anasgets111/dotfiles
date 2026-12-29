@@ -178,6 +178,8 @@ local function glass(instance)
             compositor_blur = true,
             -- The compositor sees behind this surface, not the picture on it.
             effect = clear:map(function(on) return on and { backdrop = { blur = theme.blur.card } } or {} end),
+            border_width = theme.border_width,
+            border_color = theme.GLASS_EDGE,
             shadows = { {
                 color = theme.with_opacity(theme.CRUST, 0.6),
                 blur = 2 * theme.spacing.xl,
