@@ -16,7 +16,6 @@
 local util = require("lib.util")
 local store = require("lib.store")
 local recorder = require("lib.screen_recording")
-local icons = require("config.icons")
 
 local idle = {}
 
@@ -31,7 +30,6 @@ local STAGES = {
     {
         key = "dpms",
         title = "Turn off displays",
-        icon = icons.display,
         done = function()
             return idle.blanked:get()
         end,
@@ -39,7 +37,6 @@ local STAGES = {
     {
         key = "lock",
         title = "Lock screen",
-        icon = icons.lock,
         -- Unlocking makes it false and disarms every following stage.
         done = function()
             local lock = mantle.lock:get()
@@ -47,14 +44,8 @@ local STAGES = {
         end,
     },
     -- No `done`: `idle.armed` goes by the last try.
-    { key = "suspend", title = "Sleep", icon = icons.sleep },
+    { key = "suspend", title = "Sleep" },
 }
-
---- @param key string
---- @return table?
-local function stage_of(key)
-    return util.find(STAGES, function(stage) return stage.key == key end)
-end
 
 -- Seconds since the last input at which each stage fires, `0` for never. `lib/store.lua` seeds `idle = {}`, so
 -- these are the only defaults. `enabled` defaults false: true could blank a screen while its owner reads.
@@ -319,13 +310,13 @@ end, false)
 --- Runnable stages by time. `at` is seconds since the last input, `delay` what is left of it once the stage arms.
 --- @param settings table the result of [`idle.read`]
 --- @param profile string `"ac"` or `"battery"`
---- @return { list: table[], total: integer }
+--- @return { list: table[] }
 function idle.plan(settings, profile)
     local list = {}
     for index, stage in ipairs(STAGES) do
         local at = settings[profile][stage.key]
         if at > 0 then
-            list[#list + 1] = { key = stage.key, icon = stage.icon, title = stage.title, at = at, rank = index }
+            list[#list + 1] = { key = stage.key, title = stage.title, done = stage.done, at = at, rank = index }
         end
     end
     table.sort(list, function(left, right)
@@ -339,7 +330,7 @@ function idle.plan(settings, profile)
         entry.whole = entry.delay == 0 or slept
         from, slept = entry.at, entry.key == "suspend"
     end
-    return { list = list, total = from }
+    return { list = list }
 end
 
 --- Currently armed stage from `plan`, or `nil`: the first one not yet `done`. Sleep lets the rest go on
@@ -350,10 +341,9 @@ end
 function idle.armed(plan, now)
     local slept, again = idle.slept:get(), nil
     for _, entry in ipairs(plan.list) do
-        local stage = stage_of(entry.key)
         if entry.key == "suspend" and (slept >= idle.since:get() or now - slept < RETRY) then
             again = entry
-        elseif not (stage and stage.done and stage.done() == true) then
+        elseif not (entry.done and entry.done()) then
             return entry
         end
     end
