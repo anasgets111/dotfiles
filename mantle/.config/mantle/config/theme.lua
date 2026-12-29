@@ -236,6 +236,8 @@ theme.WELL                     = theme.with_opacity(theme.CRUST, 0.55)
 theme.LINE                     = theme.with_opacity(theme.FG, 0.12)
 theme.POP                      = roles.surface_container_high
 theme.RED_FILL                 = theme.with_opacity(theme.RED, 0.28)
+-- A strip of a window a step darker than its glass: a footer, a sidebar.
+theme.SHADE                    = theme.with_opacity(theme.CRUST, 0.3)
 
 -- `ACCENT_LIGHT` is the selection plate; `ACCENT_MEDIUM` the open panel's place in the bar.
 theme.ACCENT_SUBTLE            = theme.with_opacity(theme.ACCENT, theme.opacity.subtle)
@@ -465,6 +467,15 @@ theme.lock_clock               = s(160, 96)
 theme.media_panel_width        = s(460, 380)
 theme.media_artwork            = s(96, 80)
 
+-- The launcher's window, and the place it shares with Settings.
+theme.modal_width              = s(733, 520)
+theme.modal_height             = s(651, 460)
+theme.modal_top                = s(118, 60)
+theme.modal_header             = s(61, 48)
+theme.modal_footer             = s(47, 38)
+-- The best match of a search.
+theme.top_result_height        = s(81, 64)
+
 theme.launcher_width           = s(760, 480)
 theme.launcher_top_margin      = s(205, 125)
 -- The search pill's height and each rail button's diameter.
@@ -473,7 +484,7 @@ theme.launcher_mode_gap        = s(10, 8)
 theme.launcher_radius          = s(28, 20)
 theme.launcher_tile_width      = s(120, 84)
 theme.launcher_tile_height     = s(106, 84)
-theme.launcher_icon            = s(48, 36)
+theme.launcher_icon            = s(51, 38)
 -- One window in the workspace preview card.
 theme.window_tile_width        = s(240, 180)
 theme.launcher_tooltip_width   = s(110, 90)

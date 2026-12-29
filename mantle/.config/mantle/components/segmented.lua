@@ -12,6 +12,7 @@ local cell = require("components.cell")
 ---@field swatch? boolean The values are colours, each drawn as a chip instead of text.
 ---@field on_select fun(value: any)
 ---@field width? Length
+---@field hug? boolean Segments as wide as their words, for tabs of unlike names. Default equal shares of `width`.
 ---@field height? integer Default `theme.control.md`.
 ---@field font_size? integer Default `theme.font.sm`.
 ---@field background? Color Default `theme.FILL`; `theme.WELL` on a card.
@@ -27,8 +28,10 @@ return function(opts)
         local chosen = util.is(opts.value, value)
         local hovered = hover(opts.slot .. "-" .. tostring(value))
         return rect {
-            width = "fill",
+            width = not opts.hug and "fill" or nil,
             height = "fill",
+            padding = opts.hug and { left = theme.spacing.sm, right = theme.spacing.sm } or nil,
+            geometry = opts.hug and geometry(opts.slot .. "-at-" .. tostring(value)) or nil,
             hover = hovered,
             on_click = util.on_left(function() opts.on_select(value) end),
             children = { opts.swatch and rect {
@@ -42,7 +45,9 @@ return function(opts)
                 return on and theme.ACCENT or hot and theme.FG or theme.DIM
             end), opts.font_size or theme.font.sm, {
                 bold = chosen, width = "fill", align = "center", align_v = "center", animate = { foreground = theme.motion.hover },
-            }) },
+            }),
+                -- An unseen bold copy holds the width, so turning bold pushes no neighbour.
+                opts.hug and cell(format(value), theme.CLEAR, opts.font_size or theme.font.sm, { bold = true }) or nil },
         }
     end
 
@@ -73,8 +78,26 @@ return function(opts)
             },
         },
     }
+    local bar = opts.hug and geometry(opts.slot .. "-bar") or nil
+    if bar then
+        local at = computed({ bar, opts.value }, function(box, value)
+            local own = geometry(opts.slot .. "-at-" .. tostring(value)):get()
+            return { x = own.x - box.x - INSET, width = own.width }
+        end)
+        plate = rect {
+            -- Hidden until it is measured, or it would fly in from the corner.
+            visible = at:map(function(now) return now.width > 0 end),
+            translate = at:map(function(now) return { x = now.x } end),
+            width = at:map(function(now) return now.width end),
+            height = "fill",
+            radius = theme.radius.sm,
+            background = theme.ACCENT_LIGHT,
+            animate = { translate = theme.motion.plate, width = theme.motion.plate },
+        }
+    end
     return rect {
-        width = opts.width or "fill",
+        geometry = bar,
+        width = opts.width or not opts.hug and "fill" or nil,
         height = opts.height or theme.control.md,
         align_v = "center",
         visible = opts.visible,
@@ -84,7 +107,7 @@ return function(opts)
         children = {
             plate,
             row {
-                width = "fill", height = "fill", homogeneous = true, spacing = INSET,
+                width = not opts.hug and "fill" or nil, height = "fill", homogeneous = not opts.hug, spacing = INSET,
                 children = util.lift(opts.options, function(values) return util.map(values, segment) end),
             },
         },

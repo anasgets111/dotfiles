@@ -18,6 +18,32 @@ function M.height(width)
 end
 
 ---@param window WindowEntry
+---@param height integer
+function M.picture(window, height)
+    return rect {
+        width = "fill",
+        height = height,
+        radius = theme.radius.sm,
+        clip = "rounded",
+        background = theme.FILL,
+        children = {
+            -- niri up to 26.04 captures no windows, so the icon stands in; a later one paints over it.
+            -- Elsewhere it would show through a translucent window.
+            icon {
+                name = util.app_icon(window, "application-x-executable"),
+                size = theme.launcher_icon,
+                align_h = "center",
+                align_v = "center",
+                visible = mantle.workspaces:map(function(workspaces)
+                    return workspaces.compositor == "niri"
+                end, false),
+            },
+            capture { window = window.id, live = 15, fit = "contain", width = "fill", height = "fill" },
+        },
+    }
+end
+
+---@param window WindowEntry
 function M.new(window, props)
     local app_icon = util.app_icon(window, "application-x-executable")
     props.height = M.height(props.width)
@@ -25,27 +51,7 @@ function M.new(window, props)
     props.spacing = theme.spacing.xs
     props.accessible_name = window.title ~= "" and window.title or window.app_id
     props.children = {
-        rect {
-            width = "fill",
-            height = picture_height(props.width),
-            radius = theme.radius.sm,
-            clip = "rounded",
-            background = theme.FILL,
-            children = {
-                -- niri up to 26.04 captures no windows, so the icon stands in; a later one paints over it.
-                -- Elsewhere it would show through a translucent window.
-                icon {
-                    name = app_icon,
-                    size = theme.launcher_icon,
-                    align_h = "center",
-                    align_v = "center",
-                    visible = mantle.workspaces:map(function(workspaces)
-                        return workspaces.compositor == "niri"
-                    end, false),
-                },
-                capture { window = window.id, live = 15, fit = "contain", width = "fill", height = "fill" },
-            },
-        },
+        M.picture(window, picture_height(props.width)),
         row {
             width = "fill",
             height = LABEL_HEIGHT,

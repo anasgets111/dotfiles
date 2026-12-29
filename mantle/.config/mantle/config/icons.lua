@@ -16,6 +16,8 @@ icons.web              = "\u{E894}" -- language, the launcher's open-link row
 icons.search           = "\u{E8B6}" -- search
 icons.calc             = "\u{EA5F}" -- calculate
 icons.wallpaper        = "\u{E251}" -- image
+icons.palette          = "\u{E40A}" -- palette
+icons.calendar         = "\u{E935}" -- calendar_today
 icons.refresh          = "\u{E5D5}" -- refresh
 
 -- Updates.
