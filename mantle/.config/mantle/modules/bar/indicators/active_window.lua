@@ -8,10 +8,15 @@ local media = require("lib.media")
 -- This node is anchored unconditionally; hiding it moves the midpoint when the last window closed.
 local NOTHING = { key = "", icon = "applications-system", title = "Desktop" }
 
--- The client is `nil` whenever nothing holds focus. A splash or a freshly mapped terminal sets no
+-- A panel taking the keyboard, and giving it back, leaves no window focused for a moment. The last one stays
+-- named meanwhile.
+local focused = mantle.workspaces:map(function(workspaces) return workspaces.active_client or false end, false)
+local focused_before = delay(focused, theme.animation_slow_ms)
+
+-- The client is `false` whenever nothing holds focus. A splash or a freshly mapped terminal sets no
 -- title, so it captions as its desktop entry's name, then its raw `app_id`.
-local caption = computed({ mantle.applications, mantle.workspaces, media.selected },
-    function(applications, workspaces, player)
+local caption = computed({ mantle.applications, focused, focused_before, media.selected },
+    function(applications, now, before, player)
         if player and player.play_state == "playing" then
             local entry = util.app_entry(applications, player.desktop_entry)
             return {
@@ -20,7 +25,7 @@ local caption = computed({ mantle.applications, mantle.workspaces, media.selecte
                 title = player.title ~= "" and player.title or entry and entry.name or player.identity,
             }
         end
-        local client = workspaces.active_client
+        local client = now or before
         if not client then
             return NOTHING
         end
