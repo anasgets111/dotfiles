@@ -1,5 +1,5 @@
--- Drawn, so its fill is the real level; a bolt means charging, a plug that mains holds it. A desktop shows its first mouse or headset
--- instead, and nothing without one.
+-- A battery filled to its level with the percent in it; a bolt means charging, a plug that mains holds it. A desktop shows
+-- its first mouse or headset instead, and nothing without one.
 local theme = require("config.theme")
 local icons = require("config.icons")
 local util = require("lib.util")
@@ -20,9 +20,10 @@ local plugged = mantle.battery:map(function(battery)
 end, false)
 local charging = mantle.battery:map(function(battery) return battery.present and battery.state == "charging" end, false)
 
--- Coloured only while draining low, since a normal charge is nothing to look at.
+-- Green while it charges, as the phone's; else coloured only while it drains low.
 local ink = mantle.battery:map(function(battery)
-    return battery_lib.at_most(battery, battery_lib.thresholds.low) and battery_lib.tint(battery.percent) or theme.FG
+    return battery.state == "charging" and theme.GREEN
+        or battery_lib.at_most(battery, battery_lib.thresholds.low) and battery_lib.tint(battery.percent) or theme.FG
 end, theme.FG)
 
 -- `pulse` marks a change and `computed` keeps only the rising edge, so unplugging does not flash.
@@ -30,25 +31,47 @@ local plug_flash = computed({ pulse(plugged, theme.animation_fast_ms * 4), plugg
     return fired and on
 end)
 
--- A drawing, so in plain pixels.
-local WIDTH, HEIGHT, LINE = 17, 12, 1.5
-local INSIDE = WIDTH - 5
+-- A drawing, so in plain pixels, its heights odd or even as the bar's. One width for every level, so nothing beside it moves.
+local ODD = theme.bar_height % 2
+local EMPTY = theme.with_opacity(theme.FG, 0.26)
+local WIDTH, HEIGHT = 36, 16 + ODD
 local BOLT = {
-    { op = "M", points = { 4.6, 0 } }, { op = "L", points = { 0, 6.8 } }, { op = "L", points = { 2.7, 6.8 } },
-    { op = "L", points = { 2, 12 } }, { op = "L", points = { 6.8, 5 } }, { op = "L", points = { 4, 5 } }, { op = "Z", points = {} },
+    { op = "M", points = { 4.2, 0 } }, { op = "L", points = { 0, 6.2 } }, { op = "L", points = { 2.5, 6.2 } },
+    { op = "L", points = { 1.8, 11 } }, { op = "L", points = { 6.2, 4.6 } }, { op = "L", points = { 3.6, 4.6 } }, { op = "Z", points = {} },
 }
 local PLUG = {
-    { op = "M", points = { 1.2, 0.5 } }, { op = "L", points = { 2.5, 0.5 } }, { op = "L", points = { 2.5, 3.5 } },
-    { op = "L", points = { 4.5, 3.5 } }, { op = "L", points = { 4.5, 0.5 } }, { op = "L", points = { 5.8, 0.5 } },
-    { op = "L", points = { 5.8, 3.5 } }, { op = "L", points = { 7, 3.5 } }, { op = "L", points = { 7, 6.5 } },
-    { op = "L", points = { 4.4, 9 } }, { op = "L", points = { 4.4, 11.5 } }, { op = "L", points = { 2.6, 11.5 } },
-    { op = "L", points = { 2.6, 9 } }, { op = "L", points = { 0, 6.5 } }, { op = "L", points = { 0, 3.5 } },
-    { op = "L", points = { 1.2, 3.5 } }, { op = "Z", points = {} },
+    { op = "M", points = { 1, 0 } }, { op = "L", points = { 2, 0 } }, { op = "L", points = { 2, 3 } },
+    { op = "L", points = { 4, 3 } }, { op = "L", points = { 4, 0 } }, { op = "L", points = { 5, 0 } },
+    { op = "L", points = { 5, 3 } }, { op = "L", points = { 6, 3 } }, { op = "L", points = { 6, 6 } },
+    { op = "L", points = { 4, 8 } }, { op = "L", points = { 4, 11 } }, { op = "L", points = { 2, 11 } },
+    { op = "L", points = { 2, 8 } }, { op = "L", points = { 0, 6 } }, { op = "L", points = { 0, 3 } },
+    { op = "L", points = { 1, 3 } }, { op = "Z", points = {} },
 }
+
+local percent = mantle.battery:map(function(battery) return battery.percent end, 0)
+-- Three figures fill it.
+local marked = computed({ plugged, percent }, function(on, level) return on and level < 100 end)
+local function words(color)
+    return rect {
+        width = WIDTH,
+        height = HEIGHT,
+        children = { row {
+            align_h = "center",
+            align_v = "center",
+            spacing = 3,
+            children = {
+                path { width = 6, height = 11, align_v = "center", fill = color, visible = marked,
+                    commands = util.choose(charging, BOLT, PLUG) },
+                cell(percent:map(tostring), color, theme.font.xs, { bold = true, align_v = "center" }),
+            },
+        } },
+    }
+end
 
 local picture = row {
     align_v = "center",
     visible = present,
+    spacing = 1,
     opacity = 1,
     animate = plug_flash:map(function(flashing)
         return {
@@ -63,24 +86,27 @@ local picture = row {
         rect {
             width = WIDTH,
             height = HEIGHT,
-            align_v = "center",
-            radius = 3,
-            border_width = LINE,
-            border_color = ink,
-            padding = 2.5,
-            children = { rect {
-                width = mantle.battery:map(function(battery) return INSIDE * battery.percent / 100 end, 0),
-                height = "fill",
-                radius = 1.3,
-                background = ink,
-            } },
+            radius = 5,
+            clip = "rounded",
+            background = EMPTY,
+            children = {
+                words(ink),
+                -- The same words in dark, cut where the level ends.
+                rect {
+                    width = percent:map(function(level) return WIDTH * level / 100 end),
+                    height = "fill",
+                    clip = "box",
+                    background = ink,
+                    children = { words(theme.BG) },
+                },
+            },
         },
         rect {
-            width = LINE, height = 4, radius = LINE / 2, margin = { left = 1 }, align_v = "center", background = ink,
-            visible = util.choose(plugged, false, true),
-        },
-        path {
-            width = 7, height = 12, margin = { left = 2 }, align_v = "center", commands = util.choose(charging, BOLT, PLUG), fill = ink, visible = plugged,
+            width = 2,
+            height = 4 + ODD,
+            radius = 1,
+            align_v = "center",
+            background = percent:map(function(level) return level == 100 and theme.FG or EMPTY end),
         },
     },
 }
@@ -104,8 +130,6 @@ return {
                 local device = battery.peripherals[1]
                 return device and icons.device[device.kind] or icons.device.generic
             end, ""), theme.FG, theme.icon.md, { align_v = "center", visible = util.choose(present, false, true) }),
-            cell(mantle.battery:map(function(battery) return battery.percent .. "%" end, ""), ink, theme.font.sm,
-                { align_v = "center", visible = present }),
         },
         on = { left = open, right = open },
         open = ui_state.panel_showing(battery_panel.kind),
