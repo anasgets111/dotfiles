@@ -106,7 +106,7 @@ function M.moving(name, groups, ms)
         end
         return ids
     end)
-    listed:on_change(function(now, before) way:set(#now > #(before or {}) and "down" or "up") end)
+    listed:on_change(function(now, before) way:set(#now < #(before or {}) and "up" or "down") end)
     return computed({ pulse(listed:map(table.concat), ms), way }, function(on, to) return on and to or "" end, "")
 end
 

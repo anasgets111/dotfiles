@@ -269,8 +269,7 @@ local function message(notification, ui, context)
         fold.toggle()
     end
 
-    -- What is behind the row, before the time. It turns only once a fold has closed, so the name never wraps anew
-    -- on the way.
+    -- What is behind the row, before the time.
     local behind = {}
     if (in_history or context.follows) and notification.has_reply then
         local hot = hover("notification-answer-" .. key)
@@ -287,15 +286,23 @@ local function message(notification, ui, context)
     end
     if fold then
         local hot = hover("notification-clear-" .. key)
+        local function clear(colour, opts)
+            return cell("Clear " .. fold.count + 1, colour, theme.font.sm, util.with(opts, "bold", true))
+        end
         behind[#behind + 1] = cell("+" .. fold.count, theme.DIM, theme.font.sm,
             { visible = util.choose(fold.shown, false, true) })
-        behind[#behind + 1] = rect {
-            hover = hot,
-            visible = fold.shown,
-            on_click = util.on_left(fold.clear),
-            children = { cell("Clear " .. fold.count + 1, util.choose(hot, theme.FG, theme.DIM), theme.font.sm,
-                { bold = true, animate = { foreground = theme.motion.hover } }) },
-        }
+        behind = { rect { children = {
+            -- Holds Clear's room while the group is closed, so opening it never cuts the title shorter.
+            clear(theme.CLEAR, {}),
+            row { align_h = "end", spacing = theme.spacing.sm, children = behind },
+            rect {
+                align_h = "end",
+                hover = hot,
+                visible = fold.shown,
+                on_click = util.on_left(fold.clear),
+                children = { clear(util.choose(hot, theme.FG, theme.DIM), { animate = { foreground = theme.motion.hover } }) },
+            },
+        } } }
     end
     local foldable = fold ~= nil or computed({ opened, clipped }, function(open, cut) return open or cut or hidden end)
     local chevron = panel_action_icon(util.choose(fold and fold.open or opened, icons.chevron_up, icons.chevron_down),
