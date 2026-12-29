@@ -34,7 +34,7 @@ end
 ---@field color? Color|Bound Default `theme.FG`.
 ---@field content? Node[] In place of `glyph`.
 ---@field on? table<string, fun(rect: Rect)> A handler per mouse button.
----@field on_wheel? fun(rect: Rect, notches: number)
+---@field on_wheel? fun(rect: Rect, notches: number, modifiers: Modifiers, scroll: WheelScroll)
 ---@field open? Signal<boolean> Its panel or window is on show.
 ---@field width? integer|Bound Eased, and cuts what does not fit. Default: its content, at least `theme.bar_button_width`.
 ---@field visible? Signal<boolean> A glyph's button grows in and out.

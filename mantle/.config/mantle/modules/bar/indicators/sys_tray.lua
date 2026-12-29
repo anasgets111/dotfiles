@@ -1,5 +1,6 @@
 local theme = require("config.theme")
 local util = require("lib.util")
+local wheel = require("lib.wheel")
 local cell = require("components.cell")
 local tooltip = require("components.tooltip")
 local ui_state = require("lib.ui_state")
@@ -57,7 +58,7 @@ local function slot_of(id) return SLOT .. "-" .. tostring(id) end
 -- What a pointer over `item` does. Right opens a menu, left activates, middle is secondary activation.
 -- `item_is_menu` makes a left click open the menu instead of becoming a no-op.
 local function answers(item, output)
-    local rest = 0
+    local held = { rest = 0 }
     local face = ui_state.bar_rect(slot_of(item.id), output)
     return {
         height = "fill",
@@ -84,15 +85,12 @@ local function answers(item, output)
         -- The item decides what a notch means; ours uses the vertical axis, the only one
         -- `on_wheel` reports.
         on_wheel = function(_, notches)
-            -- Touchpad fractions add up, as in `components/slider.lua`.
-            local total = (rest * notches < 0 and 0 or rest) + notches
-            local whole = math.modf(total + (total < 0 and -1e-4 or 1e-4))
-            rest = total - whole
+            local whole = wheel.whole(held, notches)
             -- Past `MOST` the icons fill the row, so only their wheel can move it.
             if whole ~= 0 and #visible_items:get() > MOST then
                 scroll("sys_tray"):scroll_by(-whole * ITEM_WIDTH)
             elseif whole ~= 0 then
-                mantle.tray:scroll(item.id, math.floor(whole), "vertical")
+                mantle.tray:scroll(item.id, whole, "vertical")
             end
         end,
     }

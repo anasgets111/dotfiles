@@ -6,6 +6,7 @@
 -- per signal clears active holds, with a one-second timer for a write that another writer or a clamp
 -- never lands. `state()` fixes its type as numeric, so `-1` means nothing held.
 local util = require("lib.util")
+local wheel = require("lib.wheel")
 local theme = require("config.theme")
 
 ---@class SliderOpts
@@ -265,15 +266,11 @@ return function(opts)
             hold(value)
             opts.on_commit(value)
         end,
-        on_wheel = function(_, notches)
+        on_wheel = function(_, notches, _, scroll)
             if steps <= 0 or value_of(opts.read, opts.signal:get(), max) == nil then
                 return
             end
-            -- Touchpad fractions accumulate, reset on reversal; 1e-4 rounds f32 0.9999... up.
-            local total = (entry.rest * notches < 0 and 0 or entry.rest) + notches
-            local whole = math.modf(total + (total < 0 and -1e-4 or 1e-4))
-            entry.rest = total - whole
-            step(whole)
+            step(wheel.level(entry, notches, scroll))
         end,
         accessible_name = opts.accessible_name,
         on_key = opts.accessible_name and function(key)

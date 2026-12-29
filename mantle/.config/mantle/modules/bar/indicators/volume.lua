@@ -3,6 +3,7 @@
 local theme = require("config.theme")
 local util = require("lib.util")
 local audio_lib = require("lib.audio")
+local wheel = require("lib.wheel")
 local cell = require("components.cell")
 local glyph = require("components.glyph")
 local swap = require("components.swap")
@@ -19,14 +20,11 @@ local function sink(audio)
     return audio_lib.default_sink(audio) or {}
 end
 
-local rest, asked, asked_at = 0, 0, -1
-local function turn(_, notches)
+local held, asked, asked_at = { rest = 0 }, 0, -1
+local function turn(_, notches, _, scroll)
     local output = sink(mantle.audio:get())
     if output.volume == nil then return end
-    -- Touchpad fractions add up, as in `components/slider.lua`.
-    local total = (rest * notches < 0 and 0 or rest) + notches
-    local whole = math.modf(total + (total < 0 and -1e-4 or 1e-4))
-    rest = total - whole
+    local whole = wheel.level(held, notches, scroll)
     if whole == 0 then return end
     local now = mantle.clock:now()
     local from = now - asked_at < ANSWER_SECONDS and asked or output.volume
