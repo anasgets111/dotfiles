@@ -8,9 +8,11 @@ local battery_lib = require("lib.battery")
 local osd = require("modules.osd.service")
 
 local thresholds = battery_lib.thresholds
--- A held battery drifts a percent and the firmware tops it up, ending each top-up in the same
--- `charging` to `pending_charge` step as reaching the limit, so the pause shows once per plug-in.
-local pause_shown = state("battery_pause_shown", false)
+-- A held battery drifts a percent and the firmware tops it up, ending each top-up in the same `charging` to
+-- `pending_charge` step as reaching the limit, so only a charge that gained this much announces its end.
+local WORTH_TELLING = 5
+-- The percent the current charge began at; 100 when that went unseen.
+local charged_from = state("battery_charged_from", 100)
 
 local function notify(summary, body, critical)
     local args = { "-a", "Battery", "-u", critical and "critical" or "normal", "-t", "5000", summary, body }
@@ -70,7 +72,6 @@ mantle.power:on_change(function(power, previous)
     if not (battery and battery.present) then
         return
     end
-    pause_shown:set(false)
     if not power.on_battery then
         notifications.dismiss(util.filter((mantle.notifications:get() or {}).feed or {}, function(notification)
             return notification.app_name == "Battery"
@@ -92,11 +93,12 @@ mantle.battery:on_change(function(battery, previous)
     if previous == nil or not previous.present or not battery.present then
         return
     end
+    if battery.state == "charging" and previous.state ~= "charging" then charged_from:set(previous.percent) end
     -- `charging` to `pending_charge` proves only that charging stopped (limit, weak charger or thermal
     -- pause), so the card says what, not why. `pending_charge` also follows `discharging` briefly at
     -- every plug-in; gating on leaving `charging` drops that, and a plug-in already at the limit.
-    if battery.state == "pending_charge" and previous.state == "charging" and not pause_shown:get() then
-        pause_shown:set(true)
+    if battery.state == "pending_charge" and previous.state == "charging"
+        and battery.percent - charged_from:get() >= WORTH_TELLING then
         osd.show("battery", { glyph = icons.battery_pending, text = "Charging paused" })
     elseif previous.state == "charging" and battery.state ~= "charging"
         and (battery.state == "fully_charged"

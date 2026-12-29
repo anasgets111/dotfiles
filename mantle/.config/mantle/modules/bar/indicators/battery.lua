@@ -1,4 +1,4 @@
--- Drawn, so its fill is the real level; a bolt means plugged in. A desktop shows its first mouse or headset
+-- Drawn, so its fill is the real level; a bolt means charging, a plug that mains holds it. A desktop shows its first mouse or headset
 -- instead, and nothing without one.
 local theme = require("config.theme")
 local icons = require("config.icons")
@@ -18,6 +18,7 @@ local present = mantle.battery:map(function(battery) return battery.present end,
 local plugged = mantle.battery:map(function(battery)
     return battery.present and not battery_lib.is_draining(battery.state)
 end, false)
+local charging = mantle.battery:map(function(battery) return battery.present and battery.state == "charging" end, false)
 
 -- Coloured only while draining low, since a normal charge is nothing to look at.
 local ink = mantle.battery:map(function(battery)
@@ -35,6 +36,14 @@ local INSIDE = WIDTH - 5
 local BOLT = {
     { op = "M", points = { 4.6, 0 } }, { op = "L", points = { 0, 6.8 } }, { op = "L", points = { 2.7, 6.8 } },
     { op = "L", points = { 2, 12 } }, { op = "L", points = { 6.8, 5 } }, { op = "L", points = { 4, 5 } }, { op = "Z", points = {} },
+}
+local PLUG = {
+    { op = "M", points = { 1.2, 0.5 } }, { op = "L", points = { 2.5, 0.5 } }, { op = "L", points = { 2.5, 3.5 } },
+    { op = "L", points = { 4.5, 3.5 } }, { op = "L", points = { 4.5, 0.5 } }, { op = "L", points = { 5.8, 0.5 } },
+    { op = "L", points = { 5.8, 3.5 } }, { op = "L", points = { 7, 3.5 } }, { op = "L", points = { 7, 6.5 } },
+    { op = "L", points = { 4.4, 9 } }, { op = "L", points = { 4.4, 11.5 } }, { op = "L", points = { 2.6, 11.5 } },
+    { op = "L", points = { 2.6, 9 } }, { op = "L", points = { 0, 6.5 } }, { op = "L", points = { 0, 3.5 } },
+    { op = "L", points = { 1.2, 3.5 } }, { op = "Z", points = {} },
 }
 
 local picture = row {
@@ -71,7 +80,7 @@ local picture = row {
             visible = util.choose(plugged, false, true),
         },
         path {
-            width = 7, height = 12, margin = { left = 1 }, align_v = "center", commands = BOLT, fill = ink, visible = plugged,
+            width = 7, height = 12, margin = { left = 2 }, align_v = "center", commands = util.choose(charging, BOLT, PLUG), fill = ink, visible = plugged,
         },
     },
 }
@@ -111,7 +120,7 @@ return {
                     return device.name .. ", " .. battery_panel.charge_of(device)
                 end), "\n")
             end
-            local eta = battery.state ~= "fully_charged" and battery_lib.eta(battery, limit) or ""
+            local eta = battery_lib.eta(battery, limit)
             return battery.percent .. "%, " .. (eta ~= "" and eta or PHRASES[battery.state] or "state unknown")
         end, "Battery"),
         detail = mantle.power:map(function(power)
