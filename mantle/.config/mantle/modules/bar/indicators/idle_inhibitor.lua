@@ -12,7 +12,7 @@ local SLOT = "idle"
 
 local function holders(reasons, held, stale)
     if #reasons == 1 then
-        return reasons[1] .. " is keeping this PC awake"
+        return util.sentence(reasons[1]) .. " is keeping this PC awake"
     elseif #reasons > 1 then
         return string.format("%s and %d more keep this PC awake", reasons[1], #reasons - 1)
     end

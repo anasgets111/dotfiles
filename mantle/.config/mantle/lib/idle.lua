@@ -282,10 +282,14 @@ idle.reasons = computed({ own_reasons, idle.settings, mantle.idle, mantle.applic
     function(own, settings, foreign, applications)
         local reasons = util.concat(own)
         local seen = {}
+        local unnamed = false
         local function add_foreign(list)
             for _, inhibitor in ipairs(list) do
                 local label = inhibitor_label(inhibitor, applications)
-                if not seen[label] then
+                -- The engine's own words for a window's hold, which names no app.
+                if label:find("^the compositor") then
+                    unnamed = true
+                elseif not seen[label] then
                     seen[label] = true
                     reasons[#reasons + 1] = label
                 end
@@ -295,6 +299,7 @@ idle.reasons = computed({ own_reasons, idle.settings, mantle.idle, mantle.applic
         if settings.sleep_holds_keep_awake then
             add_foreign(foreign.sleep_inhibitors)
         end
+        if unnamed then reasons[#reasons + 1] = "an open window" end
         return reasons
     end, {})
 
