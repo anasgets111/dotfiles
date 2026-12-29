@@ -415,8 +415,14 @@ local level = row {
             background_hover = theme.FILL_HOVER,
             foreground = util.choose(muted, theme.RED, theme.FG),
         }),
-        cell(selected:map(function(player) return player and player_name(player) or "" end), theme.FG, theme.font.sm,
-            { align_v = "center", max_width = theme.control.lg * 2 }),
+        -- Only where nothing above has said it.
+        cell(selected:map(function(player) return player and player_name(player) or "" end), theme.FG, theme.font.sm, {
+            align_v = "center",
+            max_width = theme.control.lg * 2,
+            visible = computed({ selected, several, credit }, function(player, many, text)
+                return player ~= false and not many and player.title ~= "" and text ~= player_name(player)
+            end),
+        }),
         slider {
             name = "media_volume",
             accessible_name = "Player volume",
