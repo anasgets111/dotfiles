@@ -119,7 +119,8 @@ local items = list {
                     animate = { background = theme.motion.hover },
                 },
                 icon {
-                    name = icon_name,
+                    -- A name the theme lacks would leave a hole.
+                    name = { icon_name, "application-x-executable" },
                     size = theme.icon.md,
                     align_h = "center",
                     align_v = "center",

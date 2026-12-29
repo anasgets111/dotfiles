@@ -230,11 +230,18 @@ local function find_everything(text, index, open, available, rates, updated_at, 
     return out
 end
 
+-- File names join their words with dashes and underscores; what is typed has spaces.
+local function spaced(name)
+    return (name:gsub("[-_]", " "))
+end
+
 local function pictures(folder, needle)
     local out = {}
+    needle = spaced(needle)
     for _, entry in ipairs(folder.entries) do
-        if needle == "" or entry.name:lower():find(needle, 1, true) then
-            out[#out + 1] = { id = "picture:" .. entry.path, path = entry.path, name = entry.name:gsub("%.%w+$", "") }
+        local name = spaced(entry.name)
+        if name:lower():find(needle, 1, true) then
+            out[#out + 1] = { id = "picture:" .. entry.path, path = entry.path, name = name:gsub("%.%w+$", "") }
         end
     end
     return out
@@ -277,23 +284,19 @@ end
 
 function FILL.windows(sheet, text, found)
     if text ~= "" then
-        local fitting = search.rank(found.windows, text)
-        return sheet:windows(fitting, found.pictured, #fitting)
+        return sheet:windows({ { items = (search.rank(found.windows, text)) } }, found.pictured)
     end
     -- One group to a workspace, the current one first.
-    local titles, groups = {}, {}
+    local groups, by_title = {}, {}
     for _, item in ipairs(found.windows) do
         local title = item.place or "Other windows"
-        if not groups[title] then
-            groups[title] = {}
-            table.insert(titles, title == found.here and 1 or #titles + 1, title)
+        if not by_title[title] then
+            by_title[title] = { title = title, items = {} }
+            table.insert(groups, title == found.here and 1 or #groups + 1, by_title[title])
         end
-        table.insert(groups[title], util.with(item, "where", item.note))
+        table.insert(by_title[title].items, util.with(item, "where", item.note))
     end
-    for _, title in ipairs(titles) do
-        sheet:label(title)
-        sheet:windows(groups[title], found.pictured, #found.windows)
-    end
+    sheet:windows(groups, found.pictured)
 end
 
 function FILL.actions(sheet, text, found)
@@ -839,7 +842,10 @@ local plate = rect {
                     theme.radius.md + theme.spacing.xs or
                     theme.radius.md
             end),
-            background = theme.ACCENT_LIGHT,
+            -- A picture leaves only its edge, which the light plate loses over a bright wallpaper.
+            background = place:map(function(now)
+                return now and now.look == "picture" and theme.ACCENT or theme.ACCENT_LIGHT
+            end),
             animate = { translate = theme.motion.plate, width = theme.motion.plate, height = theme.motion.plate },
         } }
     end),
@@ -849,7 +855,7 @@ area.children = view_id:map(function(id) return { plate, util.with(results, "id"
 local EMPTY = {
     apps = "No app has that name",
     windows = "No window matches",
-    actions = "Nothing matches",
+    actions = "No action matches",
     wallpapers = "No wallpaper has that name",
 }
 local loading = computed({ tab, wallpaper.folder }, function(current, folder)
@@ -1016,7 +1022,7 @@ local MENU_WIDTH = theme.tray_menu_width
 local function menu_node(now)
     local app = now.item.app
     local offers = offers_of(app)
-    local rows = { cell(app.name, theme.DIM, theme.font.xs, { width = "fill" }) }
+    local rows = { cell(util.name(app.name), theme.DIM, theme.font.xs, { width = "fill" }) }
     rows[1].margin = {
         left = theme.spacing.sm,
         right = theme.spacing.sm,
@@ -1046,8 +1052,9 @@ local function menu_node(now)
             local top = glass.y + theme.modal_header + now.y - offset
             local below = top + now.height + theme.spacing.xs
             return {
-                -- At the end of a line, clear of the footer's Enter hint.
-                x = glass.x + theme.spacing.xl - theme.spacing.md + now.x + math.max(0, now.width - MENU_WIDTH),
+                -- At the end of a line, clear of the footer's Enter hint, and never past the sheet's edge.
+                x = glass.x + theme.spacing.xl - theme.spacing.md +
+                    math.min(now.x + math.max(0, now.width - MENU_WIDTH), layout.WIDE - MENU_WIDTH),
                 y = below + tall <= host.y + host.height and below or top - tall - theme.spacing.xs,
             }
         end),

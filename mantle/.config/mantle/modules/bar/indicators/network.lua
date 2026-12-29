@@ -11,11 +11,12 @@ local function lines_of(network)
     local ap = network_lib.active_access_point(network_lib.primary_wifi(network))
     local joining = network_lib.joining_text(network.wifi_devices)
     if network.ssid == "Ethernet" then
-        return { "Ethernet", ap and "Wi-Fi is on " .. ap.ssid or "Connected" }
+        return { "Ethernet", network_lib.no_internet(network) and "No internet"
+        or ap and "Wi-Fi is on " .. ap.ssid or "Connected" }
     elseif joining then
         return { joining }
     elseif ap and ap.ssid ~= "" then
-        return { ap.ssid, network_lib.link_text(ap) .. (network.connected and "" or ", no internet") }
+        return { ap.ssid, network_lib.link_text(ap, network) }
     elseif not network.networking_enabled then
         return { "Networking is off" }
     elseif not network.wifi_present then

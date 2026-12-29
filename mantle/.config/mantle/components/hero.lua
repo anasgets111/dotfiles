@@ -29,7 +29,6 @@ local GLOW = {
 
 -- Unseen copies of the title at both larger sizes say which one fits.
 local function fitted(title, name)
-    title = util.name(title)
     local cut = { elided(name .. "-title-xl"), elided(name .. "-title-lg") }
     local step = computed(cut, function(xl, lg) return not xl and 1 or not lg and 2 or 3 end, 1)
     local function line(size, opts)
@@ -66,7 +65,8 @@ return function(opts)
     end
     local lines = {}
     if opts.title then
-        lines[1] = opts.fit and fitted(opts.title, opts.fit) or cell(opts.title, opts.title_color or theme.FG,
+        local title = util.name(opts.title)
+        lines[1] = opts.fit and fitted(title, opts.fit) or cell(title, opts.title_color or theme.FG,
             big and theme.font.sm or theme.font.xl, { bold = true, width = "fill" })
     end
     if opts.detail then
