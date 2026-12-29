@@ -189,6 +189,40 @@ local function reply_row(notification, ui)
     }
 end
 
+-- A popup's last band: its buttons, where the reply field takes the place of Reply.
+---@param follows boolean
+---@param replying Signal<boolean>
+local function popup_buttons(notification, ui, follows, replying)
+    local id = notification.id
+    local rows = action_rows(notification, notification.has_reply and not follows and action_button("Reply",
+            function() ui.open_reply(id) end, "notification-answer-popup-" .. tostring(id),
+            { width = "fill", max_lines = 2 }) or
+        nil)
+    local bare = #rows == 0
+    if notification.has_reply then
+        local buttons, field = { rows[1] }, nil
+        -- As tall as the buttons it stands in for, unless one of them has two lines.
+        rows[1] = rect {
+            width = "fill",
+            animate = { height = theme.motion.resize },
+            children = replying:map(function(on)
+                if on and not field then
+                    field = { reply_row(notification, ui) }
+                    -- Where there was no button, the field brings its own room.
+                    field[1].margin = bare and { top = theme.spacing.md } or nil
+                end
+                return on and field or buttons
+            end),
+        }
+    end
+    return column {
+        width = "fill",
+        spacing = theme.spacing.sm,
+        padding = { top = bare and 0 or theme.spacing.md },
+        children = rows,
+    }
+end
+
 -- As wide as its words, so short Arabic stays by its icon and a paragraph of it reads from the right.
 -- One run of words, cut to `limit` lines until `open`, or never without a `limit`; `drawn` lasts through the fold that
 -- closes it. Each eases its own height, so what is below moves with it.
@@ -440,31 +474,7 @@ local function message(notification, ui, context)
             end),
         }, opened, { slot = "notification-foot-" .. key, spacing = 0, shown = shown })
     elseif not in_history and controls then
-        local rows = action_rows(notification, notification.has_reply and not context.follows and action_button("Reply",
-            function() ui.open_reply(id) end, "notification-answer-" .. key, { width = "fill", max_lines = 2 }) or nil)
-        local bare = #rows == 0
-        if notification.has_reply then
-            local buttons, field = { rows[1] }, nil
-            -- As tall as the buttons it stands in for, unless one of them has two lines.
-            rows[1] = rect {
-                width = "fill",
-                animate = { height = theme.motion.resize },
-                children = replying:map(function(on)
-                    if on and not field then
-                        field = { reply_row(notification, ui) }
-                        -- Where there was no button, the field brings its own room.
-                        field[1].margin = bare and { top = theme.spacing.md } or nil
-                    end
-                    return on and field or buttons
-                end),
-            }
-        end
-        content = column { width = "fill", children = { content, column {
-            width = "fill",
-            spacing = theme.spacing.sm,
-            padding = { top = bare and 0 or theme.spacing.md },
-            children = rows,
-        } } }
+        content = column { width = "fill", children = { content, popup_buttons(notification, ui, context.follows, replying) } }
     end
     local plate = in_history and critical
     local out = plate and theme.spacing.sm or theme.spacing.md
