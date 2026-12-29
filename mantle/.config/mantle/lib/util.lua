@@ -62,9 +62,8 @@ util.clicked = function() end
 -- A click handler that runs `fn` on the left button only.
 function util.on_left(fn)
     return function(_, button)
-        if button ~= "left" then return end
         util.clicked()
-        fn()
+        if button == "left" then fn() end
     end
 end
 

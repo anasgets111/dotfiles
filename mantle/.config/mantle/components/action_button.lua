@@ -100,11 +100,12 @@ return function(label, on_activate, slot, opts)
         },
         animate = { background = theme.motion.hover },
         on_click = function(_, mouse_button)
-            if mouse_button ~= "left" or not on_activate or opts.spinning and opts.spinning:get()
+            if not on_activate then return end
+            util.clicked()
+            if mouse_button ~= "left" or opts.spinning and opts.spinning:get()
                 or opts.disabled and opts.disabled:get() then
                 return
             end
-            util.clicked()
             if asked and not asked:get() then
                 asked:set(true)
                 return
