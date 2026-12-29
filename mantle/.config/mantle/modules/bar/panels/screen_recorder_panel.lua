@@ -122,6 +122,7 @@ local ready = {
         value = recorder.setting("audio"),
         labels = audio.labels,
         hug = true,
+        width = "fill",
         on_select = function(value) recorder.set_setting("audio", value) end,
     },
     rect { height = theme.spacing.sm },

@@ -1,4 +1,4 @@
--- A ring; while recording a red dot with the time beside it, peach while paused.
+-- A ring round a dot; while recording a red dot with the time beside it, peach while paused.
 local theme = require("config.theme")
 local cell = require("components.cell")
 local button = require("modules.bar.button")
@@ -26,6 +26,15 @@ return {
                 border_color = recorder.mode:map(function(mode) return INK[mode] or theme.FG end),
                 background = recorder.mode:map(function(mode) return INK[mode] or theme.CLEAR end),
                 animate = { background = theme.motion.hover, border_color = theme.motion.hover },
+                children = { rect {
+                    width = theme.spacing.xs,
+                    height = theme.spacing.xs,
+                    align_h = "center",
+                    align_v = "center",
+                    radius = theme.spacing.xs / 2,
+                    background = recorder.mode:map(function(mode) return INK[mode] or theme.FG end),
+                    animate = { background = theme.motion.hover },
+                } },
             } } },
             cell(recorder.elapsed_text, theme.FG, theme.font.sm, {
                 bold = true, align = "end", align_v = "center", visible = recorder.recording,

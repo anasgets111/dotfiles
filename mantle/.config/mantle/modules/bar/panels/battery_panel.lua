@@ -144,7 +144,7 @@ local mode = column {
         },
         -- asusd keeps one profile per power source and restores it on a plug or unplug.
         rect {
-            padding = { top = theme.spacing.sm },
+            padding = { top = theme.spacing.sm, bottom = theme.spacing.sm },
             visible = asusd.available,
             children = { cell(computed({ asusd.state, on_battery }, function(asus, battery)
                 if not asus then return "" end

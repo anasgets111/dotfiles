@@ -25,7 +25,7 @@ local function tab(view, name, margin, children)
         accessible_name = name,
         hover = hovered,
         background = computed({ open, hovered }, function(on, hot)
-            return on and theme.ACCENT_LIGHT or hot and theme.FILL or theme.CLEAR
+            return on and theme.ACCENT_LIGHT or hot and theme.FILL_HOVER or theme.FILL
         end),
         animate = { background = theme.motion.hover },
         on_click = util.on_left(function() ui.toggle_view(view) end),

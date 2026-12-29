@@ -1,6 +1,7 @@
 -- One application's messages, shared by the popup stack and the clock panel: the newest as a row, the rest
 -- behind a fold. A row is an icon, a name over its words, and the time over a chevron or Reply. A popup is one
--- sheet of glass with its buttons in view; in the panel they open with the row.
+-- sheet of glass with its buttons in view and its fold under them; in the panel the buttons open with the row, and
+-- the fold is the newest row's chevron.
 local theme = require("config.theme")
 local icons = require("config.icons")
 local notifications = require("lib.notifications")
@@ -83,7 +84,7 @@ local function app_icon(group, critical)
             font_variations = theme.symbol_axes.filled
         })
     end
-    local art = group.app_icon and icon { name = group.app_icon, size = ICON } or rect {
+    local art = group.app_icon and icon { name = group.app_icon, size = ICON, foreground = theme.FG } or rect {
         width = ICON,
         height = ICON,
         radius = ICON / 2,
@@ -172,6 +173,7 @@ end
 ---@field critical boolean
 ---@field name string The sender, for a screen reader.
 ---@field on_close fun()
+---@field fold? { open: Signal<boolean>, count: integer, toggle: fun(), clear: fun() } The rest of its group, behind this row's chevron.
 
 ---@param context MessageContext
 local function message(notification, ui, context)
@@ -231,6 +233,14 @@ local function message(notification, ui, context)
     cross.align_h = "end"
     cross.margin = { top = -theme.spacing.xs, right = -theme.spacing.xs, bottom = -theme.spacing.xs }
 
+    local fold = context.fold
+    -- One chevron opens the row and the group behind it.
+    local function toggle_all()
+        if not fold then return end
+        if opened:get() == fold.open:get() and (opened:get() or clipped:get() or controls) then ui.toggle_message(id) end
+        fold.toggle()
+    end
+
     local more
     if in_history and notification.has_reply then
         local hot = hover("notification-answer-" .. key)
@@ -246,15 +256,36 @@ local function message(notification, ui, context)
                 { bold = true, animate = { foreground = theme.motion.hover } }) },
         }
     else
-        more = panel_action_icon(util.choose(opened, icons.chevron_up, icons.chevron_down), toggle, {
+        more = not fold and panel_action_icon(util.choose(opened, icons.chevron_up, icons.chevron_down), toggle, {
             slot = "notification-expand-" .. key,
             icon_size = theme.icon.sm,
             visible = computed({ opened, clipped }, function(open, cut)
                 return open or cut or in_history and controls
             end),
-        })
-        more.align_h = "end"
-        more.margin = { top = -theme.spacing.xs, right = -theme.spacing.xs, bottom = -theme.spacing.xs }
+        }) or nil
+        if more then
+            more.align_h = "end"
+            more.margin = { top = -theme.spacing.xs, right = -theme.spacing.xs, bottom = -theme.spacing.xs }
+        end
+    end
+    if fold then
+        if more then
+            more.align_v, more.margin, more.padding = "center", nil,
+                { left = theme.spacing.md, right = theme.spacing.md }
+        end
+        more = row {
+            align_h = "end",
+            margin = { top = -theme.spacing.xs, right = -theme.spacing.xs, bottom = -theme.spacing.xs },
+            on_click = util.on_left(toggle_all),
+            children = util.concat({ more }, {
+                cell("+" .. fold.count, theme.DIM, theme.font.xs,
+                    { bold = true, align_v = "center", visible = util.choose(fold.open, false, true) }),
+                action_button("Clear", fold.clear, "notification-clear-" .. key,
+                    { tone = "text", size = "small", visible = fold.open }),
+                panel_action_icon(util.choose(fold.open, icons.chevron_up, icons.chevron_down), toggle_all,
+                    { slot = "notification-fold-" .. key, icon_size = theme.icon.sm }),
+            }),
+        }
     end
 
     local thumbnail = notification.image_path or images[1]
@@ -316,6 +347,8 @@ local function message(notification, ui, context)
                 return
             elseif notification.has_default_action then
                 mantle.notifications:invoke_action(id, "default")
+            elseif fold and (fold.open:get() or not opened:get()) then
+                toggle_all()
             elseif opened:get() or clipped:get() or in_history and controls then
                 toggle()
             end
@@ -335,13 +368,14 @@ return function(group, ui, opts)
     local open = is_group and ui.expanded_groups:map(function(groups) return groups[group.key] == true end) or nil
     local card_box = geometry(opts.box or ("notification-card-" .. scope .. "-" .. group.key))
 
-    local function part(notification, lead)
+    local function part(notification, lead, fold)
         return message(notification, ui, {
             scope = scope,
             feed = opts.feed,
             icon = app_icon(group, critical),
             critical = critical,
             name = group.app_name,
+            fold = fold,
             on_close = function()
                 if in_history then
                     ui.dismiss({ notification })
@@ -354,15 +388,17 @@ return function(group, ui, opts)
             end,
         })
     end
-    local children = { part(items[1], true) }
+    local function toggle()
+        local offset = scroll(opts.feed):get()
+        ui.toggle_group(group.key, function()
+            if ui.expanded_groups:get()[group.key] == true then bring_in(opts.feed, card_box, offset) end
+        end)
+    end
+    local function clear() if in_history then ui.dismiss(items) else notifications.dismiss(items) end end
+    local children = { part(items[1], true, in_history and is_group
+        and { open = open, count = #items - 1, toggle = toggle, clear = clear } or nil) }
 
     if is_group then
-        local function toggle()
-            local offset = scroll(opts.feed):get()
-            ui.toggle_group(group.key, function()
-                if ui.expanded_groups:get()[group.key] == true then bring_in(opts.feed, card_box, offset) end
-            end)
-        end
         -- Unfolded, a popup shows the newest few and leaves the rest to the panel, so a busy chat
         -- cannot fill the screen.
         local limit = not in_history and #items - 1 - POPUP_MEMBERS > 1 and 1 + POPUP_MEMBERS or #items
@@ -380,18 +416,18 @@ return function(group, ui, opts)
             return tail_nodes
         end
         -- Stays put, so a second click folds and nothing jumps as the members unfold.
-        local toggle_row = row {
+        local toggle_row = not in_history and row {
             width = "fill",
-            padding = { left = INDENT - theme.spacing.sm, bottom = in_history and theme.spacing.xs or 0 },
+            padding = { left = INDENT - theme.spacing.sm },
             children = {
                 action_button(util.choose(open, "Show less", string.format("%d more from %s", #items - 1, group.app_name)),
                     toggle, "notification-fold-" .. scope .. "-" .. group.key,
                     { tone = "text", size = "small", label_width = NAME_CAP,
                         glyph_after = util.choose(open, icons.chevron_up, icons.chevron_down) }),
-                action_button("Clear", function() if in_history then ui.dismiss(items) else notifications.dismiss(items) end end,
+                action_button("Clear", clear,
                     "notification-clear-" .. scope .. "-" .. group.key, { tone = "text", size = "small", visible = open }),
             },
-        }
+        } or rect {}
         children[2] = reveal(toggle_row, column {
             width = "fill",
             spacing = in_history and 0 or theme.spacing.md,

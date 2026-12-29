@@ -279,7 +279,6 @@ function audio.device_ports(state, device, direction)
             index = port.index,
             label = #twins == 1 and ANALOG_PORTS[direction.port][port.type] or port.description,
             active = port.active,
-            icon = audio.audio_device_glyph({ port = port.type }, direction.is_input),
         }
     end
     return choices
@@ -297,7 +296,7 @@ local function bluetooth_profile(card, prefix)
 end
 
 -- Picker entries that switch a card's profile to make a new device of `direction`, for cards that
--- have none: `{ card, index, title, icon, available, suffix }`. `suffix` is the end of the
+-- have none: `{ card, index, title, available, suffix }`. `suffix` is the end of the
 -- `node_name` the new device gets, `nil` on Bluetooth, where the card alone identifies it.
 -- Surround layouts stay in the Channels bar.
 function audio.creators(state, direction)
@@ -315,7 +314,6 @@ function audio.creators(state, direction)
                     card = card.device,
                     index = profile.index,
                     title = direction.is_input and card.name .. " (headset)" or card.name,
-                    icon = icons.bt_on,
                 }
             end
         elseif not direction.is_input then
@@ -325,7 +323,6 @@ function audio.creators(state, direction)
                         card = card.device,
                         index = choice.index,
                         title = output_name(choice.profile),
-                        icon = (choice.output or ""):match("^hdmi") and icons.television or icons.speaker,
                         available = choice.available,
                         suffix = choice.output,
                     }
@@ -343,7 +340,6 @@ function audio.creators(state, direction)
                     card = card.device,
                     index = profile.index,
                     title = "Built-in mic",
-                    icon = icons.mic,
                     suffix = part(profile.name, "input"),
                 }
             end

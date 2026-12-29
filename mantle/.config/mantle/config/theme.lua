@@ -241,6 +241,8 @@ theme.ACCENT_MEDIUM            = theme.with_opacity(theme.ACCENT, theme.opacity.
 theme.ACCENT_HOVER             = lighten(theme.ACCENT, 0.16)
 theme.GLASS_BORDER             = theme.with_opacity(theme.FG, 0.18)
 theme.GLASS_BORDER_HOVER       = theme.with_opacity(theme.FG, 0.34)
+-- The inner edge of a bar panel, the launcher and Settings, which keeps them apart from a window of their own colour.
+theme.GLASS_EDGE               = theme.with_opacity(dark and "#ffffff" or theme.FG, 0.11)
 
 -- 0.45, not 0.88, because the scrim lies over wallpaper, where 0.88 is a blackout.
 theme.SCRIM                    = theme.with_opacity(theme.BG, 0.45)
@@ -310,6 +312,8 @@ theme.control_width_lg         = s(47, 40)
 -- A tile, and the pair a panel leads with.
 theme.tile_height              = s(77, 60)
 theme.tile_tall                = s(118, 90)
+-- The note beside a title that has no cover.
+theme.media_note_size          = s(60, 46)
 
 theme.border_width             = 1
 -- Twice the hairline, for cards floating over wallpaper.
@@ -394,7 +398,7 @@ theme.weather_curve_height     = s(90, 70)
 theme.weather_day_height       = s(99, 78)
 theme.weather_today_width      = s(56, 46)
 -- A graph's card, then a row's name, what is left and its percentage.
-theme.system_graph_height      = s(101, 80)
+theme.system_graph_height      = s(90, 72)
 theme.system_name_width        = s(75, 60)
 theme.system_left_width        = s(105, 84)
 theme.system_percent_width     = s(40, 32)

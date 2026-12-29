@@ -5,7 +5,6 @@
 -- grab serial is armed. The cost is the clamp below, which `constraint_adjustment` used to do.
 local theme = require("config.theme")
 local util = require("lib.util")
-local panel_card = require("components.panel_card")
 local ui_state = require("lib.ui_state")
 local menu = require("components.menu")
 local bar_mod = require("modules.bar")
@@ -88,7 +87,7 @@ local function card_x_margin(output)
             x = math.min(x, screen.width - width - theme.spacing.sm - CORNER)
             x = math.max(x, theme.spacing.sm + CORNER)
         end
-        return { left = math.floor(math.max(0, x)) - CORNER }
+        return { left = math.floor(math.max(0, x)) }
     end)
 end
 
@@ -106,17 +105,19 @@ local card_height = ui_state.panel_kind:map(function(kind)
     last_height[kind] = rect.height
     return rect.height + CARD_PADDING * 2
 end)
+-- Not offset: the bar's edge would cut the shadow that much too low. A closed card hides its reach as well.
+local SHADOW = theme.spacing.xl
 local hidden_top = card_height:map(function(height)
-    return height and -(height + theme.spacing.xs) or -theme.panel_slide
+    return height and -(height + SHADOW) or -theme.panel_slide
 end)
 local card_margin = computed({ hidden_top, ui_state.panel_open }, function(hidden, open)
     return { top = open and 0 or hidden }
 end)
 
--- A scooped box whose bottom corner point is this piece's, cut to one quadrant. `+ 2` keeps the
--- box's other scoops off the visible quadrant. Blur is a second scoop 2px wider, so the region's
--- pixel staircase then sits under the tint, not on the antialiased arc.
-local function inverted_corner(corner, glass_on_right, ground)
+-- Where the screen's edge meets the bar: a scooped box whose bottom corner point is this piece's, cut to one
+-- quadrant. `+ 2` keeps the box's other scoops off the visible quadrant. Blur is a second scoop 2px wider, so the
+-- region's pixel staircase then sits under the tint, not on the antialiased arc.
+local function inverted_corner(corner, glass_on_right)
     local function scoop(radius, glass)
         local size = radius * 2 + 2
         return rect {
@@ -125,8 +126,7 @@ local function inverted_corner(corner, glass_on_right, ground)
             margin = { left = glass_on_right and 0 or corner - size, top = corner - size },
             radius = radius,
             corner_shape = "scoop",
-            background = glass and (ground or theme.GLASS) or nil,
-            animate = { background = theme.motion.resize },
+            background = glass and theme.GLASS or nil,
             compositor_blur = not glass,
         }
     end
@@ -137,6 +137,43 @@ local function inverted_corner(corner, glass_on_right, ground)
         children = { scoop(corner, true), scoop(corner + 2, false) },
     }
 end
+
+-- The card and the scoops that join it to the bar as one outline, so its edge and shadow run round both. The top
+-- lies above the box, where the bar cuts it off, so no line shows where they meet.
+local ABOVE = -theme.spacing.sm
+local function right(px) return { from = "right", px = px } end
+local OUTLINE = {
+    commands = {
+        { op = "M",      points = { -CORNER, ABOVE } },
+        { op = "L",      points = { right(CORNER), ABOVE } },
+        { op = "L",      points = { right(CORNER), 0 } },
+        { op = "corner", points = { "100%", 0 },           radius = CORNER },
+        { op = "corner", points = { "100%", "100%" },      radius = theme.radius.lg },
+        { op = "corner", points = { 0, "100%" },           radius = theme.radius.lg },
+        { op = "corner", points = { 0, 0 },                radius = CORNER },
+        { op = "L",      points = { -CORNER, 0 } },
+        { op = "Z",      points = {} },
+    }
+}
+-- The same with its scoops 2px wider, for the blur's staircase as above.
+local BLUR_OUTLINE = {
+    commands = {
+        { op = "M",      points = { -CORNER, ABOVE } },
+        { op = "L",      points = { right(CORNER), ABOVE } },
+        { op = "L",      points = { right(CORNER), -2 } },
+        { op = "corner", points = { right(-2), -2 },       radius = CORNER + 2 },
+        { op = "L",      points = { right(-2), CORNER } },
+        { op = "L",      points = { "100%", CORNER } },
+        { op = "corner", points = { "100%", "100%" },      radius = theme.radius.lg },
+        { op = "corner", points = { 0, "100%" },           radius = theme.radius.lg },
+        { op = "L",      points = { 0, CORNER } },
+        { op = "L",      points = { 2, CORNER } },
+        { op = "corner", points = { 2, -2 },               radius = CORNER + 2 },
+        { op = "L",      points = { -CORNER, -2 } },
+        { op = "Z",      points = {} },
+    }
+}
+
 -- Bar and panels share one surface: niri blurs each surface on its own, so a card on a second
 -- surface met the bar at a visible seam.
 local shown = util.linger(ui_state.panel_open, theme.animation_ms)
@@ -158,12 +195,12 @@ local function panel_catcher(here)
     }
 end
 
-local panel_body = row {
+local panel_body = rect {
     margin = card_margin,
     animate = card_animate,
     children = {
-        inverted_corner(CORNER, true, card_glass),
-        panel_card({ shown_section }, {
+        rect { width = "fill", height = "fill", shape = BLUR_OUTLINE, compositor_blur = true },
+        column {
             width = card_width,
             -- Content-sized, never `card_height`: a set height squeezes the
             -- scrolling feed, whose geometry then feeds back the cut height.
@@ -174,13 +211,14 @@ local panel_body = row {
             },
             -- Cuts the content while `height` eases, else the bottom rows paint past the glass.
             clip = "box",
+            shape = OUTLINE,
             background = card_glass,
-            compositor_blur = true,
-            -- Square where it meets the bar.
-            radius = { bottom_left = theme.radius.lg, bottom_right = theme.radius.lg },
+            border_width = theme.border_width,
+            border_color = theme.GLASS_EDGE,
+            shadows = { { color = theme.LAUNCHER_SHADOW, blur = SHADOW } },
             padding = CARD_PADDING,
-        }),
-        inverted_corner(CORNER, false, card_glass),
+            children = { shown_section },
+        },
     },
 }
 

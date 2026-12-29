@@ -25,15 +25,22 @@ function battery.at_most(reading, percent)
 end
 
 -- `"2 h 14 min left"`, or `""`. UPower estimates one duration at a time, and neither while it learns
--- the rate, so an empty answer is ordinary in the first minute after a plug or a boot. A charge
+-- the rate, so an empty answer is ordinary in the first minute after a plug or a boot. A battery held at
+-- its limit still gets one, days long, from a stray trickle: only a real charge or drain counts. A charge
 -- `limit` above the percent scales UPower's time to 100% down to it.
 function battery.eta(reading, limit)
-    local seconds = reading.time_to_empty or reading.time_to_full
+    local draining = battery.is_draining(reading.state)
+    local seconds ---@type integer?
+    if draining then
+        seconds = reading.time_to_empty
+    elseif reading.state == "charging" then
+        seconds = reading.time_to_full
+    end
     if not seconds then
         return ""
     end
-    local suffix = reading.time_to_empty and "left" or "to full"
-    if not reading.time_to_empty and limit and reading.percent < limit then
+    local suffix = draining and "left" or "to full"
+    if not draining and limit and reading.percent < limit then
         seconds = math.ceil(seconds * (limit - reading.percent) / (100 - reading.percent))
         suffix = "to " .. limit .. "%"
     end

@@ -275,7 +275,9 @@ local advice = row {
 }
 
 -- ## The ten days
-local REACH = WIDTH + theme.spacing.md * 2
+-- Past the content on each side, so the first and last names end on the panel's edge.
+local PAST = theme.spacing.sm
+local REACH = WIDTH + PAST * 2
 local TODAY = theme.weather_today_width
 local function day_box(offset, count)
     local rest = (REACH - TODAY) / math.max(1, count - 1)
@@ -308,7 +310,7 @@ end
 
 local plate_box = computed({ ui.weather_day, week }, function(offset, all) return day_box(offset, #all.days) end)
 local days = rect {
-    margin = { top = OUT, left = -theme.spacing.md, right = -theme.spacing.md },
+    margin = { top = OUT, left = -PAST, right = -PAST },
     width = REACH,
     height = theme.weather_day_height,
     children = {

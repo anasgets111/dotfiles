@@ -11,7 +11,7 @@ local cell = require("components.cell")
 ---@field format? fun(value: any): string The text of a value, where no fixed table holds it. Default `tostring`.
 ---@field on_select fun(value: any)
 ---@field width? Length
----@field hug? boolean Segments as wide as their words, for tabs of unlike names. Default equal shares of `width`.
+---@field hug? boolean Segments as wide as their words, for tabs of unlike names. With `width`, the last takes what they leave. Default equal shares of `width`.
 ---@field height? integer Default `theme.control.md`.
 ---@field font_size? integer Default `theme.font.sm`.
 ---@field background? Color Default `theme.FILL`; `theme.WELL` on a card.
@@ -23,11 +23,12 @@ local INSET = theme.spacing.xs
 return function(opts)
     local labels = opts.labels
     local format = labels and function(value) return labels[value] end or opts.format or tostring
-    local function segment(value)
+    local filled = opts.width or not opts.hug and "fill" or nil
+    local function segment(value, last)
         local chosen = util.is(opts.value, value)
         local hovered = hover(opts.slot .. "-" .. tostring(value))
         return rect {
-            width = not opts.hug and "fill" or nil,
+            width = (not opts.hug or last and filled) and "fill" or nil,
             height = "fill",
             padding = opts.hug and { left = theme.spacing.sm, right = theme.spacing.sm } or nil,
             geometry = opts.hug and geometry(opts.slot .. "-at-" .. tostring(value)) or nil,
@@ -89,7 +90,7 @@ return function(opts)
     end
     return rect {
         geometry = bar,
-        width = opts.width or not opts.hug and "fill" or nil,
+        width = filled,
         height = opts.height or theme.control.md,
         align_v = "center",
         visible = opts.visible,
@@ -99,8 +100,10 @@ return function(opts)
         children = {
             plate,
             row {
-                width = not opts.hug and "fill" or nil, height = "fill", homogeneous = not opts.hug, spacing = INSET,
-                children = util.lift(opts.options, function(values) return util.map(values, segment) end),
+                width = filled and "fill", height = "fill", homogeneous = not opts.hug, spacing = INSET,
+                children = util.lift(opts.options, function(values)
+                    return util.map(values, function(value) return segment(value, value == values[#values]) end)
+                end),
             },
         },
     }
