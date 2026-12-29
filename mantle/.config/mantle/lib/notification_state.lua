@@ -171,11 +171,9 @@ function M.toggle_view(view)
     M.view:set(M.shown_view:get() ~= view and view or (M.count:get() > 0 or M.can_undo:get()) and "messages" or "month")
 end
 
--- Opens the panel on the messages, on the screen in use.
+-- Opens the panel on the messages.
 function M.show_history()
-    local output = util.focused_output(mantle.workspaces:get())
-    ui_state.pointer_output:set(output)
-    ui_state.open_panel("notifications", geometry("bar-clock-" .. output):get())
+    ui_state.open_from_bar("notifications")
     M.view:set("messages")
 end
 

@@ -59,6 +59,25 @@ function M.open_panel(kind, rect)
     M.panel_open:set(true)
 end
 
+-- The bar button a panel hangs from, where it is not named as the panel is.
+local SLOTS = { audio = "volume", notifications = "clock" }
+
+--- Opens a panel under its own button, asked for from elsewhere: on the screen of the panel it replaces, else on
+--- the one in use.
+function M.open_from_bar(kind)
+    local output = M.panel_open:get() and M.panel_output:get() or ""
+    if output == "" then output = util.focused_output(mantle.workspaces:get()) end
+    local rect = geometry("bar-" .. (SLOTS[kind] or kind) .. "-" .. output):get()
+    if rect.width <= 1 then
+        -- Its button is hidden: near the end most of them sit at.
+        local screens = mantle.screens:get() or {}
+        local screen = util.find(screens, function(item) return item.name == output end) or screens[1]
+        rect = { x = (screen and screen.width or 1920) * 0.85, y = 0, width = 1, height = 1 }
+    end
+    M.pointer_output:set(output)
+    M.open_panel(kind, rect)
+end
+
 --- Never takes the place of a panel or a modal.
 function M.peek_panel(kind, rect)
     if M.panel_open:get() or M.active_modal:get() ~= "" then return end

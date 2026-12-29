@@ -42,34 +42,6 @@ local function detach(command, ...)
     process.detach(command, { ... })
 end
 
--- Each panel by the name a person gives it: its `kind`, and the bar button it hangs from.
-local PANELS = {
-    network = { "network", "network" },
-    bluetooth = { "bluetooth", "bluetooth" },
-    sound = { "audio", "volume" },
-    battery = { "battery", "battery" },
-    clock = { "notifications", "clock" },
-    music = { "media", "media_indicator" },
-    phone = { "phone", "phone" },
-    updates = { updates.KIND, updates.KIND },
-    recording = { "screen_recorder", "screen_recorder" },
-}
-
-local function open_panel(name)
-    local kind, slot = table.unpack(PANELS[name])
-    local rect = hover_rect(slot):get()
-    local focused = util.focused_output(mantle.workspaces:get())
-    if rect.width <= 1 then
-        -- Its button was never pointed at, so nothing says where it is: near the end most of them sit at.
-        local screens = mantle.screens:get()
-        local screen = util.find(screens, function(item) return item.name == focused end) or screens[1]
-        rect = { x = (screen and screen.width or 1920) * 0.85, y = 0, width = 1, height = 1 }
-    end
-    -- Where the search was typed, not where the pointer last met a bar.
-    ui_state.pointer_output:set(focused)
-    ui_state.open_panel(kind, rect)
-end
-
 local function sink() return audio.default_sink(mantle.audio:get()) end
 local function source() return audio.active_device((mantle.audio:get() or {}).sources) end
 local function muted(side)
@@ -142,7 +114,8 @@ local function with_phone(plugin, words, run)
 end
 local phones = mantle.android_connect:map(function(state) return state.available end, false)
 
-local function panel(id, name, icon, words, visible, open)
+---@param kind string|fun(query: string) The panel's, or what opens it.
+local function panel(id, kind, name, icon, words, visible)
     return {
         id = id,
         name = name,
@@ -151,14 +124,14 @@ local function panel(id, name, icon, words, visible, open)
         group = "",
         kind = "panel",
         visible = visible,
-        run = open or function() open_panel(id) end,
+        run = type(kind) == "function" and kind or function() ui_state.open_from_bar(kind) end,
     }
 end
 
 -- Another view of the clock's panel, set after the open, which folds everything.
 local function clock_view(view)
     return function(query)
-        open_panel("clock")
+        ui_state.open_from_bar("notifications")
         notification_state.view:set(view)
         notification_state.weather_day:set(view == "weather" and query:lower():find("tomorrow", 1, true) and 1 or 0)
     end
@@ -212,7 +185,7 @@ local list = {
             local state = mantle.network:get()
             if state then mantle.network:set_wifi_enabled(not state.wifi_enabled) end
         end,
-        run = function() open_panel("network") end,
+        run = function() ui_state.open_from_bar("network") end,
     },
     {
         id = "bluetooth",
@@ -227,7 +200,7 @@ local list = {
             local state = mantle.bluetooth:get()
             if state then mantle.bluetooth:set_enabled(not state.enabled) end
         end,
-        run = function() open_panel("bluetooth") end,
+        run = function() ui_state.open_from_bar("bluetooth") end,
     },
     {
         id = "dnd",
@@ -373,7 +346,7 @@ local list = {
             if updates.phase:get() ~= "running" then
                 mantle.updates:check()
             end
-            open_panel("updates")
+            ui_state.open_from_bar(updates.KIND)
         end,
     },
     {
@@ -489,19 +462,19 @@ local list = {
     page("recording", "record, capture, video, quality, frame rate"),
     page("phone", "kde connect, android"),
 
-    panel("sound", "Sound", icons.vol_high,
+    panel("sound", "audio", "Sound", icons.vol_high,
         "volume, audio, speakers, microphone, mic, output, outputs, headphones, headphone"),
-    panel("battery", "Battery", icons.battery_levels[5], "charge, battery health",
+    panel("battery", "battery", "Battery", icons.battery_levels[5], "charge, battery health",
         mantle.battery:map(function(state) return state.present end, false)),
-    panel("clock", "Notifications", icons.bell_active, "alerts"),
-    panel("music", "Music", icons.music_note, "media, song, play, pause",
+    panel("clock", "notifications", "Notifications", icons.bell_active, "alerts"),
+    panel("music", "media", "Music", icons.music_note, "media, song, play, pause",
         mantle.mpris:map(function(state) return #state.players > 0 end, false)),
-    panel("phone", "Phone", icons.phone_link, "kde connect", phones),
-    panel("weather", "Weather", icons.weather_cloud, "forecast, tomorrow, rain, temperature, sun, wind", nil,
-        clock_view("weather")),
-    panel("system", "System", icons.cpu, "cpu, processor, memory, ram, disk, temperature, processes", nil,
-        clock_view("system")),
-    panel("calendar", "Calendar", icons.calendar, "clock, date, month, day", nil, clock_view("month")),
+    panel("phone", "phone", "Phone", icons.phone_link, "kde connect", phones),
+    panel("weather", clock_view("weather"), "Weather", icons.weather_cloud,
+        "forecast, tomorrow, rain, temperature, sun, wind"),
+    panel("system", clock_view("system"), "System", icons.cpu,
+        "cpu, processor, memory, ram, disk, temperature, processes"),
+    panel("calendar", clock_view("month"), "Calendar", icons.calendar, "clock, date, month, day"),
 }
 
 M.list = list

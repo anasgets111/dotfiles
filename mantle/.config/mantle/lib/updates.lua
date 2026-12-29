@@ -165,14 +165,7 @@ local function dismiss()
     ui.close_panel()
 end
 
--- Opened from a popup or another window, which are on no bar, `pointer_output` may name another screen: open on
--- every one. A card in the history panel is already on the right one.
-local function open()
-    if not ui.panel_open:get() then
-        ui.pointer_output:set("")
-    end
-    ui.open_panel(KIND, hover_rect(KIND):get())
-end
+local function open() ui.open_from_bar(KIND) end
 
 ---@type TimerHandle?
 local restart_timer = nil

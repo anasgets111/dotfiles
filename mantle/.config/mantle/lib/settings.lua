@@ -26,20 +26,19 @@ M.tabs = state("settings_tabs", {})
 -- The row a search or a link led to, lit once; `count` tells a second visit from the first.
 M.hit = state("settings_hit", { name = "", count = 0 })
 
--- What search looks through: `{ page, name, words, tab?, needs?, run?, does? }`, or `{ panel, name, icon, words, slot? }`, `slot` its bar button's. A page's
--- own entry has no `row`.
+-- What search looks through: `{ page, name, words, tab?, needs?, run?, does? }`, or `{ panel, name, icon, words }`. A page's own entry has no `row`.
 M.entries = {}
 for _, page in ipairs(M.PAGES) do
     M.entries[#M.entries + 1] = { page = page.id, name = page.name, icon = page.icon, words = page.words }
 end
 for _, panel in ipairs({
-    { "audio",         "Sound",                      icons.vol_high,          "volume, speaker, headphones, output, microphone", "volume" },
+    { "audio",         "Sound",                      icons.vol_high,          "volume, speaker, headphones, output, microphone" },
     { "network",       "Wi-Fi",                      icons.wifi[4],           "network, internet, ethernet, dns, wifi password" },
     { "bluetooth",     "Bluetooth",                  icons.bt_on,             "headphones, pair, wireless" },
     { "battery",       "Battery",                    icons.battery_levels[5], "charge, health" },
-    { "notifications", "Notifications and calendar", icons.bell,              "do not disturb, weather, date",                   "clock" },
+    { "notifications", "Notifications and calendar", icons.bell,              "do not disturb, weather, date" },
 }) do
-    M.entries[#M.entries + 1] = { panel = panel[1], name = panel[2], icon = panel[3], words = panel[4], slot = panel[5] }
+    M.entries[#M.entries + 1] = { panel = panel[1], name = panel[2], icon = panel[3], words = panel[4] }
 end
 
 ---@param page string
@@ -155,8 +154,7 @@ function M.go(entry)
     if entry.run and not (entry.needs and entry.needs()) then
         entry.run()
     elseif entry.panel then
-        ui_state.pointer_output:set("")
-        ui_state.open_panel(entry.panel, hover_rect(entry.slot or entry.panel):get())
+        ui_state.open_from_bar(entry.panel)
     else
         M.open(entry.page, entry.row and entry.name or nil, entry.tab)
     end
