@@ -4,7 +4,7 @@
 -- The launcher and Settings are pages of one glass, which grows from one to the other. Such a module returns
 -- `{ kind, width, height, body, keyboard }`: `body` is the page's children, top to bottom, and sizes and
 -- `keyboard` may be signals. Optional: `id`, the same for two kinds that are one page; `overlay`, children over the
--- glass; `clear`, true (or a signal) where the desktop is what is being changed, so it is left sharp.
+-- glass; `focus`, the field a click on the glass itself gives the typing back to; `clear`, true (or a signal) where the desktop is what is being changed, so it is left sharp.
 -- The other modals are `components/modal.lua` cards.
 local theme = require("config.theme")
 local util = require("lib.util")
@@ -108,10 +108,8 @@ local desktop = rect {
     animate = { opacity = fades(previewing) },
     children = { image {
         id = "modal_desktop",
-        source = computed({ wallpaper.preview, wallpaper.current }, function(preview, current)
-            return preview ~= "" and preview or current
-        end),
-        fit = wallpaper.current_fit:map(function(fit) return fit ~= "" and fit or "cover" end),
+        source = wallpaper.focused_path,
+        fit = wallpaper.focused_fit,
         async = true,
         transition = { duration = wallpaper.PREVIEW_MS },
         width = "fill",
@@ -144,7 +142,10 @@ local function glass(instance)
         align_h = "center",
         margin = { top = theme.modal_top },
         -- A press on the window's own ground would walk up to the catcher and close it.
-        on_click = function() end,
+        on_click = function()
+            local window = windows[page:get()]
+            if window and window.focus then window.focus:request() end
+        end,
         cursor = "default",
         geometry = geometry("modal_glass"),
         opacity = util.choose(windowed, 1, 0),

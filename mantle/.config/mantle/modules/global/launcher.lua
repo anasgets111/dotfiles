@@ -79,7 +79,6 @@ local menu_id = state("launcher_menu", "")
 local menu_at = state("launcher_menu_at", 1)
 local search_focus = focus_target("launcher_search")
 local SCROLL = scroll("launcher_results")
-local view_box = geometry("launcher_results-view")
 
 local trimmed = query:map(util.trim)
 local typed = trimmed:map(function(text) return text ~= "" end)
@@ -259,17 +258,24 @@ local function index_of(cells, id)
     end
 end
 
--- The chosen cell: `selected_id` while it shows, on Wallpapers else the one in use, else the first.
-local place = computed({ sheet, selected_id, tab, wallpaper.current }, function(now, id, current, in_use)
-    return now.cells
-        [index_of(now.cells, id) or current == "wallpapers" and index_of(now.cells, "picture:" .. in_use) or 1]
-end)
+-- The chosen cell: `selected_id` while it shows, else the first. Wallpapers starts on the one in use, or on none
+-- when the screens differ or its file is gone: the first would show on every screen, one Enter from staying there.
+local place = computed({ sheet, selected_id, tab, wallpaper.current, typed },
+    function(now, id, current, in_use, searching)
+        local on_pictures = current == "wallpapers"
+        return now.cells[index_of(now.cells, id) or on_pictures and index_of(now.cells, "picture:" .. in_use)
+        or on_pictures and not searching and 0 or 1]
+    end)
 local selected = place:map(function(now) return now and now.item.id or "" end)
 
 local function disarm()
     armed:set("")
     asking:set(false)
 end
+-- Behind the lock nobody sees the seconds run.
+mantle.lock:on_change(function(state)
+    if state.active then disarm() end
+end)
 -- An update that ended has nothing left to ask about.
 actions.blocked_by_update:on_change(function(count)
     if not count and asking:get() then disarm() end
@@ -342,7 +348,10 @@ ui_state.active_modal:on_change(function(kind, before)
         start_over(target, "")
         search_focus:set_text("")
     elseif (kind == WALLPAPERS) ~= on_wallpapers then
-        start_over(kind == WALLPAPERS and "wallpapers" or "everything", query:get())
+        -- Its own key while it is open: Escape no longer goes back to the tab it left.
+        local target = kind == WALLPAPERS and "wallpapers" or "everything"
+        home:set(target)
+        start_over(target, query:get())
     end
 end)
 
@@ -393,7 +402,11 @@ end
 
 local function run(item)
     -- The window still takes clicks and Enter while it fades out.
-    if not item or not showing:get() then
+    if not showing:get() then
+        return
+    elseif not item then
+        -- Wallpapers with none chosen.
+        if #sheet:get().cells > 0 then close() end
         return
     end
     select_item(item.id)
@@ -434,6 +447,8 @@ end, COUNTDOWN)
 mantle.clock:on_change(function(system)
     if armed:get() == "" or asking:get() or system.monotonic < deadline:get() then
         return
+    elseif not showing:get() then
+        return disarm()
     end
     local item = util.find(sheet:get().cells, function(now) return now.item.id == armed:get() end)
     if item then run(item.item) else disarm() end
@@ -465,12 +480,25 @@ local function run_offer(app, offer)
     close()
 end
 
+local nothing = sheet:map(function(now) return #now.cells == 0 end)
+-- Only a search shrinks the window, once the typing rests.
+local natural = computed({ sheet, nothing }, function(now, none)
+    local content = none and theme.panel_empty_height + 2 * theme.spacing.lg or now.height
+    return math.min(theme.modal_height, theme.modal_header + content + theme.modal_footer)
+end)
+local height = computed({ typed, delay(natural, SETTLE_MS) }, function(searching, settled)
+    return searching and settled or theme.modal_height
+end)
+
+-- What the list has of it: worked out, since a measured size is late while the window grows.
+local view_height = height:map(function(total) return total - theme.modal_header - theme.modal_footer end)
+
 -- Keeps the chosen cell clear of both faded edges.
 local function reveal(now)
     local room, top = theme.spacing.xl, SCROLL:get()
-    local height = view_box:get().height
-    if now.y + now.height > top + height - room then
-        SCROLL:scroll_to(now.y + now.height - height + room)
+    local shown = view_height:get()
+    if now.y + now.height > top + shown - room then
+        SCROLL:scroll_to(now.y + now.height - shown + room)
     elseif now.y < top + room then
         -- The first line comes with its label.
         SCROLL:scroll_to(now.y > theme.section_header_height + 2 * room and now.y - room or 0)
@@ -518,7 +546,7 @@ local PAGE_ROWS = 3
 local function on_key(press)
     -- A fading field still has the keyboard, and Escape is then for what replaced it.
     if not showing:get() then return false end
-    local key, shift = press.name, press.modifiers.shift
+    local key = press.name
     local open = menu_place:get()
     if open then
         local offers = offers_of(open.item.app)
@@ -554,8 +582,9 @@ local function on_key(press)
             end
         end
     elseif not at then
-        return false
-    elseif key == "Right" and now.item.app and (shift or now.look ~= "tile") then
+        if not cells[1] or key ~= "Up" and key ~= "Down" and key ~= "Left" and key ~= "Right" then return false end
+        move(cells[1])
+    elseif key == "Right" and now.item.app and (press.modifiers.alt or now.look ~= "tile") then
         open_menu(now.item)
     elseif key == "Up" or key == "Down" then
         move(cells[layout.step(cells, at, key)])
@@ -649,6 +678,7 @@ local hands = {
     more = open_menu,
     say = say,
     disarm = disarm,
+    typing = function() search_focus:request() end,
     point = point,
 }
 
@@ -682,7 +712,8 @@ local results = list {
     each = line_node,
     key = function(line) return line.key end,
 }
-local area = fade(results, { name = "launcher_results", content = sheet:map(function(now) return now.height end) })
+local area = fade(results,
+    { name = "launcher_results", content = sheet:map(function(now) return now.height end), height = view_height })
 -- The sheet's own places start at the ground's edge and hold the room above and below.
 results.padding = { top = theme.spacing.lg, bottom = theme.spacing.md }
 area.height, area.clip, area.margin = "fill", "box", nil
@@ -726,7 +757,6 @@ local EMPTY = {
 local loading = computed({ tab, wallpaper.folder }, function(current, folder)
     return current == "wallpapers" and not folder.ready
 end)
-local nothing = sheet:map(function(now) return #now.cells == 0 end)
 local empty_words = computed({ tab, typed, wallpaper.folder }, function(current, searching, folder)
     if current == "wallpapers" and folder.error then
         return string.format("Cannot read %s: %s", wallpaper.FOLDER, folder.error)
@@ -759,9 +789,16 @@ local function verb_of(item)
     return item.payload and "Copy " .. item.name or item.verb or "Show wallpapers"
 end
 -- What Enter does. The reads inside are tracked, so it follows an action's own state.
-local verb = place:map(function(now) return now and verb_of(now.item) or "" end)
+local verb = place:map(function(now) return now and verb_of(now.item) or "Close" end)
 local quiet = message:map(function(words) return words == "" end)
 local on_wallpapers = util.is(tab, "wallpapers")
+
+-- A countdown whose row is scrolled out of sight moves to the footer.
+local counting_away = computed({ armed, asking, place, SCROLL, view_height }, function(id, asks, now, top, shown)
+    if id == "" or asks or not now then return false end
+    local middle = now.y + now.height / 2
+    return middle < top or middle > top + shown
+end)
 
 local function hint(key, words, visible)
     return row {
@@ -781,7 +818,7 @@ local footer = row {
     background = theme.SHADE,
     children = {
         row {
-            visible = computed({ quiet, place }, function(on, now) return on and now ~= nil end),
+            visible = computed({ quiet, nothing }, function(on, none) return on and not none end),
             width = "fill",
             align_v = "center",
             spacing = theme.spacing.lg,
@@ -794,7 +831,7 @@ local footer = row {
                         cell(verb, theme.FG, nil, { align_v = "center", max_width = math.floor(theme.modal_width / 2) }),
                     },
                 },
-                hint(place:map(function(now) return now and now.look == "tile" and "Shift →" or "→" end), "More",
+                hint(place:map(function(now) return now and now.look == "tile" and "Alt →" or "→" end), "More",
                     place:map(function(now) return now ~= nil and now.item.app ~= nil end)),
                 hint("Esc", "Put the old one back", computed({ on_wallpapers, wallpaper.preview }, function(on, path)
                     return on and path ~= ""
@@ -804,10 +841,7 @@ local footer = row {
         cell("Esc clears the search", theme.DIM, nil, {
             width = "fill",
             align_v = "center",
-            visible = computed({ quiet, place, typed }, function(on, now, searching)
-                return on and now == nil and
-                    searching
-            end),
+            visible = computed({ quiet, nothing, typed }, function(on, none, searching) return on and none and searching end),
         }),
         row {
             visible = message:map(function(words) return words ~= "" end),
@@ -819,9 +853,24 @@ local footer = row {
                 cell(message, theme.FG, nil, { width = "fill", align_v = "center" }),
             },
         },
-        rect { width = "fill", visible = computed({ quiet, place, typed }, function(on, now, searching)
-            return on and now == nil and not searching
+        rect { width = "fill", visible = computed({ quiet, nothing, typed }, function(on, none, searching)
+            return on and none and not searching
         end) },
+        row {
+            visible = counting_away,
+            align_v = "center",
+            spacing = theme.spacing.sm,
+            children = {
+                cell(computed({ place, seconds }, function(now, left)
+                    local action = now and now.item.action
+                    return action and action.danger and action.danger .. " in " .. left or ""
+                end), theme.RED, nil, { bold = true, align_v = "center" }),
+                action_button("Cancel", function()
+                    disarm()
+                    search_focus:request()
+                end, "launcher-away-cancel"),
+            },
+        },
         action_button("Undo", function()
             local before = undo:get().before
             if before then store:set("wallpapers", before) end
@@ -834,15 +883,6 @@ local footer = row {
         end, "launcher-settings", { glyph = icons.settings }),
     },
 }
-
--- Only a search shrinks the window, once the typing rests.
-local natural = computed({ sheet, nothing }, function(now, none)
-    local content = none and theme.panel_empty_height + 2 * theme.spacing.lg or now.height
-    return math.min(theme.modal_height, theme.modal_header + content + theme.modal_footer)
-end)
-local height = computed({ typed, delay(natural, SETTLE_MS) }, function(searching, settled)
-    return searching and settled or theme.modal_height
-end)
 
 local body = {
     header,
@@ -917,7 +957,10 @@ local overlay = menu_place:map(function(now)
         width = "fill",
         height = "fill",
         cursor = "default",
-        on_click = function() menu_id:set("") end,
+        on_click = function()
+            menu_id:set("")
+            search_focus:request()
+        end,
         children = { menu_node(now) },
     } } or {}
 end)
@@ -929,9 +972,9 @@ local function window(kind)
         width = theme.modal_width,
         height = height,
         body = body,
+        focus = search_focus,
         overlay = overlay,
-        clear =
-            kind == WALLPAPERS
+        clear = kind == WALLPAPERS,
     }
 end
 return { search = window(KIND), wallpapers = window(WALLPAPERS) }

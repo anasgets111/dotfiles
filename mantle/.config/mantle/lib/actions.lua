@@ -69,12 +69,15 @@ local PANELS = {
 local function open_panel(name)
     local kind, slot = table.unpack(PANELS[name])
     local rect = hover_rect(slot):get()
+    local focused = util.focused_output(mantle.workspaces:get())
     if rect.width <= 1 then
         -- Its button was never pointed at, so nothing says where it is: near the end most of them sit at.
-        local screen = mantle.screens:get()[1]
+        local screens = mantle.screens:get()
+        local screen = util.find(screens, function(item) return item.name == focused end) or screens[1]
         rect = { x = (screen and screen.width or 1920) * 0.85, y = 0, width = 1, height = 1 }
     end
-    ui_state.pointer_output:set("")
+    -- Where the search was typed, not where the pointer last met a bar.
+    ui_state.pointer_output:set(focused)
     ui_state.open_panel(kind, rect)
 end
 

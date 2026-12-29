@@ -24,6 +24,7 @@ local window_tile = require("components.window_tile")
 ---@field more fun(item: table)
 ---@field say fun(words: string)
 ---@field disarm fun()
+---@field typing fun() Gives the typing back to the search, which a click takes it from.
 ---@field point fun(item: table, inside: boolean) The pointer over a wallpaper.
 
 local ROW_ICON = theme.icon.lg + theme.spacing.xs
@@ -69,6 +70,7 @@ local function control_of(item, hands)
         return toggle(action.on, function(on)
             action.toggle()
             hands.say(action.name .. (on and " is on" or " is off"))
+            hands.typing()
         end, "launcher-toggle-" .. action.id)
     elseif action.swatch then
         return rect { width = theme.icon.sm, height = theme.icon.sm, radius = theme.icon.sm / 2, align_v = "center", background = action.swatch }
@@ -83,6 +85,7 @@ local function clicks(item, hands)
         elseif button == "right" and item.app then
             hands.more(item)
         end
+        hands.typing()
     end
 end
 
@@ -106,8 +109,14 @@ local function question(item, hands, hero)
                     cell(item.name .. " anyway?", theme.DIM, hero and theme.font.sm or theme.font.xs, { width = "fill" }),
                 },
             },
-            action_button(item.name, function() hands.run(item) end, "launcher-anyway", { tone = "danger", height = height }),
-            action_button("Cancel", hands.disarm, "launcher-anyway-cancel", { height = height }),
+            action_button(item.name, function()
+                hands.run(item)
+                hands.typing()
+            end, "launcher-anyway", { tone = "danger", height = height }),
+            action_button("Cancel", function()
+                hands.disarm()
+                hands.typing()
+            end, "launcher-anyway-cancel", { height = height }),
         },
     }
 end
@@ -130,8 +139,14 @@ local function arming(item, hands, node, hero)
             seconds = hands.seconds,
             total = hands.total,
             size = hero and "hero" or nil,
-            on_now = function() hands.run(item) end,
-            on_cancel = hands.disarm,
+            on_now = function()
+                hands.run(item)
+                hands.typing()
+            end,
+            on_cancel = function()
+                hands.disarm()
+                hands.typing()
+            end,
         } }
     end)
 end
@@ -221,7 +236,6 @@ function M.window(item, place, hands)
         background = util.choose(hovered, theme.FILL, theme.CLEAR),
         animate = { background = theme.motion.hover },
         padding = frame,
-        accessible_name = item.name,
         on_click = clicks(item, hands),
         children = {
             window_tile.picture(item.window, math.floor((place.width - 2 * frame) / 1.6 + 0.5)),

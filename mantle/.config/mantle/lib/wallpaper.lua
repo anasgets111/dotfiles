@@ -128,14 +128,16 @@ function wallpaper.fit_in(wallpapers, output)
     return util.find(wallpaper.FITS, function(fit) return fit == stored end) or "cover"
 end
 
+local function shown_in(output, wallpapers, files, preview, chosen)
+    if preview ~= "" and (chosen == wallpaper.ALL or chosen == output) then
+        return preview
+    end
+    return wallpaper.path_in(wallpapers, output, files)
+end
+local SHOWN = { store.wallpapers, mantle.folders, wallpaper.preview, wallpaper.monitor }
+
 function wallpaper.path_of(output)
-    return computed({ store.wallpapers, mantle.folders, wallpaper.preview, wallpaper.monitor },
-        function(wallpapers, files, preview, chosen)
-            if preview ~= "" and (chosen == wallpaper.ALL or chosen == output) then
-                return preview
-            end
-            return wallpaper.path_in(wallpapers, output, files)
-        end, "")
+    return computed(SHOWN, function(...) return shown_in(output, ...) end, "")
 end
 
 function wallpaper.fit_of(output)
@@ -143,6 +145,11 @@ function wallpaper.fit_of(output)
         return wallpaper.fit_in(wallpapers, output)
     end)
 end
+
+-- The same two for the screen being worked on.
+local focused = mantle.workspaces:map(util.focused_output, "")
+wallpaper.focused_path = computed({ focused, table.unpack(SHOWN) }, shown_in, "")
+wallpaper.focused_fit = computed({ store.wallpapers, focused }, wallpaper.fit_in, "cover")
 
 -- `{ path, fit }` on the first screen, whose picture sets the colours and the login screen; empty without one.
 wallpaper.first = computed({ mantle.folders, mantle.screens, store.wallpapers }, function(files, screens, wallpapers)
