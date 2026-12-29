@@ -81,6 +81,8 @@ end
 local TITLE = theme.control.md + theme.spacing.sm
 local ROOM = theme.clock_view_height - TITLE
 local LINE = math.ceil(theme.font.sm * 1.375)
+-- A message with one line of words. An empty list is as tall, so the panel stands still as the last one goes.
+local LEAST = theme.notification_app_icon + LINE + theme.spacing.sm * 2
 -- A name as tall as its icon, over its words beside a picture, over a reply. `unfolding` stands for an opened one
 -- until it has been drawn whole.
 local function message_height(notification, critical, unfolding)
@@ -126,6 +128,7 @@ local content = geometry(FEED .. "-content")
 local empty = util.is(ui.count, 0)
 -- Made as the last row goes, and fades in once that has faded.
 local caught_up = panel_empty_state("All caught up", true, { icon = icons.check_circle })
+caught_up.min_height = LEAST
 caught_up.opacity = 1
 caught_up.animate = {
     opacity = { duration = theme.motion.hover, delay = theme.motion.hover, from = 0 },
@@ -133,7 +136,7 @@ caught_up.animate = {
 }
 local header = panel_header {
     title = computed({ ui.count, ui.can_undo, ui.dismissed }, function(count, undoable, gone)
-        return undoable and gone .. " dismissed" or count == 0 and "Notifications"
+        return undoable and gone .. " cleared" or count == 0 and "Notifications"
             or count == 1 and "1 notification" or count .. " notifications"
     end),
     bottom = theme.spacing.sm,
@@ -269,7 +272,7 @@ end
 local listing = util.is(ui.shown_view, "messages")
 local function room_height(bound)
     return computed({ listing, bounds }, function(on, list)
-        return on and TITLE + math.max(theme.panel_empty_height, list[bound]) or theme.clock_view_height
+        return on and TITLE + math.max(LEAST, list[bound]) or theme.clock_view_height
     end)
 end
 

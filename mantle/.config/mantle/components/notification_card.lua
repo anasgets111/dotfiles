@@ -293,7 +293,7 @@ local function message(notification, ui, context)
             hover = hot,
             visible = fold.shown,
             on_click = util.on_left(fold.clear),
-            children = { cell("Clear", util.choose(hot, theme.FG, theme.DIM), theme.font.sm,
+            children = { cell("Clear " .. fold.count + 1, util.choose(hot, theme.FG, theme.DIM), theme.font.sm,
                 { bold = true, animate = { foreground = theme.motion.hover } }) },
         }
     end
