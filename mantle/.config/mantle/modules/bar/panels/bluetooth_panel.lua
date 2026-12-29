@@ -236,7 +236,7 @@ local rows = computed({ mantle.bluetooth, unnamed_open, failed_mac }, function(b
     end
     local discovered = util.sorted_by_name(bluetooth.discovered_devices, "mac")
     local nameless = util.filter(discovered, unnamed)
-    local out = util.concat(device_rows(util.sorted_by_name(bluetooth.paired_devices), true),
+    local out = util.concat(device_rows(util.sorted_by_name(bluetooth.paired_devices, "mac"), true),
         device_rows(util.filter(discovered, function(device) return not unnamed(device) end)))
     if #nameless > 0 then
         out[#out + 1] = { count = #nameless, key = "unnamed" }
