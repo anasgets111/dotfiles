@@ -5,7 +5,7 @@ local icon_button = require("components.icon_button")
 
 ---@param glyph string|Bound A `text` glyph, or a signal of one for a control whose icon follows state.
 ---@param on_activate fun()?
----@param opts { slot: string, tint?: Color|Bound, visible?: boolean|Bound, size?: "xs"|"sm"|"md", icon_size?: integer, disabled?: Signal, spinning?: Signal, active?: Signal }
+---@param opts { slot: string, tint?: Color|Bound, visible?: boolean|Bound, size?: "sm"|"md", icon_size?: integer, disabled?: Signal, spinning?: Signal, active?: Signal }
 return function(glyph, on_activate, opts)
     local tint = opts.tint or theme.FG
     local step = opts.size or "sm"
