@@ -2,6 +2,7 @@
 local theme = require("config.theme")
 
 local EDGE = theme.spacing.xl
+local SOLID = { gradient = "linear", stops = { { 0, "#000000" }, { 1, "#000000" } } }
 
 ---@param view table The `list` or `column` that carries `scroll`.
 ---@param opts { name: string, content: Signal<number>, height?: Signal<number>, visible?: boolean|Bound } `name` is its scroll's; `content` its whole height; `height` the view's own, where it is known: a measured one is late while the view changes size.
@@ -17,7 +18,7 @@ return function(view, opts)
         mask = computed({ opts.height or box:map(function(rect) return rect.height end), scroll(opts.name), opts.content }, function(
             height, offset, content)
             -- Not measured yet: a guess would fade a whole short list.
-            if height < 1 then return "#000000" end
+            if height < 1 then return SOLID end
             local edge = math.min(0.5, EDGE / height)
             local function ink(hidden)
                 -- Off by the last few pixels, so the end of the list is never left dim.
