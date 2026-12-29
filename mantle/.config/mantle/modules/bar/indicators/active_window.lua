@@ -1,4 +1,4 @@
--- The centre of the bar: the track while a player has one, else the focused window's icon and title.
+-- The centre of the bar: the track while one plays, else the focused window's icon and title.
 -- `workspaces` carries no window list, but `active_client` is in every snapshot.
 local theme = require("config.theme")
 local util = require("lib.util")
@@ -12,13 +12,12 @@ local NOTHING = { key = "", icon = "applications-system", title = "Desktop" }
 -- title, so it captions as its desktop entry's name, then its raw `app_id`.
 local caption = computed({ mantle.applications, mantle.workspaces, media.selected },
     function(applications, workspaces, player)
-        if player and player.play_state ~= "stopped" then
+        if player and player.play_state == "playing" then
             local entry = util.app_entry(applications, player.desktop_entry)
             return {
                 key = player.id,
                 icon = entry and entry.icon or "audio-x-generic",
                 title = player.title ~= "" and player.title or entry and entry.name or player.identity,
-                paused = player.play_state == "paused",
             }
         end
         local client = workspaces.active_client
@@ -36,8 +35,6 @@ local caption = computed({ mantle.applications, mantle.workspaces, media.selecte
 local icon_name = caption:map(function(shown) return shown.icon end)
 local title = caption:map(function(shown) return shown.title end)
 local key_of_caption = caption:map(function(shown) return shown.key end)
-local paused = caption:map(function(shown) return shown.paused == true end)
-local dimmed = util.choose(paused, theme.opacity.muted, 1)
 
 local content = geometry("active_window")
 local function swap(from) return { duration = theme.animation_fast_ms, easing = "out_cubic", from = from } end
@@ -69,15 +66,8 @@ return rect {
                     name = icon_name,
                     size = theme.icon.lg,
                     align_v = "center",
-                    opacity = dimmed,
-                    effect = paused:map(function(off) return { saturate = off and 0 or 1 } end),
                 },
-                row {
-                    align_v = "center",
-                    opacity = dimmed,
-                    children = { cell(title, theme.FG, theme.font.sm, { bold = true, max_width = theme.title_width }) },
-                },
-                cell("Paused", theme.DIM, theme.font.xs, { align_v = "center", visible = paused }),
+                cell(title, theme.FG, theme.font.sm, { bold = true, max_width = theme.title_width, align_v = "center" }),
             },
         } }
     end),
