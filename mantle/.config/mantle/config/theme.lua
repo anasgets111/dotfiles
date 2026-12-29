@@ -421,6 +421,14 @@ theme.idle_body_height         = math.min(s(480, 360), MAIN_HEIGHT - theme.bar_h
 theme.idle_bar_width           = s(440, 340)
 theme.idle_picker_width        = s(220, 170)
 theme.idle_row_height          = s(60, 46)
+-- The launcher and Settings share one place on screen: this far under the bar, this tall.
+theme.window_top               = s(118, 60)
+theme.window_height            = math.min(s(651, 480), MAIN_HEIGHT - theme.bar_height - 2 * theme.spacing.lg)
+theme.settings_width           = s(921, 700)
+theme.settings_sidebar_width   = s(223, 170)
+theme.settings_nav_height      = s(60, 46)
+-- Between two settings that share a line.
+theme.settings_gap             = s(47, 32)
 theme.update_list_height       = s(360, 260)
 -- Fixed, so versions align down the table; wide enough for `6.1.0.r4.gc8f50c4-1`.
 theme.update_version_width     = s(116, 88)
