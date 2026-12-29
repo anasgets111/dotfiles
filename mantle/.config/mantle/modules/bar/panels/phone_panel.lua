@@ -69,11 +69,12 @@ local function device_icon(device)
     return DEVICE_ICONS[device.device_type] or icons.device.phone
 end
 
--- Paired and reachable devices, sorted, for the bar glyph too.
+local function is_linked(device)
+    return device.paired and not device.pairing_requested and (device.reachable or device.reconnecting)
+end
+-- Sorted, for the bar glyph too.
 local function linked(state)
-    return util.sorted_by_name(util.filter(state.devices, function(device)
-        return device.paired and not device.pairing_requested and (device.reachable or device.reconnecting)
-    end))
+    return util.sorted_by_name(util.filter(state.devices, is_linked))
 end
 
 -- Cargo's folder is on the session's `PATH` only for what the compositor starts.
@@ -394,6 +395,10 @@ return {
     spacing = 0,
     body = body,
     linked = linked,
+    is_linked = is_linked,
+    device_icon = device_icon,
+    status = status,
+    sending_or = sending_or,
     usable = usable,
     start = start,
     starting = starting,
