@@ -28,13 +28,15 @@ local colour_choice = require("lib.colour_choice")
 ---@field state? Signal<string> The pill's words, where it has more states than On and Off.
 ---@field value? Signal<string> How it stands, in words.
 ---@field swatch? Signal<Color> How it stands, as a colour.
----@field visible? Signal<boolean>|boolean Hides what this machine or moment cannot do.
+---@field visible? Signal<boolean> Hides what this machine or moment cannot do.
 ---@field danger? string Runs only after a countdown that reads "<danger> in 10".
 ---@field careful? boolean Leads a search only by its own name.
----@field after_close? boolean Runs once the launcher is off the screen, for what would picture it or needs the keyboard.
+---@field after_close? boolean Runs once the launcher is off the screen, for what would picture it or needs its keys.
 ---@field verb? string|fun(): string What Enter does. Default its name.
 ---@field power? "sleep"|"restart"|"power_off"|"log_out" What `lib/power.lua` runs, in place of `run`.
----@field run? fun(query: string): string?, table? What happened, to say while the launcher stays open, and what Undo brings back: `{ wallpapers }` or `{ notifications = true }`. Without words the launcher closes.
+--- What happened, to say while the launcher stays open, and what Undo brings back: `{ wallpapers }` or
+--- `{ notifications = true }`. Without words the launcher closes.
+---@field run? fun(query: string): string?, table?
 
 local M = {}
 
@@ -479,24 +481,15 @@ local list = {
 }
 
 M.list = list
-local gates = {}
-for _, action in ipairs(list) do
-    action.kind = action.kind or "action"
-    if type(action.visible) == "userdata" then
-        gates[#gates + 1] = action.visible
-    end
-end
+for _, action in ipairs(list) do action.kind = action.kind or "action" end
 
 -- What can run now, in order.
-M.available = computed(gates, function(...)
-    local open, at = { ... }, 0
-    return util.filter(list, function(action)
-        if type(action.visible) ~= "userdata" then
-            return action.visible ~= false
-        end
-        at = at + 1
-        return open[at]
-    end)
+M.available = util.computed_or(util.map(list, function(action) return action.visible or true end), function(...)
+    local open, out = { ... }, {}
+    for index, action in ipairs(list) do
+        if open[index] then out[#out + 1] = action end
+    end
+    return out
 end)
 
 return M
