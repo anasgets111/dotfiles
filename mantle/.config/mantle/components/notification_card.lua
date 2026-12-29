@@ -400,10 +400,9 @@ local function message(notification, ui, context)
                     height = picture_size,
                 } or nil,
             },
-        } or nil }, {
-            second,
+        } or nil }, util.concat({ second }, {
             answer and cell("You: " .. answer.answer, theme.DIM, theme.font.sm, { width = "fill" }) or nil,
-        })) } },
+        }))) } },
     }
     if in_history and controls then
         local any = #notification.actions > 0
