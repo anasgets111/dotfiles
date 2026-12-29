@@ -340,7 +340,7 @@ return {
                         on_select = function(mode) change({ mode = mode }) end,
                     }
                 end), { words = "hz, hertz, display", inline = single }), enabled),
-            line("Brightness", brightness, { words = "backlight, dim", visible = has_backlight, inline = has_laptop }),
+            line("Brightness", brightness, { words = "backlight, dim", sub = "One level plugged in, one on battery", visible = has_backlight, inline = has_laptop }),
             parts.section("All screens", { visible = several }),
             after_row,
         } },

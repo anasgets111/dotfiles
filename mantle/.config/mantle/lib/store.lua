@@ -52,6 +52,9 @@ return persistent_table {
         notifications_dnd_while_sharing = true,
         -- Two profiles keyed by mains state. `lib/idle.lua` holds every default.
         idle = {},
+        -- The screen's level on each power source, as it was left there; these are the first ones.
+        brightness_plugged = 100,
+        brightness_battery = 50,
         -- The bar's media visualizer: `"wave"` or `"bars"`, chosen in the media panel or Settings.
         media_visualizer = "wave",
     },

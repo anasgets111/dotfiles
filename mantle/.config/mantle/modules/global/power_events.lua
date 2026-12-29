@@ -4,6 +4,7 @@
 local icons = require("config.icons")
 local notifications = require("lib.notifications")
 local util = require("lib.util")
+local store = require("lib.store")
 local battery_lib = require("lib.battery")
 local osd = require("modules.osd.service")
 
@@ -85,8 +86,12 @@ mantle.power:on_change(function(power, previous)
         glyph = power.on_battery and icons.battery_levels[2] or icons.battery_ac,
         text = power.on_battery and "Charger disconnected" or "Charger connected",
     })
-    -- Two brightness levels, not dimming.
-    mantle.brightness:set(power.on_battery and 10 or 100)
+    -- Each source keeps the level it was left at.
+    local brightness = mantle.brightness:get()
+    if brightness then
+        store:set(previous.on_battery and "brightness_battery" or "brightness_plugged", math.max(1, brightness.percent))
+        mantle.brightness:set(store[power.on_battery and "brightness_battery" or "brightness_plugged"]:get())
+    end
 end)
 
 mantle.battery:on_change(function(battery, previous)
