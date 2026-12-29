@@ -1,3 +1,4 @@
+local theme = require("config.theme")
 local icons = require("config.icons")
 local button = require("modules.bar.button")
 local tooltip = require("components.tooltip")
@@ -11,6 +12,8 @@ return {
         slot = KIND,
         name = "Power",
         glyph = icons.power,
+        -- A circle, as its capsule is.
+        width = theme.bar_button_height,
         on = { left = open, right = open },
         open = ui_state.panel_showing(KIND),
     },

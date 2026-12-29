@@ -33,7 +33,7 @@ end
 ---@field on? table<string, fun(rect: Rect)> A handler per mouse button.
 ---@field on_wheel? fun(rect: Rect, notches: number)
 ---@field open? Signal<boolean> Its panel or window is on show.
----@field width? integer|Bound Eased, and cuts what does not fit. Default: its content.
+---@field width? integer|Bound Eased, and cuts what does not fit. Default: its content, at least `theme.bar_button_width`.
 ---@field geometry? Signal
 ---@field visible? Signal<boolean> A glyph's button grows in and out.
 ---@field spinning? Signal<boolean> Turns the refresh glyph in its place.
@@ -61,12 +61,12 @@ function M.new(opts)
     end
     local face = {
         width = opts.width,
-        min_width = theme.bar_button_width,
+        min_width = not opts.width and theme.bar_button_width or nil,
         height = theme.bar_button_height,
-        align_h = opts.width and "start" or "center",
+        align_h = opts.content and opts.width and "start" or "center",
         align_v = "center",
         clip = opts.width and "rounded" or nil,
-        padding = { left = theme.spacing.xs + 1, right = theme.spacing.xs + 1 },
+        padding = opts.content and { left = theme.spacing.xs + 1, right = theme.spacing.xs + 1 } or nil,
         spacing = theme.spacing.xs,
         radius = theme.bar_button_height / 2,
         background = util.choose(lit, theme.FILL_HOVER, theme.CLEAR),

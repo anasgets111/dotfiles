@@ -232,7 +232,8 @@ theme.RED_FILL                 = theme.with_opacity(theme.RED, 0.28)
 -- A strip of a window a step darker than its glass: a footer, a sidebar.
 theme.SHADE                    = theme.with_opacity(theme.CRUST, 0.3)
 
--- `ACCENT_LIGHT` is the selection plate; `ACCENT_MEDIUM` the open panel's place in the bar.
+-- `ACCENT_LIGHT` is the selection plate; `ACCENT_MEDIUM` the open panel's place in the bar,
+-- and a lit switch under the pointer.
 theme.ACCENT_SUBTLE            = theme.with_opacity(theme.ACCENT, theme.opacity.subtle)
 theme.ACCENT_LIGHT             = theme.with_opacity(theme.ACCENT, theme.opacity.light)
 theme.ACCENT_MEDIUM            = theme.with_opacity(theme.ACCENT, theme.opacity.medium)
@@ -422,7 +423,7 @@ theme.battery_limit_width      = s(193, 150)
 -- `components/menu.lua` under a button narrower than this: a player's name, its state and the check.
 theme.menu_width               = s(260, 200)
 -- Fixed, so versions align down the table.
-theme.update_version_width     = s(58, 46)
+theme.update_version_width     = s(72, 57)
 -- The last nine lines of a run.
 theme.update_log_height        = s(188, 146)
 theme.update_log_line          = s(18, 14)

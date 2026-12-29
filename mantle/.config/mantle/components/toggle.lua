@@ -23,7 +23,7 @@ return function(on, set, slot, opts)
         radius = theme.control.sm / 2,
         visible = opts and opts.visible,
         hover = hovered,
-        background = util.tint(on, hovered)(theme.ACCENT_LIGHT, theme.ACCENT_LIGHT, theme.FILL_HOVER, theme.FILL),
+        background = util.tint(on, hovered)(theme.ACCENT_MEDIUM, theme.ACCENT_LIGHT, theme.FILL_HOVER, theme.FILL),
         animate = { background = theme.motion.hover },
         on_click = util.on_left(function() set(not on:get()) end),
         children = { cell(words or util.choose(on, "On", "Off"), util.choose(on, theme.ACCENT, theme.DIM), theme.font.xs, {
