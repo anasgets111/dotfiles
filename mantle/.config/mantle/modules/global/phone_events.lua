@@ -13,7 +13,7 @@ local function warn_battery(device, was)
     local critical = crossed(device, was, battery_lib.thresholds.critical)
     if critical or crossed(device, was, battery_lib.thresholds.low) then
         process.detach("notify-send", {
-            "-a", "KDE Connect", "-i", "phone", "-u", critical and "critical" or "normal", "-t", "5000", "-e",
+            "-a", "KDE Connect", "-i", "phone", "-u", critical and "critical" or "normal", "-t", "5000", "-e", "--",
             device.name .. (critical and " battery critical" or " battery low"),
             string.format("%d%% left", device.battery),
         })
@@ -29,7 +29,8 @@ local function ask_to_pair(id, name)
     popups[id] = true
     process.run("notify-send", {
         "-a", "KDE Connect", "-i", "phone", "-e", "-t", "30000", "-p",
-        "-A", "accept=Accept", "-A", "reject=Reject",
+        -- `--`: the device picks its name, which could otherwise pass options and relabel Accept.
+        "-A", "accept=Accept", "-A", "reject=Reject", "--",
         name .. " wants to pair", "Accept only a device you are pairing right now",
     }, function(line)
         if tonumber(line) then
