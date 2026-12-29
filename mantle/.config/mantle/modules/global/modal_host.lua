@@ -3,14 +3,39 @@
 local theme = require("config.theme")
 local util = require("lib.util")
 local ui_state = require("lib.ui_state")
+local modal = require("components.modal")
+local panel_card = require("components.panel_card")
 local scrim = require("components.scrim")
 
 local launcher = require("modules.global.launcher")
 local wallpaper_picker = require("modules.global.wallpaper_picker")
-local idle_settings = require("modules.global.idle_settings")
+local settings = require("modules.global.settings")
 local rescue_details = require("modules.global.rescue_details")
 
-local modals = { launcher, wallpaper_picker, idle_settings, rescue_details }
+-- What the smallest screen leaves: a change on the Screens page can shrink one under the tokens.
+local function room(side, taken, wanted)
+    return mantle.screens:map(function(screens)
+        local size = wanted
+        for _, screen in ipairs(screens) do size = math.min(size, screen[side] - taken) end
+        return math.max(1, size)
+    end)
+end
+
+local modals = { launcher, wallpaper_picker, rescue_details }
+
+-- A module that brings only its content: `{ kind, width, height, body, keyboard }`.
+table.insert(modals, modal {
+    kind = settings.kind,
+    card = rect {
+        width = room("width", 2 * theme.spacing.lg, settings.width),
+        height = room("height", theme.bar_height + theme.window_top + theme.spacing.lg, settings.height),
+        align_v = "start",
+        margin = { top = theme.window_top },
+        children = { panel_card({ settings.body }, {
+            width = "fill", height = "fill", padding = 0, tone = "dialog",
+        }) },
+    },
+})
 
 local any_modal = ui_state.active_modal:map(function(kind)
     return kind ~= ""

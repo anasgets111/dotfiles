@@ -14,7 +14,7 @@ local GLOW = {
 }
 
 ---@class HeroOpts
----@field icon? string|Bound A `config/icons.lua` glyph.
+---@field icon? string|Bound A `config/icons.lua` glyph. Without it or `number` the name leads.
 ---@field number? string|Bound Drawn in place of `icon`, such as "70%"; `title` then takes the body size and may be absent.
 ---@field number_color? Color|Bound
 ---@field title? string|Bound
@@ -55,7 +55,7 @@ return function(opts)
     local lead
     if big then
         lead = cell(opts.number, opts.number_color, theme.font.xxl, { bold = true, align_v = "center" })
-    else
+    elseif opts.icon then
         lead = glyph(opts.icon, theme.FG, theme.icon.xxl, { align_v = "center" })
         lead.margin = { right = theme.spacing.xs }
     end
@@ -67,6 +67,8 @@ return function(opts)
     if opts.detail then lines[#lines + 1] = cell(opts.detail, theme.DIM, theme.font.sm, { width = "fill" }) end
     if opts.action then opts.action.align_v = "center" end
     local out = theme.spacing.sm
+    local children = { column { width = "fill", align_v = "center", children = lines }, opts.action }
+    if lead then table.insert(children, 1, lead) end
     return row {
         width = "fill",
         spacing = theme.spacing.md,
@@ -77,6 +79,6 @@ return function(opts)
         radius = theme.radius.md,
         background = theme.CLEAR,
         animate = opts.glow and opts.glow:map(function(on) return on and GLOW or {} end) or nil,
-        children = { lead, column { width = "fill", align_v = "center", children = lines }, opts.action },
+        children = children,
     }
 end

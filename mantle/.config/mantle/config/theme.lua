@@ -415,18 +415,19 @@ theme.tray_menu_min_width      = s(150, 120)
 theme.tray_menu_width          = s(250, 200)
 -- A guard against runaway menus, not a list budget: an ordinary menu never scrolls its Quit away.
 theme.tray_menu_height         = s(560, 420)
+-- The launcher and Settings share one place on screen: this far under the bar, this tall.
+theme.window_top               = s(118, 60)
+theme.window_height            = math.min(s(651, 480),
+    MAIN_HEIGHT - theme.bar_height - theme.window_top - theme.spacing.lg)
+theme.settings_width           = s(921, 700)
+theme.settings_sidebar_width   = s(223, 170)
+theme.settings_nav_height      = s(60, 46)
+-- Between two settings that share a line.
+theme.settings_gap             = s(47, 32)
 -- The battery panel's "60% | 80% | Full".
 theme.battery_limit_width      = s(193, 150)
 -- `components/menu.lua` under a button narrower than this: a player's name, its state and the check.
 theme.menu_width               = s(260, 200)
-theme.idle_modal_width         = s(820, 640)
--- Leave room for the masthead, card padding and an outer margin below the bar.
-theme.idle_body_height         = math.min(s(480, 360), MAIN_HEIGHT - theme.bar_height - theme.control.lg
-    - theme.spacing.lg * 4 - theme.spacing.md)
--- Duration bars and the AC/battery picker.
-theme.idle_bar_width           = s(440, 340)
-theme.idle_picker_width        = s(220, 170)
-theme.idle_row_height          = s(60, 46)
 theme.update_list_height       = s(360, 260)
 -- Fixed, so versions align down the table; wide enough for `6.1.0.r4.gc8f50c4-1`.
 theme.update_version_width     = s(116, 88)

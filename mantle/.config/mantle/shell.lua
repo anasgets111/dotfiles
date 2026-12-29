@@ -23,6 +23,7 @@ local notifications = require("modules.notification.popup")
 local osd = require("modules.osd.popup")
 local panel_host = require("modules.shell.panel_host")
 local modal_host = require("modules.global.modal_host")
+local screen_question = require("modules.global.screen_question")
 local lock_screen = require("modules.global.lock")
 local polkit_dialog = require("modules.global.polkit")
 local bluetooth_pairing = require("modules.global.bluetooth_pairing")
@@ -42,6 +43,7 @@ local surfaces = {
     osd,
     panel_host.host,
     modal_host,
+    screen_question.surface,
     lock_screen,
     polkit_dialog,
     bluetooth_pairing,

@@ -54,11 +54,12 @@ local function set(property, signature, value)
         function() end)
 end
 
--- The profile now and the one asusd restores on this power source, so a plug or unplug keeps it.
-function asusd.set_profile(name, on_battery)
+-- The one asusd restores on this power source, and the profile now unless `in_use` is false.
+---@param in_use? boolean
+function asusd.set_profile(name, on_battery, in_use)
     local number = NUMBERS[name]
     if not number then return end
-    set("PlatformProfile", "u", number)
+    if in_use ~= false then set("PlatformProfile", "u", number) end
     set(on_battery and "PlatformProfileOnBattery" or "PlatformProfileOnAc", "u", number)
 end
 

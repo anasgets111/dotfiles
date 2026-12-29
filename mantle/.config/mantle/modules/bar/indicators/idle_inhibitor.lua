@@ -5,11 +5,10 @@ local icons = require("config.icons")
 local util = require("lib.util")
 local button = require("modules.bar.button")
 local tooltip = require("components.tooltip")
-local ui_state = require("lib.ui_state")
+local settings = require("lib.settings")
 local idle = require("lib.idle")
 
 local SLOT = "idle"
-local MODAL = "idle_settings"
 
 local function holders(reasons, held, stale)
     if #reasons == 1 then
@@ -29,9 +28,9 @@ return {
         color = util.choose(idle.manual, theme.ACCENT, theme.FG),
         on = {
             left = function() idle.manual:set(not idle.manual:get()) end,
-            right = function() ui_state.toggle_modal(MODAL) end,
+            right = function() settings.toggle("sleep") end,
         },
-        open = ui_state.modal_showing(MODAL),
+        open = settings.showing("sleep"),
     },
     tooltips = { tooltip {
         slot = SLOT,
