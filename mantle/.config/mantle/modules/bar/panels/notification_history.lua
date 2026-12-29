@@ -1,6 +1,6 @@
--- The clock's panel: the system's readings, the weather and the month at the top, then a room for the messages, the month, the weather or
--- the system, and Do Not Disturb under it. The messages take what they need up to `clock_feed_height`; the other
--- three share one height.
+-- The clock's panel: the system's readings, the weather and the month at the top, then a room for the messages, the
+-- month, the weather or the system, and Do Not Disturb under it. The messages take what they need up to
+-- `clock_feed_height`; the other three share one height.
 local theme = require("config.theme")
 local util = require("lib.util")
 local disclosure = require("lib.disclosure")

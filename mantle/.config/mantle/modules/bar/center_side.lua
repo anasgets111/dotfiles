@@ -1,4 +1,5 @@
 local theme = require("config.theme")
+local icons = require("config.icons")
 local util = require("lib.util")
 local media = require("modules.bar.indicators.media")
 local button = require("modules.bar.button")
@@ -8,11 +9,12 @@ local media_panel = require("modules.bar.panels.media_panel")
 local media_state = require("lib.media")
 local ui_state = require("lib.ui_state")
 local tooltip = require("components.tooltip")
+local glyph = require("components.glyph")
 local menu = require("components.menu")
 local tray_menu = require("modules.bar.panels.tray_menu")
 
 local SLOT = "media"
--- Long enough to cross the title on the way elsewhere, and to come back after a slip off the panel.
+-- Long enough to cross the note on the way elsewhere, and to come back after a slip off the panel.
 local REST_MS = 400
 local LEAVE_MS = 300
 
@@ -41,17 +43,20 @@ local showing = ui_state.panel_showing(media_panel.kind)
 
 local place = button.place(SLOT, showing, clear_on)
 
--- The playing track's title opens the panel once the pointer rests on it; a click pins it. The pill alone, not the
--- wider visualizer. From `on_hover`, since a longer title must not open it under a still pointer.
-local titled = hover("media-title")
+local playing = media_state.selected:map(function(player)
+    return player ~= false and player.play_state == "playing"
+end)
+
+-- The note after the title opens the panel of a playing track once the pointer rests on it; a click anywhere here pins
+-- it. From `on_hover`, since a longer title must not bring the note under a still pointer.
+local noted = hover("media-note")
 local resting, leaving
 
 local function rest(inside)
     if resting then resting:cancel() end
     resting = inside and timer(REST_MS, function()
         resting = nil
-        local player = media_state.selected:get()
-        if titled:get() and player and player.play_state == "playing" and not tray_menu.shown:get() then
+        if noted:get() and playing:get() and not tray_menu.shown:get() then
             ui_state.peek_panel(media_panel.kind, hover_rect(SLOT):get())
         end
     end) or nil
@@ -73,6 +78,22 @@ in_use:on_change(function(used)
         if ui_state.panel_peek:get() then ui_state.close_panel() end
     end) or nil
 end)
+
+-- The pill's end, wider by a note while there is a track.
+local note = rect {
+    width = util.choose(has_track, theme.icon.sm + theme.spacing.sm * 2, theme.spacing.sm),
+    height = "fill",
+    clip = "box",
+    opacity = util.choose(has_track, 1, 0),
+    animate = { width = theme.spring_tracking, opacity = theme.motion.hover },
+    hover = noted,
+    on_hover = rest,
+    children = { glyph(icons.music_note, util.choose(playing, theme.ACCENT, theme.DIM), theme.icon.sm, {
+        align = "center",
+        align_v = "center",
+        animate = { foreground = theme.motion.hover },
+    }) },
+}
 
 local function center(output)
     return row {
@@ -96,19 +117,17 @@ local function center(output)
                 rect {
                     height = "fill",
                     align_h = "center",
-                    hover = titled,
-                    on_hover = rest,
-                    children = { rect {
+                    children = { row {
                         geometry = place(output),
                         height = theme.bar_button_height,
                         align_v = "center",
-                        padding = { left = theme.spacing.sm, right = theme.spacing.sm },
+                        padding = { left = theme.spacing.sm },
                         radius = theme.bar_button_height / 2,
                         background = computed({ hovered, has_track, showing }, function(hot, track, open)
                             return hot and track and not open and theme.FILL_HOVER or theme.CLEAR
                         end),
                         animate = { background = theme.motion.hover },
-                        children = { caption },
+                        children = { caption, note },
                     } },
                 },
             },
@@ -120,9 +139,9 @@ return {
     indicator = center,
     tooltip = tooltip {
         slot = SLOT,
-        -- A playing track says its name in the bar, and its panel opens by itself.
-        hovered = computed({ hovered, media_state.selected }, function(hot, player)
-            return hot and player ~= false and player.play_state == "paused"
+        -- On the note of a playing track the panel says it.
+        hovered = computed({ hovered, noted, playing, has_track }, function(hot, on_note, plays, track)
+            return hot and track and not (on_note and plays)
         end),
         max_width = theme.title_width,
         lines = media_state.selected:map(function(player)
