@@ -1,5 +1,5 @@
--- The cover leads and tints the glass, then the track, its controls, what comes next and the player's own
--- level. `lib/media.lua` owns the chosen player and its play clock; controls disable from `PlayerState`'s flags.
+-- The cover tints the glass and stands beside the track and its controls; what comes next and the player's own level
+-- lie under both. `lib/media.lua` owns the chosen player and its play clock; controls disable from `PlayerState`'s flags.
 local theme = require("config.theme")
 local icons = require("config.icons")
 local util = require("lib.util")
@@ -19,7 +19,6 @@ local media = require("lib.media")
 local cover_art = require("lib.cover_art")
 
 local KIND = "media"
-local COVER = theme.panel_width - 2 * theme.spacing.lg
 local NEXT_LOOP = { none = "playlist", playlist = "track", track = "none" }
 
 local selected = media.selected
@@ -146,8 +145,9 @@ local playing = selected:map(function(player) return player ~= false and player.
 
 local cover_load = image_status("media-cover")
 local cover = rect {
-    width = "fill",
-    height = COVER,
+    width = theme.media_cover_size,
+    height = theme.media_cover_size,
+    align_v = "center",
     radius = theme.radius.md,
     background = theme.FILL,
     clip = "rounded",
@@ -252,31 +252,17 @@ local credit_line = row {
     children = { app_icon, artist, switch },
 }
 
-local under_cover = column {
-    width = "fill",
-    children = {
-        cover,
-        row {
-            width = "fill",
-            margin = { top = theme.spacing.lg },
-            spacing = theme.spacing.xs,
-            children = { title, raise },
-        },
-        rect { width = "fill", margin = { top = theme.spacing.xs }, children = { credit_line } },
-    },
-}
-
--- Without a cover the note is a small square.
-local beside_note = row {
+local track = row {
     width = "fill",
     spacing = theme.spacing.md,
-    margin = { bottom = theme.spacing.xs },
     children = {
+        -- In the place of a cover, small.
         rect {
             width = theme.media_note_size,
             height = theme.media_note_size,
             radius = theme.radius.md,
             background = theme.FILL,
+            visible = util.choose(cover_art.expected, false, true),
             children = { glyph(icons.media, theme.DIM, theme.icon.xl, { align = "center", align_v = "center" }) },
         },
         column {
@@ -289,11 +275,6 @@ local beside_note = row {
             },
         },
     },
-}
-
-local track = rect {
-    width = "fill",
-    children = cover_art.expected:map(function(art) return { art and under_cover or beside_note } end),
 }
 
 local progress = column {
@@ -486,11 +467,18 @@ local level = row {
     },
 }
 
+local controls = column { width = "fill", align_v = "center", children = { track, progress, transport } }
+local player = row {
+    width = "fill",
+    spacing = theme.spacing.lg,
+    children = cover_art.expected:map(function(art) return art and { cover, controls } or { controls } end),
+}
+
 local body = {
     column {
         width = "fill",
         visible = has_player,
-        children = { track, progress, transport, up_next, level },
+        children = { player, up_next, level },
     },
     column {
         width = "fill",
@@ -504,6 +492,7 @@ local body = {
 
 return {
     kind = KIND,
+    width = theme.media_panel_width,
     glass = cover_art.glass,
     -- Escape closes the menu of players.
     keyboard = "on_demand",

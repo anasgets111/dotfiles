@@ -44,11 +44,12 @@ void main() {
     // Square-rooted: music averages about 0.12, which drew a near-flat line. Tapered at both ends so
     // the bundle meets the box edge on the midline.
     float amp = min(sqrt(max(envelope(x), 0.0)) * 0.8, 0.46) * smoothstep(0.0, 0.08, x) * smoothstep(1.0, 0.92, x);
+    float turns = max(1.0, u_size.x / 340.0) * 2.0; // as long a wave in any width
     float light = 0.0;
     for (int i = 0; i < LINES; i++) {
         float f = float(i) / float(LINES - 1);
         // Each line its own carrier, phase and share of the envelope, so the bundle fans and crosses.
-        float carrier = sin(6.2831853 * (x * (2.0 + 0.6 * f) + f * 0.55) + phase * (0.06 + 0.03 * f));
+        float carrier = sin(6.2831853 * (x * (turns + 0.6 * f) + f * 0.55) + phase * (0.06 + 0.03 * f));
         float y = 0.5 + amp * (0.25 + 0.75 * f) * carrier;
         float dy = v_uv.y - y;
         // Distance in px from screen-space derivatives, so a steep stretch stays as thin as a flat one.

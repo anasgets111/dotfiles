@@ -336,6 +336,8 @@ theme.tile_height              = s(77, 60)
 theme.tile_tall                = s(118, 90)
 -- The note beside a title that has no cover.
 theme.media_note_size          = s(60, 46)
+theme.media_cover_size         = s(172, 136)
+theme.media_panel_width        = s(514, 420)
 
 theme.border_width             = 1
 -- Twice the hairline, for cards floating over wallpaper.
@@ -348,8 +350,6 @@ theme.title_width              = theme.font.sm * ((MAIN_WIDTH / math.max(1, MAIN
 
 -- The wave visualizer's colours, left to right.
 theme.SPECTRUM                 = { theme.BLUE, theme.TEAL, theme.GREEN, theme.YELLOW, theme.PEACH }
-
-theme.visualizer_width         = s(375, 280)
 
 -- 33 for a bar capsule, 27 by 25 for a button in one, 29 for a workspace's circle and 4 between two, 21 for the title's icon.
 theme.item_height              = in_bar(34, 20)

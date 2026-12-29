@@ -1,5 +1,5 @@
--- Cava's spectrum behind the title, as waves or bars. It fades out towards its ends and the bar's lower edge,
--- and is gone while nothing sounds.
+-- Cava's spectrum across the middle of the bar, behind the title, as waves or bars. It fades out towards its ends
+-- and the bar's lower edge, and is gone while nothing sounds.
 local theme = require("config.theme")
 local cava = require("lib.cava")
 local store = require("lib.store")
@@ -12,7 +12,7 @@ for index, color in ipairs(theme.SPECTRUM) do
 end
 
 return rect {
-    width = theme.visualizer_width,
+    width = "fill",
     height = "fill",
     -- Silence carries no frame count.
     opacity = cava.levels:map(function(levels) return levels.frame and 1 or 0 end),

@@ -81,7 +81,7 @@ local function indicator(output)
     return rect {
         width = "fill", height = theme.bar_height,
         background = theme.GLASS, compositor_blur = true,
-        children = { button.plate(output), row {
+        children = { center.middle(output), button.plate(output), row {
             width = "fill", height = "fill",
             padding = { left = theme.spacing.md, right = theme.spacing.md },
             children = {
