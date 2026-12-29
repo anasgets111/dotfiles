@@ -8,6 +8,9 @@ local cell = require("components.cell")
 local glyph = require("components.glyph")
 local reveal = require("components.reveal")
 
+-- A long value ends in dots and leaves the name its room.
+local VALUE_WIDTH = math.floor(theme.panel_width * 0.6)
+
 -- Typed like `components/cell.lua`. Without these shapes a `list` `each`'s `any` reaches
 -- `text.content` unchanged, a notification span array included.
 ---@class PanelRowOpts
@@ -65,7 +68,8 @@ return function(opts)
     })
     local lines = { name }
     if opts.subtitle then
-        lines[2] = cell(opts.subtitle, theme.DIM, opts.subtitle_size or theme.font.xs, { width = "fill" })
+        lines[2] = cell(opts.subtitle, theme.DIM, opts.subtitle_size or theme.font.xs,
+            { width = "fill", visible = util.lift(opts.subtitle, function(line) return line ~= "" end) })
     end
 
     local children = {}
@@ -86,7 +90,7 @@ return function(opts)
     end
     if opts.value then
         local value = cell(opts.value, opts.value_color or theme.DIM, theme.font.sm,
-            { align = "end", align_v = "center" })
+            { align = "end", align_v = "center", max_width = VALUE_WIDTH })
         if opts.hint and hovered then
             local hint = cell(opts.hint, theme.FG, theme.font.sm, { align = "end", align_v = "center" })
             value.opacity, hint.opacity = util.choose(hovered, 0, 1), util.choose(hovered, 1, 0)

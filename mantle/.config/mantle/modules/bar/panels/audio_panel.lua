@@ -1,37 +1,22 @@
--- Output and Microphone cards, each its default device with one switcher, then the apps playing.
+-- The output's level leads, then where it plays, the microphone, and every app that plays or records.
 -- The sections live in `modules/bar/panels/audio/`.
 local theme = require("config.theme")
-local audio_lib = require("lib.audio")
+local icons = require("config.icons")
 local panel_header = require("components.panel_header")
 local panel_empty_state = require("components.panel_empty_state")
-local picker = require("modules.bar.panels.audio.picker")
+local devices = require("modules.bar.panels.audio.devices")
 local mixer = require("modules.bar.panels.audio.mixer")
 
-local KIND = "audio"
-
-local body = {
-    panel_header {
-        title = "Audio",
-        icon = mantle.audio:map(audio_lib.volume_glyph, audio_lib.volume_glyph()),
-        active = mantle.audio:map(function(audio)
-            local sink = audio_lib.default_sink(audio)
-            return sink ~= nil and sink.volume ~= nil and not sink.muted
-        end, false),
-        -- The cards below name the device and level; the header says only what plays.
-        subtitle = mixer.playing,
-    },
-    panel_empty_state("Audio unavailable", mantle.audio:map(function(audio)
-        return #audio.sinks == 0 and #audio.sources == 0
-    end, false)),
-    picker.output,
-    picker.input,
-    mixer.body,
-}
-
 return {
-    kind = KIND,
-    width = theme.audio_panel_width,
+    kind = "audio",
     keyboard = "on_demand",
-    body = body,
-    tooltips = picker.tooltips,
+    spacing = 0,
+    body = {
+        panel_header { title = "Sound", bottom = theme.spacing.lg },
+        panel_empty_state("No sound devices found", devices.none, { icon = icons.vol_none }),
+        devices.output,
+        devices.input,
+        column { width = "fill", margin = { top = theme.spacing.xl }, visible = mixer.visible, children = { mixer } },
+        devices.others,
+    },
 }

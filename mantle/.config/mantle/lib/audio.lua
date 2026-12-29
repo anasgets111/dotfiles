@@ -112,8 +112,8 @@ function audio.volume_glyph(audio_state)
 end
 
 audio.DIRECTIONS = {
-    { port = "output", devices = "sinks",   others = "Other outputs", is_input = false },
-    { port = "input",  devices = "sources", others = "Other inputs",  is_input = true },
+    { port = "output", devices = "sinks",   is_input = false },
+    { port = "input",  devices = "sources", is_input = true },
 }
 
 -- The `output:` or `input:` part of a profile name, e.g. `hdmi-stereo-extra1`.

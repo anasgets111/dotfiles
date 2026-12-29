@@ -103,6 +103,7 @@ theme.opacity = {
     medium   = 0.35,
     disabled = 0.5,
     muted    = 0.7,
+    glass    = 0.81,
 }
 
 -- Both role sources end the same way: the hover tint is the accent at a middle tone.
@@ -225,7 +226,7 @@ theme.ELEVATED                 = dark and lighten(theme.BG, 0.12) or roles.surfa
 theme.TEXT_MUTED               = theme.with_opacity(theme.DIM, theme.opacity.muted)
 
 -- One sheet of glass for the bar, panels, cards and popups; its alpha reaches the compositor, which blurs what is behind.
-theme.GLASS                    = theme.with_opacity(theme.BG, 0.81)
+theme.GLASS                    = theme.with_opacity(theme.BG, theme.opacity.glass)
 -- What sits on glass: a control or card, the same under the pointer, a level's track, a field cut into
 -- the glass, a hairline, and red for danger. A menu or a tooltip over a panel is opaque.
 local control_hover            = theme.mix(theme.INACTIVE, theme.FG, 0.14)
@@ -387,8 +388,6 @@ theme.list_peek                = s(30, 24)
 theme.panel_list_height        = theme.control.lg * 6 + theme.list_peek
 -- A drag track, so a list of them can be cut between rows.
 theme.slider_height            = s(16, 12)
--- The audio panel's device sliders, taller so the label inside stays readable.
-theme.audio_slider_height      = s(20, 16)
 theme.meter_height             = s(6, 4)
 theme.section_header_height    = s(20, 16)
 -- Where a closed panel sits before `geometry` has measured it; after that it uses `-height`.
@@ -405,14 +404,15 @@ theme.system_value_width       = s(58, 48)
 theme.system_graph_height      = s(28, 24)
 theme.system_spark_height      = s(16, 14)
 
--- Two named sliders and a mixer.
-theme.audio_panel_width        = s(380, 300)
-
 -- An application's own words need more room than the shell's. The 340px card elides
 -- "Preferences and settings".
 theme.tray_menu_width          = s(300, 240)
 -- A guard against runaway menus, not a list budget: an ordinary menu never scrolls its Quit away.
 theme.tray_menu_height         = s(560, 420)
+-- The battery panel's "60% | 80% | Full".
+theme.battery_limit_width      = s(193, 150)
+-- `components/menu.lua` under a button narrower than this: a player's name, its state and the check.
+theme.menu_width               = s(260, 200)
 theme.idle_modal_width         = s(820, 640)
 -- Leave room for the masthead, card padding and an outer margin below the bar.
 theme.idle_body_height         = math.min(s(480, 360), MAIN_HEIGHT - theme.bar_height - theme.control.lg
@@ -460,10 +460,6 @@ theme.calendar_day             = s(30, 24)
 
 -- The lock screen's clock, set on the wallpaper as the one large thing on it.
 theme.lock_clock               = s(160, 96)
-
--- Wider than the shared card, because the artwork sits beside the title and transport rows.
-theme.media_panel_width        = s(460, 380)
-theme.media_artwork            = s(96, 80)
 
 theme.launcher_width           = s(760, 480)
 theme.launcher_top_margin      = s(205, 125)
