@@ -137,14 +137,6 @@ function util.name(label)
     end)
 end
 
----@param on Signal<boolean>
----@param label string
-function util.bold_when(on, label)
-    return on:map(function(enabled)
-        return enabled and util.bold(label) or label
-    end)
-end
-
 --- Copy both lists without the stack limit of `table.unpack`, reached by long install logs.
 ---@param first table|nil
 ---@param second table|nil
@@ -377,12 +369,6 @@ end
 -- "1:33 PM".
 function util.time(at)
     return (os.date("%I:%M %p", at):gsub("^0", ""))
-end
-
--- The time when `at` is on `now`'s day, otherwise the date and time. Fixed twelve-hour clock.
-function util.stamp(at, now)
-    local same_day = os.date("%Y%j", at) == os.date("%Y%j", now)
-    return os.date(same_day and "%I:%M %p" or "%b %d, %I:%M %p", at)
 end
 
 -- A command's non-empty output lines, whatever its exit; no call when a signal ended it or it could not start.

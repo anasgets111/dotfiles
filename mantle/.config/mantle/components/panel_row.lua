@@ -17,7 +17,6 @@ local VALUE_WIDTH = math.floor(theme.panel_width * 0.6)
 ---@field title string|TextRun[]|Bound
 ---@field note? string|Bound Dim words right after the name, which must then be plain text.
 ---@field subtitle? string|TextRun[]|Bound A small line under the name; the row grows to 48 px. Runs let a summary tint its parts, such as a hot CPU readout.
----@field subtitle_font? string Such as `theme.mono_font` for a command.
 ---@field icon? string|Bound A glyph drawn as text and recoloured with the row.
 ---@field leading? Node A composed leading slot in place of `icon`, such as an app's own icon.
 ---@field value? string|Bound Dim words at the right edge.
@@ -27,7 +26,6 @@ local VALUE_WIDTH = math.floor(theme.panel_width * 0.6)
 ---@field trailing? Node A control after `value`.
 ---@field chevron? boolean Says the row leads somewhere else.
 ---@field color? Color|Bound
----@field icon_color? Color|Bound
 ---@field selected? Signal<boolean>
 ---@field opacity? number|Bound
 ---@field height? integer
@@ -72,7 +70,6 @@ return function(opts)
         lines[2] = cell(opts.subtitle, theme.DIM, opts.subtitle_size or theme.font.xs,
             {
                 width = "fill",
-                font = opts.subtitle_font,
                 visible = util.lift(opts.subtitle, function(line) return line ~= "" end),
             })
     end
@@ -82,7 +79,7 @@ return function(opts)
         children[#children + 1] = opts.leading
     elseif opts.icon then
         -- A glyph, not a themed icon, which `PaintStyle::Icon` cannot tint.
-        children[#children + 1] = glyph(opts.icon, opts.icon_color or title_color, theme.icon.lg, {
+        children[#children + 1] = glyph(opts.icon, title_color, theme.icon.lg, {
             align_v = "center",
             width = theme.icon.lg + theme.spacing.xs,
             animate = { foreground = theme.motion.hover },

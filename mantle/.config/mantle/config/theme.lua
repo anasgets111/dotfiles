@@ -259,7 +259,6 @@ theme.ACCENT_MEDIUM            = theme.with_opacity(theme.ACCENT, theme.opacity.
 -- is lightened instead.
 theme.ACCENT_HOVER             = lighten(theme.ACCENT, 0.16)
 theme.GLASS_BORDER             = theme.with_opacity(theme.FG, 0.18)
-theme.GLASS_BORDER_HOVER       = theme.with_opacity(theme.FG, 0.34)
 -- The inner edge of a bar panel, the launcher and Settings, which keeps them apart from a window of their own colour.
 theme.GLASS_EDGE               = theme.with_opacity(dark and "#ffffff" or theme.FG, 0.11)
 
@@ -297,7 +296,6 @@ theme.font                     = {
     xxl = s(47, 32),
 }
 theme.weight                   = 600
-theme.band_font_size           = s(9, 7)
 
 -- 8 inside a control, 11 for a control or a row, 17 for a sheet of glass.
 theme.radius                   = {
@@ -486,7 +484,6 @@ theme.launcher_icon            = match(theme.top_result_height, 51, 38)
 -- A button with a picture over its words, where it shares no row by halves or thirds.
 theme.tile_width               = s(120, 84)
 -- One window in the workspace preview card.
-theme.window_tile_width        = s(240, 180)
 theme.preview_tile_width       = s(163, 130)
 
 return theme
