@@ -5,6 +5,7 @@
 local theme = require("config.theme")
 local util = require("lib.util")
 local cell = require("components.cell")
+local dialog_title = require("components.dialog_title")
 local input = require("components.input")
 local panel_card = require("components.panel_card")
 local action_button = require("components.action_button")
@@ -31,8 +32,8 @@ end
 -- code to type on the device, neither.
 local PROMPTS = {
     confirm = { title = "Pair with %s?", detail = "Pair only if the device shows the same code", accept = "Pair" },
-    authorize = { title = "%s wants to pair", detail = "Accept only a device you are pairing right now", accept = "Pair" },
-    service = { title = "%s wants to connect", detail = "The device is paired but not trusted", accept = "Allow" },
+    authorize = { title = "%s wants to pair", detail = "Accept only a device you are pairing right now", accept = "Pair", refuse = "Refuse" },
+    service = { title = "%s wants to connect", detail = "The device is paired but not trusted", accept = "Allow", refuse = "Refuse" },
     display = { title = "Type this code on %s", detail = "Then press Enter on the device" },
     pin_entry = { title = "PIN for %s", detail = "Letters or digits, up to 16", entry = "PIN" },
     passkey_entry = { title = "Passkey for %s", detail = "Up to 6 digits", entry = "Passkey" },
@@ -60,6 +61,48 @@ local showing = request:map(function(asked)
     return asked ~= nil
 end)
 
+local has_code = when(function(asked) return asked.code ~= nil end)
+local title = text(function(asked)
+    return string.format(PROMPTS[asked.kind].title, asked.name ~= "" and asked.name or asked.mac)
+end)
+-- A code is the big thing on its card, so its title stays small.
+local heading = dialog_title(title)
+heading.visible = util.choose(has_code, false, true)
+
+-- A PIN may have 16 characters, and every one must show.
+local function code(size, long)
+    return cell(text(function(asked)
+        -- Six digits read in two halves.
+        return (asked.code or ""):gsub("^(%d%d%d)(%d%d%d)$", "%1 %2")
+    end), theme.FG, size, {
+        bold = true,
+        width = "fill",
+        wrap = "word",
+        visible = when(function(asked) return asked.code ~= nil and (#asked.code > 10) == long end),
+    })
+end
+
+local field = input {
+    field = textfield {
+        placeholder = text(function(asked)
+            return PROMPTS[asked.kind].entry or ""
+        end),
+        accessible_name = "Bluetooth PIN or passkey",
+        secure_submit = request:map(function(asked)
+            if asked ~= nil and is_entry(asked) then
+                return { capability = "bluetooth", action = "pair", name = asked.id .. "/" .. asked.mac }
+            end
+        end),
+        on_cancel = answer(false),
+    },
+}
+field.visible = entry
+
+local function button(label, on_activate, name, opts)
+    opts.width, opts.height = "fill", theme.control.lg
+    return action_button(label, on_activate, "bluetooth-pairing-" .. name, opts)
+end
+
 return panel {
     id = "bluetooth_pairing",
     -- One instance, on the output the compositor picks at each show.
@@ -77,68 +120,47 @@ return panel {
     end),
     child = rect(card_motion({
         children = { panel_card({
-            cell(text(function(asked)
-                -- The name is the device's own choice, so the MAC stays beside it.
-                local name = asked.name ~= "" and string.format("%s (%s)", asked.name, asked.mac) or asked.mac
-                return { { text = string.format(PROMPTS[asked.kind].title, name), bold = true } }
-            end), theme.FG, theme.font.sm, { width = "fill", wrap = "word" }),
-            cell(text(function(asked)
-                return asked.code or ""
-            end), theme.ACCENT, theme.font.xl, {
-                width = "fill",
-                align = "center",
-                visible = when(function(asked)
-                    return asked.code ~= nil
-                end),
+            cell(title, theme.FG, theme.font.md, {
+                bold = true, width = "fill", wrap = "word", visible = has_code,
             }),
+            heading,
+            -- The name is the device's own choice, so the address stays beside it.
+            cell(text(function(asked) return asked.mac end), theme.DIM, theme.font.xs, {
+                width = "fill",
+                font = theme.mono_font,
+                visible = when(function(asked) return asked.name ~= "" end),
+            }),
+            rect { height = theme.spacing.lg },
+            code(theme.font.xxl, false),
+            code(theme.font.xl, true),
+            field,
+            rect {
+                height = theme.spacing.xs,
+                visible = when(function(asked) return asked.code ~= nil or is_entry(asked) end),
+            },
             cell(text(function(asked)
                 return PROMPTS[asked.kind].detail
             end), theme.DIM, theme.font.sm, { width = "fill", wrap = "word" }),
-            input {
-                field = textfield {
-                    placeholder = text(function(asked)
-                        return PROMPTS[asked.kind].entry or ""
-                    end),
-                    accessible_name = "Bluetooth PIN or passkey",
-                    secure_submit = request:map(function(asked)
-                        if asked ~= nil and is_entry(asked) then
-                            return { capability = "bluetooth", action = "pair", name = asked.id .. "/" .. asked.mac }
-                        end
-                    end),
-                    on_cancel = answer(false),
-                },
-                visible = entry,
-            },
             row {
                 width = "fill",
-                align_h = "end",
+                margin = { top = theme.spacing.lg },
+                homogeneous = true,
                 spacing = theme.spacing.sm,
                 children = {
-                    action_button("Cancel", answer(false), "bluetooth-pairing-reject", {
-                        visible = when(function(asked) return asked.kind ~= "display" end),
-                    }),
-                    action_button(
-                        text(function(asked)
-                            return PROMPTS[asked.kind].accept or ""
-                        end),
-                        answer(true),
-                        "bluetooth-pairing-accept",
-                        { tone = "main", visible = asks }
-                    ),
-                    action_button("Pair", nil, "bluetooth-pairing-submit", {
-                        tone = "main",
-                        submits_secure = true,
-                        visible = entry,
-                    }),
-                    action_button("Close", answer(false), "bluetooth-pairing-done", {
-                        tone = "main",
-                        visible = when(function(asked) return asked.kind == "display" end),
-                    }),
+                    button(text(function(asked) return PROMPTS[asked.kind].refuse or "Cancel" end), answer(false),
+                        "reject", { visible = when(function(asked) return asked.kind ~= "display" end) }),
+                    button(text(function(asked) return PROMPTS[asked.kind].accept or "" end), answer(true), "accept",
+                        { tone = "main", visible = asks }),
+                    button("Pair", nil, "submit", { tone = "main", submits_secure = true, visible = entry }),
+                    button("Close", answer(false), "done",
+                        { visible = when(function(asked) return asked.kind == "display" end) }),
                 },
             },
         }, {
-            width = theme.dialog_width,
+            width = theme.panel_width,
             tone = "dialog",
+            padding = theme.spacing.xl,
+            spacing = 0,
         }) },
     }, showing, { scale = false })),
 }

@@ -50,7 +50,6 @@ icons.waveform         = "\u{E1B8}" -- graphic_eq
 icons.chart_bar        = "\u{E26B}" -- bar_chart
 icons.headphones       = "\u{E310}" -- headphones
 icons.headset          = "\u{E311}" -- headset_mic
-icons.phone            = "\u{E0B0}" -- call
 icons.television       = "\u{E333}" -- tv
 icons.usb              = "\u{E1E0}" -- usb
 icons.webcam           = "\u{E04B}" -- videocam
@@ -80,13 +79,11 @@ icons.bt_on            = "\u{E1A7}" -- bluetooth
 icons.bt_conn          = "\u{E1A8}" -- bluetooth_connected
 -- Discoverable on and off.
 icons.bt_visible       = "\u{E417}" -- visibility
-icons.bt_hidden        = "\u{E8F5}" -- visibility_off
 
--- KDE Connect: the bar glyph with or without a linked phone, signal bars 0..4, and the row actions.
+-- KDE Connect: the bar glyph with or without a linked phone, and the row actions.
 icons.phone_link       = "\u{E0D4}" -- smartphone
 icons.phone_link_off   = "\u{E201}" -- mobile_off
 icons.phone_charging   = "\u{F19D}" -- mobile_charge
-icons.cellular         = { [0] = "\u{F0A8}", "\u{F0A9}", "\u{F0AA}", "\u{F0AB}", "\u{E1C8}" }
 icons.ring             = "\u{E0D1}" -- ring_volume
 icons.clipboard_send   = "\u{EA8E}" -- content_paste_go
 icons.folder_open      = "\u{E2C8}" -- folder_open
