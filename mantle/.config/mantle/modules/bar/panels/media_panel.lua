@@ -16,7 +16,6 @@ local icon_button = require("components.icon_button")
 local disclosure = require("lib.disclosure")
 local media = require("lib.media")
 local cover_art = require("lib.cover_art")
-local store = require("lib.store")
 
 local KIND = "media"
 local COVER = theme.panel_width - 2 * theme.spacing.lg
@@ -181,23 +180,13 @@ local switch = row {
     },
 }
 
--- Glyphs whose stroke, not their ground, ends at the panel's edge.
-local function edge(button, align_v)
-    button.align_v = align_v
-    button.margin = { right = -theme.spacing.xs }
-    return button
-end
-
-local raise = edge(panel_action_icon(icons.raise, with_player(function(player) mantle.mpris:raise(player.id) end), {
+local raise = panel_action_icon(icons.raise, with_player(function(player) mantle.mpris:raise(player.id) end), {
     slot = "media-raise",
     visible = selected:map(function(player) return player ~= false and player.can_raise end),
-}), "start")
--- Swaps the bar's visualizer; the glyph names the one a click switches to.
-local visualizer = edge(panel_action_icon(store.media_visualizer:map(function(kind)
-    return kind == "bars" and icons.waveform or icons.chart_bar
-end), function()
-    store:set("media_visualizer", store.media_visualizer:get() == "bars" and "wave" or "bars")
-end, { slot = "media-visualizer" }), "center")
+})
+raise.align_v = "start"
+-- The glyph's stroke, not its ground, ends at the panel's edge.
+raise.margin = { right = -theme.spacing.xs }
 
 local title = row {
     width = "fill",
@@ -234,7 +223,6 @@ local artist = row {
             end
             return player and first_nonempty(player.artist, player.album, player_name(player)) or ""
         end), theme.DIM, theme.font.sm, { width = "fill", align_v = "center" }),
-        visualizer,
     },
 }
 
@@ -305,7 +293,7 @@ local transport = row {
             accessible_name = util.choose(playing, "Pause", "Play"),
             size = theme.control.xl,
             icon_size = theme.icon.lg,
-            state = "on",
+            filled = true,
             background = theme.ACCENT,
             disabled = play_disabled,
             on_buttons = {
@@ -379,7 +367,7 @@ local level = row {
             accessible_name = util.choose(muted, "Unmute player", "Mute player"),
             size = theme.control.sm,
             radius = theme.radius.sm,
-            state = "on",
+            filled = true,
             background = theme.CLEAR,
             background_hover = theme.FILL_HOVER,
             foreground = util.choose(muted, theme.RED, theme.FG),

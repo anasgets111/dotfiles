@@ -64,7 +64,7 @@ local function lighten(hex, amount)
 end
 
 -- The ink with the higher WCAG contrast on `hex`, compositing a translucent `hex` over `BG` first.
--- Alone, the swatch reads a light-purple `ON_HOVER` at 45% as bright, yet it reaches the screen dark.
+-- Alone, the swatch reads a light purple at 45% as bright, yet it reaches the screen dark.
 -- `dark_text` and `light_text` replace black and white, so a scheme's own inks can stand in.
 -- A `CLEAR` ground is a flat bar item, which sits on the capsule's glass.
 function theme.text_contrast(hex, dark_text, light_text)
@@ -106,13 +106,6 @@ theme.opacity = {
     glass    = 0.81,
 }
 
--- Both role sources end the same way: the hover tint is the accent at a middle tone.
-local function with_hover(roles, dark)
-    local primary = palette.hct(roles.primary)
-    roles.on_hover = palette.from_hct { hue = primary.hue, chroma = primary.chroma, tone = dark and 60 or 50 }
-    return roles
-end
-
 -- Light mode caps a text colour at tone 55: Latte's yellow, peach and green read under 3:1 on a light
 -- ground, tone 55 reads 3.5:1. Anything already dark enough keeps its exact hex.
 local function readable(hex, dark)
@@ -136,7 +129,7 @@ function theme.roles(seed, dark, variant, contrast)
     for _, name in ipairs({ "red", "peach", "yellow", "green", "teal", "blue" }) do
         roles[name] = readable(palette.harmonize(status[name], seed), dark)
     end
-    return with_hover(roles, dark)
+    return roles
 end
 
 ---The same roles from a `config/colour_presets.lua` palette and one of its accent names; an unknown
@@ -150,7 +143,7 @@ function theme.preset_roles(name, dark, accent)
     local p = preset[dark and "dark" or "light"]
     local primary = readable(p[accent] or p[preset.default_accent], dark)
     local hct = palette.hct(primary)
-    return with_hover({
+    return {
         primary = primary,
         -- A light accent (Latte's yellow) takes dark text in either mode.
         on_primary = theme.text_contrast(primary, dark and p.base or p.text, dark and p.text or p.base),
@@ -179,7 +172,7 @@ function theme.preset_roles(name, dark, accent)
         green = readable(p.green, dark),
         teal = readable(p.teal, dark),
         blue = readable(p.blue, dark),
-    }, dark)
+    }
 end
 
 ---The roles of one colour choice: `{ seed, variant, contrast }` from the wallpaper, or `{ preset, accent }`.
@@ -216,7 +209,6 @@ theme.RED                      = roles.red
 theme.BLUE                     = roles.blue
 theme.TEAL                     = roles.teal
 theme.INACTIVE                 = roles.outline_variant
-theme.ON_HOVER                 = roles.on_hover
 theme.CLEAR                    = "#00000000"
 
 -- Derived steps from the swatches, so a scheme swap edits only those.
@@ -339,7 +331,6 @@ theme.visualizer_width         = s(375, 280)
 -- 32 for a bar capsule, 27 by 24 for a button in one, 28 for a workspace's circle and 4 between two.
 theme.item_height              = s(34, 20)
 theme.item_radius              = s(18, 6)
-theme.item_width               = s(34, 20)
 theme.bar_button_width         = s(29, 18)
 theme.bar_button_height        = s(26, 16)
 theme.workspace_size           = s(30, 18)

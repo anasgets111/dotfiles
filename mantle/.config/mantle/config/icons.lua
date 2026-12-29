@@ -48,8 +48,6 @@ icons.check_circle     = "\u{E86C}" -- check_circle
 icons.music_note       = "\u{E3A1}" -- music_note
 icons.media            = icons.music_note
 -- The bar's media visualizers, for the panel button that switches to one.
-icons.waveform         = "\u{E1B8}" -- graphic_eq
-icons.chart_bar        = "\u{E26B}" -- bar_chart
 icons.headphones       = "\u{E310}" -- headphones
 icons.headset          = "\u{E311}" -- headset_mic
 icons.television       = "\u{E333}" -- tv
@@ -145,8 +143,6 @@ icons.weather_storm    = "\u{EBDB}" -- thunderstorm
 icons.record_start     = "\u{E061}" -- fiber_manual_record
 icons.record_ring      = "\u{E836}" -- radio_button_unchecked
 icons.record_paused    = "\u{E035}" -- pause_circle
-icons.region           = "\u{F7D2}" -- screenshot_region
-icons.screen           = "\u{EC08}" -- screenshot_monitor
 icons.tune             = "\u{E429}" -- tune
 icons.folder_play      = "\u{E04A}" -- video_library
 

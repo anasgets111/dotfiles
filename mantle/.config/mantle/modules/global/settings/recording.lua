@@ -10,6 +10,7 @@ local cell = require("components.cell")
 local glyph = require("components.glyph")
 local tile = require("components.tile")
 local callout = require("components.callout")
+local capture_icon = require("components.capture_icon")
 local segmented = require("components.segmented")
 local action_button = require("components.action_button")
 local parts = require("modules.global.settings.parts")
@@ -116,9 +117,9 @@ local start = parts.lit("Start recording", row {
     radius = theme.radius.md,
     visible = idle,
     children = {
-        tile { slot = "settings-record-region", icon = icons.region, label = "Region", size = "tall",
+        tile { slot = "settings-record-region", picture = capture_icon("region", "ring", theme.icon.xl), label = "Region", size = "tall",
             on_activate = leave(function() recorder.start("selection") end) },
-        tile { slot = "settings-record-screen", icon = icons.screen, label = "Screen", size = "tall",
+        tile { slot = "settings-record-screen", picture = capture_icon("screen", "ring", theme.icon.xl), label = "Screen", size = "tall",
             disabled = recorder.monitor:map(function(output) return output == "" end), on_activate = leave(recorder.start) },
     },
 })

@@ -56,4 +56,4 @@ One part per job, all from `components/`. Read the file's header for its options
 
 ## Interaction checks, every iteration
 
-- A popup closes on outside click, Escape and opener re-click; the wheel changes sliders and volume; keyboard-only works; empty states and long text hold.
+- A popup closes on outside click and opener re-click, and on Escape when it holds the keyboard (a bar panel with nothing to type in leaves it to the window); the wheel changes sliders and volume; keyboard-only works; empty states and long text hold.
