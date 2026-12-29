@@ -1,4 +1,5 @@
--- A battery filled to its level with the percent in it; a bolt means charging, a plug that mains holds it. A desktop shows
+-- A battery filled to its level with the percent in it; a bolt means charging, a plug that mains holds it. Nearly
+-- empty it is red all over, since a sliver and a red number on grey are its faintest look. A desktop shows
 -- its first mouse or headset instead, and nothing without one.
 local theme = require("config.theme")
 local icons = require("config.icons")
@@ -25,6 +26,10 @@ local ink = mantle.battery:map(function(battery)
     return battery.state == "charging" and theme.GREEN
         or battery_lib.at_most(battery, battery_lib.thresholds.low) and battery_lib.tint(battery.percent) or theme.FG
 end, theme.FG)
+
+local critical = mantle.battery:map(function(battery)
+    return battery_lib.at_most(battery, battery_lib.thresholds.critical)
+end, false)
 
 -- `pulse` marks a change and `computed` keeps only the rising edge, so unplugging does not flash.
 local plug_flash = computed({ pulse(plugged, theme.animation_fast_ms * 4), plugged }, function(fired, on)
@@ -55,16 +60,19 @@ local empty = util.choose(showing, theme.with_opacity(theme.BG, 0.26), EMPTY)
 local percent = mantle.battery:map(function(battery) return battery.percent end, 0)
 -- Three figures fill it.
 local marked = computed({ plugged, percent }, function(on, level) return on and level < 100 end)
--- Where the level ends: on a whole pixel, and beside a figure it would cut. A figure of this weight is 0.64 of its size wide.
-local MARK, GAP, FIGURE = 6, 3, 0.64 * theme.font.xs
-local level_end = computed({ percent, marked }, function(level, mark)
+-- Where the level ends: on a whole pixel, and beside a figure it would cut. Figures of this weight are 0.64 of their size wide, a 1 less.
+local MARK, GAP = 6, 3
+local function width_of(figure) return (figure == "1" and 0.42 or 0.64) * theme.font.xs end
+local level_end = computed({ percent, marked, critical }, function(level, mark, low)
+    if low then return WIDTH end
     -- At least a sliver that reads as the battery's end, not a stray line.
-    local at, figures = math.max(3, math.floor(WIDTH * level / 100 + 0.5)), #tostring(level)
-    local from = (WIDTH - figures * FIGURE - (mark and MARK + GAP or 0)) / 2
-    for index = mark and 0 or 1, figures do
-        local to = from + (index == 0 and MARK or FIGURE)
+    local at, wide = math.max(3, math.floor(WIDTH * level / 100 + 0.5)), mark and MARK + GAP or 0
+    for figure in tostring(level):gmatch(".") do wide = wide + width_of(figure) end
+    local from = (WIDTH - wide) / 2
+    for piece in ((mark and "+" or "") .. level):gmatch(".") do
+        local to = from + (piece == "+" and MARK or width_of(piece))
         if at > from and at < to then return math.floor(at - from < to - at and from or to) end
-        from = to + (index == 0 and GAP or 0)
+        from = to + (piece == "+" and GAP or 0)
     end
     return at
 end, 0)
@@ -123,8 +131,8 @@ local picture = row {
             height = 4 + ODD,
             radius = 1,
             align_v = "center",
-            background = computed({ percent, ink, empty }, function(level, color, rest)
-                if level == 100 then return color end
+            background = computed({ level_end, ink, empty }, function(at, color, rest)
+                if at == WIDTH then return color end
                 return rest
             end, EMPTY),
         },

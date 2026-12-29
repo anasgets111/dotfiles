@@ -96,8 +96,11 @@ function Sheet:tiles(items)
 end
 
 function Sheet:pictures(items)
-    local width = (INNER + 2 * FRAME) / 4
-    self:grid(items, 4, "picture", REACH - FRAME, width, math.floor((width - 2 * FRAME) * 0.62 + 0.5) + 2 * FRAME, 0)
+    -- Whole pixels, or every edge blurs; what is left goes between them.
+    local width = math.floor((INNER + 2 * FRAME) / 3)
+    local gap = (INNER + 2 * FRAME - 3 * width) / 2
+    self:grid(items, 3, "picture", REACH - FRAME, width, math.floor((width - 2 * FRAME) / 1.6 + 0.5) + 2 * FRAME, gap,
+        gap)
 end
 
 -- With pictures, fewer than five windows on the tab get two to a line, so a few do not leave the window empty.

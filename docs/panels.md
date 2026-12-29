@@ -25,7 +25,7 @@ One part per job, all from `components/`. Read the file's header for its options
 ## Rules
 
 - Type: 11 labels and small facts, 13 everything, 16 titles, 20 modal titles, 28 heroes, 44 the one big number. Weight 600 for titles and names in use, 400 elsewhere. Sentence case.
-- Grounds: glass for the panel, `FILL` for controls, `WELL` for fields, `ACCENT_MEDIUM` for the selected plate, `RED_FILL` for danger. No outline on a card, a button or a list. A ring is focus.
+- Grounds: glass for the panel, `FILL` for controls, `WELL` for fields, `ACCENT_LIGHT` for the selected plate (`ACCENT` round a picture, which hides all but its edge), `RED_FILL` for danger. No outline on a card, a button or a list. A ring is focus.
 - A sheet over windows (a bar panel, the launcher, Settings) has a 1 px `GLASS_EDGE` inside its outline and a soft shadow.
 - A panel tints its glass by returning `glass`, a signal; only media does, with the cover's hue.
 - Text and icons sit on the panel's edge. A row's ground reaches `spacing.md` past it, so a card around rows needs that much padding.
@@ -36,7 +36,8 @@ One part per job, all from `components/`. Read the file's header for its options
 
 ## Bar
 
-- Every button is `modules/bar/button.lua`: a 24 px pill, clickable over the bar's whole height. Pass `open` and the shared plate slides to it; a button never draws its own selected ground. What differs between screens is a function of the output, with the output in its `geometry` name.
+- Every button is `modules/bar/button.lua`: a 25 px pill, clickable over the bar's whole height. Pass `open` and the shared plate slides to it; a button never draws its own selected ground. What differs between screens is a function of the output, with the output in its `geometry` name.
+- A box centred in the bar needs a height odd or even as the bar's, or its edges blur on half pixels: give its token `in_bar` in `config/theme.lua`.
 - Left click opens a panel or does the one thing the button is for, right click does the same or opens its settings. A click only a tooltip can teach is named in its second line.
 - Icons say what is, in `FG`: outlined, or filled while on. Peach asks for a look, and `dot` marks something waiting.
 - `tooltip { text, detail }`: a bold line, then dim ones. None shows while a panel is open, whose header it would cover. Volume has none; the button widens to its number.
