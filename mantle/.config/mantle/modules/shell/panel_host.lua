@@ -21,9 +21,10 @@ local tray_menu = require("modules.bar.panels.tray_menu")
 local screen_recorder_panel = require("modules.bar.panels.screen_recorder_panel")
 local phone_panel = require("modules.bar.panels.phone_panel")
 local battery_panel = require("modules.bar.panels.battery_panel")
+local power_panel = require("modules.bar.panels.power_panel")
 
 local panels = { network_panel, bluetooth_panel, notification_history, update_panel, audio_panel,
-    media_panel, tray_menu, screen_recorder_panel, phone_panel, battery_panel }
+    media_panel, tray_menu, screen_recorder_panel, phone_panel, battery_panel, power_panel }
 
 local by_kind = {}
 local tooltips = bar_mod.tooltips
@@ -201,6 +202,11 @@ local host = panel {
         end
         return wants or "none"
     end),
+    -- Reaches here only from a panel that has the keyboard. Its own `on_escape` returns true to stay open.
+    on_escape = function()
+        local panel_item = by_kind[ui_state.panel_kind:get()]
+        if not (panel_item and panel_item.on_escape and panel_item.on_escape()) then ui_state.close_panel() end
+    end,
     -- Input follows drawn nodes, so a closed panel leaves only the bar and its corners clickable.
     child = function(output)
         local here = computed({ ui_state.panel_open, ui_state.panel_output }, function(open, on)
