@@ -243,13 +243,14 @@ local progress = column {
     width = "fill",
     margin = { top = theme.spacing.sm },
     children = {
-        slider {
+        -- The level always shows; a player that cannot seek only refuses the pointer.
+        rect { width = "fill", hittable = selected:map(function(player) return player ~= false and player.can_seek end), children = { slider {
             name = "media_seek",
             signal = media.position,
             read = function(microseconds)
                 local player = selected:get()
                 local length = player and player.length
-                if not (player and player.can_seek) or not length or length <= 0 or microseconds < 0 then
+                if not length or length <= 0 or microseconds < 0 then
                     return nil
                 end
                 return microseconds / length
@@ -263,11 +264,11 @@ local progress = column {
             steps = 0,
             height = theme.control.sm,
             line = theme.meter_height,
-            -- A stream reports a `nil` length, so it has no fraction to drag to.
+            -- A stream reports a `nil` length, so it has no fraction to show.
             fill_visible = selected:map(function(player)
-                return player ~= false and player.can_seek and (player.length or 0) > 0
+                return player ~= false and (player.length or 0) > 0
             end),
-        },
+        } } },
         row {
             width = "fill",
             children = {
