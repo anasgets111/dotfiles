@@ -63,7 +63,7 @@ end)
 
 local has_code = when(function(asked) return asked.code ~= nil end)
 local title = text(function(asked)
-    return string.format(PROMPTS[asked.kind].title, asked.name ~= "" and asked.name or asked.mac)
+    return string.format(PROMPTS[asked.kind].title, util.name(asked.name ~= "" and asked.name or asked.mac))
 end)
 -- A code is the big thing on its card, so its title stays small.
 local heading = dialog_title(title)
