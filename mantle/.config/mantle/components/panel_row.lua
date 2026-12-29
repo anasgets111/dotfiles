@@ -8,6 +8,9 @@ local cell = require("components.cell")
 local glyph = require("components.glyph")
 local reveal = require("components.reveal")
 
+-- A long value ends in dots and leaves the name its room.
+local VALUE_WIDTH = math.floor(theme.panel_width * 0.6)
+
 -- Typed like `components/cell.lua`. Without these shapes a `list` `each`'s `any` reaches
 -- `text.content` unchanged, a notification span array included.
 ---@class PanelRowOpts
@@ -32,7 +35,7 @@ local reveal = require("components.reveal")
 ---@field subtitle_size? integer Default `theme.font.xs`.
 ---@field slot? string Names the row's hover.
 ---@field visible? boolean|Bound
----@field expanded? StateSignal<boolean> A fold: a chevron that turns, and a click toggles it. Required when `details` is set.
+---@field expanded? Signal<boolean> A fold: a chevron that turns, and a click toggles it, or calls `on_activate` when it is not a state. Required when `details` is set.
 ---@field details? Node Unfolds under the row while `expanded` is true, outside the button. Needs `slot`.
 ---@field shown? Signal<boolean> `components/reveal.lua`'s, for a row a list rebuilds.
 ---@field on_activate? fun()
@@ -40,9 +43,10 @@ local reveal = require("components.reveal")
 ---@param opts PanelRowOpts
 return function(opts)
     local expanded = opts.expanded
-    if expanded then
+    if expanded and not opts.on_activate then
         opts.on_activate = function()
-            expanded:set(not expanded:get())
+            local open = expanded --[[@as StateSignal<boolean>]]
+            open:set(not open:get())
         end
     end
     local selected = opts.selected
@@ -64,7 +68,8 @@ return function(opts)
     })
     local lines = { name }
     if opts.subtitle then
-        lines[2] = cell(opts.subtitle, theme.DIM, opts.subtitle_size or theme.font.xs, { width = "fill" })
+        lines[2] = cell(opts.subtitle, theme.DIM, opts.subtitle_size or theme.font.xs,
+            { width = "fill", visible = util.lift(opts.subtitle, function(line) return line ~= "" end) })
     end
 
     local children = {}
@@ -85,7 +90,7 @@ return function(opts)
     end
     if opts.value then
         local value = cell(opts.value, opts.value_color or theme.DIM, theme.font.sm,
-            { align = "end", align_v = "center" })
+            { align = "end", align_v = "center", max_width = VALUE_WIDTH })
         if opts.hint and hovered then
             local hint = cell(opts.hint, theme.FG, theme.font.sm, { align = "end", align_v = "center" })
             value.opacity, hint.opacity = util.choose(hovered, 0, 1), util.choose(hovered, 1, 0)

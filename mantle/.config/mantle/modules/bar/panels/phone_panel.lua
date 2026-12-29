@@ -1,28 +1,25 @@
--- KDE Connect devices through `mantle.android_connect`. Each linked device is a card with its own
--- actions, so two phones never share one ambiguous set of controls. Opening the panel broadcasts,
+-- KDE Connect devices through `mantle.android_connect`: the linked phone as the panel's hero with its verbs, or a
+-- row each when there are several, so two phones never share one set of controls. Opening the panel broadcasts,
 -- so a phone that dropped off answers again.
-local section_list = require("components.section_list")
 local theme = require("config.theme")
 local icons = require("config.icons")
 local util = require("lib.util")
 local battery_lib = require("lib.battery")
-local glyph = require("components.glyph")
-local connection_card = require("components.connection_card")
-local action_button = require("components.action_button")
-local section_header = require("components.section_header")
+local disclosure = require("lib.disclosure")
+local ui_state = require("lib.ui_state")
 local panel_header = require("components.panel_header")
+local hero = require("components.hero")
+local tile = require("components.tile")
+local meter = require("components.meter")
+local callout = require("components.callout")
+local section_header = require("components.section_header")
+local section_list = require("components.section_list")
 local panel_row = require("components.panel_row")
 local panel_action_icon = require("components.panel_action_icon")
 local panel_empty_state = require("components.panel_empty_state")
-local spinner = require("components.spinner")
-local panel_card = require("components.panel_card")
-local icon_button = require("components.icon_button")
-local cell = require("components.cell")
-local meter = require("components.meter")
-local segmented = require("components.segmented")
-local disclosure = require("lib.disclosure")
-local ui_state = require("lib.ui_state")
+local action_button = require("components.action_button")
 local commands = require("modules.bar.panels.phone.commands")
+local settings = require("modules.bar.panels.phone.settings")
 
 local KIND = "phone"
 local android = mantle.android_connect
@@ -32,6 +29,7 @@ ui_state.panel_showing(KIND):on_change(function(showing)
         android:broadcast()
     end
 end)
+
 -- The pressed action's key (`"<id>:ring"`, `"search"`) while its feedback shows, one at a time.
 local flash = state("phone_flash", "")
 -- A reload drops the timer below but keeps the named value.
@@ -47,12 +45,16 @@ local function flash_for(key, ms)
         flash:set("")
     end)
 end
--- A mount answers its Files button, whichever way it went.
+-- A mount answers its button, whichever way it went, and the daemon its start.
 android:on_change(function(state)
     for _, device in ipairs(state.devices) do
         if (device.mounted or device.browse_error) and flash:get() == device.id .. ":browse" then
             flash:set("")
         end
+    end
+    if state.available and flash:get() == "start" then
+        flash:set("")
+        android:broadcast()
     end
 end)
 
@@ -68,362 +70,309 @@ local function device_icon(device)
     return DEVICE_ICONS[device.device_type] or icons.device.phone
 end
 
--- A linked device's feature chips. A chip flips `disabled_plugins`, which drops the connection so the
--- device learns it. Clipboard is one radio over two settings above them: "Off" is the plugin, and
--- "Manual" or "Auto" is the daemon's own `autoShare`, which needs no reconnect.
-local PLUGINS = {
-    { label = "Alerts",  plugin = "notification", icon = icons.bell },
-    { label = "Media",   plugin = "mpris",        icon = icons.media },
-    { label = "Calls",   plugin = "telephony",    icon = icons.phone },
-    { label = "Find",    plugin = "findmyphone",  icon = icons.ring },
-    { label = "Browse",  plugin = "sftp",         icon = icons.folder_open },
-    { label = "Receive", plugin = "share",        icon = icons.download },
-}
-local CLIPBOARD_MODES = { "Off", "Manual", "Auto" }
-
-local function enabled(device, plugin)
-    return util.find(device.disabled_plugins, function(off) return off == plugin end) == nil
-end
-
-local function clipboard_mode(device)
-    return not enabled(device, "clipboard") and "Off" or device.clipboard_auto_share and "Auto" or "Manual"
-end
-
--- The device whose settings are open, or `""`.
-local settings_for = disclosure.state("phone_settings_for", "")
-
-local GROUPS = {
-    { key = "request",   label = "Pairing requests" },
-    { key = "paired",    label = "Paired" },
-    { key = "available", label = "Available" },
-}
-
--- An unpaired device that went out of reach has nothing to offer, so it has no group.
-local function group_of(device)
-    if device.pairing_requested then
-        return "request"
-    elseif device.paired then
-        return (device.reachable or device.reconnecting) and "linked" or "paired"
-    end
-    return device.reachable and "available" or nil
-end
-
--- Paired and reachable devices, sorted, for the bar glyph and the header line.
+-- Paired and reachable devices, sorted, for the bar glyph too.
 local function linked(state)
-    return util.sorted_by_name(util.filter(state.devices, function(device) return group_of(device) == "linked" end))
+    return util.sorted_by_name(util.filter(state.devices, function(device)
+        return device.paired and not device.pairing_requested and (device.reachable or device.reconnecting)
+    end))
 end
 
-local function state_line(state)
-    if not state.available then
-        return "KDE Connect is not running"
-    end
-    if state.transfer_progress then
-        return string.format("Sending file · %d%%", state.transfer_progress)
-    end
-    local devices = linked(state)
-    local first = devices[1]
-    if first == nil then
-        return "No device linked"
-    end
-    return #devices > 1 and string.format("%d devices connected", #devices) or first.name .. " connected"
-end
+local available = android:map(function(state) return state.available end, false)
+local phones = android:map(function(state) return state.available and linked(state) or {} end, {})
 
-local rows = computed({ android, commands.adding }, function(state, form_open)
-    local sorted = util.sorted_by_name(state.devices)
-    local out = {}
-    for _, group in ipairs(GROUPS) do
-        local devices = util.filter(sorted, function(device) return group_of(device) == group.key end)
-        util.add_section(out, group.label, util.map(devices, function(device)
-            return { kind = group.key, device = device, key = "device-" .. device.id }
-        end))
-    end
-    if state.available then
-        util.add_section(out, "Phone commands", commands.items(state.commands, form_open))
-    end
-    return out
-end, {})
--- Linked phones sit above the list as cards, so it scrolls only rows of one height.
-local cards = computed({ android, settings_for }, function(state, open_for)
-    local devices = linked(state)
-    return util.map(devices, function(device)
-        return { device = device, open = open_for == device.id, solo = #devices == 1 }
-    end)
-end, {})
-local any_linked = cards:map(function(items) return #items > 0 end)
-
--- `normal` is the colour above the thresholds: the accent here, plain ink in the bar, whose accent
--- ring means a panel is open.
+-- `normal` is the colour above the thresholds.
 local function battery_colour(level, charging, normal)
-    return charging and theme.GREEN or battery_lib.tint(level, normal or theme.ACCENT)
+    return charging and theme.GREEN or battery_lib.tint(level, normal)
+end
+
+-- ## Linked phones
+local SIGNAL = { [0] = "no", "weak", "fair", "good", "strong" }
+
+local function status(device)
+    if not device then
+        return ""
+    elseif device.reconnecting then
+        return "Reconnecting to apply the change"
+    end
+    local parts = {}
+    local function add(words, color)
+        if #parts > 0 then
+            parts[#parts + 1] = { text = ", " }
+        else
+            words = words:gsub("^%l", string.upper)
+        end
+        parts[#parts + 1] = { text = words, color = color }
+    end
+    if device.mounted then add("files open") end
+    if device.battery then
+        add("battery " .. device.battery .. "%", battery_colour(device.battery, device.charging))
+    end
+    if device.charging then add("charging") end
+    if device.signal_strength and not device.mounted then add(SIGNAL[math.min(device.signal_strength, 4)] .. " signal") end
+    if #parts == 0 then add("connected") end
+    return parts
 end
 
 -- Neither ring nor clipboard reports back, so a press shows for a moment. A mount takes seconds and
--- shows until `mounted` or `browse_error` arrives, or 15 s for a daemon that answers neither. The only
--- linked device gets labelled buttons; beside another, each card's actions shrink to icons.
-local function device_actions(device, labelled)
-    local id = device.id
-    local function is(verb)
-        local target = id .. ":" .. verb
-        return flash:map(function(active) return active == target end)
+-- shows until `mounted` or `browse_error` arrives, or 15 s for a daemon that answers neither.
+-- KDE Connect has no way to stop a ring from here: a second request rings again.
+local function device_actions(item, live)
+    local id = item.id
+    local busy = live:map(function(device) return device == nil or device.reconnecting end)
+    local tiles = {}
+    local function add(verb, props)
+        props.slot = "phone-" .. verb .. "-" .. id
+        props.disabled = busy
+        tiles[#tiles + 1] = tile(props)
     end
-    local function button(verb, label, glyph_name, on_activate, spinning)
-        local slot = "phone-" .. verb .. "-" .. id
-        if not labelled then
-            return icon_button(glyph_name, on_activate, {
-                slot = slot,
-                size = theme.control.sm,
-                icon_size = theme.icon.sm,
-                spinning = spinning,
-                selected = is(verb),
-            })
-        end
-        return action_button(label, on_activate, slot,
-            { glyph = glyph_name, spinning = spinning, width = "fill", height = theme.control.md })
-    end
+    local function pressed(verb) return util.is(flash, id .. ":" .. verb) end
     -- A switched-off plugin takes its button with it, since the daemon refuses the action.
-    local out = {}
-    if enabled(device, "findmyphone") then
-        out[#out + 1] = button("ring", util.choose(is("ring"), "Ringing", "Ring"), icons.ring, function()
-            flash_for(id .. ":ring", 3000)
-            android:ring(id)
-        end)
-    end
-    if enabled(device, "clipboard") then
-        local sent = is("clipboard")
-        out[#out + 1] = button("clipboard", util.choose(sent, "Sent", "Clipboard"),
-            util.choose(sent, icons.check, icons.clipboard_send), function()
-                flash_for(id .. ":clipboard", 2000)
-                android:share_clipboard(id)
-            end)
-    end
-    if enabled(device, "sftp") then
-        if device.mounted then
-            out[#out + 1] = button("unmount", "Unmount", icons.eject, function() android:unmount(id) end)
-        else
-            local browsing = is("browse")
-            out[#out + 1] = button("browse", util.choose(browsing, "Opening", "Files"), icons.folder_open,
-                function()
-                    flash_for(id .. ":browse", 15000)
-                    android:browse(id)
-                end, browsing)
-        end
-    end
-    return out
-end
-
-local function device_state(device)
-    return device.reconnecting and "Reconnecting to apply the change"
-        or device.browse_error and "Files: " .. device.browse_error
-        or device.mounted and "Storage mounted"
-        or device.charging and "Charging"
-        or device.battery and device.battery <= battery_lib.thresholds.low and "Battery low"
-        or "Connected"
-end
-
-local function device_settings(device)
-    local id = device.id
-    local live = android:map(function(state)
-        return util.find(state.devices, function(candidate) return candidate.id == id end) or device
-    end, device)
-    local reconnecting = live:map(function(now) return now.reconnecting end)
-    local chips = {}
-    for _, entry in ipairs(PLUGINS) do
-        local on = enabled(device, entry.plugin)
-        chips[#chips + 1] = action_button(entry.label, function()
-            android:set_plugin_enabled(id, entry.plugin, not on)
-        end, "phone-plugin-" .. id .. "-" .. entry.plugin, {
-            tone = on and "selected" or "plain",
-            glyph = on and icons.check or entry.icon,
-            height = theme.control.xs,
-            disabled = reconnecting,
+    if item.rings then
+        add("ring", {
+            icon = icons.ring,
+            label = util.choose(pressed("ring"), "Ringing", "Ring"),
+            selected = pressed("ring"),
+            on_activate = function()
+                flash_for(id .. ":ring", 3000)
+                android:ring(id)
+            end,
         })
     end
+    if item.clipboard then
+        local sent = pressed("clipboard")
+        add("clipboard", {
+            icon = util.choose(sent, icons.check, icons.clipboard_send),
+            label = util.choose(sent, "Sent", "Send clipboard"),
+            selected = sent,
+            on_activate = function()
+                flash_for(id .. ":clipboard", 2000)
+                android:share_clipboard(id)
+            end,
+        })
+    end
+    if item.files then
+        local mounted = live:map(function(device) return device ~= nil and device.mounted end)
+        add("browse", {
+            icon = util.choose(mounted, icons.eject, icons.folder_open),
+            label = computed({ mounted, pressed("browse") }, function(open, opening)
+                return open and "Close files" or opening and "Opening" or "Browse files"
+            end),
+            selected = pressed("browse"),
+            on_activate = function()
+                if mounted:get() then
+                    android:unmount(id)
+                elseif flash:get() ~= id .. ":browse" then
+                    flash_for(id .. ":browse", 15000)
+                    android:browse(id)
+                end
+            end,
+        })
+    end
+    return row { width = "fill", spacing = theme.spacing.sm, visible = #tiles > 0, children = tiles }
+end
+
+local open_id = disclosure.state("phone_open", "")
+
+local items = phones:map(function(devices)
+    return util.map(devices, function(device)
+        return {
+            id = device.id,
+            name = device.name,
+            icon = device_icon(device),
+            solo = #devices == 1,
+            rings = settings.enabled(device, "findmyphone"),
+            clipboard = settings.enabled(device, "clipboard"),
+            files = settings.enabled(device, "sftp"),
+        }
+    end)
+end)
+
+-- The daemon does not say which phone a file goes to.
+local progress = android:map(function(state) return state.transfer_progress or -1 end, -1)
+local sending = progress:map(function(percent) return percent >= 0 end)
+local function transfer()
     return column {
         width = "fill",
-        spacing = theme.spacing.xs,
-        children = {
-            section_header("Clipboard"),
-            segmented {
-                slot = "phone-clipboard-" .. id,
-                options = CLIPBOARD_MODES,
-                value = live:map(clipboard_mode),
-                on_select = function(mode)
-                    if enabled(live:get(), "clipboard") ~= (mode ~= "Off") then
-                        android:set_plugin_enabled(id, "clipboard", mode ~= "Off")
-                    end
-                    if mode ~= "Off" then
-                        android:set_clipboard_auto_share(id, mode == "Auto")
-                    end
-                end,
+        visible = sending,
+        margin = { top = -theme.spacing.sm, bottom = theme.spacing.md },
+        children = { meter(progress, theme.ACCENT) },
+    }
+end
+local function sending_or(words)
+    return computed({ progress, words }, function(percent, otherwise)
+        return percent >= 0 and string.format("Sending file, %d%%", percent) or otherwise
+    end)
+end
+
+local function linked_phone(item)
+    local id = item.id
+    local live = phones:map(function(devices)
+        return util.find(devices, function(device) return device.id == id end)
+    end)
+    local trouble = callout(live:map(function(device)
+        return device and device.browse_error and "Couldn't open its files. " .. util.sentence(device.browse_error) or ""
+    end), { bottom = theme.spacing.sm })
+    if item.solo then
+        return column {
+            width = "fill",
+            children = {
+                hero { fit = "phone-" .. id, icon = item.icon, title = item.name, detail = sending_or(live:map(status)) },
+                transfer(),
+                trouble,
+                device_actions(item, live),
             },
-            section_header("Features · a change reconnects"),
-            row { width = "fill", wrap = true, spacing = theme.spacing.xs, line_spacing = theme.spacing.xs, children = chips },
-            -- Closes the settings, away from the row's chevron where a stray click would land.
-            row {
-                width = "fill",
-                align_h = "end",
-                children = { action_button("Unpair", function()
-                    settings_for:set("")
-                    android:unpair(id)
-                end, "phone-unpair-" .. id, { tone = "text_danger", glyph = icons.trash }) },
-            },
+        }
+    end
+    local expanded = util.is(open_id, id)
+    return panel_row {
+        slot = "phone-linked-" .. id,
+        icon = item.icon,
+        title = util.bold(item.name),
+        subtitle = live:map(status),
+        expanded = expanded,
+        on_activate = function() open_id:set(expanded:get() and "" or id) end,
+        details = column {
+            width = "fill",
+            padding = { top = theme.spacing.xs, bottom = theme.spacing.md },
+            children = { trouble, device_actions(item, live) },
         },
     }
 end
 
-local function linked_card(item)
-    local device, id = item.device, item.device.id
-    local level = device.battery
-    local actions = device.reconnecting and {} or device_actions(device, item.solo)
-    local status = {}
-    if device.reconnecting then
-        status[#status + 1] = spinner(true, theme.icon.sm)
-    elseif device.signal_strength then
-        status[#status + 1] = glyph(icons.cellular[math.min(device.signal_strength, 4)], theme.DIM, theme.icon.sm,
-            { align_v = "center" })
+-- With no phone, or several, the hero counts them.
+local starting = util.is(flash, "start")
+local summary = column {
+    width = "fill",
+    children = computed({ available, items }, function(running, devices)
+        if not running then
+            return { hero {
+                icon = icons.phone_link_off,
+                title = "No phone",
+                detail = util.choose(starting, "Starting KDE Connect", "KDE Connect is not running"),
+                action = action_button("Start", function()
+                    flash_for("start", 10000)
+                    -- Cargo's folder is on the session's `PATH` only for what the compositor starts.
+                    process.detach("sh", { "-c",
+                        'PATH="${CARGO_HOME:-$HOME/.local/share/cargo}/bin:$PATH" exec kdeconnect-service' })
+                end, "phone-start", { visible = util.choose(starting, false, true) }),
+                bottom = 0,
+            } }
+        elseif #devices == 0 then
+            return { hero {
+                icon = icons.phone_link_off,
+                title = "No phone",
+                detail = "Open KDE Connect on your phone to link",
+                bottom = 0,
+            } }
+        elseif #devices > 1 then
+            return { hero {
+                icon = icons.phone_link,
+                title = #devices .. " connected",
+                detail = sending_or(table.concat(util.map(devices, function(device) return device.name end), ", ")),
+                bottom = theme.spacing.md,
+            }, transfer() }
+        end
+        return {}
+    end, {}),
+}
+
+-- ## Every other device
+-- Requests first, as they lapse; then paired phones out of reach. An unpaired device out of reach has nothing to
+-- offer.
+local rows = computed({ android, settings.open }, function(state, settling)
+    if not state.available then return {} end
+    local requests, away, near = {}, {}, {}
+    for _, device in ipairs(util.sorted_by_name(state.devices)) do
+        local kind = device.pairing_requested and "request"
+            or device.paired and not device.reachable and not device.reconnecting and "away"
+            or not device.paired and device.reachable and (device.pairing_sent and "sent" or "near")
+        local group = kind == "request" and requests or kind == "away" and away or near
+        if kind then
+            group[#group + 1] = {
+                kind = kind,
+                device = device,
+                key = "device-" .. device.id,
+                height = kind ~= "near" and theme.control.xl or nil,
+            }
+        end
     end
-    local line = device_state(device)
-    status[#status + 1] = cell(level and not item.solo and string.format("%d%% · %s", level, line) or line,
-        device.browse_error and theme.RED or theme.DIM, theme.font.xs, { width = "fill", align_v = "center" })
-    local trailing = actions
-    if item.solo then
-        trailing = level and { cell(util.bold(string.format("%d%%", level)), battery_colour(level, device.charging),
-            theme.font.md, { align_v = "center" }) } or {}
-    end
-    local children = {
-        row {
-            width = "fill",
-            spacing = theme.spacing.sm,
-            align_v = "center",
-            children = {
-                rect {
-                    width = theme.control.md,
-                    height = theme.control.md,
-                    radius = theme.radius.md,
-                    background = theme.ACCENT_SUBTLE,
-                    children = { glyph(device_icon(device), theme.ACCENT, theme.icon.md, connection_card.CENTRED) },
-                },
-                column {
-                    width = "fill",
-                    spacing = theme.spacing.xs,
-                    children = {
-                        cell(util.bold(device.name), theme.FG, theme.font.sm, { width = "fill" }),
-                        row { width = "fill", spacing = theme.spacing.xs, align_v = "center", children = status },
-                    },
-                },
-                row { spacing = theme.spacing.xs, align_v = "center", children = trailing },
-            },
-        },
-    }
-    if level then
-        -- The item rebuilds on every change, so the level it carries is current.
-        children[#children + 1] = meter(level, battery_colour(level, device.charging))
-    end
-    if item.solo and #actions > 0 then
-        children[#children + 1] = row { width = "fill", spacing = theme.spacing.xs, children = actions }
-    end
-    local on = #util.filter(PLUGINS, function(entry) return enabled(device, entry.plugin) end)
-    children[#children + 1] = panel_row {
-        slot = "phone-settings-" .. id,
-        icon = icons.tune,
-        title = "Sync settings",
-        subtitle = not item.open and string.format("Clipboard %s · %d of %d features",
-            clipboard_mode(device):lower(), on, #PLUGINS) or nil,
-        trailing = glyph(item.open and icons.chevron_down or icons.chevron_right, theme.DIM, theme.icon.sm),
-        on_activate = function() settings_for:set(item.open and "" or id) end,
-    }
-    if item.open then
-        children[#children + 1] = device_settings(device)
-    end
-    return panel_card(children, { tone = "active", spacing = theme.spacing.sm, width = "fill" })
-end
+    -- Open settings take the others' room, or the panel would pass the end of a small screen.
+    if settling and #linked(state) > 0 then return requests end
+    return util.concat(util.concat(requests, away), near)
+end, {})
+
+local LINES = { request = "Wants to pair", away = "Out of reach", sent = "Accept on the device" }
 
 local function device_row(item)
-    if item.device == nil then
-        return commands.row(item)
-    end
-    local device = item.device
-    local leading = connection_card.leading(device_icon(device), theme.FG)
-    local trailing, subtitle = {}, nil
+    local id = item.device.id
+    local controls
     if item.kind == "request" then
-        subtitle = "Wants to pair"
-        trailing[#trailing + 1] = action_button("Accept", function()
-            android:accept_pairing(device.id)
-        end, "phone-accept-" .. device.id, { tone = "main", height = theme.control.sm })
-        trailing[#trailing + 1] = panel_action_icon(icons.close, function()
-            android:reject_pairing(device.id)
-        end, { slot = "phone-reject-" .. device.id, tint = theme.RED })
-    elseif item.kind == "paired" then
-        subtitle = "Out of reach"
-        trailing[#trailing + 1] = panel_action_icon(icons.trash, function()
-            android:unpair(device.id)
-        end, { slot = "phone-unpair-" .. device.id, tint = theme.RED })
-    elseif device.pairing_sent then
+        controls = {
+            panel_action_icon(icons.close, function() android:reject_pairing(id) end,
+                { slot = "phone-reject-" .. id, tint = theme.RED }),
+            action_button("Accept", function() android:accept_pairing(id) end, "phone-accept-" .. id),
+        }
+    elseif item.kind == "away" then
+        controls = { action_button(nil, function() android:unpair(id) end, "phone-unpair-" .. id,
+            { size = "small", tone = "text", glyph = icons.trash, confirm = "Forget?" }) }
+    elseif item.kind == "sent" then
         -- `unpair` withdraws the request; the daemon reports no rejection, so the engine lapses it at 30 s.
-        subtitle = "Accept on the device"
-        trailing[#trailing + 1] = spinner(true, theme.icon.md)
-        trailing[#trailing + 1] = panel_action_icon(icons.close, function()
-            android:unpair(device.id)
-        end, { slot = "phone-cancel-" .. device.id, tint = theme.RED })
+        controls = { action_button("Cancel", function() android:unpair(id) end, "phone-cancel-" .. id) }
     else
-        trailing[#trailing + 1] = action_button("Pair", function()
-            android:pair(device.id)
-        end, "phone-pair-" .. device.id, { height = theme.control.sm })
+        controls = { action_button("Pair", function() android:pair(id) end, "phone-pair-" .. id) }
     end
     return panel_row {
-        slot = "phone-device-" .. device.id,
-        leading = leading,
-        title = device.name,
-        subtitle = subtitle,
-        opacity = item.kind == "paired" and theme.opacity.muted or nil,
-        trailing = row { spacing = theme.spacing.xs, align_v = "center", children = trailing },
+        icon = device_icon(item.device),
+        title = item.device.name,
+        subtitle = LINES[item.kind],
+        trailing = row { spacing = theme.spacing.sm, align_v = "center", children = controls },
     }
 end
 
-local no_devices = computed({ rows, cards }, function(out, linked_cards)
-    return #linked_cards == 0 and util.find(out, function(item) return item.device ~= nil end) == nil
-end)
+local searching = util.is(flash, "search")
+local alone = computed({ available, items }, function(running, devices) return running and #devices == 0 end, false)
+local none_near = rows:map(function(out) return #out == 0 end)
 
 local body = {
     panel_header {
         title = "Phone",
-        icon = util.choose(any_linked, icons.phone_link, icons.phone_link_off),
-        active = any_linked,
-        subtitle = util.label(android, state_line),
+        bottom = theme.spacing.lg,
+        trailing = {
+            -- A broadcast asks every phone in range to answer; no answer looks the same as no phone.
+            panel_action_icon(icons.refresh, function()
+                flash_for("search", 3000)
+                android:broadcast()
+            end, { slot = "phone-search", spinning = searching, visible = available }),
+        },
     },
+    summary,
     list {
         width = "fill",
-        spacing = theme.spacing.xs,
-        visible = any_linked,
-        items = cards,
-        each = linked_card,
-        key = function(item) return item.device.id end,
+        items = items,
+        each = linked_phone,
+        key = function(item) return item.id .. (item.solo and "-solo" or "") end,
     },
-    section_list(rows, "phone_devices", device_row, { row_height = theme.control.xl }),
-    panel_empty_state(
-        util.label(android, function(state)
-            return state.available and "No devices nearby" or "Start kdeconnect-service to link a phone"
-        end),
-        no_devices,
-        { icon = icons.phone_link_off }
-    ),
-    -- A broadcast asks every phone in range to answer; no answer looks the same as no phone.
-    action_button(flash:map(function(key)
-        return key == "search" and "Searching" or "Search again"
-    end), function()
-        flash_for("search", 3000)
-        android:broadcast()
-    end, "phone-search", {
+    column {
         width = "fill",
-        spinning = util.is(flash, "search"),
-        visible = computed({ android, no_devices }, function(state, none)
-            return state.available and none
-        end, false),
-    }),
+        visible = computed({ alone, none_near }, function(nobody, empty) return nobody or not empty end, false),
+        children = {
+            section_header("Nearby", { top = theme.spacing.xl }),
+            section_list(rows, "phone_devices", device_row, {
+                max_height = rows:map(function(out)
+                    return util.fit_height(out, 4 * theme.control.lg + theme.list_peek, 0, function(item)
+                        return item.height or theme.control.lg
+                    end, theme.list_peek)
+                end),
+            }),
+            panel_empty_state(util.choose(searching, "Looking for phones", "No devices nearby"), none_near),
+        },
+    },
+    settings.fold(phones),
 }
 
 return {
     kind = KIND,
+    spacing = 0,
     battery_colour = battery_colour,
     body = body,
     linked = linked,
