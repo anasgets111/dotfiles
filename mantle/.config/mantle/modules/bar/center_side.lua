@@ -6,7 +6,6 @@ local button = require("modules.bar.button")
 local workspaces = require("modules.bar.indicators.workspace_strip")
 local caption = require("modules.bar.indicators.active_window")
 local media_panel = require("modules.bar.panels.media_panel")
-local media_state = require("lib.media")
 local ui_state = require("lib.ui_state")
 local glyph = require("components.glyph")
 local menu = require("components.menu")
@@ -18,7 +17,7 @@ local SLOT = "media"
 local REST_MS = 250
 local LEAVE_MS = 500
 
-local has_player = media_state.selected:map(function(player) return player ~= false end)
+local has_player = media_panel.has_player
 
 -- Hides when the opened workspace strip reaches it. Growth counts from the pass that starts an ease, not the
 -- one after it, so the centre hides before the strip gets there; a shrink waits for the ease to settle.
@@ -42,10 +41,6 @@ local showing = ui_state.panel_showing(media_panel.kind)
 local place = button.place(SLOT, showing, clear_on)
 -- The title on the screen the pointer is on: what the panel hangs from, wherever in the middle it is.
 local titled = ui_state.pointer_output:map(function(output) return place(output):get() end)
-
-local playing = media_state.selected:map(function(player)
-    return player ~= false and player.play_state == "playing"
-end)
 
 -- While there is a player, a pointer at rest anywhere in the middle opens the panel, once per visit; a click pins it.
 local at = pointer("bar-center")
@@ -94,7 +89,7 @@ local note = rect {
     clip = "box",
     opacity = util.choose(has_player, 1, 0),
     animate = { width = theme.spring_tracking, opacity = theme.motion.hover },
-    children = { glyph(icons.music_note, util.choose(playing, theme.ACCENT, theme.DIM), theme.icon.sm, {
+    children = { glyph(icons.music_note, util.choose(media_panel.playing, theme.ACCENT, theme.DIM), theme.icon.sm, {
         align = "center",
         align_v = "center",
         animate = { foreground = theme.motion.hover },

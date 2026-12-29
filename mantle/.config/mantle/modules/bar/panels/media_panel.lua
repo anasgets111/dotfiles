@@ -492,6 +492,8 @@ local body = {
 
 return {
     kind = KIND,
+    has_player = has_player,
+    playing = playing,
     width = theme.media_panel_width,
     -- Escape closes the menu of players.
     keyboard = "on_demand",
