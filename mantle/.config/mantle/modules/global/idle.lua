@@ -2,37 +2,9 @@
 local idle = require("lib.idle")
 local util = require("lib.util")
 
--- The engine starts a capability at its first read; one in the blanking stage itself would find `nil`.
-local outputs = mantle.outputs
-outputs:get()
-
--- The keyboard light before the screens went dark, for the wake; `state`, so a reload in between keeps it.
-local backlight = state("idle_keyboard_backlight", 100)
-
--- Display power and keyboard backlight move together: a lit keyboard under a dark screen means
--- blanking stopped halfway.
-local function set_displays_powered(powered)
-    if idle.blanked:get() == (not powered) then
-        return
-    end
-    -- `idle.blanked` is the `dpms` stage's `done` predicate. Setting it on a no-op arms lock and
-    -- then suspend over a lit screen, and nothing retries until the next input.
-    if outputs:get() == nil then
-        log.warn("no screen list yet; screens left as they are")
-        return
-    end
-    outputs:power_all(powered)
-    idle.blanked:set(not powered)
-    if not powered then
-        local keyboard = mantle.keyboard:get()
-        backlight:set(keyboard and keyboard.backlight_percent or 100)
-    end
-    mantle.keyboard:set_backlight(powered and backlight:get() or 0)
-end
-
 local ACTIONS = {
     dpms = function()
-        set_displays_powered(false)
+        idle.power_screens(false)
     end,
     -- No "already locked?" guard: `idle.armed` cannot return this stage while locked, its `done`
     -- predicate.
@@ -51,7 +23,7 @@ mantle.idle:register_threshold(idle.TICK, function()
 end, function(cause)
     -- Input wakes displays. Other resumes stop the countdown without powering on.
     if cause == "input" then
-        set_displays_powered(true)
+        idle.power_screens(true)
     end
     idle.since:set(0)
     idle.stamp:set({})

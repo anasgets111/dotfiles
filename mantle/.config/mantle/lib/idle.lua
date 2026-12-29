@@ -1,8 +1,8 @@
 -- Idle settings, stages and inhibitor state. Loading this module fires no idle actions;
 -- `modules/global/idle.lua` runs the clock, stamps each arming and fires the stages.
 --
--- One one-second threshold counted on `mantle.clock`'s `monotonic`, not one per stage: the panel's
--- "idle 0:42" readout needs the tick anyway, and a stage arms when its predecessor reports `done`
+-- One one-second threshold counted on `mantle.clock`'s `monotonic`, not one per stage: the
+-- "Lock in 0:42" countdown needs the tick anyway, and a stage arms when its predecessor reports `done`
 -- rather than at a fixed second. If those pushes stop, stages stop too.
 --
 -- A hold resumes announced idle thresholds and suppresses new idle callbacks, so stages need no
@@ -23,15 +23,12 @@ local idle = {}
 -- One registration; this threshold handles both display wake and counting.
 idle.TICK = 1
 
--- Default stage order. `options` is in seconds.
+-- In firing order where two share a time. `done` says the next stage may arm; one without it ends the chain.
 local STAGES = {
     {
         key = "dpms",
         title = "Turn off displays",
-        detail = "Until input comes back",
         icon = icons.display,
-        options = { 30, 60, 120, 300, 600, 900 },
-        -- The stage after this one waits for it.
         done = function()
             return idle.blanked:get()
         end,
@@ -39,62 +36,42 @@ local STAGES = {
     {
         key = "lock",
         title = "Lock screen",
-        detail = "Needs your password to come back",
         icon = icons.lock,
-        options = { 30, 60, 120, 300, 600, 900, 1800 },
         -- Unlocking makes it false and disarms every following stage.
         done = function()
             local lock = mantle.lock:get()
             return lock ~= nil and lock.active
         end,
     },
-    {
-        key = "suspend",
-        title = "Suspend",
-        detail = "Sleeps the machine",
-        icon = icons.sleep,
-        options = { 300, 600, 900, 1800, 3600, 7200 },
-        -- Terminal: nothing waits behind it, and a suspended machine is not idle. A stage without
-        -- `done` never satisfies a successor.
-    },
+    -- Terminal: a suspended machine is not idle.
+    { key = "suspend", title = "Suspend", icon = icons.sleep },
 }
 
---- Stage by key, or `nil`; used to validate an `order` entry read from disk.
 --- @param key string
 --- @return table?
-function idle.stage(key)
+local function stage_of(key)
     return util.find(STAGES, function(stage) return stage.key == key end)
 end
 
--- Profile fallbacks; `idle.read` spells out the shared keys' own. `lib/store.lua` seeds `idle = {}`,
--- so these are the only defaults. Stage seconds count from the preceding stage, so lowering the
--- blank timeout cannot shorten the lock gap. `enabled` defaults false: true could blank a screen
--- while its owner reads.
+-- Seconds since the last input at which each stage fires, `0` for never. `lib/store.lua` seeds `idle = {}`, so
+-- these are the only defaults. `enabled` defaults false: true could blank a screen while its owner reads.
 local DEFAULTS = {
-    ac = { dpms_on = true, dpms_sec = 300, lock_on = true, lock_sec = 600, suspend_on = false, suspend_sec = 1800 },
-    battery = { dpms_on = true, dpms_sec = 120, lock_on = true, lock_sec = 180, suspend_on = true, suspend_sec = 600 },
+    ac = { dpms = 300, lock = 900, suspend = 0 },
+    battery = { dpms = 120, lock = 300, suspend = 900 },
 }
 
--- Each stage exactly once: drop unknown and duplicate names, append missing ones in declaration
--- order. Repairs a hand-edited `state.json` and files predating a new stage.
-local function resolve_order(stored)
-    local seen, out = {}, {}
-    for _, key in ipairs(type(stored) == "table" and stored or {}) do
-        if type(key) == "string" and not seen[key] and idle.stage(key) then
-            seen[key] = true
-            out[#out + 1] = key
-        end
-    end
-    for _, stage in ipairs(STAGES) do
-        if not seen[stage.key] then
-            out[#out + 1] = stage.key
-        end
+-- A file from when the profiles shared one `order` and each stage counted from the one before it.
+local function from_steps(held, order)
+    local out, total = {}, 0
+    for _, key in ipairs(type(order) == "table" and order or { "dpms", "lock", "suspend" }) do
+        local on = held[key .. "_on"] == true
+        total = total + (on and tonumber(held[key .. "_sec"]) or 0)
+        out[key] = on and total or 0
     end
     return out
 end
 
---- Fill every missing key: `persistent_table` seeds only the top-level `idle`, so an older
---- `state.json` can be missing a stage timeout.
+--- Fill every missing key: `persistent_table` seeds only the top-level `idle`.
 --- @param stored table? `store.idle`'s payload
 --- @return table
 function idle.read(stored)
@@ -104,17 +81,13 @@ function idle.read(stored)
         enabled = stored.enabled == true,
         privacy_auto_inhibit = stored.privacy_auto_inhibit ~= false,
         sleep_holds_keep_awake = stored.sleep_holds_keep_awake ~= false,
-        order = resolve_order(stored.order),
     }
     for name, fallback in pairs(DEFAULTS) do
         local held = type(stored[name]) == "table" and stored[name] or {}
+        held = held.dpms_sec and from_steps(held, stored.order) or held
         local profile = {}
         for key, default in pairs(fallback) do
-            local value = held[key]
-            if type(value) ~= type(default) then
-                value = default
-            end
-            profile[key] = value
+            profile[key] = math.max(0, tonumber(held[key]) or default)
         end
         out[name] = profile
     end
@@ -123,7 +96,7 @@ end
 
 idle.settings = store.idle:map(idle.read)
 
---- One `store:set`. `order` is a list; a merge would keep stale keys.
+--- One `store:set` of the whole table.
 --- @param patch table
 function idle.write(patch)
     local current = idle.read(store.idle:get())
@@ -133,26 +106,31 @@ function idle.write(patch)
     store:set("idle", current)
 end
 
---- Timeout words: `"Off"`, `"45s"`, `"5m"`, `"1m 30s"`, `"2h"`.
---- @param sec integer?
---- @return string
-function idle.format(sec)
-    if sec == nil or sec <= 0 then
-        return "Off"
-    end
-    if sec < 60 then
-        return string.format("%ds", sec)
-    end
-    if sec % 3600 == 0 then
-        return string.format("%dh", sec // 3600)
-    end
-    if sec % 60 == 0 then
-        return string.format("%dm", sec // 60)
-    end
-    return string.format("%dm %ds", sec // 60, sec % 60)
+--- @param profile "ac"|"battery"
+--- @param key string
+--- @param sec integer `0` for never.
+function idle.set_time(profile, key, sec)
+    idle.write({ [profile] = util.with(idle.read(store.idle:get())[profile], key, sec) })
 end
 
---- Clock duration for the two counters: `"0:42"`, `"14:03"`.
+--- "30 s", "5 min", "3 min 30 s", "2 h" or "Never".
+--- @param sec integer
+--- @return string
+function idle.words(sec)
+    if sec <= 0 then
+        return "Never"
+    end
+    sec = math.floor(sec)
+    local parts = {}
+    for _, unit in ipairs({ { sec // 3600, "h" }, { sec % 3600 // 60, "min" }, { sec % 60, "s" } }) do
+        if unit[1] > 0 then
+            parts[#parts + 1] = unit[1] .. " " .. unit[2]
+        end
+    end
+    return table.concat(parts, " ")
+end
+
+--- Clock duration for a countdown: `"0:42"`, `"14:03"`.
 --- @param sec integer
 --- @return string
 function idle.clock(sec)
@@ -171,7 +149,7 @@ idle.since = state("idle_since", 0)
 --- stamp makes delay relative, and clearing it makes unlock undo the sequence.
 idle.stamp = state("idle_stamp", {})
 
---- Whether the displays are off because `modules/global/idle.lua` turned them off.
+--- Whether the displays are off because `modules/global/idle.lua` or Settings turned them off.
 idle.blanked = state("idle_blanked", false)
 
 --- The bar button's own hold.
@@ -186,6 +164,34 @@ local holding = state("idle_holding", false)
 idle.active_profile = mantle.power:map(function(power)
     return power.on_battery and "battery" or "ac"
 end, "ac")
+
+-- The engine starts a capability at its first read; one in the blanking stage itself would find `nil`.
+mantle.outputs:get()
+
+-- The keyboard light before the screens went dark, for the wake; `state`, so a reload in between keeps it.
+local backlight = state("idle_keyboard_backlight", 100)
+
+--- Display power and keyboard backlight move together: a lit keyboard under a dark screen means
+--- blanking stopped halfway.
+--- @param powered boolean
+function idle.power_screens(powered)
+    if idle.blanked:get() == (not powered) then
+        return
+    end
+    -- `idle.blanked` is the `dpms` stage's `done` predicate. Setting it on a no-op arms lock and
+    -- then suspend over a lit screen, and nothing retries until the next input.
+    if mantle.outputs:get() == nil then
+        log.warn("no screen list yet; screens left as they are")
+        return
+    end
+    mantle.outputs:power_all(powered)
+    idle.blanked:set(not powered)
+    if not powered then
+        local keyboard = mantle.keyboard:get()
+        backlight:set(keyboard and keyboard.backlight_percent or 100)
+    end
+    mantle.keyboard:set_backlight(powered and backlight:get() or 0)
+end
 
 local PRIVACY_REASONS = { { "camera_users", "camera" }, { "microphone_users", "microphone" },
     { "screencast_users", "screen capture" } }
@@ -314,22 +320,25 @@ idle.inhibited = computed({ idle.reasons, idle.sleep_held, mantle.idle }, functi
     return #reasons > 0 or foreign.inhibited or sleep_held
 end, false)
 
---- Runnable stages in order with their post-arming delays. `at` is a display total; a stage's clock
---- starts when it arms.
+--- Runnable stages by time. `at` is seconds since the last input, `delay` what is left of it once the stage arms.
 --- @param settings table the result of [`idle.read`]
 --- @param profile string `"ac"` or `"battery"`
 --- @return { list: table[], total: integer }
-local function plan_of(settings, profile)
-    local numbers = settings[profile]
+function idle.plan(settings, profile)
     local list = {}
-    local from = 0
-    for _, key in ipairs(settings.order) do
-        local stage = idle.stage(key)
-        local delay = stage and numbers[key .. "_sec"] or 0
-        if stage and numbers[key .. "_on"] and delay > 0 then
-            from = from + delay
-            list[#list + 1] = { key = key, icon = stage.icon, title = stage.title, at = from, delay = delay }
+    for index, stage in ipairs(STAGES) do
+        local at = settings[profile][stage.key]
+        if at > 0 then
+            list[#list + 1] = { key = stage.key, icon = stage.icon, title = stage.title, at = at, rank = index }
         end
+    end
+    table.sort(list, function(left, right)
+        if left.at ~= right.at then return left.at < right.at end
+        return left.rank < right.rank
+    end)
+    local from = 0
+    for _, entry in ipairs(list) do
+        entry.delay, from = entry.at - from, entry.at
     end
     return { list = list, total = from }
 end
@@ -340,37 +349,18 @@ end
 --- @return table? one entry of `plan.list`
 function idle.armed(plan)
     for _, entry in ipairs(plan.list) do
-        local stage = idle.stage(entry.key)
+        local stage = stage_of(entry.key)
         if not (stage and stage.done and stage.done() == true) then
             return entry
         end
     end
 end
 
---- Move one stage `step` places, keeping the other stages in order.
---- @param key string
---- @param step integer Negative earlier, positive later.
-function idle.move(key, step)
-    local order = idle.read(store.idle:get()).order
-    local at
-    for index, name in ipairs(order) do
-        if name == key then
-            at = index
-        end
-    end
-    local to = at and at + step
-    if to == nil or to == at or to < 1 or to > #order then
-        return
-    end
-    table.insert(order, to, table.remove(order, at))
-    idle.write({ order = order })
-end
-
 idle.enabled = idle.settings:map(function(settings)
     return settings.enabled
 end)
 
-idle.schedule = computed({ idle.settings, idle.active_profile }, plan_of)
+idle.schedule = computed({ idle.settings, idle.active_profile }, idle.plan)
 
 --- Armed stage and elapsed time from the stamp `modules/global/idle.lua` writes. No stage is
 --- `{ key = "", elapsed = 0 }`.
@@ -380,14 +370,5 @@ idle.arming = computed({ mantle.clock, idle.stamp }, function(system, stamp)
         elapsed = stamp.key and math.max(0, system.monotonic - stamp.at) or 0,
     }
 end, { key = "", elapsed = 0 })
-
---- Seat idle duration in seconds, or `0` while awake.
-idle.elapsed = computed({ mantle.clock, idle.since }, function(system, since)
-    if since == 0 then
-        return 0
-    end
-    local now = system.monotonic
-    return math.max(0, now - since)
-end, 0)
 
 return idle
