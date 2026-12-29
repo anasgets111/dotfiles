@@ -41,7 +41,7 @@ local SHEET_INSET = theme.spacing.md
 -- The first band is as tall as the icon. Where the words start, under which a row's buttons line up.
 local ICON = theme.notification_app_icon
 local INDENT = ICON + theme.spacing.sm
-local LINE = math.ceil(theme.font.sm * 1.375)
+local LINE = theme.line_height(theme.font.sm)
 local OVERHANG = theme.spacing.xs
 -- Centres the first line on the icon.
 local INSET = (ICON - LINE) / 2

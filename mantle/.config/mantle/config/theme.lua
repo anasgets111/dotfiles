@@ -29,11 +29,13 @@ end
 -- Surface geometry, shared so a module and its opener cannot disagree.
 theme.bar_height = s(42, 28)
 
--- A box centred in the bar is sharp only when both heights are odd or both even.
-local function in_bar(base, min)
+-- A box centred in another is sharp only when both sizes are odd or both even: `other` is the box around it, or
+-- the one inside it.
+local function match(other, base, min)
     local size = s(base, min)
-    return size + (theme.bar_height - size) % 2
+    return size + (other - size) % 2
 end
+local function in_bar(base, min) return match(theme.bar_height, base, min) end
 
 -- Colour helpers speak the engine's `#RRGGBB`/`#RRGGBBAA` strings, so results feed `background`.
 -- `channels` gives red, green and blue bytes plus alpha as a fraction; missing alpha means opaque.
@@ -97,6 +99,13 @@ function theme.text_contrast(hex, dark_text, light_text)
         return (math.max(own, fill) + 0.05) / (math.min(own, fill) + 0.05)
     end
     return ratio(dark_text) >= ratio(light_text) and dark_text or light_text
+end
+
+-- A line's height in whole pixels, or what is under it lands between two. Small text breathes, a big number sits tight.
+function theme.line_height(size)
+    local leading = size >= theme.font.xxl and 1.1 or size >= theme.font.xl and 1.2 or size >= theme.font.lg and 1.3 or
+        1.375
+    return math.floor(size * leading + 0.5)
 end
 
 -- The hover ground for any `background`: glass and clear take glass's tint, anything else the 0.16 lift.
@@ -314,8 +323,11 @@ theme.control                  = {
     sm = s(28, 24),
     md = s(34, 28),
     lg = s(42, 34),
-    xl = s(51, 42),
 }
+-- Around a control.
+theme.control.xl               = match(theme.control.md, 51, 42)
+-- A hero's name and one line, beside its button.
+theme.hero_height              = match(theme.control.md, 55, 38)
 -- The On/Off pill.
 theme.control_width_lg         = s(47, 40)
 
@@ -394,7 +406,7 @@ theme.panel_list_height        = theme.control.lg * 6 + theme.list_peek
 -- A drag track, so a list of them can be cut between rows.
 theme.slider_height            = s(16, 12)
 theme.meter_height             = s(6, 4)
-theme.section_header_height    = s(20, 16)
+theme.section_header_height    = theme.line_height(theme.font.xs) + theme.spacing.xs
 -- Where a closed panel sits before `geometry` has measured it; after that it uses `-height`.
 theme.panel_slide              = s(760, 570)
 -- The clock panel: 430 px, its two buttons at the top, and one 324 px room every view fills.
@@ -448,7 +460,7 @@ theme.notification_app_icon    = s(26, 20)
 theme.notification_picture     = s(39, 30)
 -- The level popup: fixed, so a held volume key moves nothing but the fill, with room for "Muted".
 theme.osd_width                = s(283, 220)
-theme.osd_height               = s(51, 40)
+theme.osd_height               = match(theme.control.sm, 51, 40)
 theme.osd_value_width          = s(47, 38)
 -- The polkit and lock cards, narrower than the launcher because each holds a line or two and one field.
 theme.dialog_width             = s(450, 360)
@@ -461,13 +473,13 @@ theme.calendar_day             = s(30, 24)
 theme.lock_clock               = s(160, 96)
 
 -- The launcher's and Settings' window: one size and place, so going between them moves nothing.
-theme.modal_width              = s(921, 700)
-theme.modal_header             = s(61, 48)
-theme.modal_footer             = s(47, 38)
+theme.modal_width              = match(MAIN_WIDTH, 921, 700)
+theme.modal_header             = match(theme.control.md, 61, 48)
+theme.modal_footer             = match(theme.control.md, 47, 38)
 -- The best match of a search.
-theme.top_result_height        = s(81, 64)
+theme.top_result_height        = match(theme.control.md, 81, 64)
 
-theme.launcher_icon            = s(51, 38)
+theme.launcher_icon            = match(theme.top_result_height, 51, 38)
 -- A button with a picture over its words, where it shares no row by halves or thirds.
 theme.tile_width               = s(120, 84)
 -- One window in the workspace preview card.

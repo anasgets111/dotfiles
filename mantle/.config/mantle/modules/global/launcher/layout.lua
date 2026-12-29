@@ -30,7 +30,7 @@ local LABEL = theme.section_header_height
 local ROW = theme.control.lg
 -- Where the full window cuts a sheet that starts with its first line.
 local FOLD = theme.window_height - theme.modal_header - theme.modal_footer - theme.spacing.lg
-local WINDOW_LINE = math.floor(theme.font.sm * 1.375 + 0.5)
+local WINDOW_LINE = theme.line_height(theme.font.sm)
 
 -- Apps and pictures to a line.
 local TILES, PICTURES = 7, 4
@@ -74,6 +74,7 @@ function Sheet:label(text)
 end
 
 -- `columns` cells to a line, `gap` between lines and `aside` between the cells of one.
+-- Whole pixels, or every edge blurs; what a share leaves over goes between them.
 function Sheet:grid(items, columns, look, left, width, height, gap, aside)
     local rows = util.chunk(items, columns)
     for index, row in ipairs(rows) do
@@ -84,9 +85,9 @@ function Sheet:grid(items, columns, look, left, width, height, gap, aside)
                 {
                     item = item,
                     look = look,
-                    x = left + (at - 1) * (width + (aside or 0)),
+                    x = math.floor(left + (at - 1) * (width + (aside or 0)) + 0.5),
                     y = 0,
-                    width = width,
+                    width = math.floor(width),
                     height =
                         height
                 })
@@ -95,16 +96,18 @@ function Sheet:grid(items, columns, look, left, width, height, gap, aside)
 end
 
 function Sheet:tiles(items)
-    self:grid(items, TILES, "tile", 0, WIDE / TILES, theme.tile_tall, 0)
+    local share = WIDE / TILES
+    -- Odd or even as the icon centred in it.
+    local width = math.floor(share)
+    width = width - (width - theme.launcher_icon) % 2
+    self:grid(items, TILES, "tile", 0, width, theme.tile_tall, 0, share - width)
 end
 
 function Sheet:pictures(items)
-    -- Whole pixels, or every edge blurs; what is left goes between them.
     local width = math.floor((INNER + 2 * FRAME) / PICTURES)
     local gap = (INNER + 2 * FRAME - PICTURES * width) / (PICTURES - 1)
     self:grid(items, PICTURES, "picture", REACH - FRAME, width, math.floor((width - 2 * FRAME) / 1.6 + 0.5) + 2 * FRAME,
-        gap,
-        gap)
+        math.floor(gap + 0.5), gap)
 end
 
 -- With pictures, fewer than five windows on the tab get two to a line, so a few do not leave the window empty.

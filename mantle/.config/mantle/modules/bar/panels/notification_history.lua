@@ -80,7 +80,7 @@ end
 
 local TITLE = theme.control.md + theme.spacing.sm
 local ROOM = theme.clock_view_height - TITLE
-local LINE = math.ceil(theme.font.sm * 1.375)
+local LINE = theme.line_height(theme.font.sm)
 -- A message with one line of words. An empty list is as tall, so the panel stands still as the last one goes.
 local LEAST = theme.notification_app_icon + LINE + theme.spacing.sm * 2
 -- A name as tall as its icon, over its words beside a picture, over a reply. `unfolding` stands for an opened one

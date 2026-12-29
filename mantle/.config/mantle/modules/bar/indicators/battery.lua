@@ -170,8 +170,8 @@ return {
             local eta = battery_lib.eta(battery, limit)
             return battery.percent .. "%, " .. (eta ~= "" and eta or PHRASES[battery.state] or "state unknown")
         end, "Battery"),
-        detail = mantle.power:map(function(power)
-            return power.on_battery == nil and "" or power.on_battery and "On battery" or "Plugged in"
+        detail = computed({ mantle.power, present }, function(power, own)
+            return (not own or power.on_battery == nil) and "" or power.on_battery and "On battery" or "Plugged in"
         end, ""),
     } },
 }

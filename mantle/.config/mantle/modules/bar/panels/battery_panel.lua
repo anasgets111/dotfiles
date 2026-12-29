@@ -249,7 +249,9 @@ local devices = column {
     width = "fill",
     visible = peripherals:map(function(items) return #items > 0 end),
     children = {
-        section_header("Devices", { top = theme.spacing.xl }),
+        section_header("Devices", { top = computed({ present, profiles }, function(own, names)
+            return (own or #names > 0) and theme.spacing.xl or 0
+        end) }),
         list {
             width = "fill",
             items = peripherals,

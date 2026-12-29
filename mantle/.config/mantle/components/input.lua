@@ -14,6 +14,7 @@ return function(opts)
     field.width = field.width or "fill"
     field.align_v = field.align_v or "center"
     field.font_size = field.font_size or theme.font.sm
+    field.line_height = theme.line_height(field.font_size) / field.font_size
     field.foreground = field.foreground or theme.FG
     field.placeholder_color = field.placeholder_color or theme.DIM
     field.focus_ring = false

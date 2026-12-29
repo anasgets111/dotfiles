@@ -9,10 +9,7 @@ local util = require("lib.util")
 -- The last typed hop before `text.content`. A `list` `each` is `fun(item: any)`, so a raw span array
 -- could reach `content` and freeze the shell on its last good scene. Image spans are not text, and
 -- `notifications.notification_body` converts them.
--- Small text breathes, a big number sits tight. Inter's `opsz` axis swaps in its display shapes from 20 px.
-local function leading(size)
-    return size >= theme.font.xxl and 1.1 or size >= theme.font.xl and 1.2 or size >= theme.font.lg and 1.3 or 1.375
-end
+-- Inter's `opsz` axis swaps in its display shapes from 20 px.
 local DISPLAY = { opsz = 32 }
 
 ---@param content string|TextRun[]|Bound
@@ -28,7 +25,7 @@ return function(content, color, size, opts)
         content = content,
         foreground = color or theme.FG,
         font_size = size,
-        line_height = opts.line_height or leading(shape),
+        line_height = opts.line_height or theme.line_height(shape) / shape,
         letter_spacing = shape >= theme.font.xl and -0.02 * shape or nil,
         font = opts.font,
         font_variations = opts.font_variations or shape >= theme.font.lg and DISPLAY or nil,

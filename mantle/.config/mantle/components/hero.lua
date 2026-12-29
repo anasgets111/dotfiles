@@ -75,7 +75,12 @@ return function(opts)
         })
     end
     if opts.action then opts.action.align_v = "center" end
-    local children = { column { width = "fill", align_v = "center", children = lines }, opts.action }
+    local children = { column {
+        width = "fill",
+        min_height = opts.action and opts.detail and not big and theme.hero_height or nil,
+        align_v = "center",
+        children = lines,
+    }, opts.action }
     if lead then table.insert(children, 1, lead) end
     local out = theme.spacing.sm
     return row {

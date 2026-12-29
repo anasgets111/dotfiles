@@ -4,7 +4,7 @@ local battery_lib = require("lib.battery")
 
 -- Sizes odd or even as the bar's height: centred, an odd one in an even one lands on half pixels and blurs.
 local ODD = theme.bar_height % 2
-local SIZE, RING, TRACK = 20 + ODD, 2, 1.5
+local SIZE, RING, TRACK = 22 - ODD, 2, 1.5
 local WIDTH, HEIGHT = 10 - ODD, 14 - ODD
 local TRACK_COLOR = theme.with_opacity(theme.FG, 0.36)
 local BOLT = {

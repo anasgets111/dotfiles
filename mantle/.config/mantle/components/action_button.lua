@@ -78,7 +78,7 @@ return function(label, on_activate, slot, opts)
     local height = opts.height or small and theme.control.sm or theme.control.md
     -- One line makes a wrapping button as tall as any other.
     local above = opts.max_lines and
-        (height - math.ceil((small and theme.font.xs or theme.font.sm) * 1.375)) / 2 or nil
+        (height - theme.line_height(small and theme.font.xs or theme.font.sm)) / 2 or nil
     local pad = small and (label and theme.spacing.sm or theme.spacing.xs) or theme.spacing.md
     return row {
         submits_secure = opts.submits_secure,
