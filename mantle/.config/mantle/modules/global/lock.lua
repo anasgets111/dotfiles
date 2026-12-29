@@ -50,7 +50,7 @@ local function content(output)
             subtitle = identity.account,
         },
         lead = lock_scene.status_item(
-            weather.code:map(weather.glyph),
+            computed({ weather.code, weather.night }, weather.glyph),
             weather.temperature:map(function(celsius)
                 return string.format("%d°C", celsius or 0)
             end),
