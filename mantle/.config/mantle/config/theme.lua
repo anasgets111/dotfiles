@@ -394,7 +394,7 @@ theme.weather_curve_height     = s(90, 70)
 theme.weather_day_height       = s(99, 78)
 theme.weather_today_width      = s(56, 46)
 -- A graph's card, then a row's name, what is left and its percentage.
-theme.system_graph_height      = s(101, 80)
+theme.system_graph_height      = s(90, 72)
 theme.system_name_width        = s(75, 60)
 theme.system_left_width        = s(105, 84)
 theme.system_percent_width     = s(40, 32)

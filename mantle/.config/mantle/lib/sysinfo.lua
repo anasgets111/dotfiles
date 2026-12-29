@@ -6,9 +6,9 @@ local notification_state = require("lib.notification_state")
 local readings = {}
 
 -- The last minute of every activity reading, oldest first, keyed `cpu`, `temp`, `gpu`, `rx`, `tx`,
--- `read:<disk>` and `write:<disk>`. The pollers run only while the panel shows, so it starts empty on
--- every open and the lines grow in from the right.
-readings.SAMPLES = 60
+-- `read:<disk>` and `write:<disk>`, one a second. The pollers run only while the panel shows, so it starts
+-- empty on every open.
+readings.SAMPLES = 61
 readings.history = state("sysinfo_history", {})
 
 local function sample()

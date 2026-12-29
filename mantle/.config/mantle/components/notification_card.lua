@@ -83,7 +83,7 @@ local function app_icon(group, critical)
             font_variations = theme.symbol_axes.filled
         })
     end
-    local art = group.app_icon and icon { name = group.app_icon, size = ICON } or rect {
+    local art = group.app_icon and icon { name = group.app_icon, size = ICON, foreground = theme.FG } or rect {
         width = ICON,
         height = ICON,
         radius = ICON / 2,

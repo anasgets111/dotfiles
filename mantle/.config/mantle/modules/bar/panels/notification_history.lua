@@ -216,8 +216,8 @@ local foot = row {
         foot_button("clock-system", (theme.notification_panel_width - theme.spacing.lg * 2) * 0.345, system_open,
             function() ui.toggle_view("system") end, {
                 -- Says from any view that something runs hot or full.
-                glyph(icons.cpu, computed({ system_info.faults, system_ink }, function(list, ink)
-                    return list[1] and list[1].color or ink
+                glyph(icons.cpu, computed({ system_info.alarm, system_ink }, function(tint, ink)
+                    return tint or ink
                 end), theme.icon.sm, { align_v = "center" }),
                 cell("System", system_ink, theme.font.sm, { bold = system_open, align_v = "center" }),
             }),

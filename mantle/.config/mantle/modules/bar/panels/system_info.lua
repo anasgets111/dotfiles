@@ -1,4 +1,4 @@
--- The clock panel's system view: two graphs of the last minute and how full things are. A graph with more than
+-- The clock panel's system view: two graphs of up to the last minute and how full things are. A graph with more than
 -- one thing to show turns to the next on a click, and a row says more under the pointer.
 local theme = require("config.theme")
 local util = require("lib.util")
@@ -91,65 +91,64 @@ local function each_volume(all, fn)
 end
 
 -- ## Verdict
--- Every reading past its tint threshold, red before peach.
-local faults = computed({ mantle.sysinfo, disk_volumes }, function(sysinfo, all)
-    local out = {}
-    local function check(tint, format, ...)
-        if tint then out[#out + 1] = { text = string.format(format, ...), color = tint } end
+-- Red when any reading is past its red threshold, peach past its first, else nil.
+local alarm = computed({ mantle.sysinfo, disk_volumes }, function(sysinfo, all)
+    local tints = {
+        [heat_tint(peak(sysinfo.temp_cores)) or 0] = true,
+        [load_tint(sysinfo.cpu_percent) or 0] = true,
+        [load_tint(sysinfo.ram_percent) or 0] = true,
+        [load_tint(sysinfo.swap_percent) or 0] = true,
+        [load_tint(gpu_of(sysinfo, "util_percent") or 0) or 0] = true,
+        [heat_tint(gpu_of(sysinfo, "temp") or 0) or 0] = true,
+    }
+    each_volume(all, function(volume) tints[load_tint(volume.percent) or 0] = true end)
+    return tints[theme.RED] and theme.RED or tints[theme.PEACH] and theme.PEACH or nil
+end)
+
+-- What the header says: how hot and busy the CPU is once that matters, since its graph can be turned away, and
+-- the uptime. A row says the rest.
+local verdict = computed({ mantle.sysinfo, alarm, util.minute, boot }, function(sysinfo, tint, minute, info)
+    local runs = {}
+    local function say(text, color)
+        if #runs > 0 then text = ", " .. text end
+        runs[#runs + 1] = { text = #runs == 0 and text:gsub("^%l", string.upper) or text, color = color }
     end
     local hot = peak(sysinfo.temp_cores)
-    check(heat_tint(hot), "CPU peak %d°", hot)
-    check(load_tint(sysinfo.cpu_percent), "CPU %d%%", sysinfo.cpu_percent)
-    check(load_tint(sysinfo.ram_percent), "RAM %d%%", sysinfo.ram_percent)
-    check(load_tint(sysinfo.swap_percent), "Swap %d%%", sysinfo.swap_percent)
-    local gpu_load, gpu_temp = gpu_of(sysinfo, "util_percent") or 0, gpu_of(sysinfo, "temp") or 0
-    check(load_tint(gpu_load), "GPU %d%%", gpu_load)
-    check(heat_tint(gpu_temp), "GPU %d°", gpu_temp)
-    each_volume(all, function(volume) check(load_tint(volume.percent), "%s %d%%", volume.name, volume.percent) end)
-    local red = util.filter(out, function(fault) return fault.color == theme.RED end)
-    return util.concat(red, util.filter(out, function(fault) return fault.color ~= theme.RED end))
-end, {})
-
--- What the header says: the two worst faults by name and the rest as a count, or that all is calm.
-local verdict = computed({ faults, util.minute, boot }, function(list, minute, info)
-    local runs = {}
-    for index = 1, math.min(2, #list) do
-        runs[#runs + 1] = index > 1 and { text = ", " } or nil
-        runs[#runs + 1] = { text = list[index].text, color = list[index].color }
-    end
-    if #list > 2 then runs[#runs + 1] = { text = string.format(", %d more", #list - 2), color = list[3].color } end
-    if #runs == 0 then runs[1] = { text = "All calm" } end
+    if heat_tint(hot) then say(string.format("CPU peak %d°", hot), heat_tint(hot)) end
+    if load_tint(sysinfo.cpu_percent) then say(string.format("CPU %d%%", sysinfo.cpu_percent), load_tint(sysinfo.cpu_percent)) end
+    local quiet = #runs == 0
+    if not tint then say("all calm") end
     if info.started > 0 then
-        runs[#runs + 1] = { text = ", up " .. util.duration(minute * 60 - info.started):gsub(" 0 [hm]$", "") }
+        say("up " .. util.duration(minute * 60 - info.started):gsub(" 0 [hm]$", ""))
     end
-    -- The faults need the room.
-    if #list == 0 and info.duration then runs[#runs + 1] = { text = ", booted in " .. info.duration } end
+    -- The CPU needs the room.
+    if quiet and info.duration then say("booted in " .. info.duration) end
     return runs
 end, { { text = "" } })
 
 -- ## Graphs
 local CARD = theme.system_graph_height
-local PLOT = math.floor(CARD * 0.585)
+local PLOT = math.floor(CARD * 0.35)
+local AXIS = theme.section_header_height
 local PARTNER = theme.with_opacity(theme.FG, theme.opacity.disabled)
 
--- `values` across `box`, newest at the right edge, scaled from `low` to `high`. `closed` drops it to
+-- `values` across the whole of `box`, however few, newest at the right edge, scaled from `low` to `high`. `closed` drops it to
 -- the baseline for the fill; the stroke stays open so a zero reads as no line at all.
 local function trace(series, box, closed)
     local values, width, height = series.values, box.width, box.height
     if width == 0 or #values < 2 then return {} end
-    local inset, step = theme.border_width * 3, width / (readings.SAMPLES - 1)
-    local x0 = width - (#values - 1) * step
+    local inset, step = theme.border_width * 3, width / (#values - 1)
     local commands = {}
     for index, value in ipairs(values) do
         local level = math.max(0, math.min(1, (value - series.low) / (series.high - series.low)))
         commands[index] = {
             op = index == 1 and "M" or "L",
-            points = { x0 + (index - 1) * step, height - inset - (height - 2 * inset) * level }
+            points = { (index - 1) * step, height - inset - (height - 2 * inset) * level }
         }
     end
     if closed then
         commands[#commands + 1] = { op = "L", points = { width, height - theme.border_width } }
-        commands[#commands + 1] = { op = "L", points = { x0, height - theme.border_width } }
+        commands[#commands + 1] = { op = "L", points = { 0, height - theme.border_width } }
         commands[#commands + 1] = { op = "Z", points = {} }
     end
     return commands
@@ -216,7 +215,21 @@ local function card(slot, face, turn, more)
         animate = { background = theme.motion.hover },
         on_click = util.on_left(function() if more:get() then turn() end end),
         children = {
-            rect { width = "fill", height = PLOT, align_v = "end", children = lines },
+            rect { width = "fill", height = PLOT, align_v = "end", margin = { bottom = AXIS }, children = lines },
+            rect { width = "fill", height = theme.border_width, align_v = "end", margin = { bottom = AXIS },
+                background = theme.LINE },
+            row {
+                width = "fill",
+                height = AXIS,
+                align_v = "end",
+                padding = { left = theme.spacing.md, right = theme.spacing.md },
+                children = {
+                    cell(face.main:map(function(s)
+                        return #s.values < 2 and "Measuring" or string.format("Last %d s", #s.values - 1)
+                    end), theme.DIM, theme.font.xs, { width = "fill", align_v = "center" }),
+                    cell("now", theme.DIM, theme.font.xs, { align_v = "center" }),
+                },
+            },
             column {
                 width = "fill",
                 padding = { top = theme.spacing.sm, left = theme.spacing.md, right = theme.spacing.md },
@@ -325,7 +338,7 @@ local function flow(name, main_key, partner_key, floor, first, second)
         main = main,
         partner = partner,
         scale = scale,
-        caption = scale:map(function(top) return "Last 60 s, top " .. ceiling(top) end),
+        caption = scale:map(function(top) return "Top " .. ceiling(top) end),
     }
 end
 
@@ -462,7 +475,7 @@ local rows = computed({ has_gpu, shared_gpu, mantle.sysinfo, memory, disk_volume
 local LIST = "sysinfo_rows"
 local ROOM = theme.clock_view_height - theme.control.md - theme.spacing.sm - CARD - theme.spacing.xs
 return {
-    faults = faults,
+    alarm = alarm,
     view = column {
         width = "fill",
         children = {
