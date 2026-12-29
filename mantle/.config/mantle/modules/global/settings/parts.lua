@@ -120,6 +120,7 @@ end
 ---@param opts? { fill?: boolean } `fill` gives a list on the page the room that is left.
 function M.page(id, top, children, opts)
     local name = "settings_" .. id
+    top.fit = name
     local content = util.concat({ hero(top) }, children)
     if opts and opts.fill then
         return column { width = "fill", height = "fill", padding = { left = theme.spacing.xl, right = theme.spacing.xl, top = theme.spacing.xl }, children = content }

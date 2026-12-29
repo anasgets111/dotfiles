@@ -21,7 +21,6 @@ local parts = require("modules.global.settings.parts")
 local PAGE = "screens"
 local function line(...) return parts.line(PAGE, ...) end
 
-local TRIAL_SECONDS = 15
 local SCALES = { 1, 1.25, 1.5, 2 }
 -- The tallest and the widest the drawings get, together.
 local PICTURE_HEIGHT, PICTURE_WIDTH = theme.tile_tall * 1.8, theme.settings_width * 0.6
@@ -70,14 +69,6 @@ local enabled = read(function(output) return output.enabled end, false)
 local function change(patch)
     local item = screen:get()
     if item then mantle.outputs:set(item.id, patch) end
-end
-
-local pending = mantle.outputs:map(function(state) return state.pending ~= nil end, false)
-
-local function go_back()
-    if not pending:get() then return false end
-    mantle.outputs:revert()
-    return true
 end
 
 -- ## Pictures
@@ -248,8 +239,9 @@ end)
 
 local function blank()
     ui_state.close_modal(settings.KIND)
-    -- After the click's own pointer noise, which would light them again.
-    timer(700, function() idle.power_screens(false) end)
+    -- After the click's own pointer noise, which would light them again. Any input lights them, before the seat
+    -- counts as idle too, so `idle.blanked` stays out of it.
+    timer(700, function() mantle.outputs:power_all(false) end)
 end
 
 -- Mantle's words for a person.
@@ -289,43 +281,7 @@ local top = {
 }
 settings.add(PAGE, "Turn all screens off now", "screen off, blank")
 
--- ## The question
-local left = mantle.outputs:map(function(state) return state.pending and state.pending.seconds_left or TRIAL_SECONDS end,
-    TRIAL_SECONDS)
-local trial = rect {
-    width = "fill",
-    height = theme.control.lg + theme.spacing.xs,
-    visible = pending,
-    clip = "rounded",
-    radius = { bottom_right = theme.radius.lg },
-    background = theme.with_opacity(theme.CRUST, 0.3),
-    children = {
-        -- Heads for where this second ends, so it never stands still.
-        rect {
-            width = left:map(function(seconds) return util.percent((seconds - 1) / TRIAL_SECONDS) end),
-            height = "fill",
-            background = theme.ACCENT_LIGHT,
-            animate = { width = { duration = 1000, easing = "linear" } },
-        },
-        row {
-            width = "fill",
-            height = "fill",
-            align_v = "center",
-            spacing = theme.spacing.sm,
-            padding = { left = theme.spacing.xl, right = theme.spacing.xl },
-            children = {
-                cell(left:map(function(seconds) return "Keep these settings? They go back in " .. seconds end), theme.FG,
-                    theme.font.sm, { bold = true, width = "fill", align_v = "center" }),
-                action_button("Go back", go_back, "settings-trial-back", { tone = "text" }),
-                action_button("Keep", function() mantle.outputs:keep() end, "settings-trial-keep", { tone = "main" }),
-            },
-        },
-    },
-}
-
 return {
-    trial = trial,
-    go_back = go_back,
     live = headline,
     node = parts.page(PAGE, top, {
         panel_empty_state("No screens to change", found:map(function(any) return not any end), { icon = icons.display }),

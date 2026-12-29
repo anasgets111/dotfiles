@@ -55,7 +55,7 @@ local words = computed({ phase, look, mantle.updates, service.progress, names, s
     function(now, seen, updates, progress, runnable, run)
         if now == "pending" then
             local count = #updates.packages
-            return { model.plural(count, "update"), tools_words(runnable) or seen.detail, count .. " waiting" }
+            return { model.plural(count, "update"), tools_words(runnable) or "", count .. " waiting" }
         elseif now == "running" then
             local at = progress.count
             return { "Updating now", run.stage == "tools" and "Developer tool " .. at or at ~= "" and at .. " installed" or

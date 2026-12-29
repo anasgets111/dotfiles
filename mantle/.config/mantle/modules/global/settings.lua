@@ -13,13 +13,12 @@ local action_button = require("components.action_button")
 local panel_row = require("components.panel_row")
 local panel_empty_state = require("components.panel_empty_state")
 local menu = require("modules.global.settings.menu")
-local screens = require("modules.global.settings.screens")
-local trial = screens.trial
+local question = require("modules.global.screen_question")
 
 local KIND = settings.KIND
 local PAGES = {
     appearance = require("modules.global.settings.appearance"),
-    screens = screens,
+    screens = require("modules.global.settings.screens"),
     sleep = require("modules.global.settings.sleep"),
     updates = require("modules.global.settings.updates"),
     recording = require("modules.global.settings.recording"),
@@ -32,15 +31,11 @@ local results_scroll = scroll("settings_results")
 local results = query:map(settings.find)
 local searching = query:map(function(text) return util.trim(text) ~= "" end)
 
-ui_state.on_modal_close(KIND, function()
-    menu.close()
-    -- An unanswered screen change must not outlive its question.
-    screens.go_back()
-end)
+ui_state.on_modal_close(KIND, function() menu.close() end)
 
 -- What Escape closes before the window.
 local function step_back()
-    if not menu.close() and not screens.go_back() then
+    if not menu.close() and not question.go_back() then
         ui_state.close_modal(KIND)
     end
 end
@@ -69,7 +64,7 @@ local ARROWS = { Up = -1, Down = 1 }
 
 local function on_key(key)
     if key.name == "Escape" then
-        return menu.close() or screens.go_back()
+        return menu.close() or question.go_back()
     elseif menu.key(key.name) then
         return true
     end
@@ -162,10 +157,13 @@ local sidebar = column {
     radius = { top_left = theme.radius.lg, bottom_left = theme.radius.lg },
     children = {
         search,
-        rect {
+        -- Scrolls on a screen too short for every page.
+        column {
             width = "fill",
-            margin = { top = theme.spacing.lg },
-            children = {
+            height = "fill",
+            margin = { top = theme.spacing.lg, bottom = theme.spacing.sm },
+            scroll = scroll("settings_nav"),
+            children = { rect { width = "fill", children = {
                 rect {
                     width = "fill",
                     height = theme.settings_nav_height,
@@ -176,9 +174,8 @@ local sidebar = column {
                     animate = { translate = theme.motion.plate },
                 },
                 column { width = "fill", spacing = theme.spacing.xs, children = util.map(settings.PAGES, section) },
-            },
+            } } },
         },
-        rect { height = "fill" },
         action_button("Launcher", function() ui_state.active_modal:set("launcher") end, "settings-launcher",
             { glyph = icons.launcher, width = "fill" }),
     },
@@ -265,18 +262,11 @@ for _, view in pairs(views) do
     view.animate = { opacity = { duration = theme.motion.hover, from = 0 } }
 end
 
-local content = column {
+local content = rect {
     width = "fill",
     height = "fill",
-    children = {
-        rect {
-            width = "fill",
-            height = "fill",
-            clip = "box",
-            children = computed({ settings.page, searching }, function(id, on) return { views[on and "results" or id] } end),
-        },
-        trial,
-    },
+    clip = "box",
+    children = computed({ settings.page, searching }, function(id, on) return { views[on and "results" or id] } end),
 }
 
 return {
