@@ -89,7 +89,7 @@ local function tile(window)
         width = theme.window_tile_width,
         hover = hovered,
         radius = theme.radius.md,
-        background = util.choose(hovered, theme.GLASS_HOVER, theme.CLEAR),
+        background = util.choose(hovered, theme.FILL, theme.CLEAR),
         animate = { background = theme.animation_fast_ms },
         on_click = util.on_left(function()
             M.dismiss()
@@ -111,9 +111,8 @@ local card = panel_card({
 }, {
     opacity = util.choose(shown, 1, 0),
     animate = { opacity = { duration = theme.animation_ms, from = 0 } },
-    background = theme.GLASS_SURFACE,
+    background = theme.GLASS,
     compositor_blur = true,
-    outlined = true,
     padding = theme.spacing.sm,
 })
 card.hover = card_hover

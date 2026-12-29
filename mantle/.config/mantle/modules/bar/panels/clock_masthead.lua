@@ -66,7 +66,7 @@ return column {
     width = "fill",
     radius = theme.radius.md,
     clip = "rounded",
-    background = theme.GLASS_CONTENT,
+    background = theme.FILL,
     children = {
         rect { width = "fill", children = { sky, column {
             width = "fill",
@@ -79,7 +79,7 @@ return column {
                 detail = daylight,
             } },
         } } },
-        rect { width = "fill", height = theme.border_width, background = theme.BORDER_SUBTLE },
+        rect { width = "fill", height = theme.border_width, background = theme.LINE },
         column { width = "fill", padding = theme.spacing.xs, children = { weather_widget } },
     },
 }

@@ -24,7 +24,7 @@ local header = panel_header {
     subtitle = "Still painting the last scene that loaded",
     icon = icons.warning,
     accent = theme.RED,
-    title_size = theme.font.xl,
+    title_size = theme.font.lg,
     subtitle_size = theme.font.sm,
     trailing = {
         -- Nothing is selectable. `detach`: `wl-copy` owns the selection while it lives.
@@ -63,7 +63,7 @@ return modal({
     reset_on_close = { log_scroll },
     card = panel_card({
         header,
-        panel_card({ log }, { width = "fill", outlined = true }),
+        panel_card({ log }, { width = "fill" }),
     }, {
         width = theme.rescue_modal_width,
         tone = "dialog",

@@ -30,12 +30,12 @@ local function volume(audio)
 end
 
 -- An item in the status capsule: no ground of its own until hovered.
-local ground = util.choose(hovered, theme.GLASS_CONTROL_HOVER, theme.CLEAR)
+local ground = util.choose(hovered, theme.FILL_HOVER, theme.CLEAR)
 
 -- Muted makes the fill inactive, so 60% reads as a grey bar, not purple "loud".
 local muted = mantle.audio:map(function(audio) return sink(audio).muted == true end, false)
 local fill = util.choose(muted, theme.INACTIVE, theme.ACCENT)
-local headroom = util.choose(muted, theme.INACTIVE, theme.RED)
+local headroom = util.choose(muted, theme.INACTIVE, theme.PEACH)
 
 local width = util.choose(expanded, theme.volume_expanded_width, theme.control.sm)
 local volume_glyph = mantle.audio:map(audio_lib.volume_glyph, audio_lib.volume_glyph())

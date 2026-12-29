@@ -40,7 +40,7 @@ local function status_item(icon_glyph, label, visible)
         align_v = "center",
         children = {
             glyph(icon_glyph, theme.DIM, theme.icon.md, { align_v = "center" }),
-            cell(label, theme.FG, theme.font.md, { align_v = "center" }),
+            cell(label, theme.FG, theme.font.sm, { align_v = "center" }),
         },
     }
 end
@@ -76,7 +76,7 @@ local function scene(opts)
             -- Lua rejects `%-d`; read the unpadded day from the date table.
             cell(util.label(mantle.clock, function(system)
                 return string.format("%s %d", os.date("%A, %B", system.time), os.date("*t", system.time).day)
-            end), theme.DIM, theme.font.xl, { align = "center" }),
+            end), theme.DIM, theme.font.lg, { align = "center" }),
         },
     }, 0, -theme.spacing.md))
 

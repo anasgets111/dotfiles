@@ -130,7 +130,7 @@ local alarm_bar = row {
                 return util.bold(not alarm and "" or alarm.alarms > 1 and string.format("%d urgent alerts", alarm.alarms)
                     or alarm.items[1].summary or "")
             end), theme.FG,
-            theme.font.md, { width = "fill", align_v = "center", max_lines = 1 }),
+            theme.font.sm, { width = "fill", align_v = "center", max_lines = 1 }),
         glyph(icons.chevron_down, theme.FG, theme.icon.sm, { align_v = "center" }),
     },
 }

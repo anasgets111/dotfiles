@@ -109,7 +109,7 @@ local clear_row = row {
     align_h = "end",
     visible = empty:map(function(none) return not none end),
     children = {
-        action_button("Clear all", clear_all, "notification-clear-all", { tone = "quiet" }),
+        action_button("Clear all", clear_all, "notification-clear-all"),
     },
 }
 
@@ -145,7 +145,6 @@ local body = {
     clock_masthead,
     labelled("Do not disturb", nil, segmented {
         slot = "notifications-dnd",
-        tone = "subtle",
         options = { "off", "sharing", "on" },
         value = dnd_mode,
         labels = DND_LABELS,

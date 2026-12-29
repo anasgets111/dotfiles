@@ -6,47 +6,34 @@ local cell = require("components.cell")
 local glyph = require("components.glyph")
 local spinner = require("components.spinner")
 
--- `solid` and `danger` are the only opaque grounds and pick their own ink. The other tints show panel
--- glass through the label.
-local function opaque(colour, lifted)
-    return { rest = colour, hover = lifted, border = colour, text = theme.text_contrast(colour) }
-end
-
-local function ink(colour, lifted)
-    return {
-        rest = theme.CLEAR,
-        hover = lifted,
-        border = theme.CLEAR,
-        text = colour,
-        size = theme.font.xs,
-        pad = theme.spacing.sm,
-    }
-end
-
-local GROUND = {
-    accent = { rest = theme.ACCENT_SUBTLE, hover = theme.ACCENT_LIGHT, border = theme.ACCENT_MEDIUM },
-    quiet = { rest = theme.GLASS_CONTROL, hover = theme.GLASS_CONTROL_HOVER, border = theme.GLASS_BORDER },
-    subtle = { rest = theme.GLASS_CONTROL_SUBTLE, hover = theme.GLASS_CONTROL_HOVER, border = theme.BORDER_SUBTLE },
-    solid = opaque(theme.ACCENT, theme.ACCENT_HOVER),
-    -- The recorder's Stop, the one action that ends something already running.
-    danger = opaque(theme.RED, theme.RED_HOVER),
-    -- Ink alone, a ground only under the pointer: the small actions that close a card's details.
-    text = ink(theme.DIM, theme.GLASS_HOVER),
-    text_danger = ink(theme.RED, theme.with_opacity(theme.RED, theme.opacity.subtle)),
+local TONES = {
+    plain = { rest = theme.FILL, hover = theme.FILL_HOVER, ink = theme.FG },
+    -- The one thing a panel or a form is for. Its own ink: the only opaque ground.
+    main = { rest = theme.ACCENT, hover = theme.ACCENT_HOVER, ink = theme.text_contrast(theme.ACCENT, theme.BG, theme.FG), bold = true },
+    selected = { rest = theme.ACCENT_LIGHT, hover = theme.ACCENT_LIGHT, ink = theme.ACCENT, bold = true },
+    -- Ends something running, or cannot be taken back.
+    danger = { rest = theme.RED_FILL, hover = theme.with_opacity(theme.RED, 0.36), ink = theme.RED, bold = true },
+    -- A ground only under the pointer.
+    text = { rest = theme.CLEAR, hover = theme.FILL_HOVER, ink = theme.DIM },
+    text_danger = { rest = theme.CLEAR, hover = theme.RED_FILL, ink = theme.RED },
 }
 
----@param label string|Bound
+---@param label? string|Bound
 ---@param on_activate? fun() Absent on a `submits_secure` button, whose click is the field's Enter.
 ---@param slot string A `hover` slot unique to this button; two buttons sharing one light up together.
----@param opts? { icon?: string, glyph?: string|Bound, tone?: "accent"|"quiet"|"subtle"|"solid"|"danger"|"text"|"text_danger", width?: integer|"fill", height?: integer, font_size?: integer, max_lines?: integer, visible?: boolean|Bound, disabled?: Signal, spinning?: Signal, submits_secure?: boolean|Bound }
+---@param opts? { icon?: string, glyph?: string|Bound, tone?: "plain"|"main"|"selected"|"danger"|"text"|"text_danger", size?: "small", width?: integer|"fill", height?: integer, max_lines?: integer, visible?: boolean|Bound, disabled?: Signal, spinning?: Signal, submits_secure?: boolean|Bound, confirm?: string } `small` is 26 px, for a row. `confirm` is the question a first click asks in the button's place, in red; the second click acts and leaving takes it back.
 return function(label, on_activate, slot, opts)
     opts = opts or {}
-    local ground = GROUND[opts.tone or "accent"]
-    local foreground = ground.text or theme.FG
+    local small = opts.size == "small"
     local hovered = hover(slot)
-    local height = opts.height or theme.control.md
-    -- A tall button's glyph grows with it, so it keeps its weight beside the bold label.
-    local glyph_size = height >= theme.control.lg and theme.icon.md or theme.icon.sm
+    local asked = opts.confirm and state(slot .. "-asked", false)
+    local resting = TONES[opts.tone or "plain"]
+    -- One property of the tone on show.
+    ---@return any
+    local function look(name)
+        return asked and util.choose(asked, TONES.danger[name], resting[name]) or resting[name]
+    end
+    local foreground = look("ink")
     local children = {}
     if opts.icon then
         children[#children + 1] = icon {
@@ -58,57 +45,67 @@ return function(label, on_activate, slot, opts)
     end
     -- A config/icons.lua glyph in the same slot, a `text` node, so it takes the button's ink.
     if opts.glyph then
-        children[#children + 1] = glyph(opts.glyph, foreground, glyph_size, {
+        children[#children + 1] = glyph(opts.glyph, foreground, theme.icon.sm, {
             align_v = "center",
-            visible = util.choose(opts.spinning, false, true),
+            visible = util.choose(asked or opts.spinning, false, true),
         })
     end
     if opts.spinning then
-        children[#children + 1] = spinner(opts.spinning, glyph_size, foreground)
+        children[#children + 1] = spinner(opts.spinning, theme.icon.sm, foreground)
     end
-    if label and label ~= "" then
-        -- Bold whether the label is a string or a signal of one; styled runs pass through.
-        local label_content = util.lift(label, function(shown)
-            return type(shown) == "string" and { { text = shown, bold = true } } or shown
-        end)
-        children[#children + 1] = cell(label_content, foreground, opts.font_size or ground.size or theme.font.sm, {
+    local words = label ~= "" and label or nil
+    if asked then
+        words = computed({ asked, label or "" }, function(asking, text) return asking and opts.confirm or text end)
+    end
+    if words then
+        children[#children + 1] = cell(words, foreground, small and theme.font.xs or theme.font.sm, {
+            bold = small or look("bold") or false,
             -- Only wrapping needs the width; otherwise the row centres glyph and label together.
             width = opts.width and opts.max_lines and "fill" or nil,
             align = "center",
             align_v = "center",
             wrap = opts.max_lines and "word" or nil,
             max_lines = opts.max_lines,
+            visible = asked and not label and asked or nil,
         })
     end
+    local height = opts.height or small and theme.control.sm or theme.control.md
+    local pad = small and (label and theme.spacing.sm or theme.spacing.xs) or theme.spacing.md
     return row {
         submits_secure = opts.submits_secure,
         width = opts.width,
         height = not opts.max_lines and height or nil,
         min_height = opts.max_lines and height or nil,
         align_v = opts.max_lines and "stretch" or "center",
-        radius = theme.radius.md,
+        radius = small and theme.radius.sm or theme.radius.md,
         visible = opts.visible,
         -- Dims and ignores clicks, keeping the button's place in the row.
         opacity = opts.disabled and util.choose(opts.disabled, theme.opacity.disabled, 1),
         hover = hovered,
-        background = util.choose(hovered, ground.hover, ground.rest),
-        border_width = theme.border_width,
-        border_color = ground.border,
+        on_hover = asked and function(inside) if not inside then asked:set(false) end end or nil,
+        background = computed({ hovered, look("hover"), look("rest") }, function(hot, lit, plain)
+            return hot and lit or plain
+        end),
         padding = {
-            left = ground.pad or theme.spacing.md,
-            right = ground.pad or theme.spacing.md,
+            left = pad,
+            right = pad,
             top = opts.max_lines and theme.spacing.sm or nil,
             bottom = opts.max_lines and theme.spacing.sm or nil,
         },
-        animate = { background = theme.animation_ms },
+        animate = { background = theme.motion.hover },
         on_click = function(_, mouse_button)
-            if mouse_button == "left" and on_activate and not (opts.spinning and opts.spinning:get())
-                and not (opts.disabled and opts.disabled:get()) then
-                on_activate()
+            if mouse_button ~= "left" or not on_activate or opts.spinning and opts.spinning:get()
+                or opts.disabled and opts.disabled:get() then
+                return
+            elseif asked and not asked:get() then
+                asked:set(true)
+                return
             end
+            if asked then asked:set(false) end
+            on_activate()
         end,
         align_h = "center",
-        spacing = theme.spacing.xs,
+        spacing = theme.spacing.sm,
         children = children,
     }
 end

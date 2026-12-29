@@ -10,7 +10,7 @@ return function(checked)
         width = theme.icon.md,
         height = theme.icon.md,
         radius = theme.radius.sm / 2,
-        background = util.choose(checked, theme.GLASS_CONTROL_SUBTLE, theme.CLEAR),
+        background = util.choose(checked, theme.FILL, theme.CLEAR),
         border_width = theme.border_width,
         border_color = theme.GLASS_BORDER,
         children = { glyph(icons.check, theme.FG, theme.icon.sm, {

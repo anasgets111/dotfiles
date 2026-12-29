@@ -117,7 +117,7 @@ function M.new(field, mode, choose)
                     align_v = "center",
                     padding = { left = theme.spacing.md },
                     children = {
-                        cell(web_provider.ENGINE, theme.FG, theme.font.md, { width = "fill", align_v = "center" }),
+                        cell(web_provider.ENGINE, theme.FG, theme.font.sm, { width = "fill", align_v = "center" }),
                         rect {
                             hover = pill_close_hover,
                             width = theme.control.sm,
@@ -160,7 +160,7 @@ function M.new(field, mode, choose)
         end)),
         search,
         -- Measures the engine name for the pill, which animates a number, not a content size.
-        text { content = web_provider.ENGINE, font_size = theme.font.md, geometry = engine_label, opacity = 0 },
+        text { content = web_provider.ENGINE, font_size = theme.font.sm, geometry = engine_label, opacity = 0 },
         tip("Search", return_hover, SEARCH_PADDING + (theme.icon.lg - theme.launcher_tooltip_width) / 2),
         tip("Return to search", pill_close_hover, pill_width:map(function(width)
             return SEARCH_PADDING + theme.icon.lg + theme.spacing.sm + width

@@ -104,7 +104,6 @@ local status_text = computed(
 local function option_group(group, visible)
     return labelled(group.title, nil, segmented {
         slot = "recorder-" .. group.key,
-        tone = "subtle",
         options = group.options,
         value = store.screen_recorder:map(function(settings) return chosen(group, settings) end),
         labels = group.labels,
@@ -176,7 +175,7 @@ local body = {
         },
     },
     wide_button("Cancel", recorder.stop, "recorder-cancel", icons.close,
-        { tone = "quiet", visible = util.is(mode, "starting") }),
+        { visible = util.is(mode, "starting") }),
     row {
         width = "fill",
         spacing = theme.spacing.sm,

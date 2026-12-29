@@ -351,7 +351,7 @@ local grid_height = rows:map(function(items)
     return util.fit_height(items, VISIBLE_ROWS * theme.launcher_tile_height, 0, function(item)
         return item.title and theme.section_header_height
             or item.windows and window_tile.height(WINDOW_WIDTH) or theme.launcher_tile_height
-    end, function(item) return not item.title end)
+    end, theme.list_peek)
 end)
 
 local grid = list {
@@ -416,7 +416,7 @@ local special_row = row(selectable(SPECIAL, {
             align_v = "center",
             children = {
                 -- An answer is the news; a web query is only echoed.
-                cell(special_field("title"), theme.FG, theme.font.xl, {
+                cell(special_field("title"), theme.FG, theme.font.lg, {
                     width = "fill",
                     bold = special:map(function(row)
                         return row ~= nil and row.kind ~= "web"
@@ -468,7 +468,7 @@ local field = textfield {
     height = "fill",
     autofocus = true,
     focus_ring = false,
-    font_size = theme.font.xl,
+    font_size = theme.font.lg,
     foreground = theme.FG,
     placeholder = computed({ mode, rail.pointed }, function(current, label)
         return label or PROMPTS[current]

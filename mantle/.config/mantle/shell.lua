@@ -11,6 +11,8 @@
 -- The font chain has to precede text measurement, and is read once at startup: editing it changes
 -- nothing until a restart. Without it the engine resolves `sans-serif` and Nerd Font glyphs go tofu.
 fonts {
+    "Inter Variable",
+    -- The Nerd Font fills in the glyphs Inter lacks.
     "CaskaydiaCove Nerd Font Propo",
     "Noto Sans",
     "Noto Color Emoji",

@@ -106,7 +106,7 @@ local charge_card = connection_card.frame(true, {
             align_v = "center",
             children = {
                 cell(util.bold(util.label(mantle.battery, function(battery) return percent_of(battery) .. "%" end)),
-                    theme.FG, theme.font.xxl, { width = "fill" }),
+                    theme.FG, theme.font.xl, { width = "fill" }),
                 cell(rate, theme.DIM, theme.font.xs, { align = "end" }),
             },
         },

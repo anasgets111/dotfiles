@@ -1,62 +1,47 @@
 local theme = require("config.theme")
-local callout = require("components.callout")
+local cell = require("components.cell")
+local reveal = require("components.reveal")
 local util = require("lib.util")
 
 ---@class InputOpts
 ---@field field Node The `textfield` node.
----@field error? Signal Error text. Empty means no error.
+---@field error? Signal Error text, eased in below the field. Empty means no error. Needs `slot`.
+---@field slot? string
+---@field invalid? Signal<boolean> The red state alone, for a message shown elsewhere.
 ---@field visible? boolean|Bound
----@field active? Signal<boolean> Neutral until hovered or editing; defaults to accented.
+---@field active? Signal<boolean> When the field shows its ring; without it, always, since most fields here take the keyboard as they appear.
+---@field height? integer Default one row.
 
 ---@param opts InputOpts
 return function(opts)
-    local field = opts.field
+    local field, error = opts.field, opts.error
     field.width = field.width or "fill"
-    field.height = field.height or "fill"
+    field.align_v = field.align_v or "center"
     field.font_size = field.font_size or theme.font.sm
     field.foreground = field.foreground or theme.FG
-    local error = opts.error
-    local error_shown = error and util.shown_when(error, function(message)
-        return message ~= ""
-    end)
-    local children = {
-        rect {
-            width = "fill",
-            height = theme.control.md,
-            background = theme.GLASS_INPUT,
-            radius = theme.radius.md,
-            border_width = util.choose(error_shown, theme.border_width_medium, theme.border_width),
-            border_color = util.choose(error_shown, theme.RED,
-                opts.active and util.choose(opts.active, theme.ACCENT, theme.GLASS_BORDER) or theme.ACCENT),
-            padding = {
-                top = theme.spacing.xs,
-                right = theme.spacing.sm,
-                bottom = theme.spacing.xs,
-                left = theme.spacing.sm,
-            },
-            animate = {
-                border_color = theme.animation_ms,
-                border_width = theme.animation_ms,
-            },
-            children = { opts.field },
-        },
-    }
-
-    if error and error_shown then
-        children[2] = row {
-            width = "fill",
-            visible = util.linger(error_shown, theme.animation_ms),
-            opacity = util.choose(error_shown, 1, 0),
-            animate = { opacity = theme.animation_ms },
-            -- Shown, so it fades out with the wrapper rather than vanishing when the error clears.
-            children = { callout(util.hold(error), { visible = true }) },
-        }
-    end
-
-    return column {
+    field.placeholder_color = field.placeholder_color or theme.DIM
+    field.focus_ring = false
+    local bad = opts.invalid or error and util.shown_when(error, function(message) return message ~= "" end) or false
+    local box = rect {
         width = "fill",
-        visible = opts.visible,
-        spacing = theme.spacing.xs,
-        children = children,
+        height = opts.height or theme.control.lg,
+        visible = not error and opts.visible or nil,
+        background = util.choose(bad, theme.RED_FILL, theme.WELL),
+        radius = theme.radius.md,
+        ring = computed({ bad, opts.active or true }, function(wrong, lit)
+            -- Inside the edge, where no fold or list cuts it.
+            return {
+                width = lit and theme.border_width_medium or 0,
+                offset = -theme.border_width_medium,
+                color = wrong and theme.RED or theme.ACCENT,
+            }
+        end),
+        padding = { left = theme.spacing.md, right = theme.spacing.md },
+        animate = { background = theme.motion.hover },
+        children = { field },
     }
+    if not error then return box end
+    -- Held, so it folds away with its words.
+    return reveal(box, cell(util.hold(error), theme.RED, theme.font.xs, { width = "fill", wrap = "word", max_lines = 2 }),
+        bad --[[@as Signal<boolean>]], { slot = assert(opts.slot, "input error needs a slot"), visible = opts.visible })
 end

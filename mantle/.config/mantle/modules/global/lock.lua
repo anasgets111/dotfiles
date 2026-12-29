@@ -42,11 +42,11 @@ local function content(output)
             slot = "lock-unlock-" .. output,
             idle = "Press Enter to unlock",
             status = lock_status,
-            badge = cell(util.bold(identity.initials), theme.FG, theme.font.lg, {
+            badge = cell(util.bold(identity.initials), theme.FG, theme.font.md, {
                 width = "fill", align = "center", align_v = "center",
             }),
             title = identity.full_name,
-            title_size = theme.font.xl,
+            title_size = theme.font.lg,
             subtitle = identity.account,
         },
         lead = lock_scene.status_item(

@@ -41,7 +41,7 @@ local function tile()
             return theme.with_opacity(value, theme.opacity.medium)
         end),
         radius = theme.radius.md,
-        children = { glyph(entry_glyph, level_color, theme.font.xl, { align = "center", align_v = "center" }) },
+        children = { glyph(entry_glyph, level_color, theme.font.lg, { align = "center", align_v = "center" }) },
     }
 end
 
@@ -63,7 +63,7 @@ local level_row = row {
         -- trails the number, a spring keeps its velocity.
         meter(osd.entry:map(function(entry) return entry.level or 0 end), level_color, theme.osd_track,
             { motion = theme.spring_tracking }),
-        cell(entry_text, theme.FG, theme.font.lg, {
+        cell(entry_text, theme.FG, theme.font.md, {
             width = theme.osd_value_width, align = "end", align_v = "center",
         }),
     },
@@ -86,7 +86,7 @@ local fact_row = row {
     children = {
         tile(),
         -- No `width`, so it sizes to its own words and everything above measures it.
-        cell(entry_text, theme.FG, theme.font.lg, { align_v = "center" }),
+        cell(entry_text, theme.FG, theme.font.md, { align_v = "center" }),
     },
 }
 

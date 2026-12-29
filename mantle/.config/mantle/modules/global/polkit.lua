@@ -45,7 +45,7 @@ return panel {
                 password_prompt({
                     capability = "polkit",
                     slot = "polkit-authenticate",
-                    font_size = theme.font.md,
+                    font_size = theme.font.sm,
                     on_cancel = cancel,
                     badge = icon {
                         name = util.label(asked, function(polkit)
@@ -59,7 +59,7 @@ return panel {
                     title = util.label(asked, function(polkit)
                         return (polkit.message:gsub("`([^`']*)'", "“%1”"))
                     end),
-                    title_size = theme.font.md,
+                    title_size = theme.font.sm,
                     -- Whose password, then what is being granted, so a vague message can still be judged.
                     subtitle = util.label(asked, function(polkit)
                         local who = util.find(polkit.identities, function(identity)
@@ -68,7 +68,7 @@ return panel {
                         return string.format("As %s · %s", who and who.name ~= "" and who.name or polkit.identity,
                             polkit.action_id)
                     end),
-                    footer = action_button("Cancel", cancel, "polkit-cancel", { tone = "quiet" }),
+                    footer = action_button("Cancel", cancel, "polkit-cancel"),
                     submit_label = "Authenticate",
                 }),
             }, {

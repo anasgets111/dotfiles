@@ -143,9 +143,9 @@ local function workspace_button(workspace)
         if active then
             return drop and theme.ACCENT_HOVER or theme.CLEAR
         elseif drop or is_hovered then
-            return theme.GLASS_CONTROL_HOVER
+            return theme.FILL_HOVER
         end
-        return workspace.populated and theme.GLASS_CONTROL or theme.CLEAR
+        return workspace.populated and theme.FILL or theme.CLEAR
     end)
     local border_color = computed({ is_drop_target, slot_hovered, is_active }, function(drop, is_hovered, active)
         if drop then return theme.ACCENT end
@@ -235,7 +235,7 @@ local drag_ghost = rect {
             shadows = { { color = theme.workspace_drag_shadow, blur = theme.workspace_drag_icon_blur, offset = { x = 0, y = theme.workspace_drag_shadow_y } } },
         } or text {
             content = glyph or "",
-            font_size = theme.font.md,
+            font_size = theme.font.sm,
             foreground = theme.FG,
             align_h = "center",
             align_v = "center",

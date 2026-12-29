@@ -81,12 +81,12 @@ function util.unique_keys()
     end
 end
 
--- Appends `rows` to a list's `out` under a header row, or nothing when there are none. Colon keys cannot
+-- Appends `rows` to a list's `out` under a header row, or nothing when there are none; `follows` marks a header below other rows. Colon keys cannot
 -- collide with desktop ids.
 ---@param always? boolean Keeps the header of an empty section, such as one still being scanned.
 function util.add_section(out, label, rows, always)
     if #rows > 0 or always then
-        out[#out + 1] = { kind = "header", label = label, key = "header:" .. label }
+        out[#out + 1] = { kind = "header", label = label, key = "header:" .. label, follows = #out > 0 }
         table.move(rows, 1, #rows, #out + 1, out)
     end
 end
@@ -123,6 +123,12 @@ end
 function util.concat(first, second)
     first, second = first or {}, second or {}
     return table.move(second, 1, #second, #first + 1, table.move(first, 1, #first, 1, {}))
+end
+
+-- "wrong password" as "Wrong password.": a service's own words as a sentence.
+function util.sentence(message)
+    local words = util.trim(message)
+    return words:sub(1, 1):upper() .. words:sub(2) .. (words:find("[%.!%?]$") and "" or ".")
 end
 
 -- "low-power" as "Low power": dashes and underscores read as spaces, the first letter a capital.
@@ -239,19 +245,16 @@ function util.shown_when(signal, predicate)
     end)
 end
 
--- Fit whole rows so the scrolling edge never cuts through one. A list that scrolls never ends its view
--- on an item `trails` rejects, such as a section header with its rows out of sight.
----@param trails? fun(item: any): boolean
-function util.fit_height(items, budget, spacing, height_of, trails)
-    local total, before = 0, 0
+-- The height of a scrolling list: all of it within `budget`, else whole rows plus `peek` of the next one.
+---@param peek? number Default 0.
+function util.fit_height(items, budget, spacing, height_of, peek)
+    local next_row = peek and spacing + peek or 0
+    local total, fit = 0, budget
     for index, item in ipairs(items) do
-        local grown = total + (index > 1 and spacing or 0) + height_of(item)
-        if grown > budget then
-            return index > 2 and trails and not trails(items[index - 1]) and before or total
-        end
-        before, total = total, grown
+        total = total + (index > 1 and spacing or 0) + height_of(item)
+        if total + next_row <= budget then fit = total + next_row end
     end
-    return total
+    return total <= budget and total or fit
 end
 
 -- Keep the surface mapped through its exit tween.

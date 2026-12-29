@@ -1,6 +1,5 @@
--- Masthead with a tinted glyph plate, title and state line, and trailing controls. The plate and glyph take
--- accent while `opts.active`, so "network" and "bluetooth" read as switches before their labels.
--- `width = "fill"` plus `cell`'s elision keeps a long title from pushing the controls out.
+-- A panel's title row: the name, then its controls. A panel not rebuilt yet also gives it an icon plate and
+-- state lines, which `components/hero.lua` replaces.
 local theme = require("config.theme")
 local util = require("lib.util")
 local cell = require("components.cell")
@@ -18,8 +17,9 @@ local panel_action_icon = require("components.panel_action_icon")
 ---@field trailing? Node[] Controls at the far edge, in order.
 ---@field on_close? fun() Adds a ghost close icon after `trailing`, the same weight as the other verbs there. Requires `close_slot`.
 ---@field close_slot? string Unique hover slot for the close button; required with `on_close`.
----@field title_size? integer The title's font size. Default `theme.font.lg`, a bar panel's masthead. A modal's is `theme.font.xl`.
----@field subtitle_size? integer The state line's font size. Default `theme.font.xs`, which suits a 16px title; a modal's `xl` title takes `sm`.
+---@field title_size? integer The title's font size. Default `theme.font.md`, a bar panel's; a modal's is `theme.font.lg`.
+---@field subtitle_size? integer Default `theme.font.xs`; a modal's is `sm`.
+---@field bottom? integer The room below: `theme.spacing.lg` in a panel without spacing of its own.
 
 ---@param opts PanelHeaderOpts
 return function(opts)
@@ -28,7 +28,7 @@ return function(opts)
     local accent = opts.accent or util.choose(active, theme.ACCENT, theme.DIM)
     -- An explicit accent's plate is the same colour at reduced opacity, so callers supply one, not a pair.
     ---@type Color|Signal
-    local plate = opts.accent == nil and util.choose(active, theme.ACCENT_SUBTLE, theme.GLASS_CONTENT)
+    local plate = opts.accent == nil and util.choose(active, theme.ACCENT_SUBTLE, theme.FILL)
         or util.lift(accent, function(colour)
             return theme.with_opacity(colour, theme.opacity.subtle)
         end)
@@ -53,7 +53,7 @@ return function(opts)
         }
     end
 
-    local lines = { cell(util.bold(opts.title), theme.FG, opts.title_size or theme.font.lg, { width = "fill" }) }
+    local lines = { cell(opts.title, theme.FG, opts.title_size or theme.font.md, { bold = true, width = "fill" }) }
     if opts.subtitle then
         lines[#lines + 1] = cell(opts.subtitle, theme.DIM, opts.subtitle_size or theme.font.xs, { width = "fill" })
     end
@@ -74,6 +74,8 @@ return function(opts)
 
     return row {
         width = "fill",
+        min_height = theme.control.sm,
+        margin = { bottom = opts.bottom or 0 },
         spacing = theme.spacing.sm,
         align_v = "center",
         children = children,

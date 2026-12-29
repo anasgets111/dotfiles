@@ -11,5 +11,6 @@ local util = require("lib.util")
 return function(content, color, size, opts)
     opts = util.with(opts, "font", theme.symbol_font)
     opts.font_variations = opts.font_variations or theme.symbol_axes.outline
+    opts.line_height = 1
     return cell(content, color, size, opts)
 end

@@ -1,4 +1,4 @@
--- Quiet row actions take their tint on hover. Active modes keep an accent glyph and ground.
+-- A bare glyph that gains a ground under the pointer. Active modes keep an accent glyph and ground.
 local theme = require("config.theme")
 local util = require("lib.util")
 local icon_button = require("components.icon_button")
@@ -14,21 +14,16 @@ return function(glyph, on_activate, opts)
     local active = opts.active
     local foreground = computed({ hovered, active or false, tint }, function(is_hovered, is_active, color)
         return is_active and theme.ACCENT
-            or is_hovered and color or theme.with_opacity(theme.FG, theme.opacity.muted)
-    end)
-    local background_hover = computed({ active or false, tint }, function(is_active, color)
-        return is_active and theme.ACCENT_LIGHT or theme.with_opacity(color, theme.opacity.subtle)
+            or is_hovered and color or theme.DIM
     end)
 
     return icon_button(glyph, on_activate, {
         slot = opts.slot,
         size = theme.control[step],
         -- `icon_size` evens out a glyph that draws optically larger than its neighbours.
-        icon_size = opts.icon_size or theme.icon[step],
+        icon_size = opts.icon_size or theme.icon.md,
         radius = theme.radius.sm,
-        border = false,
-        background = util.choose(active, theme.ACCENT_SUBTLE, theme.CLEAR),
-        background_hover = background_hover,
+        background = util.choose(active, theme.ACCENT_LIGHT, theme.CLEAR),
         foreground = foreground,
         visible = opts.visible,
         spinning = opts.spinning,

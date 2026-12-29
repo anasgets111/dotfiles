@@ -12,11 +12,10 @@ end
 local pulses = {}
 
 return function(glyph, on_activate, opts)
-    -- `flat` is an item inside a bar capsule: no ground of its own until hovered, and no ring unless
-    -- selected, since the capsule draws both.
+    -- `flat` is an item inside a bar capsule, which draws the ground: none of its own until hovered or selected.
     local flat = opts.flat
     local side = opts.size or flat and theme.control.sm or theme.item_height
-    local rest = flat and theme.CLEAR or theme.GLASS_CONTROL
+    local rest = flat and theme.CLEAR or theme.FILL
     local icon_size = opts.icon_size or theme.icon.md
     local idle_visible = util.choose(opts.spinning, false, true)
     -- `state` is the bar's one language for a glyph: "off" dims its outline, "on" fills it, "override"
@@ -30,31 +29,18 @@ return function(glyph, on_activate, opts)
     local presses = state(opts.slot .. "-presses", 0)
     pulses[opts.slot] = pulses[opts.slot] or pulse(presses, theme.animation_fast_ms * 2)
 
-    local ground = computed({ hovered, base, base_hover }, function(is_hovered, plain, lit)
-        return is_hovered and lit or plain
-    end)
+    local ground = computed({ hovered, base, base_hover, opts.selected or false },
+        function(is_hovered, plain, lit, is_selected)
+            return is_selected and theme.ACCENT_MEDIUM or is_hovered and lit or plain
+        end)
 
     -- "off" is solid `DIM`: the bar sits on the wallpaper, so a see-through ink loses contrast on a
     -- bright one. The pointer lifts it to full ink.
     local foreground = opts.foreground or
         computed({ mode or "on", ground, hovered }, function(current, plain, is_hovered)
             return current == "off" and not is_hovered and theme.DIM or
-                theme.text_contrast(plain)
+                theme.text_contrast(plain, theme.BG, theme.FG)
         end)
-
-    -- Selection wins the ring; otherwise it follows the pointer.
-    local border_color = opts.border_color
-    if opts.border ~= false and border_color == nil then
-        border_color = computed({ opts.selected or hovered, hovered }, function(is_selected, is_hovered)
-            if opts.selected and is_selected then
-                return theme.ACCENT
-            end
-            if flat then
-                return theme.CLEAR
-            end
-            return is_hovered and theme.GLASS_BORDER_HOVER or theme.GLASS_BORDER
-        end)
-    end
 
     -- `opts.art` is a themed name or path drawn in place of the glyph. `PaintStyle::Icon` takes no
     -- tint, so artwork and a tintable glyph are two nodes, not one property. An empty name falls back to the glyph, so a workspace draws its
@@ -128,9 +114,9 @@ return function(glyph, on_activate, opts)
         -- Dims and ignores clicks, keeping the button's place in the row.
         opacity = opts.disabled and util.choose(opts.disabled, theme.opacity.disabled, 1) or opts.opacity,
         scale = 1,
-        border_width = opts.border ~= false and theme.border_width or nil,
-        border_color = opts.border ~= false and border_color or nil,
-        -- The ground and ring ease under the pointer and on selection. A constant `opacity` never
+        border_width = opts.border_color and theme.border_width or nil,
+        border_color = opts.border_color,
+        -- The ground eases under the pointer and on selection. A constant `opacity` never
         -- moves, so easing it costs a button that never dims nothing.
         -- `presses` outlives the node, and a new node plays any keyframes it is given.
         animate = computed({ presses, pulses[opts.slot] }, function(count, playing)

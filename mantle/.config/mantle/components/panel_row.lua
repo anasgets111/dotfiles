@@ -1,44 +1,46 @@
--- Panel-list row with a leading icon, title, optional subtitle and trailing action slot.
--- `width = "fill"` keeps the trailing slot at the right edge and elides the title.
---
--- `selected` gets a ring, a tinted ground and an accent title; colour alone reads as a different
--- kind of row. Rows without `on_activate` leave clicks to their children or parent.
+-- A panel's line: an icon, a name with an optional dim note beside it or a line under it, what it is worth
+-- at the right edge, and a control. Its ground reaches past the content on both sides, so names stay on the
+-- panel's own edge.
 local theme = require("config.theme")
 local icons = require("config.icons")
 local util = require("lib.util")
 local cell = require("components.cell")
 local glyph = require("components.glyph")
+local reveal = require("components.reveal")
 
 -- Typed like `components/cell.lua`. Without these shapes a `list` `each`'s `any` reaches
 -- `text.content` unchanged, a notification span array included.
 ---@class PanelRowOpts
 ---@field title string|TextRun[]|Bound
----@field subtitle? string|TextRun[]|Bound Runs let a summary tint its parts, such as a hot CPU readout.
+---@field note? string|Bound Dim words right after the name.
+---@field subtitle? string|TextRun[]|Bound A small line under the name; the row grows to 48 px. Runs let a summary tint its parts, such as a hot CPU readout.
 ---@field icon? string|Bound A glyph drawn as text and recoloured with the row.
----@field leading? Node A composed leading slot in place of `icon`, such as a glyph with a badge beside it.
+---@field leading? Node A composed leading slot in place of `icon`, such as an app's own icon.
+---@field value? string|Bound Dim words at the right edge.
+---@field value_color? Color|Bound
+---@field hint? string What a click does, in `value`'s place under the pointer.
+---@field aside? Node A control before `value`, there only under the pointer.
+---@field trailing? Node A control after `value`.
+---@field chevron? boolean Says the row leads somewhere else.
 ---@field color? Color|Bound
 ---@field icon_color? Color|Bound
 ---@field selected? Signal<boolean>
 ---@field opacity? number|Bound
 ---@field height? integer
----@field title_size? integer Default `theme.font.sm`, a bar panel's row. A modal's rows take `md`.
----@field subtitle_size? integer Default `theme.font.xs`; `sm` under an `md` title.
+---@field top? integer The room above.
+---@field title_size? integer Default `theme.font.sm`.
+---@field subtitle_size? integer Default `theme.font.xs`.
 ---@field slot? string Names the row's hover.
 ---@field visible? boolean|Bound
----@field trailing? Node
----@field expanded? StateSignal<boolean> A disclosure row: a chevron after `trailing`, and a click toggles it. Required when `details` is set.
----@field details? Node Under the row while `expanded` is true, outside the button. To unfold them, put the row and the details in `components/reveal.lua` instead.
+---@field expanded? StateSignal<boolean> A fold: a chevron that turns, and a click toggles it. Required when `details` is set.
+---@field details? Node Unfolds under the row while `expanded` is true, outside the button. Needs `slot`.
+---@field shown? Signal<boolean> `components/reveal.lua`'s, for a row a list rebuilds.
 ---@field on_activate? fun()
 
 ---@param opts PanelRowOpts
 return function(opts)
     local expanded = opts.expanded
     if expanded then
-        local chevron = glyph(util.choose(expanded, icons.chevron_down, icons.chevron_right), theme.DIM, theme.icon.sm,
-            { align_v = "center" })
-        opts.trailing = opts.trailing
-            and row { spacing = theme.spacing.xs, align_v = "center", children = { opts.trailing, chevron } }
-            or chevron
         opts.on_activate = function()
             expanded:set(not expanded:get())
         end
@@ -48,16 +50,23 @@ return function(opts)
     local title_color = selected and computed({ selected, base_color }, function(is_selected, color)
         return is_selected and theme.ACCENT or color
     end) or base_color
-    ---@type string|TextRun[]|Bound
-    local title = opts.title
-    local title_lines = { cell(title, title_color, opts.title_size or theme.font.sm, {
-        width = "fill",
-        bold = type(title) == "string" and selected or nil,
-        animate = { foreground = theme.animation_ms },
-    }) }
+    local hovered = (opts.on_activate and opts.slot) and hover(opts.slot) or nil
+
+    local name = cell(opts.title, title_color, opts.title_size, {
+        width = not opts.note and "fill" or nil,
+        bold = selected,
+        animate = { foreground = theme.motion.hover },
+    })
+    if opts.note then
+        name = row {
+            width = "fill",
+            spacing = theme.spacing.sm,
+            children = { name, cell(opts.note, theme.DIM, opts.title_size, { width = "fill" }) },
+        }
+    end
+    local lines = { name }
     if opts.subtitle then
-        title_lines[#title_lines + 1] = cell(opts.subtitle, theme.DIM, opts.subtitle_size or theme.font.xs,
-            { width = "fill" })
+        lines[2] = cell(opts.subtitle, theme.DIM, opts.subtitle_size or theme.font.xs, { width = "fill" })
     end
 
     local children = {}
@@ -65,60 +74,67 @@ return function(opts)
         children[#children + 1] = opts.leading
     elseif opts.icon then
         -- A glyph, not a themed icon, which `PaintStyle::Icon` cannot tint.
-        children[#children + 1] = glyph(opts.icon, opts.icon_color or title_color, theme.icon.md, {
+        children[#children + 1] = glyph(opts.icon, opts.icon_color or title_color, theme.icon.lg, {
             align_v = "center",
-            animate = { foreground = theme.animation_ms },
+            width = theme.icon.lg + theme.spacing.xs,
+            animate = { foreground = theme.motion.hover },
         })
     end
-    children[#children + 1] = column { width = "fill", align_v = "center", children = title_lines }
+    children[#children + 1] = column { width = "fill", align_v = "center", children = lines }
+    if opts.aside then
+        opts.aside.visible, opts.aside.align_v = hovered or false, "center"
+        children[#children + 1] = opts.aside
+    end
+    if opts.value then
+        local value = cell(opts.value, opts.value_color or theme.DIM, theme.font.sm,
+            { align = "end", align_v = "center" })
+        if opts.hint and hovered then
+            local hint = cell(opts.hint, theme.FG, theme.font.sm, { align = "end", align_v = "center" })
+            value.opacity, hint.opacity = util.choose(hovered, 0, 1), util.choose(hovered, 1, 0)
+            value.animate, hint.animate = { opacity = theme.motion.hover }, { opacity = theme.motion.hover }
+            value = rect { align_v = "center", children = { value, hint } }
+        end
+        children[#children + 1] = value
+    end
     if opts.trailing then
         opts.trailing.align_v = opts.trailing.align_v or "center"
         children[#children + 1] = opts.trailing
     end
+    if expanded or opts.chevron then
+        local chevron = glyph(icons.chevron_right, theme.DIM, theme.icon.sm, { align_v = "center" })
+        -- The glyph's own blank side, so its stroke ends where the words above it do.
+        chevron.margin = { right = -theme.spacing.xs }
+        if expanded then
+            chevron.rotate, chevron.animate = util.choose(expanded, 90, 0), { rotate = theme.motion.resize }
+        end
+        children[#children + 1] = chevron
+    end
 
-    local body = row {
-        width = "fill",
-        spacing = theme.spacing.sm,
-        align_v = "center",
-        padding = { left = theme.spacing.sm, right = theme.spacing.sm },
-        children = children,
-    }
-
-    local hovered = (opts.on_activate and opts.slot) and hover(opts.slot) or nil
-    local ground = selected and util.choose(selected, theme.ACCENT_SUBTLE, theme.CLEAR)
-        or hovered and util.choose(hovered, theme.GLASS_HOVER, nil) or nil
-
-    local shell = {
+    local ground = selected and util.choose(selected, theme.ACCENT_LIGHT, theme.CLEAR)
+        or hovered and util.choose(hovered, theme.FILL, theme.CLEAR) or nil
+    local control = row {
         hover = hovered,
         width = "fill",
-        height = opts.height or theme.control.lg,
+        height = opts.height or opts.subtitle and theme.control.xl or theme.control.lg,
+        margin = { left = -theme.spacing.md, right = -theme.spacing.md, top = opts.top or 0 },
+        padding = { left = theme.spacing.md, right = theme.spacing.md },
+        spacing = theme.spacing.sm,
         align_v = "center",
         radius = theme.radius.md,
         visible = opts.details == nil and opts.visible or nil,
         opacity = opts.opacity,
         background = ground,
-        border_width = selected and util.choose(selected, theme.border_width, 0) or nil,
-        border_color = selected and util.choose(selected, theme.ACCENT, theme.CLEAR) or nil,
-        animate = {
-            background = theme.animation_ms,
-            border_color = theme.animation_ms,
-            opacity = { duration = theme.animation_ms, easing = "out_cubic" },
-        },
-        children = { body },
+        animate = { background = theme.motion.hover, opacity = theme.motion.hover },
+        on_click = opts.on_activate and util.on_left(opts.on_activate) or nil,
+        children = children,
     }
-    if opts.on_activate ~= nil then
-        shell.on_click = util.on_left(opts.on_activate)
-    end
-    local control = rect(shell)
     if opts.details == nil then
         return control
     end
-    assert(expanded, "panel_row details require expanded")
-    opts.details.visible = expanded
-    return column {
-        width = "fill",
-        spacing = theme.spacing.xs,
+    return reveal(control, opts.details, assert(expanded, "panel_row details require expanded"), {
+        slot = assert(opts.slot, "panel_row details need a slot"),
+        spacing = 0,
         visible = opts.visible,
-        children = { control, opts.details },
-    }
+        shown = opts.shown,
+    })
 end

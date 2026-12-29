@@ -20,7 +20,7 @@ local SLOT = "clock"
 
 -- Time is the bar's one always-on readout, so it alone is bold; the date steps back and the weather,
 -- once there is a reading (`weather.code` holds `-1` until then), leads as a tinted glyph.
-local INK = theme.text_contrast(theme.GLASS_CONTROL)
+local INK = theme.text_contrast(theme.FILL)
 local TINT = { weather_sunny = theme.YELLOW, weather_rain = theme.BLUE, weather_storm = theme.PEACH }
 local has_weather = weather.code:map(function(code) return code >= 0 end)
 local weather_glyph = glyph(weather.code:map(weather.glyph), weather.code:map(function(code)
@@ -60,13 +60,13 @@ local clock_tooltip = tooltip({
                 { text = weather.info(code).desc },
                 { text = place ~= "" and (" in " .. place) or "", color = theme.DIM },
             }
-        end), theme.TOOLTIP_FG, theme.font.sm, { width = "fill", align = "center" }),
+        end), theme.FG, theme.font.sm, { width = "fill", align = "center" }),
         cell(computed({ weather.updated_at, mantle.clock }, function(at, system)
             return at > 0 and ("Last updated " .. util.ago(at, system.time)) or ""
         end, ""), theme.DIM, theme.font.xs, { width = "fill", align = "center" }),
         cell(util.label(util.today, function(noon)
             return os.date("%A %d %B %Y", noon)
-        end), theme.TOOLTIP_FG, theme.font.sm, { width = "fill", align = "center" }),
+        end), theme.FG, theme.font.sm, { width = "fill", align = "center" }),
         calendar.node,
         cell("Click for notifications", theme.DIM, theme.font.xs, { width = "fill", align = "center" }),
         cell("Middle-click for Do Not Disturb", theme.DIM, theme.font.xs, { width = "fill", align = "center" }),

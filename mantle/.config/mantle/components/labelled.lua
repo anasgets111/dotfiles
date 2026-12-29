@@ -11,6 +11,6 @@ return function(label, value, child, visible)
         width = "fill",
         spacing = theme.spacing.xs,
         visible = visible,
-        children = { section_header(label, nil, value), child },
+        children = { section_header(label, { trailing = value }), child },
     }
 end

@@ -51,7 +51,6 @@ local function duration_bar(stage, shown_profile)
         end,
         width = theme.idle_bar_width,
         font_size = theme.font.sm,
-        tone = "subtle",
     }
     -- Duration clicks stay separate from the row's drag gesture.
     bar.on_drag = function() end
@@ -69,7 +68,7 @@ local function stage_row(item, kind, shown_profile)
         -- The stage's own description, not "after <the row above>": that row may be off in one
         -- profile.
         subtitle = stage.detail,
-        title_size = theme.font.md,
+        title_size = theme.font.sm,
         subtitle_size = theme.font.sm,
         height = theme.idle_row_height,
         icon = stage.icon,

@@ -15,17 +15,17 @@ local theme = require("config.theme")
 ---@field on_commit fun(value: number) Called once per drag, on release, and once per wheel step.
 ---@field max? number The full track's value. Default `1`.
 ---@field steps? number How many positions the track has across `0` to `max`. A drag lands on the nearest one and a wheel notch moves one. Default `20 * max`, 5% steps; `0` is continuous.
----@field split_at? number The value past which the fill takes `headroom_color`. Default `max`.
----@field origin? number Bipolar: the fill runs from this value to the current one, so the origin reads as neutral, and `marker` sits here. Ignores `split_at` and `headroom_color`.
----@field headroom_color? Color|Bound The fill past `split_at`. Default `theme.RED`.
----@field marker? boolean A 1px line at `split_at`.
+---@field split_at? number The value a full track stands for. Default `max`. Past it a second fill in `headroom_color` grows from the left, and a drag goes on past the right end.
+---@field origin? number Bipolar: the fill runs from this value to the current one, so the origin reads as neutral, and `marker` sits here. Not with `split_at`.
+---@field headroom_color? Color|Bound The fill past `split_at`. Default `theme.PEACH`.
+---@field marker? boolean A 1px line at `origin`.
 ---@field color? Color|Bound The fill. Default accent.
 ---@field fill_visible? Signal<boolean> Fades the fill while keeping the track and input.
 ---@field width? Length|Bound
 ---@field height? integer|Bound
 ---@field radius? integer|Bound
 ---@field align_v? Align
----@field background? Color|Bound The ground under the fill. Default `theme.SURFACE`.
+---@field background? Color|Bound The ground under the fill. Default `theme.TRACK`.
 ---@field border_width? integer
 ---@field border_color? Color|Bound
 ---@field animate? RectAnimations|Bound Eases the track's own properties; the fill follows the value and is not eased.
@@ -164,12 +164,13 @@ return function(opts)
         return value_of(opts.read, payload, max) or 0
     end, 0)
 
+    local full = opts.split_at or max
     local fill_opacity = opts.fill_visible and util.choose(opts.fill_visible, 1, 0)
     local fill_animate = fill_opacity and { opacity = { duration = theme.animation_ms, easing = "out_cubic" } }
 
     -- `%d` raises on a float in Lua 5.4.
     local function percent(value)
-        return string.format("%d%%", math.floor(value / max * 100 + 0.5))
+        return string.format("%d%%", math.floor(math.min(1, value / full) * 100 + 0.5))
     end
     -- The track's rounded clip cuts both bars, so a short fill follows its arc.
     local function bar(width, color)
@@ -196,30 +197,27 @@ return function(opts)
             },
         }
     end
-    local split = opts.origin or opts.split_at or max
-    local track = opts.background or theme.SURFACE
+    local origin = opts.origin
+    local track = opts.background or theme.TRACK
     local children
-    if opts.origin then
+    if origin then
         -- A gap from the left edge to the nearer end, then the fill out to the farther one.
         children = {
             row {
                 width = "fill",
                 height = "fill",
                 children = {
-                    rect { width = fill:map(function(value) return percent(math.min(value, split)) end) },
-                    bar(fill:map(function(value) return percent(math.abs(value - split)) end), opts.color or theme.ACCENT),
+                    rect { width = fill:map(function(value) return percent(math.min(value, origin)) end) },
+                    bar(fill:map(function(value) return percent(math.abs(value - origin)) end), opts.color or theme.ACCENT),
                 },
             },
         }
     else
-        children = { bar(fill:map(function(value)
-            return percent(math.min(value, split))
-        end), opts.color or theme.ACCENT) }
-        -- Headroom under the fill, drawn only past `split`: the fill's rounded end caps it.
-        if split < max then
-            table.insert(children, 1, bar(fill:map(function(value)
-                return percent(value > split and value or 0)
-            end), opts.headroom_color or theme.RED))
+        children = { bar(fill:map(percent), opts.color or theme.ACCENT) }
+        if full < max then
+            children[2] = bar(fill:map(function(value)
+                return util.percent((value - full) / (max - full))
+            end), opts.headroom_color or theme.PEACH)
         end
     end
     if opts.marker then
@@ -227,7 +225,7 @@ return function(opts)
             width = "fill",
             height = "fill",
             children = {
-                rect { width = percent(split) },
+                rect { width = percent(origin or full) },
                 rect { width = 1, height = "fill", background = theme.with_opacity(theme.FG, theme.opacity.medium) },
             },
         }
@@ -257,7 +255,7 @@ return function(opts)
                 release()
                 return
             end
-            local value = quantize(pointer.x / rect.width * max, steps, max)
+            local value = quantize(pointer.x / rect.width * full, steps, max)
             if phase ~= "end" then
                 dragging:set(true)
                 pending:set(value)

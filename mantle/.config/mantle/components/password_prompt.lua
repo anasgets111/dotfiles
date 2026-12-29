@@ -114,7 +114,7 @@ return function(opts)
         end
         return ERROR_TEXT[error] or (error ~= "" and error) or opts.idle or ""
     end)
-    local font_size = opts.font_size or theme.font.lg
+    local font_size = opts.font_size or theme.font.md
 
     -- Ink by `text_contrast`, since white on yellow is unreadable.
     local caps = row {
@@ -142,7 +142,7 @@ return function(opts)
 
     local armed = util.choose(busy, false, true)
     local submit = opts.submit_label and action_button(opts.submit_label, nil, opts.slot, {
-        tone = "solid",
+        tone = "main",
         spinning = busy,
         submits_secure = armed,
     })
@@ -150,8 +150,7 @@ return function(opts)
         slot = opts.slot,
         size = theme.control.lg,
         icon_size = theme.icon.md,
-        border = false,
-        background = theme.GLASS_CONTROL,
+        background = theme.FILL,
         background_hover = theme.ACCENT_LIGHT,
         foreground = theme.FG,
         spinning = busy,
@@ -173,7 +172,7 @@ return function(opts)
                         width = BADGE_SIZE,
                         height = BADGE_SIZE,
                         radius = BADGE_SIZE / 2,
-                        background = theme.GLASS_CONTROL,
+                        background = theme.FILL,
                         children = { opts.badge },
                     },
                     column {
@@ -192,7 +191,7 @@ return function(opts)
                 height = FIELD_HEIGHT,
                 padding = { right = submit and ICON_INSET or BUTTON_INSET, left = ICON_INSET },
                 spacing = theme.spacing.sm,
-                background = theme.GLASS_INPUT,
+                background = theme.WELL,
                 radius = FIELD_HEIGHT / 2,
                 border_width = theme.border_width_medium,
                 border_color = computed({ busy, failed }, function(checking, error_shown)
@@ -245,7 +244,7 @@ return function(opts)
                             }),
                             cell(util.label(mantle.keyboard, function(keyboard)
                                 return keyboard.active_layout
-                            end), theme.DIM, theme.font.md, { width = "fill", align_v = "center" }),
+                            end), theme.DIM, theme.font.sm, { width = "fill", align_v = "center" }),
                             caps,
                         },
                     },

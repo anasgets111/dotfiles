@@ -6,12 +6,12 @@ local glyph = require("components.glyph")
 
 return function(field)
     field.width, field.height, field.autofocus = "fill", "fill", true
-    field.font_size, field.foreground = theme.font.xl, theme.FG
+    field.font_size, field.foreground = theme.font.lg, theme.FG
     return row {
         width = "fill",
         height = theme.control.xl,
         radius = theme.radius.md,
-        background = theme.GLASS_INPUT,
+        background = theme.WELL,
         border_width = theme.border_width,
         border_color = theme.ACCENT,
         padding = { left = theme.spacing.lg, right = theme.spacing.lg },

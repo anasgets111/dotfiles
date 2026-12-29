@@ -41,7 +41,7 @@ function theme.rgba(hex)
 end
 
 -- Replaces rather than multiplies alpha; otherwise
--- `with_opacity(GLASS, 0.5)` would differ from `with_opacity(MANTLE, 0.5)`.
+-- `with_opacity(GLASS, 0.5)` would differ from `with_opacity(BG, 0.5)`.
 function theme.with_opacity(hex, alpha)
     local r, g, b = channels(hex)
     return string.format("#%02x%02x%02x%02x", r, g, b, math.floor(math.max(0, math.min(1, alpha)) * 255 + 0.5))
@@ -68,7 +68,7 @@ end
 -- `dark_text` and `light_text` replace black and white, so a scheme's own inks can stand in.
 -- A `CLEAR` ground is a flat bar item, which sits on the capsule's glass.
 function theme.text_contrast(hex, dark_text, light_text)
-    hex = hex == theme.CLEAR and theme.GLASS_CONTROL or hex
+    hex = hex == theme.CLEAR and theme.FILL or hex
     dark_text, light_text = dark_text or "#000000ff", light_text or "#ffffffff"
     local function luminance(r, g, b)
         local function linear(byte)
@@ -92,7 +92,7 @@ end
 
 -- The hover ground for any `background`: glass and clear take glass's tint, anything else the 0.16 lift.
 function theme.hover(color)
-    return (color == theme.GLASS_CONTROL or color == theme.CLEAR) and theme.GLASS_CONTROL_HOVER
+    return (color == theme.FILL or color == theme.CLEAR) and theme.FILL_HOVER
         or lighten(color, 0.16)
 end
 
@@ -203,9 +203,7 @@ roles                          = valid and roles or theme.roles_of({}, dark)
 
 -- The swatches everything else derives from.
 theme.BG                       = roles.surface
-local mantle_tone              = roles[dark and "surface_container_lowest" or "surface_container"]
 theme.CRUST                    = roles[dark and "shadow" or "surface_container_highest"]
-theme.SURFACE                  = roles[dark and "surface_container_highest" or "surface_dim"]
 theme.FG                       = roles.on_surface
 -- The one secondary-text colour; faded controls use node `opacity`.
 theme.DIM                      = roles.on_surface_variant
@@ -223,48 +221,43 @@ theme.CLEAR                    = "#00000000"
 -- Derived steps from the swatches, so a scheme swap edits only those.
 -- Lightening a light ground changes nothing, so light mode steps down Material's containers instead.
 theme.ELEVATED                 = dark and lighten(theme.BG, 0.12) or roles.surface_container_high
-local elevated_hover           = dark and lighten(theme.BG, 0.18) or roles.surface_container_highest
 -- Tertiary text: empty-state hints and graph scales, a step below `DIM`.
 theme.TEXT_MUTED               = theme.with_opacity(theme.DIM, theme.opacity.muted)
-theme.BORDER_SUBTLE            = theme.with_opacity(theme.SURFACE, 0.35)
--- The shared card ground, so a card reads as a sheet above the bar rather than the same tone.
-theme.GLASS                    = theme.with_opacity(mantle_tone, 0.88)
-theme.GLASS_CONTENT            = theme.with_opacity(theme.ELEVATED, 0.46)
--- A text field sits on the base tone, not the elevated one, so a search box reads as a well cut into
--- its card rather than a second card.
-theme.GLASS_INPUT              = theme.with_opacity(theme.BG, 0.62)
-theme.GLASS_HOVER              = theme.with_opacity(elevated_hover, 0.62)
+
+-- One sheet of glass for the bar, panels, cards and popups; its alpha reaches the compositor, which blurs what is behind.
+theme.GLASS                    = theme.with_opacity(theme.BG, 0.81)
+-- What sits on glass: a control or card, the same under the pointer, a level's track, a field cut into
+-- the glass, a hairline, and red for danger. A menu or a tooltip over a panel is opaque.
+local control_hover            = theme.mix(theme.INACTIVE, theme.FG, 0.14)
+theme.FILL                     = theme.with_opacity(theme.INACTIVE, 0.6)
+theme.FILL_HOVER               = theme.with_opacity(control_hover, 0.6)
+theme.TRACK                    = theme.with_opacity(control_hover, 0.5)
+theme.WELL                     = theme.with_opacity(theme.CRUST, 0.55)
+theme.LINE                     = theme.with_opacity(theme.FG, 0.12)
+theme.POP                      = roles.surface_container_high
+theme.RED_FILL                 = theme.with_opacity(theme.RED, 0.28)
+
+-- `ACCENT_LIGHT` is the selection plate; `ACCENT_MEDIUM` the open panel's place in the bar.
 theme.ACCENT_SUBTLE            = theme.with_opacity(theme.ACCENT, theme.opacity.subtle)
 theme.ACCENT_LIGHT             = theme.with_opacity(theme.ACCENT, theme.opacity.light)
 theme.ACCENT_MEDIUM            = theme.with_opacity(theme.ACCENT, theme.opacity.medium)
 -- Hover for an opaque `ACCENT` ground. The three alpha tints cannot lift an opaque colour, so it
 -- is lightened instead.
 theme.ACCENT_HOVER             = lighten(theme.ACCENT, 0.16)
--- The same lift for an opaque `RED` ground.
-theme.RED_HOVER                = lighten(theme.RED, 0.16)
-
--- The chrome is translucent throughout. Opaque controls turn floating pills into filled rectangles,
--- and radius cannot fix it. Alpha reaches the compositor, so the layer composites against wallpaper.
-theme.GLASS_SURFACE            = theme.with_opacity(theme.BG, 0.5)
-theme.GLASS_CONTROL            = theme.with_opacity(theme.INACTIVE, 0.42)
-theme.GLASS_CONTROL_SUBTLE     = theme.with_opacity(theme.INACTIVE, theme.opacity.light)
-theme.TOOLTIP_FG               = theme.text_contrast(theme.GLASS_SURFACE)
--- 0.45, not 0.68. On a glass control over wallpaper, 0.68 makes hover the bar's brightest element,
--- and 0.45 keeps the glyph white instead of inverting it.
-theme.GLASS_CONTROL_HOVER      = theme.with_opacity(theme.ON_HOVER, 0.45)
 theme.GLASS_BORDER             = theme.with_opacity(theme.FG, 0.18)
 theme.GLASS_BORDER_HOVER       = theme.with_opacity(theme.FG, 0.34)
 
 -- 0.45, not 0.88, because the scrim lies over wallpaper, where 0.88 is a blackout.
 theme.SCRIM                    = theme.with_opacity(theme.BG, 0.45)
 theme.LAUNCHER_FILL            = theme.with_opacity(theme.ELEVATED, 0.60)
-theme.LAUNCHER_RESULTS         = theme.with_opacity(theme.SURFACE, 0.88)
+theme.LAUNCHER_RESULTS         = theme.with_opacity(theme.INACTIVE, 0.88)
 theme.LAUNCHER_SHADOW          = theme.with_opacity(theme.CRUST, 0.56)
 
 -- Named steps keep `spacing.sm` the same in bar and panel, and let one edit change both.
+-- 4, 8, 11, 15 and 22 px on a 1200 px screen, as every size below is chosen for that height.
 theme.spacing                  = {
     xs = s(4, 2),
-    sm = s(8, 4),
+    sm = s(8.4, 4),
     md = s(12, 8),
     lg = s(16, 10),
     xl = s(24, 16),
@@ -279,40 +272,51 @@ theme.symbol_axes              = {
     filled = { FILL = 1, wght = 500, opsz = 20 },
 }
 
+-- 11, 13, 16, 20, 28 and 44 px: a small label, body, a panel's title, a search field, a hero's name and
+-- its big number. Weight is `theme.weight` or regular; `components/cell.lua` sets line height by size.
 theme.font                     = {
-    xs  = s(10, 8),
-    sm  = s(12, 10),
-    md  = s(14, 12),
-    lg  = s(16, 14),
-    xl  = s(20, 16),
-    xxl = s(28, 20),
+    xs  = s(12, 10),
+    sm  = s(14, 12),
+    md  = s(17, 14),
+    lg  = s(21, 16),
+    xl  = s(30, 20),
+    xxl = s(47, 32),
 }
+theme.weight                   = 600
 theme.band_font_size           = s(9, 7)
 
+-- 8 inside a control, 11 for a control or a row, 17 for a sheet of glass.
 theme.radius                   = {
-    sm = s(6, 4),
+    sm = s(8.4, 4),
     md = s(12, 8),
     lg = s(18, 12),
     xl = s(40, 20),
 }
 
+-- 16 in a button, 17 in the bar, 20 in a row, 28 over an empty state, 44 in a hero.
 theme.icon                     = {
-    sm = s(14, 12),
-    md = s(18, 14),
-    lg = s(24, 18),
-    xl = s(32, 24),
+    sm  = s(17, 13),
+    md  = s(18, 14),
+    lg  = s(21.4, 16),
+    xl  = s(30, 22),
+    xxl = s(47, 32),
 }
-theme.wifi_fan_size            = s(22, 18)
 
 -- Keeps adjacent toggles and buttons aligned without pixel literals.
+-- 22, 26 for a pill, 32 for a button, 39 for a row or a field, 48 for a row with two lines.
 theme.control                  = {
     xs = s(24, 20),
     sm = s(28, 24),
     md = s(34, 28),
     lg = s(42, 34),
-    xl = s(52, 42),
+    xl = s(51, 42),
 }
-theme.control_width_lg         = s(48, 40)
+-- The On/Off pill.
+theme.control_width_lg         = s(47, 40)
+
+-- A tile, and the pair a panel leads with.
+theme.tile_height              = s(77, 60)
+theme.tile_tall                = s(118, 90)
 
 theme.border_width             = 1
 -- Twice the hairline, for cards floating over wallpaper.
@@ -350,6 +354,20 @@ theme.animation_fast_ms        = 100
 -- A pulse rather than a transition, slow enough to read as breathing.
 theme.animation_slow_ms        = 250
 theme.animation_very_slow_ms   = 400
+-- What each move means, as whole `animate` entries.
+local SETTLE                   = { 0.2, 0.8, 0.2, 1 }
+theme.motion                   = {
+    open = { duration = 233, easing = SETTLE },
+    close = { duration = theme.animation_ms, easing = { 0.42, 0, 1, 1 } },
+    -- A panel changing size or place, and a fold.
+    resize = { duration = 200, easing = SETTLE },
+    -- The selection plate going to the next choice.
+    plate = { duration = 150, easing = SETTLE },
+    -- A ground or ink under the pointer.
+    hover = 120,
+    tooltip_open = 120,
+    tooltip_close = 80,
+}
 -- Notification travel: a card crosses its own width, so twice the base, with the tail of an
 -- `out_quint` settle. Derived so it follows the base rather than pinning 294.
 theme.notification_slide_ms    = theme.animation_ms * 2
@@ -363,14 +381,16 @@ theme.spring_tracking          = { spring = { stiffness = 400, damping = 42 } }
 theme.scroll_ease              = { duration = theme.animation_fast_ms, easing = "out_cubic" }
 -- Bar panels share one card in `modules/shell/panel_host.lua`. A list scrolls past `panel_list_height`,
 -- cut between rows by `util.fit_height`, so it needs each row's height: a header or an item's `height`, else `control.lg`.
-theme.panel_width              = s(340, 280)
-theme.panel_list_height        = s(280, 210)
+theme.panel_width              = s(380, 300)
+-- Six rows and 28 px of the next, which says there is more.
+theme.list_peek                = s(30, 24)
+theme.panel_list_height        = theme.control.lg * 6 + theme.list_peek
 -- A drag track, so a list of them can be cut between rows.
 theme.slider_height            = s(16, 12)
 -- The audio panel's device sliders, taller so the label inside stays readable.
 theme.audio_slider_height      = s(20, 16)
 theme.meter_height             = s(6, 4)
-theme.section_header_height    = s(22, 18)
+theme.section_header_height    = s(20, 16)
 -- Where a closed panel sits before `geometry` has measured it; after that it uses `-height`.
 theme.panel_slide              = s(760, 570)
 -- History holds the popup's cards plus the weather and sysinfo widgets.
@@ -413,7 +433,7 @@ theme.rescue_modal_width       = s(720, 560)
 theme.rescue_log_height        = s(320, 240)
 -- `components/panel_empty_state.lua`'s height with a glyph, so an empty list reads as a state
 -- rather than a gap.
-theme.panel_empty_height       = s(120, 90)
+theme.panel_empty_height       = s(118, 90)
 theme.notification_width       = s(380, 300)
 -- A notification card's sender icon and thumbnail.
 theme.notification_app_icon    = s(40, 32)

@@ -81,10 +81,10 @@ return panel {
                 -- The name is the device's own choice, so the MAC stays beside it.
                 local name = asked.name ~= "" and string.format("%s (%s)", asked.name, asked.mac) or asked.mac
                 return { { text = string.format(PROMPTS[asked.kind].title, name), bold = true } }
-            end), theme.FG, theme.font.md, { width = "fill", wrap = "word" }),
+            end), theme.FG, theme.font.sm, { width = "fill", wrap = "word" }),
             cell(text(function(asked)
                 return asked.code or ""
-            end), theme.ACCENT, theme.font.xxl, {
+            end), theme.ACCENT, theme.font.xl, {
                 width = "fill",
                 align = "center",
                 visible = when(function(asked)
@@ -96,7 +96,6 @@ return panel {
             end), theme.DIM, theme.font.sm, { width = "fill", wrap = "word" }),
             input {
                 field = textfield {
-                    height = theme.control.md - 2 * theme.spacing.xs,
                     placeholder = text(function(asked)
                         return PROMPTS[asked.kind].entry or ""
                     end),
@@ -116,7 +115,6 @@ return panel {
                 spacing = theme.spacing.sm,
                 children = {
                     action_button("Cancel", answer(false), "bluetooth-pairing-reject", {
-                        tone = "quiet",
                         visible = when(function(asked) return asked.kind ~= "display" end),
                     }),
                     action_button(
@@ -125,15 +123,15 @@ return panel {
                         end),
                         answer(true),
                         "bluetooth-pairing-accept",
-                        { tone = "solid", visible = asks }
+                        { tone = "main", visible = asks }
                     ),
                     action_button("Pair", nil, "bluetooth-pairing-submit", {
-                        tone = "solid",
+                        tone = "main",
                         submits_secure = true,
                         visible = entry,
                     }),
                     action_button("Close", answer(false), "bluetooth-pairing-done", {
-                        tone = "solid",
+                        tone = "main",
                         visible = when(function(asked) return asked.kind == "display" end),
                     }),
                 },

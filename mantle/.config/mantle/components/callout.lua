@@ -7,8 +7,8 @@ local panel_action_icon = require("components.panel_action_icon")
 local util = require("lib.util")
 
 local TONES = {
-    error = { theme.RED, theme.with_opacity(theme.RED, theme.opacity.subtle) },
-    neutral = { theme.DIM, theme.GLASS_CONTENT },
+    error = { theme.RED, theme.RED_FILL },
+    neutral = { theme.DIM, theme.FILL },
 }
 
 ---@param content string|Bound
@@ -25,7 +25,7 @@ return function(content, opts)
         align_v = "center",
         spacing = theme.spacing.sm,
         padding = { left = theme.spacing.md, right = theme.spacing.sm, top = theme.spacing.xs, bottom = theme.spacing.xs },
-        radius = theme.radius.sm,
+        radius = theme.radius.md,
         background = ground,
         visible = visible,
         children = {

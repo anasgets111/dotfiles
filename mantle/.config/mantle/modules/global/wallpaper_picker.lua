@@ -195,7 +195,7 @@ local function tile(entry)
         radius = theme.radius.lg,
         clip = "rounded",
         hover = hovered,
-        background = theme.GLASS_CONTENT,
+        background = theme.FILL,
         border_width = util.choose(selected, theme.border_width_medium, theme.border_width),
         border_color = computed({ selected, hovered }, function(on, hot)
             if on then
@@ -426,7 +426,7 @@ local sidebar = column {
     width = theme.wallpaper_sidebar_width,
     spacing = theme.spacing.md,
     children = {
-        cell(util.bold("Wallpaper settings"), theme.FG, theme.font.lg, { width = "fill" }),
+        cell(util.bold("Wallpaper settings"), theme.FG, theme.font.md, { width = "fill" }),
         section_header("monitor"),
         monitor_row,
         -- Mixed fits across the targeted screens light no tile, so the label says so.
@@ -459,7 +459,6 @@ local body = row {
         panel_card({ rect { width = "fill", height = "fill", children = { grid, table.unpack(empty_states) } } }, {
             width = "fill",
             height = "fill",
-            outlined = true,
             padding = grid_padding,
         }),
         sidebar,

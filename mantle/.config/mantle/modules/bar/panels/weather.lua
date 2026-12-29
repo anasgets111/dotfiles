@@ -31,7 +31,7 @@ local function range_row(daily, index, today, low, span, now)
         height = BAR,
         align_v = "center",
         radius = BAR / 2,
-        background = theme.SURFACE,
+        background = theme.TRACK,
         children = {
             rect { width = util.percent(from) },
             rect {

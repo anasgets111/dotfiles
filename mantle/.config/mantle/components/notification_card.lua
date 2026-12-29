@@ -134,8 +134,8 @@ local function app_icon(group, critical)
             radius = disc,
             align_h = "center",
             align_v = "center",
-            background = theme.GLASS_CONTROL,
-            children = { cell(util.bold((group.app_name:match(utf8.charpattern) or "?"):upper()), theme.FG, theme.font.lg, {
+            background = theme.FILL,
+            children = { cell(util.bold((group.app_name:match(utf8.charpattern) or "?"):upper()), theme.FG, theme.font.md, {
                 align = "center",
                 align_v = "center",
             }) },
@@ -182,7 +182,6 @@ local function foot(notification, ui)
             icon = action.icon_name,
             width = not inline and "fill" or nil,
             height = inline and theme.control.md or theme.control.sm,
-            tone = "quiet",
             max_lines = not inline and 2 or nil,
         })
     end
@@ -209,7 +208,7 @@ local function foot(notification, ui)
             align_v = "center",
             spacing = theme.spacing.sm,
             children = {
-                input { active = reply_active, field = textfield {
+                input { active = reply_active, height = theme.control.md, field = textfield {
                     focused = reply_focused,
                     -- The sender's wording, such as "Reply to Alice", or ours if absent.
                     placeholder = notification.reply_placeholder or "Reply",
@@ -259,7 +258,7 @@ local function member(notification, ui, above, scope, age_of)
     if notification.summary ~= "" and notification.summary ~= above then
         body = util.concat({ { text = notification.summary, bold = true, color = theme.FG }, { text = " · " } }, body)
     end
-    local text_cell = cell(body, theme.DIM, theme.font.md, {
+    local text_cell = cell(body, theme.DIM, theme.font.sm, {
         width = "fill",
         wrap = "word",
         max_lines = util.choose(expanded, 0, 4),
@@ -278,7 +277,7 @@ local function member(notification, ui, above, scope, age_of)
         padding = { top = theme.spacing.sm, bottom = theme.spacing.sm, left = theme.spacing.sm, right = theme.spacing.sm },
         radius = theme.radius.sm,
         hover = hovered,
-        background = util.choose(hovered, theme.GLASS_HOVER, theme.CLEAR),
+        background = util.choose(hovered, theme.FILL, theme.CLEAR),
         opacity = 1,
         animate = { background = theme.animation_ms, opacity = { duration = theme.animation_ms, from = 0 }, exit = FADE_EXIT },
         on_click = activate(notification, ui, clipped),
@@ -335,7 +334,7 @@ return function(group, ui, opts)
     local function dismiss_all() notifications.dismiss(items) end
 
     local title_row = {
-        cell(util.bold(summary), theme.FG, theme.font.md, {
+        cell(util.bold(summary), theme.FG, theme.font.sm, {
             width = "fill",
             align_v = "center",
             wrap = "word",
@@ -348,7 +347,7 @@ return function(group, ui, opts)
     local thumbnail = lead.image_path or images[1]
     local body_row = {}
     if #body > 0 then
-        body_row[#body_row + 1] = cell(body, critical and theme.FG or theme.DIM, theme.font.md, {
+        body_row[#body_row + 1] = cell(body, critical and theme.FG or theme.DIM, theme.font.sm, {
             width = "fill",
             wrap = "word",
             max_lines = util.choose(expanded, 0, 2),
@@ -415,7 +414,7 @@ return function(group, ui, opts)
                         width = "fill",
                         height = theme.border_width,
                         margin = { left = theme.spacing.sm, right = theme.spacing.sm },
-                        background = theme.BORDER_SUBTLE,
+                        background = theme.LINE,
                     }
                     tail_nodes[#tail_nodes + 1] = member(items[index], ui, items[index - 1].summary, scope, age_of)
                 end
@@ -475,7 +474,7 @@ return function(group, ui, opts)
     }
 
     local rest = in_history and (critical and CRITICAL_TINT or theme.CLEAR) or theme.GLASS
-    local lifted = critical and CRITICAL_HOVER or theme.GLASS_HOVER
+    local lifted = critical and CRITICAL_HOVER or theme.FILL
     local card = column {
         width = "fill",
         z = depth,

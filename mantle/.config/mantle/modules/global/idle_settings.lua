@@ -45,7 +45,7 @@ local header = panel_header {
     -- The bar circle's glyph, so opener and modal read as one control.
     icon = util.choose(idle.manual, icons.awake, icons.idle),
     -- A modal's masthead: one step up from a bar panel's.
-    title_size = theme.font.xl,
+    title_size = theme.font.lg,
     subtitle_size = theme.font.sm,
     active = running,
     close_slot = "idle-settings-close",
@@ -77,7 +77,6 @@ local profile_picker = segmented {
     end,
     width = theme.idle_picker_width,
     font_size = theme.font.sm,
-    tone = "subtle",
     visible = has_battery,
 }
 
@@ -93,7 +92,7 @@ local function behaviour_row(icon, on, title, subtitle, set, slot)
         icon = icon,
         title = util.bold_when(on, title),
         subtitle = subtitle,
-        title_size = theme.font.md,
+        title_size = theme.font.sm,
         subtitle_size = theme.font.sm,
         height = theme.idle_row_height,
         icon_color = util.choose(on, theme.ACCENT, theme.DIM),
@@ -119,7 +118,7 @@ local automatic = panel_row {
     subtitle = idle.active_profile:map(function(profile)
         return profile == "battery" and "On battery" or "On AC power"
     end),
-    title_size = theme.font.md,
+    title_size = theme.font.sm,
     subtitle_size = theme.font.sm,
     trailing = toggle(idle.enabled, function(on)
         idle.write({ enabled = on })
@@ -134,15 +133,13 @@ local body = panel_card(util.concat({
         width = "fill",
         align_v = "center",
         margin = { top = theme.spacing.sm },
-        children = { section_header("automation"), rect { width = "fill" }, profile_picker },
+        children = { section_header("automation", { trailing = profile_picker }) },
     },
     stage_list(KIND, shown_profile),
     section_header("behaviour"),
 }, behaviour_rows), {
     width = "fill",
     background = theme.CLEAR,
-    outlined = true,
-    border_color = theme.BORDER_SUBTLE,
     spacing = theme.spacing.sm,
 })
 body.max_height = theme.idle_body_height

@@ -24,9 +24,7 @@ local function collect(names, into)
                 align_v = "center",
                 padding = { left = theme.spacing.xs / 2, right = theme.spacing.xs / 2 },
                 radius = theme.item_radius,
-                background = theme.GLASS_CONTROL,
-                border_width = theme.border_width,
-                border_color = theme.GLASS_BORDER,
+                background = theme.FILL,
                 children = collect(module, {}),
             }
         else
@@ -53,7 +51,7 @@ end
 
 local indicator = row {
     width = "fill", height = theme.bar_height,
-    background = theme.GLASS_SURFACE, compositor_blur = true,
+    background = theme.GLASS, compositor_blur = true,
     padding = { left = theme.spacing.md, right = theme.spacing.md },
     children = { side(LEFT, "left", "start"), center, side(RIGHT, "right", "end") },
 }

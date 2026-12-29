@@ -121,8 +121,9 @@ function M.row(item)
                 width = "fill",
                 spacing = theme.spacing.xs,
                 children = {
-                    action_button("Cancel", close_form, "phone-command-cancel", { tone = "quiet", width = "fill" }),
+                    action_button("Cancel", close_form, "phone-command-cancel", { width = "fill" }),
                     action_button("Add", submit_command, "phone-command-submit", {
+                        tone = "main",
                         width = "fill",
                         disabled = computed({ command_name, command_line }, function(name, line)
                             return util.trim(name) == "" or util.trim(line) == ""

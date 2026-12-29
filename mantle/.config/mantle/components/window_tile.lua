@@ -30,7 +30,7 @@ function M.new(window, props)
             height = picture_height(props.width),
             radius = theme.radius.sm,
             clip = "rounded",
-            background = theme.GLASS_CONTENT,
+            background = theme.FILL,
             children = {
                 -- niri up to 26.04 captures no windows, so the icon stands in; a later one paints over it.
                 -- Elsewhere it would show through a translucent window.

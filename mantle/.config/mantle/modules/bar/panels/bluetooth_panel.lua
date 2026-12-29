@@ -205,7 +205,7 @@ local function device_row(item)
         hint = not unnamed(device) and "Click to pair" or nil
         on_activate = function() mantle.bluetooth:pair(device.mac) end
         trailing = not device.blocked and action_button("Pair", on_activate, slot .. "-pair",
-            { tone = "subtle", height = theme.control.sm, visible = hover(slot) }) or nil
+            { height = theme.control.sm, visible = hover(slot) }) or nil
     end
     return panel_row {
         slot = slot,

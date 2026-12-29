@@ -127,7 +127,7 @@ end
 ---@field set_volume fun(value: number)
 ---@field set_muted fun(muted: boolean)
 ---@field is_input? boolean Microphone mute glyphs.
----@field headroom? boolean Up to `audio_lib.MAX_VOLUME`, the boost colour past a tick at 100%.
+---@field headroom? boolean Up to `audio_lib.MAX_VOLUME`, a second fill past 100%.
 
 -- A stream or device: icon, title over its picker, %, mute, then its track. Muted dims both.
 ---@param opts LevelRowOpts
@@ -198,8 +198,7 @@ function rows.level_row(opts)
                 max = max,
                 steps = max / 5,
                 split_at = opts.headroom and 100 or nil,
-                marker = opts.headroom,
-                headroom_color = util.choose(muted, theme.INACTIVE, theme.RED),
+                headroom_color = util.choose(muted, theme.INACTIVE, theme.PEACH),
                 color = util.choose(muted, theme.INACTIVE, theme.ACCENT),
             },
         },

@@ -1,34 +1,30 @@
--- Small dim uppercase section label. Padding on top only is headroom, so the label sits tight
--- against the list it introduces. `busy` adds a spinner after the label, such as a scan in flight;
--- `note` puts a dim value at the far end, in the label's box so the two share a baseline.
+-- A small dim label over the rows it names. `busy` adds a spinner after it, such as a scan in flight, and
+-- `trailing` a control or a dim value at the far end.
 local theme = require("config.theme")
 local util = require("lib.util")
+local cell = require("components.cell")
 local spinner = require("components.spinner")
 
-local function box(content, fill)
-    return text {
-        content = content,
-        foreground = theme.DIM,
-        font_size = theme.font.xs,
-        height = theme.section_header_height,
-        padding = { top = theme.spacing.xs },
-        width = fill and "fill" or nil,
-        text_align = fill and "end" or nil,
-    }
-end
-
 ---@param content string|Bound
----@param busy? Signal<boolean>
----@param note? string|Bound
-return function(content, busy, note)
-    local label = box(util.lift(content, function(label)
-        return { { text = label:upper(), bold = true } }
-    end))
-    if busy == nil and note == nil then
-        return label
+---@param opts? { top?: integer, busy?: Signal<boolean>, trailing?: Node|string|Bound } `top` is the room above: `theme.spacing.xl` in a panel without spacing of its own.
+return function(content, opts)
+    opts = opts or {}
+    local trailing = opts.trailing
+    local children = { cell(util.lift(content, function(label) return (label:gsub("^%l", string.upper)) end), theme.DIM,
+        theme.font.xs, { bold = true, align_v = "center" }) }
+    if opts.busy then children[#children + 1] = spinner(opts.busy, theme.icon.sm) end
+    if trailing then
+        children[#children + 1] = rect { width = "fill" }
+        children[#children + 1] = type(trailing) == "table" and trailing
+            or cell(trailing, theme.DIM, theme.font.xs, { align_v = "center" })
     end
-    local children = { label }
-    if busy then children[#children + 1] = spinner(busy, theme.icon.sm) end
-    if note then children[#children + 1] = box(note, true) end
-    return row { width = "fill", spacing = theme.spacing.xs, align_v = "center", children = children }
+    return row {
+        width = "fill",
+        min_height = theme.section_header_height,
+        margin = { top = opts.top or 0 },
+        padding = { bottom = theme.spacing.xs },
+        spacing = theme.spacing.sm,
+        align_v = "center",
+        children = children,
+    }
 end

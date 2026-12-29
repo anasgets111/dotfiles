@@ -1,7 +1,7 @@
 -- The login screen: `components/lock_scene.lua`, which the lock screen draws too, plus a list of desktops.
 -- `config`, `components`, `lib` and `shaders` are the desktop shell's own; its current picture and colours
 -- come through `synced.lua`.
-fonts { "CaskaydiaCove Nerd Font Propo", "Noto Sans", "Noto Color Emoji" }
+fonts { "Inter Variable", "CaskaydiaCove Nerd Font Propo", "Noto Sans", "Noto Color Emoji" }
 
 local theme      = require("config.theme")
 local icons      = require("config.icons")
@@ -97,7 +97,7 @@ local function avatar(slot)
         end),
         animate = { border_color = theme.animation_ms },
         children = {
-            cell(util.bold(initials), theme.FG, theme.font.lg, { width = "fill", align = "center", align_v = "center" }),
+            cell(util.bold(initials), theme.FG, theme.font.md, { width = "fill", align = "center", align_v = "center" }),
             rect {
                 width = theme.icon.md,
                 height = theme.icon.md,
@@ -126,7 +126,7 @@ local function pill(slot, props)
     local hovered = hover(slot)
     props.hover, props.radius = hovered, props.height / 2
     props.background = computed({ hovered, props.lit or false }, function(over, lit)
-        return (over or lit) and theme.GLASS_CONTROL_HOVER or props.rest
+        return (over or lit) and theme.FILL_HOVER or props.rest
     end)
     props.lit, props.rest = nil, nil
     props.animate = { background = theme.animation_ms }
@@ -139,7 +139,7 @@ local function desktop_button(slot)
         align_v = "center",
         spacing = theme.spacing.sm,
         padding = { left = theme.spacing.md, right = theme.spacing.md },
-        rest = theme.GLASS_CONTROL,
+        rest = theme.FILL,
         lit = choosing,
         border_width = theme.border_width,
         border_color = theme.GLASS_BORDER,
@@ -152,7 +152,7 @@ local function desktop_button(slot)
         on_click = function() choosing:set(choice:get() and not choosing:get()) end,
         children = {
             glyph(icons.display, theme.FG, theme.icon.md, { align_v = "center" }),
-            cell(current:map(function(session) return session.name end), theme.FG, theme.font.md, { align_v = "center" }),
+            cell(current:map(function(session) return session.name end), theme.FG, theme.font.sm, { align_v = "center" }),
             glyph(util.choose(choosing, icons.chevron_down, icons.chevron_up), theme.DIM, theme.icon.md,
                 { align_v = "center", visible = choice }),
         },
@@ -174,7 +174,7 @@ local function desktop_row(slot, session)
             choosing:set(false)
         end,
         children = {
-            cell(session.name, util.choose(chosen_now, theme.ACCENT, theme.FG), theme.font.md,
+            cell(session.name, util.choose(chosen_now, theme.ACCENT, theme.FG), theme.font.sm,
                 { width = "fill", align_v = "center" }),
             glyph(icons.check, util.choose(chosen_now, theme.ACCENT, theme.CLEAR), theme.icon.md, { align_v = "center" }),
         },
@@ -218,7 +218,7 @@ local function content(output)
             status = login_status,
             badge = avatar("avatar-" .. output),
             title = full_name,
-            title_size = theme.font.xl,
+            title_size = theme.font.lg,
             subtitle = computed({ shown, host }, function(user, name) return user .. "@" .. name end),
         },
         lead = desktop_button("desktop-" .. output),

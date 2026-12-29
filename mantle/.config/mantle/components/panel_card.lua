@@ -1,7 +1,7 @@
 local theme = require("config.theme")
 
 local GROUND = {
-    standard = theme.GLASS_CONTENT,
+    standard = theme.FILL,
     active = theme.ACCENT_SUBTLE,
     dialog = theme.GLASS,
 }
@@ -58,11 +58,9 @@ return function(children, opts)
         }
         return rect(card)
     end
-    local animate = { background = theme.animation_ms, border_color = theme.animation_ms }
+    local animate = { background = theme.animation_ms }
     for key, value in pairs(opts.animate or {}) do animate[key] = value end
     card.padding, card.spacing, card.background = padding, spacing, ground
-    card.border_width = opts.border_width or opts.outlined and theme.border_width or nil
-    card.border_color = opts.border_color or opts.outlined and theme.GLASS_BORDER or nil
     card.animate = animate
     return column(card)
 end

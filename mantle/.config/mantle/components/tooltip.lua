@@ -16,7 +16,7 @@ local function children_for(opts)
     local function text_line(content, color, font, visible)
         return cell(content, color, font, { align = align, visible = visible, max_width = opts.max_width })
     end
-    local children = { text_line(opts.text, theme.TOOLTIP_FG, theme.font.sm) }
+    local children = { text_line(opts.text, theme.FG, theme.font.sm) }
     -- An empty `detail` or `secondary` hides rather than leaving a blank row.
     for _, name in ipairs({ "detail", "secondary" }) do
         if opts[name] ~= nil then
@@ -47,7 +47,7 @@ return function(opts)
         id = opts.id or opts.slot .. "_tooltip",
         parent = "bar",
         anchor_rect = opts.anchor_rect or hover_rect(opts.slot),
-        visible = util.linger(shown, theme.animation_ms),
+        visible = util.linger(shown, theme.motion.tooltip_close),
         min_width = theme.control_width_lg,
         min_height = theme.control.md,
         width = opts.width,
@@ -57,15 +57,16 @@ return function(opts)
         offset = { x = 0, y = theme.spacing.xs },
         child = panel_card(children_for(opts), {
             opacity = util.choose(shown, 1, 0),
-            animate = { opacity = theme.animation_ms },
-            background = theme.GLASS_SURFACE,
+            animate = { opacity = {
+                duration = util.choose(shown, theme.motion.tooltip_open, theme.motion.tooltip_close), from = 0,
+            } },
+            background = theme.GLASS,
             compositor_blur = true,
-            outlined = true,
             padding = {
-                top = opts.padding_v or theme.spacing.xs,
-                bottom = opts.padding_v or theme.spacing.xs,
-                right = theme.spacing.sm,
-                left = theme.spacing.sm,
+                top = opts.padding_v or theme.spacing.sm,
+                bottom = opts.padding_v or theme.spacing.sm,
+                right = theme.spacing.md,
+                left = theme.spacing.md,
             },
         }),
     }

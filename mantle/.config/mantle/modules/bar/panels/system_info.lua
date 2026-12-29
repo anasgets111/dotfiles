@@ -121,7 +121,7 @@ local subtitle = computed({ faults, mantle.clock, boot, expanded }, function(lis
 end, { { text = "System" } })
 
 -- ## Drawing
-local TRACK = theme.SURFACE
+local TRACK = theme.TRACK
 -- Graphs sit in a well below the panel's surface, so an empty stretch reads as time not yet drawn.
 local WELL = theme.with_opacity(theme.CRUST, 0.45)
 -- WELL made opaque, so a ceiling label hides the trace under it.
@@ -162,7 +162,7 @@ local function graph(slot, height, colour, main, partner, top_label)
         return computed({ series, box }, function(s, b) return trace(s, b, closed) end)
     end
     local children = {
-        rect { width = "fill", height = theme.border_width, align_v = "center", background = theme.BORDER_SUBTLE },
+        rect { width = "fill", height = theme.border_width, align_v = "center", background = theme.LINE },
         path { width = "fill", height = "fill", geometry = box, commands = commands(main, true),
             fill = util.lift(colour, function(c) return theme.with_opacity(c, theme.opacity.light) end) },
         path { width = "fill", height = "fill", commands = commands(main, false), stroke = colour,
@@ -181,7 +181,7 @@ local function graph(slot, height, colour, main, partner, top_label)
         } } }
     end
     return rect { width = "fill", height = height, radius = theme.radius.sm, clip = "rounded", background = WELL,
-        border_width = theme.border_width, border_color = theme.BORDER_SUBTLE, children = children }
+        border_width = theme.border_width, border_color = theme.LINE, children = children }
 end
 
 -- Bars from empty to full: `parts` are `{ fraction, colour }` in order, a signal of that list.
@@ -264,7 +264,7 @@ local function line(name, visual, primary, secondary, tint, below)
 end
 
 local function section(title, note, rows)
-    local children = { section_header(title, nil, note) }
+    local children = { section_header(title, { trailing = note }) }
     for _, item in ipairs(rows) do children[#children + 1] = item end
     return column { width = "fill", spacing = theme.spacing.sm, children = children }
 end
@@ -560,7 +560,7 @@ local detail = column {
     width = "fill",
     spacing = theme.spacing.md,
     padding = { left = theme.icon.md + theme.spacing.sm, right = theme.spacing.xs, top = theme.spacing.xs },
-    children = { activity, rect { width = "fill", height = theme.border_width, background = theme.BORDER_SUBTLE },
+    children = { activity, rect { width = "fill", height = theme.border_width, background = theme.LINE },
         capacity },
 }
 

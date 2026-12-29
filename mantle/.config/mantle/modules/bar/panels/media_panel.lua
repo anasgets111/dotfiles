@@ -164,7 +164,7 @@ local body = {
                 width = theme.media_artwork,
                 height = theme.media_artwork,
                 radius = theme.radius.md,
-                background = theme.GLASS_CONTROL,
+                background = theme.FILL,
                 clip = "rounded",
                 children = {
                     -- An empty `image.source` draws nothing, so the note shows until a cover lands.
@@ -187,7 +187,7 @@ local body = {
                     -- An empty title is normal between tracks, not a failure.
                     cell(util.bold(util.label(selected, function(player)
                         return first_nonempty(player and player.title, player and player.identity, "Unknown track")
-                    end)), theme.FG, theme.font.lg, { width = "fill" }),
+                    end)), theme.FG, theme.font.md, { width = "fill" }),
                     cell(util.label(selected, function(player)
                         if not player then
                             return "Unknown artist"
@@ -229,7 +229,7 @@ local body = {
                 steps = 0,
                 width = "fill",
                 height = theme.spacing.sm,
-                background = theme.GLASS_CONTROL,
+                background = theme.FILL,
                 align_v = "center",
                 -- A stream reports a `nil` length, so it has no fraction to drag to.
                 fill_visible = selected:map(function(player)
@@ -273,7 +273,6 @@ local body = {
                         slot = "media-playpause",
                         size = theme.control.lg,
                         icon_size = theme.icon.md,
-                        border = false,
                         background = theme.ACCENT,
                         disabled = play_disabled,
                     }),
@@ -330,7 +329,7 @@ local body = {
                         width = "fill",
                         height = theme.spacing.xs,
                         align_v = "center",
-                        background = theme.GLASS_CONTROL,
+                        background = theme.FILL,
                         visible = has_volume,
                         color = volume:map(function(level)
                             return level and level.muted and theme.INACTIVE or theme.ACCENT_MEDIUM

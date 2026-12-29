@@ -38,7 +38,7 @@ return function(percent, color, height, opts)
         width = "fill",
         height = height,
         align_v = "center",
-        background = theme.SURFACE,
+        background = theme.TRACK,
         radius = height / 2,
         children = children,
     }

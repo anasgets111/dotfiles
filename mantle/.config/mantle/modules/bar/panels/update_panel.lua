@@ -234,6 +234,7 @@ local function settings_row()
         subtitle = computed({ store.updates_aur, tools_runnable }, function(aur, names)
             return (aur and "AUR and " or "Repositories and ") .. model.plural(#names, "developer tool")
         end),
+        slot = "updates-settings",
         expanded = settings_open,
         details = column { width = "fill", padding = INDENT, children = rows },
     }
@@ -246,6 +247,7 @@ local function pacnew_row()
         title = service.pacnew:map(function(files) return model.plural(#files, "config file") .. " to merge" end),
         subtitle = "Pacman left new or saved copies beside your configs",
         visible = has_pacnew,
+        slot = "updates-pacnew",
         expanded = pacnew_open,
         details = list {
             width = "fill",
@@ -275,13 +277,13 @@ local function header(trailing, line)
 end
 
 local function primary(label, on_activate, slot, opts)
-    opts.width = "fill"
+    opts.width, opts.tone = "fill", opts.tone or "main"
     return action_button(label, on_activate, slot, opts)
 end
 
 local function quiet(label, on_activate, slot, glyph, opts)
     opts = opts or {}
-    opts.tone, opts.glyph, opts.width = "quiet", glyph, "fill"
+    opts.glyph, opts.width = glyph, "fill"
     return action_button(label, on_activate, slot, opts)
 end
 
@@ -381,7 +383,7 @@ local function conclude(label, on_activate, visible)
         width = "fill",
         align_h = "end",
         visible = visible,
-        children = { action_button(label, on_activate, "updates-conclude", { tone = "quiet" }) },
+        children = { action_button(label, on_activate, "updates-conclude") },
     }
 end
 
@@ -429,6 +431,7 @@ local done = view("result", {
         title = "Output",
         visible = has_log,
         trailing = copy_log("updates-copy-folded"),
+        slot = "updates-output",
         expanded = output_open,
         details = log_card(),
     },

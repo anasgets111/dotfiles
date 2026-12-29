@@ -100,7 +100,7 @@ local function slot(index)
         -- Plain fill bar cut by the circle's arc, under a clip.
         clip = "rounded",
         background = computed({ slot_hovered, role }, function(is_hovered, what)
-            return (is_hovered and what ~= "countdown") and theme.GLASS_CONTROL_HOVER or theme.GLASS_CONTROL
+            return (is_hovered and what ~= "countdown") and theme.FILL_HOVER or theme.FILL
         end),
         border_width = theme.border_width,
         border_color = computed({ is_chosen, slot_hovered }, function(chosen, is_hovered)

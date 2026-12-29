@@ -29,10 +29,8 @@ end
 function M.frame(active, props)
     props.width = "fill"
     props.radius = theme.radius.md
-    props.background = util.choose(active, theme.ACCENT_SUBTLE, theme.GLASS_CONTENT)
-    props.border_width = theme.border_width
-    props.border_color = util.choose(active, theme.ACCENT_LIGHT, theme.CLEAR)
-    props.animate = { background = theme.animation_ms, border_color = theme.animation_ms }
+    props.background = util.choose(active, theme.ACCENT_SUBTLE, theme.FILL)
+    props.animate = { background = theme.animation_ms }
     return column(props)
 end
 
@@ -83,13 +81,13 @@ function M.card(opts)
             width = theme.border_width,
             height = theme.icon.md,
             align_v = "center",
-            background = theme.GLASS_BORDER,
+            background = theme.LINE,
         }
         opts.trailing.align_v = opts.trailing.align_v or "center"
         head[#head + 1] = opts.trailing
     end
     -- A hairline opens the details; text actions close them, so the card stays the only ground.
-    local details = { rect { width = "fill", height = theme.border_width, background = theme.GLASS_BORDER } }
+    local details = { rect { width = "fill", height = theme.border_width, background = theme.LINE } }
     table.move(opts.details, 1, #opts.details, 2, details)
     if opts.actions then
         details[#details + 1] = row {

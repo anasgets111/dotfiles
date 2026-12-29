@@ -232,7 +232,7 @@ local function device_settings(device)
         chips[#chips + 1] = action_button(entry.label, function()
             android:set_plugin_enabled(id, entry.plugin, not on)
         end, "phone-plugin-" .. id .. "-" .. entry.plugin, {
-            tone = on and "accent" or "subtle",
+            tone = on and "selected" or "plain",
             glyph = on and icons.check or entry.icon,
             height = theme.control.xs,
             disabled = reconnecting,
@@ -288,7 +288,7 @@ local function linked_card(item)
     local trailing = actions
     if item.solo then
         trailing = level and { cell(util.bold(string.format("%d%%", level)), battery_colour(level, device.charging),
-            theme.font.lg, { align_v = "center" }) } or {}
+            theme.font.md, { align_v = "center" }) } or {}
     end
     local children = {
         row {
@@ -349,7 +349,7 @@ local function device_row(item)
         subtitle = "Wants to pair"
         trailing[#trailing + 1] = action_button("Accept", function()
             android:accept_pairing(device.id)
-        end, "phone-accept-" .. device.id, { height = theme.control.sm })
+        end, "phone-accept-" .. device.id, { tone = "main", height = theme.control.sm })
         trailing[#trailing + 1] = panel_action_icon(icons.close, function()
             android:reject_pairing(device.id)
         end, { slot = "phone-reject-" .. device.id, tint = theme.RED })
@@ -368,7 +368,7 @@ local function device_row(item)
     else
         trailing[#trailing + 1] = action_button("Pair", function()
             android:pair(device.id)
-        end, "phone-pair-" .. device.id, { tone = "subtle", height = theme.control.sm })
+        end, "phone-pair-" .. device.id, { height = theme.control.sm })
     end
     return panel_row {
         slot = "phone-device-" .. device.id,

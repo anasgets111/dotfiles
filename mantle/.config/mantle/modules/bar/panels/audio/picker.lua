@@ -135,7 +135,6 @@ end, NO_VARIANTS)
 local variant_bar = labelled(variants:map(function(found) return found.mac and "Codec" or "Channels" end), nil,
     segmented {
         slot = "audio-variant",
-        tone = "subtle",
         options = variants:map(function(found) return found.labels end),
         value = variants:map(function(found) return found.active end),
         on_select = function(label)
@@ -152,7 +151,7 @@ local variant_bar = labelled(variants:map(function(found) return found.mac and "
 ---@field direction table An `audio_lib.DIRECTIONS` entry.
 ---@field name string State and slot prefix.
 ---@field label string "Output" or "Microphone", the subtitle's first word.
----@field headroom? boolean Up to `audio_lib.MAX_VOLUME`, the boost colour past a tick at 100%.
+---@field headroom? boolean Up to `audio_lib.MAX_VOLUME`, a second fill past 100%.
 ---@field chip? Node Before the readout.
 ---@field note? Signal<string> Stands in the subtitle for how the device connects while not `""`.
 ---@field settings? { node: Node, shown: Signal<boolean> } Between the list and the other devices.
@@ -405,8 +404,7 @@ local function audio_control(opts)
             max = max,
             steps = max / 5,
             split_at = opts.headroom and 100 or nil,
-            marker = opts.headroom,
-            headroom_color = util.choose(is_muted, theme.INACTIVE, theme.RED),
+            headroom_color = util.choose(is_muted, theme.INACTIVE, theme.PEACH),
             height = theme.audio_slider_height,
             color = util.choose(is_muted, theme.INACTIVE, theme.ACCENT),
         } },
