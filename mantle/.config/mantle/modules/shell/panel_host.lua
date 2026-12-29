@@ -187,11 +187,9 @@ local host = panel {
     exclusive_zone = theme.bar_height,
     -- Screen-tall: Hyprland animates a layer resize by stretching the old buffer.
     height = "100%",
-    -- The credential sheet asks for a name, then a password, and `network_join.credential_step` covers
-    -- both including the wait between them: `"none"` in that gap would hand the keyboard back.
-    -- `"exclusive"` because either field must be typable without a click, the engine arming the
-    -- scope's sole field on compositor focus. History's reply field needs only `"on_demand"`, since a
-    -- click there takes the keyboard and other windows give it back.
+    -- Network asks for `"exclusive"` from the first field to the last, the waits between them included: its
+    -- fields must be typable without a click, and `"none"` in a gap would hand the keyboard back. History's
+    -- reply field needs only `"on_demand"`, since a click there takes the keyboard and other windows give it back.
     -- The audio sliders step on arrow keys once a click focuses one.
     -- While closed, `none` keeps focus on the active workspace.
     keyboard_interactivity = computed({ ui_state.panel_open, ui_state.panel_kind }, function(open, kind)

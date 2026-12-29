@@ -70,7 +70,7 @@ function M.items(commands, form_open)
     if form_open then
         out[#out + 1] = {
             kind = "command_form",
-            height = 3 * theme.control.md + 2 * theme.spacing.xs,
+            height = 2 * theme.control.lg + theme.control.md + 2 * theme.spacing.xs,
             key = "command-form",
         }
     end
@@ -102,7 +102,7 @@ function M.row(item)
         width = "fill",
         spacing = theme.spacing.xs,
         children = {
-            input { field = textfield {
+            input { slot = "phone-command-name", field = textfield {
                 autofocus = true,
                 placeholder = "Name on the phone",
                 focus_target = name_field,
@@ -110,7 +110,7 @@ function M.row(item)
                 on_submit = enter(name_field, line_field),
                 on_cancel = close_form,
             } },
-            input { field = textfield {
+            input { slot = "phone-command-line", field = textfield {
                 placeholder = "Command, run with sh -c",
                 focus_target = line_field,
                 on_change = draft_change(command_line),

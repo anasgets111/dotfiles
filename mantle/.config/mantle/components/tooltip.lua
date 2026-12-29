@@ -60,7 +60,8 @@ return function(opts)
             animate = { opacity = {
                 duration = util.choose(shown, theme.motion.tooltip_open, theme.motion.tooltip_close), from = 0,
             } },
-            background = theme.GLASS,
+            -- Glass on a glass panel would let its words through.
+            background = opts.in_panel and theme.POP or theme.GLASS,
             compositor_blur = true,
             padding = {
                 top = opts.padding_v or theme.spacing.sm,

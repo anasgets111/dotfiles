@@ -67,7 +67,7 @@ return function(device, asking, visible)
                         on_change = function(typed) join.hidden_draft:set(typed) end,
                         on_submit = submit,
                         on_cancel = join.cancel,
-                    }, active = util.choose(asking, false, true) },
+                    }, slot = "network-hidden-name" },
                     wants_password and password or buttons,
                 } or {}
             end),
