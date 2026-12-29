@@ -53,13 +53,6 @@ local function speed_text(mbps)
         or "Connected"
 end
 
-local STRENGTH = { "weak", "fair", "good", "strong" }
-
-local function link_text(ap)
-    local signal = STRENGTH[network_lib.signal_tier(ap.strength)] .. " signal"
-    return ap.band ~= "" and ap.band .. ", " .. signal or util.humanize(signal)
-end
-
 local function fan(ap)
     return icons.wifi[network_lib.signal_tier(ap.strength)]
 end
@@ -258,7 +251,7 @@ local wifi_hero = {
         icon = joined:map(function(ap) return ap and fan(ap) or icons.wifi_none end),
         title = joined:map(function(ap) return ap and ap.ssid or "" end),
         detail = computed({ joined, device }, function(ap, target)
-            return settling(ap, target) and "Getting an address" or ap and link_text(ap) or ""
+            return settling(ap, target) and "Getting an address" or ap and network_lib.link_text(ap) or ""
         end),
         action = action_button("Disconnect", disconnect_wifi, "network-disconnect"),
         glow = arrived,
