@@ -359,7 +359,6 @@ reconcile()
 
 return {
     KIND = KIND,
-    CHECK_INTERVAL = CHECK_INTERVAL,
     run = run,
     pacnew = pacnew,
     restart_due = restart_due,

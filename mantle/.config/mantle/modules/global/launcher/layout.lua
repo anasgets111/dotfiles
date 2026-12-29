@@ -55,10 +55,19 @@ function Sheet:place(line, cell)
     self.cells[#self.cells + 1] = cell
 end
 
-function Sheet:label(text)
+---@param titles { text: string, x: number }[] Side by side, each up to the next.
+function Sheet:labels(titles)
     local above = #self.lines > 0 and theme.spacing.lg or 0
-    local line = self:line("label:" .. text, above + LABEL)
-    line.labels[1] = { text = text, x = REACH, y = above, width = INNER }
+    local names = util.map(titles, function(title) return title.text end)
+    local line = self:line("label:" .. table.concat(names, "\n"), above + LABEL)
+    for index, title in ipairs(titles) do
+        local stop = titles[index + 1] and titles[index + 1].x - theme.spacing.lg or REACH + INNER
+        line.labels[index] = { text = title.text, x = title.x, y = above, width = stop - title.x }
+    end
+end
+
+function Sheet:label(text)
+    self:labels({ { text = text, x = REACH } })
 end
 
 -- `columns` cells to a line, `gap` between lines and `aside` between the cells of one.
@@ -87,21 +96,40 @@ function Sheet:tiles(items)
 end
 
 function Sheet:pictures(items)
-    local width = (INNER + 2 * FRAME) / 4
-    self:grid(items, 4, "picture", REACH - FRAME, width, math.floor((width - 2 * FRAME) * 0.62 + 0.5) + 2 * FRAME, 0)
+    -- Whole pixels, or every edge blurs; what is left goes between them.
+    local width = math.floor((INNER + 2 * FRAME) / 3)
+    local gap = (INNER + 2 * FRAME - 3 * width) / 2
+    self:grid(items, 3, "picture", REACH - FRAME, width, math.floor((width - 2 * FRAME) / 1.6 + 0.5) + 2 * FRAME, gap,
+        gap)
 end
 
 -- With pictures, fewer than five windows on the tab get two to a line, so a few do not leave the window empty.
-function Sheet:windows(items, pictured, count)
-    if not pictured then
-        return self:grid(items, 2, "card", REACH, (INNER - 2 * FRAME) / 2, theme.settings_nav_height, 2 * FRAME,
-            2 * FRAME)
+---@param groups { title?: string, items: table[] }[] One to a workspace. One that fits whole beside those before it shares their line.
+function Sheet:windows(groups, pictured)
+    local count, noted = 0, false
+    for _, group in ipairs(groups) do
+        count = count + #group.items
+        noted = noted or util.find(group.items, function(item) return item.where end) ~= nil
     end
-    local columns = count < 5 and 2 or 3
-    local width = (INNER + 2 * FRAME) / columns
-    local lines = util.find(items, function(item) return item.where end) and 2 or 1
-    self:grid(items, columns, "window", REACH - FRAME, width,
-        math.floor((width - 2 * FRAME) / 1.6 + 0.5) + lines * WINDOW_LINE + 3 * FRAME, theme.spacing.md)
+    local columns = pictured and count >= 5 and 3 or 2
+    local look, left, width, height, gap, aside = "card", REACH, (INNER - 2 * FRAME) / 2, theme.settings_nav_height,
+        2 * FRAME, 2 * FRAME
+    if pictured then
+        look, left, width, gap, aside = "window", REACH - FRAME, (INNER + 2 * FRAME) / columns, theme.spacing.md, 0
+        height = math.floor((width - 2 * FRAME) / 1.6 + 0.5) + (noted and 2 or 1) * WINDOW_LINE + 3 * FRAME
+    end
+    local index = 1
+    while groups[index] do
+        local titles, items = {}, {}
+        repeat
+            local group = groups[index]
+            titles[#titles + 1] = { text = group.title, x = REACH + #items * (width + aside) }
+            items = util.concat(items, group.items)
+            index = index + 1
+        until not groups[index] or #items + #groups[index].items > columns
+        if titles[1].text then self:labels(titles) end
+        self:grid(items, columns, look, left, width, height, gap, aside)
+    end
 end
 
 function Sheet:pairs(items)

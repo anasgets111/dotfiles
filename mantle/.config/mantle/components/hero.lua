@@ -29,6 +29,7 @@ local GLOW = {
 
 -- Unseen copies of the title at both larger sizes say which one fits.
 local function fitted(title, name)
+    title = util.name(title)
     local cut = { elided(name .. "-title-xl"), elided(name .. "-title-lg") }
     local step = computed(cut, function(xl, lg) return not xl and 1 or not lg and 2 or 3 end, 1)
     local function line(size, opts)
