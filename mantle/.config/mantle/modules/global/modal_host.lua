@@ -12,14 +12,23 @@ local wallpaper_picker = require("modules.global.wallpaper_picker")
 local settings = require("modules.global.settings")
 local rescue_details = require("modules.global.rescue_details")
 
+-- What the smallest screen leaves: a change on the Screens page can shrink one under the tokens.
+local function room(side, taken, wanted)
+    return mantle.screens:map(function(screens)
+        local size = wanted
+        for _, screen in ipairs(screens) do size = math.min(size, screen[side] - taken) end
+        return math.max(1, size)
+    end)
+end
+
 local modals = { launcher, wallpaper_picker, rescue_details }
 
 -- A module that brings only its content: `{ kind, width, height, body, keyboard }`.
 table.insert(modals, modal {
     kind = settings.kind,
     card = rect {
-        width = settings.width,
-        height = settings.height,
+        width = room("width", 2 * theme.spacing.lg, settings.width),
+        height = room("height", theme.bar_height + theme.window_top + theme.spacing.lg, settings.height),
         align_v = "start",
         margin = { top = theme.window_top },
         children = { panel_card({ settings.body }, {
