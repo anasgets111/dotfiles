@@ -17,6 +17,7 @@ One part per job, all from `components/`. Read the file's header for its options
 | A level | `slider`; the track is 100%, and `split_at` fills it again in peach past that |
 | More rows than fit | `section_list`: whole rows, 28 px of the next one, a fade only on the edge that hides more |
 | Typing | `input`: the ring is focus, red and one line under it say what is wrong. The words stay in the field, except a password, which Lua never sees and Enter empties |
+| What a dialog asks | `dialog_title`: 28 px while it fits a line, else 16 |
 | Something about to happen | `countdown`, with a way to do it now and a way out |
 | Nothing to show | `panel_empty_state`: what is missing, and the button that fixes it |
 
