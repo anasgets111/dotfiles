@@ -7,6 +7,7 @@ local util = require("lib.util")
 local battery_lib = require("lib.battery")
 local disclosure = require("lib.disclosure")
 local ui_state = require("lib.ui_state")
+local settings = require("lib.settings")
 local panel_header = require("components.panel_header")
 local hero = require("components.hero")
 local tile = require("components.tile")
@@ -18,8 +19,6 @@ local panel_row = require("components.panel_row")
 local panel_action_icon = require("components.panel_action_icon")
 local panel_empty_state = require("components.panel_empty_state")
 local action_button = require("components.action_button")
-local commands = require("modules.bar.panels.phone.commands")
-local settings = require("modules.bar.panels.phone.settings")
 
 local KIND = "phone"
 local android = mantle.android_connect
@@ -173,6 +172,10 @@ end
 
 local open_id = disclosure.state("phone_open", "")
 
+local function enabled(device, plugin)
+    return util.find(device.disabled_plugins, function(off) return off == plugin end) == nil
+end
+
 local items = phones:map(function(devices)
     return util.map(devices, function(device)
         return {
@@ -180,9 +183,9 @@ local items = phones:map(function(devices)
             name = device.name,
             icon = device_icon(device),
             solo = #devices == 1,
-            rings = settings.enabled(device, "findmyphone"),
-            clipboard = settings.enabled(device, "clipboard"),
-            files = settings.enabled(device, "sftp"),
+            rings = enabled(device, "findmyphone"),
+            clipboard = enabled(device, "clipboard"),
+            files = enabled(device, "sftp"),
         }
     end)
 end)
@@ -279,7 +282,7 @@ local summary = column {
 -- ## Every other device
 -- Requests first, as they lapse; then paired phones out of reach. An unpaired device out of reach has nothing to
 -- offer.
-local rows = computed({ android, settings.open }, function(state, settling)
+local rows = android:map(function(state)
     if not state.available then return {} end
     local requests, away, near = {}, {}, {}
     for _, device in ipairs(util.sorted_by_name(state.devices)) do
@@ -296,8 +299,6 @@ local rows = computed({ android, settings.open }, function(state, settling)
             }
         end
     end
-    -- Open settings take the others' room, or the panel would pass the end of a small screen.
-    if settling and #linked(state) > 0 then return requests end
     return util.concat(util.concat(requests, away), near)
 end, {})
 
@@ -367,7 +368,15 @@ local body = {
             panel_empty_state(util.choose(searching, "Looking for phones", "No devices nearby"), none_near),
         },
     },
-    settings.fold(phones),
+    panel_row {
+        slot = "phone-settings",
+        icon = icons.settings,
+        title = "Phone settings",
+        top = theme.spacing.md,
+        chevron = true,
+        visible = available,
+        on_activate = function() settings.open("phone") end,
+    },
 }
 
 return {
@@ -376,6 +385,4 @@ return {
     battery_colour = battery_colour,
     body = body,
     linked = linked,
-    -- Exclusive while the add-command form shows: its name field takes keys as it opens.
-    keyboard = commands.adding:map(function(typing) return typing and "exclusive" or "none" end),
 }
