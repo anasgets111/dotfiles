@@ -189,6 +189,61 @@ local function reply_row(notification, ui)
     }
 end
 
+-- As wide as its words, so short Arabic stays by its icon and a paragraph of it reads from the right.
+-- One run of words, cut to `limit` lines until `open`, or never without a `limit`; `drawn` lasts through the fold that
+-- closes it. Each eases its own height, so what is below moves with it.
+---@param clipped Signal<boolean> Told whether the cut took anything.
+local function words(content, colour, limit, bold, open, drawn, clipped)
+    local function text_of(most)
+        local one_line = bold and most == 1
+        return cell(one_line and util.name(content) or content, colour, theme.font.sm, {
+            bold = bold,
+            -- Without wrapping only a set width is cut.
+            width = one_line and "fill" or nil,
+            -- A long word after the cut would end a title far too early.
+            wrap = one_line and "none" or "word",
+            -- `0` is no limit.
+            max_lines = most or 0,
+            elided = most and clipped,
+            on_link = open_link,
+        })
+    end
+    if not limit then return rect { width = "fill", children = { text_of() } } end
+    local cut = text_of(limit)
+    cut.visible = util.choose(open, false, true)
+    cut.opacity = util.choose(drawn, 0, 1)
+    return rect {
+        width = "fill",
+        clip = "box",
+        -- Arabic dots and marks reach past their line.
+        margin = { top = -OVERHANG, bottom = -OVERHANG },
+        padding = { top = OVERHANG, bottom = OVERHANG },
+        animate = { height = theme.motion.resize },
+        children = { cut, rect {
+            -- While it closes, the cut copy gives the height to close to, and this one paints past its none.
+            width = "fill",
+            height = open:map(function(on) return not on and 0 or nil end),
+            visible = drawn,
+            children = { text_of() },
+        } },
+    }
+end
+
+-- A word that is a button, as tall as the first band.
+---@param opts { lit: Color, rest: Color, visible: Signal<boolean>, on_click: fun() }
+local function word(slot, content, opts)
+    local hot = hover(slot)
+    return rect {
+        hover = hot,
+        visible = opts.visible,
+        margin = { left = -REACH, right = -REACH },
+        padding = { left = REACH, right = REACH, top = INSET, bottom = INSET },
+        on_click = util.on_left(opts.on_click),
+        children = { cell(content, util.choose(hot, opts.lit, opts.rest), theme.font.sm,
+            { bold = true, animate = { foreground = theme.motion.hover } }) },
+    }
+end
+
 ---@class MessageContext
 ---@field scope "history"|"popup"
 ---@field feed string The scroll of the list it sits in.
@@ -214,7 +269,8 @@ local function message(notification, ui, context)
     local controls = #notification.actions > 0 or notification.has_reply
     -- What only opening the row shows, besides its words.
     local first = context.first
-    local hidden = computed({ first }, function(leads) return in_history and controls and not leads end)
+    local hidden = util.choose(first, false, in_history and controls)
+    local openable = computed({ opened, clipped, hidden }, function(open, cut, more) return open or cut or more end)
     local replying = ui.replying:map(function(replies) return replies[tostring(id)] == true end)
 
     local function toggle()
@@ -229,46 +285,6 @@ local function message(notification, ui, context)
     local picture_size = picture:map(function(load) return load.state == "failed" and 0 or theme.notification_picture end)
     local answer = in_history and ui.answered:get()[tostring(id)]
     local fold = context.fold
-    -- As wide as its words, so short Arabic stays by its icon and a paragraph of it reads from the right.
-    -- One run of words, cut until `open`; `drawn` lasts through the fold that closes it. Each eases its own height,
-    -- so what is below moves with it.
-    local function words(content, colour, limit, bold, open, drawn)
-        local function text_of(most)
-            local one_line = bold and most == 1
-            return cell(one_line and util.name(content) or content, colour, theme.font.sm, {
-                bold = bold,
-                -- Without wrapping only a set width is cut.
-                width = one_line and "fill" or nil,
-                -- A long word after the cut would end a title far too early.
-                wrap = one_line and "none" or "word",
-                -- `0` is no limit.
-                max_lines = most or 0,
-                elided = most and clipped,
-                on_link = open_link,
-            })
-        end
-        -- An urgent popup is never cut: its deadline is the point.
-        if critical and not in_history then return rect { width = "fill", children = { text_of() } } end
-        local cut = text_of(limit)
-        cut.visible = util.choose(open, false, true)
-        cut.opacity = util.choose(drawn, 0, 1)
-        return rect {
-            width = "fill",
-            clip = "box",
-            -- Arabic dots and marks reach past their line.
-            margin = { top = -OVERHANG, bottom = -OVERHANG },
-            padding = { top = OVERHANG, bottom = OVERHANG },
-            animate = { height = theme.motion.resize },
-            children = { cut, rect {
-                -- While it closes, the cut copy gives the height to close to, and this one paints past its none.
-                width = "fill",
-                height = open:map(function(on) return not on and 0 or nil end),
-                visible = drawn,
-                children = { text_of() },
-            } },
-        }
-    end
-
     local at
     if in_history then
         at = notifications.absolute_time(notification.timestamp)
@@ -291,25 +307,13 @@ local function message(notification, ui, context)
     -- One chevron opens the row and the group behind it.
     local function toggle_all()
         if not fold then return end
-        if opened:get() == fold.open:get() and (opened:get() or clipped:get() or hidden:get()) then ui.toggle_message(id) end
+        if opened:get() == fold.open:get() and openable:get() then ui.toggle_message(id) end
         fold.toggle()
     end
 
     -- What is behind the row, before the time. It turns only once a fold has closed, so the name never wraps anew
     -- on the way.
     local behind = {}
-    local function word(slot, content, opts)
-        local hot = hover(slot)
-        return rect {
-            hover = hot,
-            visible = opts.visible,
-            margin = { left = -REACH, right = -REACH },
-            padding = { left = REACH, right = REACH, top = INSET, bottom = INSET },
-            on_click = util.on_left(opts.on_click),
-            children = { cell(content, util.choose(hot, opts.lit, opts.rest), theme.font.sm,
-                { bold = true, animate = { foreground = theme.motion.hover } }) },
-        }
-    end
     if (in_history or context.follows) and notification.has_reply then
         behind[1] = word("notification-answer-" .. key, "Reply", {
             lit = theme.ACCENT,
@@ -330,8 +334,7 @@ local function message(notification, ui, context)
         behind[#behind + 1] = word("notification-clear-" .. key, "Clear " .. fold.count + 1,
             { lit = theme.FG, rest = theme.DIM, visible = fold.shown, on_click = fold.clear })
     end
-    local foldable = fold ~= nil or computed({ opened, clipped, hidden },
-        function(open, cut, more) return open or cut or more end)
+    local foldable = fold ~= nil or openable
     local chevron = panel_action_icon(util.choose(fold and fold.open or opened, icons.chevron_up, icons.chevron_down),
         fold and toggle_all or toggle, {
             slot = "notification-expand-" .. key,
@@ -340,12 +343,14 @@ local function message(notification, ui, context)
             visible = foldable,
         })
 
+    -- An urgent popup is never cut: its deadline is the point.
+    local limit = in_history and 1 or not critical and 2 or nil
     -- Clear is wider than the count it replaces: an open group shows its first title whole, never cut shorter.
     local function either(own, group)
         return group and computed({ own, group }, function(a, b) return a or b end) or own
     end
-    local title = words(notification.summary, theme.FG, in_history and 1 or 2, true,
-        either(opened, fold and fold.open), either(shown, fold and fold.shown))
+    local title = words(notification.summary, theme.FG, limit, true,
+        either(opened, fold and fold.open), either(shown, fold and fold.shown), clipped)
     -- Whether the words need their second line, for the list that adds up its rows.
     local second = first and #body > 0 and not thumbnail and rect {
         width = "fill", height = 0, clip = "box", opacity = 0,
@@ -384,7 +389,7 @@ local function message(notification, ui, context)
             children = {
                 -- Two lines are as tall as a picture.
                 #body > 0 and words(body, critical and theme.FG or theme.DIM,
-                    in_history and not thumbnail and (first and util.choose(first, 2, 1) or 1) or 2, false, opened, shown)
+                    in_history and not thumbnail and util.choose(first, 2, 1) or limit and 2, false, opened, shown, clipped)
                 or rect { width = "fill" },
                 thumbnail and image {
                     source = thumbnail,
@@ -498,7 +503,7 @@ local function message(notification, ui, context)
                 if in_history then ui_state.close_panel() end
             elseif fold and (fold.open:get() or not opened:get()) then
                 toggle_all()
-            elseif opened:get() or clipped:get() or hidden:get() then
+            elseif openable:get() then
                 toggle()
             elseif not in_history and not controls then
                 ui.hide_popup(notification)
