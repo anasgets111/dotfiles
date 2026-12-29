@@ -339,7 +339,8 @@ local list = {
         visible = mantle.updates:map(function(state) return state.package_manager ~= nil end, false),
         value = computed({ updates.phase, waiting, mantle.updates }, function(phase, count, state)
             return phase == "running" and "Updating" or state.checking and "Checking"
-                or count > 0 and count .. " waiting" or "Up to date"
+                or state.check_error and "Couldn't check" or count > 0 and count .. " waiting"
+                or state.last_successful_check and "Up to date" or "Not checked yet"
         end, ""),
         run = function()
             if updates.phase:get() ~= "running" then
