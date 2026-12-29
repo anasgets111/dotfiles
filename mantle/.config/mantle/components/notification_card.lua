@@ -1,7 +1,7 @@
 -- One application's messages, shared by the popup stack and the clock panel: the newest as a row, the rest behind
 -- its chevron. A row is bands: the icon, the name, the time and the chevron on one line, then the words at full width.
--- A popup is one sheet of glass and shows its buttons as a last band, where the reply field takes the place of Reply;
--- in the panel buttons and field open with the row.
+-- A popup is one sheet of glass and shows its buttons as a last band, where the reply field takes the place of Reply.
+-- Below its first message Reply is a word beside the time; in the panel buttons and field open with the row.
 local theme = require("config.theme")
 local icons = require("config.icons")
 local notifications = require("lib.notifications")
@@ -185,6 +185,7 @@ end
 ---@field critical boolean
 ---@field name string The sender, for a screen reader.
 ---@field on_close fun()
+---@field follows boolean Below the first of its group.
 ---@field fold? { open: Signal<boolean>, shown: Signal<boolean>, count: integer, toggle: fun(), clear: fun() } The rest of its group, behind this row's chevron.
 
 ---@param context MessageContext
@@ -201,6 +202,7 @@ local function message(notification, ui, context)
     local controls = #notification.actions > 0 or notification.has_reply
     -- What only opening the row shows, besides its words.
     local hidden = in_history and controls
+    local replying = ui.replying:map(function(replies) return replies[tostring(id)] == true end)
 
     local function toggle()
         local offset = scroll(context.feed):get()
@@ -270,15 +272,15 @@ local function message(notification, ui, context)
     -- What is behind the row, before the time. It turns only once a fold has closed, so the name never wraps anew
     -- on the way.
     local behind = {}
-    if hidden and notification.has_reply then
+    if (in_history or context.follows) and notification.has_reply then
         local hot = hover("notification-answer-" .. key)
         behind[1] = rect {
             hover = hot,
             -- Back together with the count beside it.
-            visible = computed({ shown, fold and fold.shown or false }, function(row_open, fold_open)
+            visible = in_history and computed({ shown, fold and fold.shown or false }, function(row_open, fold_open)
                 return not (row_open or fold_open)
-            end),
-            on_click = util.on_left(toggle),
+            end) or util.choose(replying, false, true),
+            on_click = util.on_left(in_history and toggle or function() ui.open_reply(id) end),
             children = { cell("Reply", util.choose(hot, theme.ACCENT, theme.FG), theme.font.sm,
                 { bold = true, animate = { foreground = theme.motion.hover } }) },
         }
@@ -315,7 +317,7 @@ local function message(notification, ui, context)
                     rect {
                         width = "fill",
                         padding = { top = INSET, bottom = INSET },
-                        children = { words(notification.summary, theme.FG, in_history and 1 or 2, true) },
+                        children = { words(util.name(notification.summary), theme.FG, in_history and 1 or 2, true) },
                     },
                     row {
                         margin = { top = INSET },
@@ -365,9 +367,9 @@ local function message(notification, ui, context)
             end),
         }, opened, { slot = "notification-foot-" .. key, spacing = 0, shown = shown })
     elseif controls then
-        local replying = ui.replying:map(function(replies) return replies[tostring(id)] == true end)
-        local rows = action_rows(notification, notification.has_reply and action_button("Reply",
+        local rows = action_rows(notification, notification.has_reply and not context.follows and action_button("Reply",
             function() ui.open_reply(id) end, "notification-answer-" .. key, { width = "fill", max_lines = 2 }) or nil)
+        local bare = #rows == 0
         if notification.has_reply then
             local buttons, field = { rows[1] }, nil
             -- As tall as the buttons it stands in for, unless one of them has two lines.
@@ -375,7 +377,11 @@ local function message(notification, ui, context)
                 width = "fill",
                 animate = { height = theme.motion.resize },
                 children = replying:map(function(on)
-                    field = on and (field or { reply_row(notification, ui) }) or field
+                    if on and not field then
+                        field = { reply_row(notification, ui) }
+                        -- Where there was no button, the field brings its own room.
+                        field[1].margin = bare and { top = theme.spacing.md } or nil
+                    end
                     return on and field or buttons
                 end),
             }
@@ -383,7 +389,7 @@ local function message(notification, ui, context)
         content = column { width = "fill", children = { content, column {
             width = "fill",
             spacing = theme.spacing.sm,
-            padding = { top = theme.spacing.md },
+            padding = { top = bare and 0 or theme.spacing.md },
             children = rows,
         } } }
     end
@@ -443,6 +449,7 @@ return function(group, ui, opts)
             icon = app_icon(group, critical),
             critical = critical,
             name = group.app_name,
+            follows = not lead,
             fold = fold,
             on_close = function()
                 if in_history then

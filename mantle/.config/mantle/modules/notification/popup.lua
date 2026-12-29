@@ -96,6 +96,18 @@ notification_state.held:on_change(function(held)
     end
 end)
 
+-- Beside the open clock panel instead of over it: the panel's width and its room to the screen's edge.
+local BESIDE = theme.notification_panel_width + theme.spacing.sm + theme.spacing.xl
+-- Follows the panel only while there are cards, so the last ones leave from where they are, and the first of a new
+-- stack enters in its place. A `translate`: the surface keeps its size.
+local beside = false
+local place = computed({ visible_groups, notification_state.elsewhere }, function(groups, elsewhere)
+    if #groups > 0 then beside = elsewhere end
+    return { x = beside and -BESIDE or 0 }
+end, { x = 0 })
+-- Two frames late: a new stack has no place to glide from.
+local glides = delay(visible_groups:map(function(groups) return #groups > 0 end), 32)
+
 local moving = notification_state.moving("notification_popup_way", visible_groups, theme.notification_slide_ms)
 
 -- A critical arrival waiting past the bottom edge of a tall held stack, where nobody would see it.
@@ -164,7 +176,7 @@ return panel {
     layer = "overlay",
     anchor = { top = true, bottom = true, right = true },
     margin = { top = theme.bar_height + theme.spacing.md, right = theme.spacing.md, bottom = theme.spacing.md },
-    width = theme.notification_width,
+    width = theme.notification_width + BESIDE,
     -- As with the bar panels, keep the surface stable: Hyprland stretches buffers during layer resizes.
     height = "fill",
     -- Held past the last card, since hiding the surface would skip its exit.
@@ -178,9 +190,11 @@ return panel {
     keyboard_interactivity = computed({ HOVER, notification_state.reply_pending }, function(hovered, pending)
         return (hovered or pending) and "on_demand" or "none"
     end),
-    child = rect {
-        width = "fill",
+    child = row { width = "fill", height = "fill", align_h = "end", children = { rect {
+        width = theme.notification_width,
         height = "fill",
+        translate = place,
+        animate = glides:map(function(on) return on == true and { translate = theme.motion.resize } or {} end),
         -- Only the cards take input; clicks beside them reach the desktop.
         -- One region for the stack: per-card regions would order enter/leave against each other and
         -- release a hold just acquired.
@@ -210,5 +224,5 @@ return panel {
             },
             alarm_bar,
         },
-    },
+    } } },
 }

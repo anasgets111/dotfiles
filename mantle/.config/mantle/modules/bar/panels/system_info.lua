@@ -141,25 +141,28 @@ local PLOT = math.floor(CARD * 0.32)
 -- Two share the panel's width.
 local BOX = { width = (theme.notification_panel_width - theme.spacing.lg * 2 - theme.spacing.sm) / 2, height = PLOT }
 local AXIS = theme.section_header_height
+-- Odd in an odd line, even in an even one, so it is centred on whole pixels.
+local DOT = theme.spacing.xs + (theme.spacing.xs + AXIS) % 2
 local PARTNER = theme.with_opacity(theme.FG, theme.opacity.disabled)
 
--- `values` across the whole of the plot, however few, newest at the right edge, scaled from `low` to `high`. `closed` drops it to
--- the baseline for the fill; the stroke stays open so a zero reads as no line at all.
+-- `values` at a minute's scale, however few, newest at the right edge, from `low` to `high`. `closed` drops it to the
+-- baseline for the fill; the stroke stays open so a zero reads as no line at all.
 local function trace(series, closed)
     local values, width, height = series.values, BOX.width, BOX.height
     if #values < 2 then return {} end
-    local inset, step = theme.border_width * 3, width / (#values - 1)
+    local inset, step = theme.border_width * 3, width / (readings.SAMPLES - 1)
+    local first = width - (#values - 1) * step
     local commands = {}
     for index, value in ipairs(values) do
         local level = math.max(0, math.min(1, (value - series.low) / (series.high - series.low)))
         commands[index] = {
             op = index == 1 and "M" or "L",
-            points = { (index - 1) * step, height - inset - (height - 2 * inset) * level }
+            points = { first + (index - 1) * step, height - inset - (height - 2 * inset) * level }
         }
     end
     if closed then
         commands[#commands + 1] = { op = "L", points = { width, height - theme.border_width } }
-        commands[#commands + 1] = { op = "L", points = { 0, height - theme.border_width } }
+        commands[#commands + 1] = { op = "L", points = { first, height - theme.border_width } }
         commands[#commands + 1] = { op = "Z", points = {} }
     end
     return commands
@@ -199,9 +202,10 @@ end
 ---@field main Signal
 ---@field partner? Signal A thin line over it.
 
--- `turn` answers a click, when there is another face to show.
+-- `turn` answers a click, when there is another face to show: a dot for each of `count`, the `at`th one bright.
 ---@param face GraphFace
-local function card(slot, face, turn, more)
+local function card(slot, face, turn, at, count)
+    local more = count:map(function(faces) return faces > 1 end)
     local function commands(source, closed)
         return source:map(function(s) return trace(s, closed) end)
     end
@@ -234,11 +238,24 @@ local function card(slot, face, turn, more)
                 align_v = "end",
                 padding = { left = theme.spacing.md, right = theme.spacing.md },
                 children = {
-                    cell(face.main:map(function(s)
-                        return #s.values < 2 and "Measuring" or string.format("Last %d s", #s.values - 1)
-                    end), theme.DIM, theme.font.xs, { width = "fill", align_v = "center" }),
+                    cell(string.format("Last %d s", readings.SAMPLES - 1), theme.DIM, theme.font.xs, { width = "fill", align_v = "center" }),
                     cell("now", theme.DIM, theme.font.xs, { align_v = "center" }),
                 },
+            },
+            row {
+                height = AXIS,
+                align_h = "center",
+                align_v = "end",
+                spacing = theme.spacing.xs,
+                visible = more,
+                children = count:map(function(faces)
+                    local dots = {}
+                    for index = 1, faces do
+                        dots[index] = rect { width = DOT, height = DOT, align_v = "center",
+                            radius = DOT / 2, background = index == at and theme.FG or PARTNER }
+                    end
+                    return dots
+                end),
             },
             column {
                 width = "fill",
@@ -354,11 +371,13 @@ end
 
 local disk_names = disk_volumes:map(function(all) return util.map(all, function(disk) return disk.name end) end)
 local right = disclosure.state("sysinfo_right", 0)
-local has_disk = disk_names:map(function(names) return #names > 0 end)
+local left_faces = has_gpu:map(function(on) return on and 2 or 1 end)
+local right_faces = disk_names:map(function(names) return #names + 1 end)
 
-local cpu_card = card("cpu", cpu, function() left:set(1) end, has_gpu)
-local gpu_card = card("gpu", gpu, function() left:set(0) end, has_gpu)
-local net_card = card("net", flow("Network", "rx", "tx", NET_FLOOR, "↓", "↑"), function() right:set(1) end, has_disk)
+local cpu_card = card("cpu", cpu, function() left:set(1) end, 1, left_faces)
+local gpu_card = card("gpu", gpu, function() left:set(0) end, 2, left_faces)
+local net_card = card("net", flow("Network", "rx", "tx", NET_FLOOR, "↓", "↑"), function() right:set(1) end, 1,
+    right_faces)
 
 local graphs = row {
     width = "fill",
@@ -380,7 +399,8 @@ local graphs = row {
             face.caption = computed({ busy, face.scale }, function(percent, top)
                 return string.format("%s%d%% busy, top %s", #names > 1 and name .. ", " or "", percent, ceiling(top))
             end)
-            return { card("disk-" .. name, face, function() right:set((at + 1) % (#names + 1)) end, has_disk) }
+            return { card("disk-" .. name, face, function() right:set((at + 1) % (#names + 1)) end, at + 1,
+                right_faces) }
         end) },
     },
 }
@@ -389,7 +409,7 @@ local graphs = row {
 local ROW = theme.control.sm
 local function share(part, whole) return whole > 0 and part / whole or 0 end
 
--- `percent` is a number signal, `left` what remains and `detail` what the pointer asks for.
+-- `percent` is a number signal, `room` what remains and `detail` what the pointer asks for, after the whole name.
 ---@param more? Signal<number> A second share of the bar, for what can be freed.
 local function line(slot, name, percent, room, detail, tint, more)
     local hovered = hover("sysinfo-row-" .. slot)
@@ -406,21 +426,27 @@ local function line(slot, name, percent, room, detail, tint, more)
             rect { width = more:map(util.percent), height = "fill", background = theme.with_opacity(theme.FG, theme.opacity.light) },
         },
     } or meter(percent, tint:map(function(t) return t or theme.FG end))
+    local short = cell(name, theme.FG, theme.font.sm, { width = theme.system_name_width, align_v = "center" })
+    short.opacity = util.choose(hovered, 0, 1)
+    local whole = cell(name, theme.FG, theme.font.sm,
+        { max_width = theme.notification_panel_width * 0.6, align_v = "center" })
+    whole.min_width = theme.system_name_width
     return row {
         width = "fill",
         height = ROW,
         spacing = theme.spacing.md,
         hover = hovered,
         children = {
-            cell(name, theme.FG, theme.font.sm, { width = theme.system_name_width, align_v = "center" }),
             rect { width = "fill", height = "fill", children = {
-                row { width = "fill", height = "fill", spacing = theme.spacing.md, opacity = util.choose(hovered, 0, 1),
+                row { width = "fill", height = "fill", spacing = theme.spacing.md, children = { short, row {
+                    width = "fill", height = "fill", spacing = theme.spacing.md, opacity = util.choose(hovered, 0, 1),
                     animate = { opacity = theme.motion.hover }, children = {
                     level,
                     cell(room, theme.DIM, theme.font.sm, { width = theme.system_left_width, align = "end", align_v = "center" }),
+                } } } },
+                row { width = "fill", height = "fill", spacing = theme.spacing.md, visible = hovered, children = {
+                    whole, cell(detail, theme.DIM, theme.font.sm, { width = "fill", align_v = "center" }),
                 } },
-                cell(detail, theme.DIM, theme.font.sm, { width = "fill", align_v = "center",
-                    visible = hovered }),
             } },
             cell(percent:map(function(p) return p .. "%" end), tint:map(function(t) return t or theme.FG end), theme.font.sm,
                 { bold = true, width = theme.system_percent_width, align = "end", align_v = "center" }),

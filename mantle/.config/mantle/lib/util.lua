@@ -108,6 +108,16 @@ function util.bold(label)
     end)
 end
 
+-- A name that stands beside its icon in any script: the mark starts the line at the left, where a right-to-left one
+-- would go to the far end, and the isolate keeps the name's own order.
+---@param label string|TextRun[]|Bound Runs stay as they are.
+function util.name(label)
+    return util.lift(label, function(shown)
+        return type(shown) == "string" and shown:find("[\x80-\xFF]") and "\u{200E}\u{2068}" .. shown .. "\u{2069}" or
+            shown
+    end)
+end
+
 ---@param on Signal<boolean>
 ---@param label string
 function util.bold_when(on, label)

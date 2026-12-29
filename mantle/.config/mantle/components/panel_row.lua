@@ -59,9 +59,9 @@ return function(opts)
 
     -- One text, so a long name cuts the note before it reaches the right edge.
     local title = opts.note and {
-        { text = opts.title },
+        { text = util.name(opts.title) },
         { text = util.lift(opts.note, function(note) return note ~= "" and "  " .. note or "" end), color = theme.DIM },
-    } or opts.title
+    } or util.name(opts.title)
     local name = cell(title, title_color, opts.title_size, {
         width = "fill",
         bold = selected,

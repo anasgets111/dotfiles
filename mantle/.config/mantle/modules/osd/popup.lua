@@ -21,9 +21,10 @@ local fill_color = osd.entry:map(function(entry)
 end)
 local share = osd.entry:map(function(entry) return (entry.level or 0) / (entry.max or 100) end)
 
--- Never too short to hold the glyph, and nothing at zero.
+-- The glyph's room, then the level over the rest, so every step moves the edge. Nothing at zero.
 local PAD = theme.spacing.xs + 1
 local LEAST = (PAD * 2 + theme.icon.md) / (theme.osd_width - theme.spacing.md * 3 - theme.osd_value_width)
+local function edge(filled) return LEAST + filled * (1 - LEAST) end
 
 local slab = rect {
     width = "fill",
@@ -34,14 +35,14 @@ local slab = rect {
     background = theme.TRACK,
     children = {
         rect {
-            width = share:map(function(filled) return util.percent(filled > 0 and math.max(filled, LEAST) or 0) end),
+            width = share:map(function(filled) return util.percent(filled > 0 and edge(filled) or 0) end),
             height = "fill",
             radius = theme.radius.sm,
             background = fill_color,
             -- A held key retargets every few frames: a spring keeps its speed where an ease starts over.
             animate = { width = theme.spring_tracking },
         },
-        level_tick(osd.entry:map(function(entry) return entry.max and 100 / entry.max end), past_full),
+        level_tick(osd.entry:map(function(entry) return entry.max and edge(100 / entry.max) end), past_full),
         row {
             height = "fill",
             padding = { left = PAD },

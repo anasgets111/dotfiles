@@ -76,6 +76,9 @@ return function(label, on_activate, slot, opts)
         children[#children + 1] = glyph(opts.glyph_after, foreground, theme.icon.sm, { align_v = "center" })
     end
     local height = opts.height or small and theme.control.sm or theme.control.md
+    -- One line makes a wrapping button as tall as any other.
+    local above = opts.max_lines and
+        (height - math.ceil((small and theme.font.xs or theme.font.sm) * 1.375)) / 2 or nil
     local pad = small and (label and theme.spacing.sm or theme.spacing.xs) or theme.spacing.md
     return row {
         submits_secure = opts.submits_secure,
@@ -95,8 +98,8 @@ return function(label, on_activate, slot, opts)
         padding = {
             left = pad,
             right = pad,
-            top = opts.max_lines and theme.spacing.sm or nil,
-            bottom = opts.max_lines and theme.spacing.sm or nil,
+            top = above,
+            bottom = above,
         },
         animate = { background = theme.motion.hover },
         on_click = function(_, mouse_button)

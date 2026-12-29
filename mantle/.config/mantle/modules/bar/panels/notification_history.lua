@@ -133,7 +133,7 @@ caught_up.animate = {
 }
 local header = panel_header {
     title = computed({ ui.count, ui.can_undo, ui.dismissed }, function(count, undoable, gone)
-        return undoable and gone .. " dismissed" or count == 0 and "No notifications"
+        return undoable and gone .. " dismissed" or count == 0 and "Notifications"
             or count == 1 and "1 notification" or count .. " notifications"
     end),
     bottom = theme.spacing.sm,
