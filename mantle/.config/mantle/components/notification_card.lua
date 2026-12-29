@@ -317,7 +317,7 @@ local function message(notification, ui, context)
     local picture = image_status("notification-picture-" .. key)
     -- Senders delete theirs early.
     local picture_size = picture:map(function(load) return load.state == "failed" and 0 or theme.notification_picture end)
-    local answer = in_history and ui.answered:get()[tostring(id)]
+    local answer = in_history and notification.answer and notification
     local fold = context.fold
     local at
     if in_history then

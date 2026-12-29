@@ -38,6 +38,11 @@ local waiting = feed:map(function(shown) return shown.waiting end)
 ui_state.panel_showing(KIND):on_change(function(showing)
     if showing then ui.open_history() else ui.finish_dismiss() end
     ui.composing:set(false)
+    if showing then return end
+    -- Answered ones leave with the panel, not during its fade: the bell counts what is left.
+    timer(theme.motion.close.duration, function()
+        if not ui_state.panel_is(KIND) then ui.answered:set({}) end
+    end)
 end)
 
 -- Seen once the list goes, to another view or with the panel. What comes in under another view is not.
@@ -97,7 +102,7 @@ local function message_height(notification, critical, unfolding, lead, first)
     local buttons = math.ceil(actions / (actions > 3 and 2 or 3))
     local pictured = notification.image_path or
         util.find(notification.body, function(span) return span.kind == "image" end)
-    local height = theme.notification_app_icon + (ui.answered:get()[key] and LINE or 0) + theme.spacing.sm * 2
+    local height = theme.notification_app_icon + (notification.answer and LINE or 0) + theme.spacing.sm * 2
         + (pictured and theme.notification_picture or lines * LINE)
         + (buttons > 0 and theme.spacing.sm + buttons * (theme.control.sm + theme.spacing.xs) - theme.spacing.xs or 0)
     local opened = ui.expanded_messages:get()[key]

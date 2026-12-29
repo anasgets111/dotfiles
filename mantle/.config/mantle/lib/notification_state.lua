@@ -327,7 +327,7 @@ function M.send_reply(id)
         return
     end
     local text = draft:get().text
-    local sent = ui_state.panel_open:get()
+    local sent = ui_state.panel_is("notifications")
         and util.find(mantle.notifications:get().feed, function(notification) return notification.id == id end)
     if sent then
         local copy = util.with(util.with(sent, "answer", util.trim(text)), "actions", {})
