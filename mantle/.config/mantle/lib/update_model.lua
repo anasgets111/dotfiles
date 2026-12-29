@@ -61,10 +61,10 @@ end
 function M.duration(seconds)
     seconds = math.max(seconds, 0)
     if seconds < 60 then
-        return seconds .. " sec"
+        return seconds .. " s"
     end
     local minutes, rest = seconds // 60, seconds % 60
-    return rest == 0 and (minutes .. " min") or string.format("%d min %d sec", minutes, rest)
+    return rest == 0 and (minutes .. " min") or string.format("%d min %d s", minutes, rest)
 end
 
 -- Why the install failed, in plain words. Exit codes never reach the user.

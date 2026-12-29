@@ -163,6 +163,7 @@ end
 local function screen_words(value)
     return value == wallpaper.ALL and "All screens" or settings.screen_name(value)
 end
+local several = mantle.screens:map(function(screens) return #screens > 1 end)
 -- "" where the targeted screens differ.
 local fit = wallpaper.current_fit
 
@@ -228,7 +229,11 @@ local node = parts.page(PAGE, {
             value = wallpaper.monitor:get(),
             on_select = wallpaper.set_monitor,
         }
-    end), { words = "wallpaper, monitor, display" }),
+    end), {
+        words = "wallpaper, monitor, display",
+        visible = several,
+        needs = function() return not several:get() and "Needs a second screen" or nil end,
+    }),
     line("Folder", action_button("Open", function()
         ui_state.close_modal(settings.KIND)
         process.detach("xdg-open", { wallpaper.FOLDER })
