@@ -123,6 +123,13 @@ local function menu_options(direction, choices)
     end)
 end
 
+-- Whether there is anything to switch to: a headset that could become the first device counts.
+local function choosable(choices)
+    return choices:map(function(items)
+        return util.find(items, function(item) return not item.active end) ~= nil
+    end)
+end
+
 -- The default device's level, acting on the default at click time, not the one it was built with.
 local function default_level(direction, name)
     local function find(audio) return active(audio, direction) end
@@ -169,11 +176,18 @@ slab.children[#slab.children + 1] = rect {
     on_click = util.on_left(function() rows.toggle_mute(output_level) end),
 }
 
+-- Half the panel less the gap, a button's padding and its glyph.
+local PAIR_LABEL = (theme.panel_width - 2 * theme.spacing.lg - theme.spacing.sm) // 2
+    - 2 * theme.spacing.md - theme.icon.sm - theme.spacing.sm
+
 -- Two are a click apart; more go in a menu under the one in use.
-local picker_hover = hover("audio-output-picker")
-local function picker(items)
+local function picker(direction, items)
+    local picker_hover = hover("audio-picker-" .. direction.port)
     local now = util.find(items, function(item) return item.active end) or
-        { title = "Choose an output", icon = icons.speaker }
+        {
+            title = direction.is_input and "Choose a microphone" or "Choose an output",
+            icon = direction.is_input and icons.mic or icons.speaker,
+        }
     return row {
         width = "fill",
         height = theme.control.lg,
@@ -184,10 +198,14 @@ local function picker(items)
         hover = picker_hover,
         background = util.choose(picker_hover, theme.FILL_HOVER, theme.FILL),
         animate = { background = theme.motion.hover },
-        accessible_name = "Output, " .. now.title,
+        accessible_name = (direction.is_input and "Microphone, " or "Output, ") .. now.title,
         on_click = function(rect, button)
             if button == "left" then
-                menu.toggle(rect, { id = "output", title = "Play sound on", options = menu_options(OUTPUT, items) })
+                menu.toggle(rect, {
+                    id = direction.port,
+                    title = direction.is_input and "Choose a microphone" or "Play sound on",
+                    options = menu_options(direction, items),
+                })
             end
         end,
         children = {
@@ -201,10 +219,10 @@ end
 local output_choices = column {
     width = "fill",
     margin = { top = theme.spacing.lg },
-    visible = outputs:map(function(items) return #items > 1 end),
+    visible = choosable(outputs),
     children = outputs:map(function(items)
         if #items ~= 2 then
-            return #items > 2 and { picker(items) } or {}
+            return #items > 0 and { picker(OUTPUT, items) } or {}
         end
         return { row {
             width = "fill",
@@ -212,7 +230,11 @@ local output_choices = column {
             spacing = theme.spacing.sm,
             children = util.map(items, function(item)
                 return action_button(item.title, function() choose(OUTPUT, item) end, "audio-output-" .. item.title, {
-                    glyph = item.icon, tone = item.active and "selected" or "plain", width = "fill",
+                    glyph = item.icon,
+                    tone = item.active and "selected" or "plain",
+                    width = "fill",
+                    label_width =
+                        PAIR_LABEL,
                 })
             end),
         } }
@@ -298,9 +320,11 @@ local output_hero = hero {
     bottom = theme.spacing.md,
 }
 
+local has_output = mantle.audio:map(function(audio) return #audio.sinks > 0 end, false)
+output_hero.visible, slab.visible = has_output, has_output
+
 local output = column {
     width = "fill",
-    visible = mantle.audio:map(function(audio) return #audio.sinks > 0 end, false),
     children = { output_hero, slab, output_choices, variant_bar, balance },
 }
 
@@ -311,16 +335,22 @@ input_level.title = util.label(mantle.audio, function(audio) return audio_lib.de
 input_level.leading = icons.mic
 input_level.note = mantle.privacy:map(function(privacy) return audio_lib.used_by(privacy.microphone_users) or "" end, "")
 input_level.note_color = theme.PEACH
-input_level.choosable = inputs:map(function(items) return #items > 1 end)
+input_level.choosable = choosable(inputs)
 input_level.choices = function()
     return { title = "Choose a microphone", options = menu_options(INPUT, inputs:get()) }
 end
 
+local input_row = rows.level_row(input_level)
 local input = column {
     width = "fill",
     -- A headset that could become a microphone is a choice before there is any.
     visible = inputs:map(function(items) return #items > 0 end),
-    children = { section_header("Microphone", { top = theme.spacing.xl }), rows.level_row(input_level) },
+    children = { section_header("Microphone", { top = theme.spacing.xl }), rect {
+        width = "fill",
+        children = computed({ inputs, mantle.audio }, function(items, audio)
+            return { active(audio, INPUT) and input_row or picker(INPUT, items) }
+        end, {}),
+    } },
 }
 
 -- ## Devices not in use
@@ -390,4 +420,9 @@ end
 metered:on_change(meter)
 meter(metered:get())
 
-return { output = output, input = input, others = other_devices }
+return {
+    none = computed({ outputs, inputs }, function(out, into) return #out == 0 and #into == 0 end, true),
+    output = output,
+    input = input,
+    others = other_devices
+}

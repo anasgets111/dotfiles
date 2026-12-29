@@ -13,9 +13,7 @@ return {
     spacing = 0,
     body = {
         panel_header { title = "Sound", bottom = theme.spacing.lg },
-        panel_empty_state("No sound devices found", mantle.audio:map(function(audio)
-            return #audio.sinks == 0 and #audio.sources == 0
-        end, true), { icon = icons.vol_none }),
+        panel_empty_state("No sound devices found", devices.none, { icon = icons.vol_none }),
         devices.output,
         devices.input,
         column { width = "fill", margin = { top = theme.spacing.xl }, visible = mixer.visible, children = { mixer } },

@@ -150,7 +150,7 @@ local cover = rect {
 local switch_hover = hover("media-switch")
 local switch = row {
     height = theme.control.sm,
-    max_width = theme.menu_width,
+    max_width = theme.control.lg * 3 + theme.spacing.xl,
     padding = { left = theme.spacing.sm, right = theme.spacing.xs },
     spacing = theme.spacing.xs,
     radius = theme.radius.sm,
@@ -455,6 +455,8 @@ end
 return {
     kind = KIND,
     glass = cover_art.glass,
+    -- Escape closes the menu of players.
+    keyboard = "on_demand",
     hover = hover("media_panel"),
     on_hover = function(is_hovered) set_hover("panel", is_hovered) end,
     set_hover = set_hover,

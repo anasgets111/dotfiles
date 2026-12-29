@@ -47,14 +47,22 @@ local doing = computed({ mantle.battery, charge_end, full_once_on }, function(ba
         end
         return util.humanize(eta)
     end
-    return eta ~= "" and eta or "Draining"
+    -- `unknown` and `pending_discharge` claim neither.
+    return eta ~= "" and eta or battery_lib.is_draining(battery.state) and "Draining"
+        or battery.state == "pending_discharge" and "Not charging" or "State unknown"
 end, "")
 
 local supply = computed({ mantle.power, mantle.battery }, function(power, battery)
     local watts = power.energy_rate
-    local draining = battery_lib.is_draining(battery.state)
-    return (draining and "On battery" or "Plugged in")
-        .. (watts and watts >= 0.5 and battery.state ~= "pending_charge" and string.format(", %.1f W", watts) or "")
+    local parts = {}
+    -- A weak charger is plugged in while the battery drains.
+    if power.on_battery ~= nil then
+        parts[1] = power.on_battery and "On battery" or "Plugged in"
+    end
+    if watts and watts >= 0.5 and battery.state ~= "pending_charge" then
+        parts[#parts + 1] = string.format("%.1f W", watts)
+    end
+    return table.concat(parts, ", ")
 end, "")
 
 local ink = mantle.battery:map(function(battery)
