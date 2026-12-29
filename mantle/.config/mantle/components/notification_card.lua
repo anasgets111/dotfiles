@@ -41,6 +41,7 @@ local SHEET_INSET = theme.spacing.md
 -- Where the words start, under which a row's buttons line up.
 local ICON = theme.notification_app_icon
 local INDENT = ICON + theme.spacing.sm
+local LINE = math.ceil(theme.font.sm * 1.375)
 
 -- "12 more from" a long name leaves room for its chevron and Clear.
 local NAME_CAP = theme.notification_width * 0.6
@@ -229,9 +230,11 @@ local function message(notification, ui, context)
     local time = cell(at, theme.DIM, theme.font.sm, { align = "end", animate = { opacity = theme.motion.hover } })
     time.opacity = util.choose(hovered, 0, 1)
     local cross = panel_action_icon(icons.close, context.on_close,
-        { slot = "notification-close-" .. key, visible = hovered })
+        { slot = "notification-close-" .. key, size = "xs", icon_size = theme.icon.sm, visible = hovered })
     cross.align_h = "end"
-    cross.margin = { top = -theme.spacing.xs, right = -theme.spacing.xs, bottom = -theme.spacing.xs }
+    -- Its ground reaches past the line, which has room above it and only words below.
+    local past = (theme.control.xs - LINE) / 2
+    cross.margin = { top = -past, right = -past, bottom = -past }
 
     local fold = context.fold
     -- One chevron opens the row and the group behind it.
@@ -241,52 +244,41 @@ local function message(notification, ui, context)
         fold.toggle()
     end
 
-    local more
+    -- The second line says what is behind the row; the chevron has a place of its own beside both lines, so no
+    -- button's ground meets another.
+    local under = {}
     if in_history and notification.has_reply then
         local hot = hover("notification-answer-" .. key)
-        more = rect {
-            align_h = "end",
+        under[1] = rect {
             hover = hot,
             visible = util.choose(opened, false, true),
-            -- Easier to hit than its words.
-            margin = { top = -theme.spacing.xs, right = -theme.spacing.md, bottom = -theme.spacing.sm },
-            padding = { top = theme.spacing.xs, left = theme.spacing.md, right = theme.spacing.md, bottom = theme.spacing.sm },
             on_click = util.on_left(toggle),
             children = { cell("Reply", util.choose(hot, theme.ACCENT, theme.FG), theme.font.sm,
                 { bold = true, animate = { foreground = theme.motion.hover } }) },
         }
-    else
-        more = not fold and panel_action_icon(util.choose(opened, icons.chevron_up, icons.chevron_down), toggle, {
-            slot = "notification-expand-" .. key,
-            icon_size = theme.icon.sm,
-            visible = computed({ opened, clipped }, function(open, cut)
-                return open or cut or in_history and controls
-            end),
-        }) or nil
-        if more then
-            more.align_h = "end"
-            more.margin = { top = -theme.spacing.xs, right = -theme.spacing.xs, bottom = -theme.spacing.xs }
-        end
     end
     if fold then
-        if more then
-            more.align_v, more.margin, more.padding = "center", nil,
-                { left = theme.spacing.md, right = theme.spacing.md }
-        end
-        more = row {
-            align_h = "end",
-            margin = { top = -theme.spacing.xs, right = -theme.spacing.xs, bottom = -theme.spacing.xs },
-            on_click = util.on_left(toggle_all),
-            children = util.concat({ more }, {
-                cell("+" .. fold.count, theme.DIM, theme.font.xs,
-                    { bold = true, align_v = "center", visible = util.choose(fold.open, false, true) }),
-                action_button("Clear", fold.clear, "notification-clear-" .. key,
-                    { tone = "text", size = "small", visible = fold.open }),
-                panel_action_icon(util.choose(fold.open, icons.chevron_up, icons.chevron_down), toggle_all,
-                    { slot = "notification-fold-" .. key, icon_size = theme.icon.sm }),
-            }),
+        local hot = hover("notification-clear-" .. key)
+        under[#under + 1] = cell("+" .. fold.count, theme.DIM, theme.font.sm,
+            { visible = util.choose(fold.open, false, true) })
+        under[#under + 1] = rect {
+            hover = hot,
+            visible = fold.open,
+            on_click = util.on_left(fold.clear),
+            children = { cell("Clear", util.choose(hot, theme.FG, theme.DIM), theme.font.sm,
+                { bold = true, animate = { foreground = theme.motion.hover } }) },
         }
     end
+    local open_now = fold and fold.open or opened
+    local foldable = not fold and computed({ opened, clipped }, function(open, cut)
+        return open or cut or in_history and controls
+    end) or nil
+    local chevron = panel_action_icon(util.choose(open_now, icons.chevron_up, icons.chevron_down),
+        fold and toggle_all or toggle, {
+            slot = "notification-expand-" .. key,
+            icon_size = theme.icon.sm,
+            visible = foldable,
+        })
 
     local thumbnail = notification.image_path or images[1]
     local children = { row {
@@ -312,7 +304,16 @@ local function message(notification, ui, context)
             height = theme.notification_picture,
         } or nil }, { column {
             min_width = in_history and theme.notification_time_width or theme.control.sm,
-            children = { rect { width = "fill", children = { time, cross } }, more },
+            children = {
+                rect { width = "fill", children = { time, cross } },
+                #under > 0 and row { align_h = "end", spacing = theme.spacing.sm, children = under } or nil,
+            },
+        }, rect {
+            -- Kept without a chevron in the panel, so the times stay in one column.
+            width = theme.control.sm,
+            visible = not in_history and foldable or nil,
+            margin = { top = (2 * LINE - theme.control.sm) / 2, right = -theme.spacing.xs },
+            children = { chevron },
         } })),
     } }
     local content = column { width = "fill", children = children }
