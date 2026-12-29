@@ -12,7 +12,7 @@ return function(words)
             bold = true,
             width = "fill",
             wrap = "word",
-            visible = words:map(function(text) return (#text > FITS) == long end),
+            visible = words:map(function(text) return ((utf8.len(text) or #text) > FITS) == long end),
         })
     end
     return column { width = "fill", align_v = "center", children = { line(theme.font.xl, false), line(theme.font.md, true) } }

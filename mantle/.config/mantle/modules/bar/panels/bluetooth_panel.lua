@@ -74,6 +74,21 @@ local connected = mantle.bluetooth:map(function(bluetooth)
     end)
 end, {})
 
+-- The device whose last pairing or connection came to nothing. The engine only drops `busy`, so where the
+-- device is left says how it went. Its row says so until it is tried again.
+local failed_mac = disclosure.state("bluetooth_failed", "")
+
+local function failed_device(bluetooth, previous)
+    local function dropped(list, action)
+        return util.find(bluetooth[list], function(device)
+            return not device.busy and util.find(previous[list], function(before)
+                return before.mac == device.mac and before.busy == action
+            end) ~= nil
+        end)
+    end
+    return dropped("discovered_devices", "pairing") or dropped("paired_devices", "connecting")
+end
+
 -- Counts the arrivals, so the hero lights up once for each.
 local arrivals = state("bluetooth_arrivals", 0)
 local arrived = pulse(arrivals, 1400)
@@ -82,6 +97,14 @@ mantle.bluetooth:on_change(function(bluetooth, previous)
         return util.find(state.connected_devices, function(device) return device.mac == mac end) ~= nil
     end
     if not linked(bluetooth, open_mac:get()) then open_mac:set("") end
+    local failed = previous and bluetooth.enabled and failed_device(bluetooth, previous)
+    if failed then
+        failed_mac:set(failed.mac)
+    elseif not util.find(util.concat(bluetooth.paired_devices, bluetooth.discovered_devices), function(device)
+            return device.mac == failed_mac:get() and not device.busy
+        end) then
+        failed_mac:set("")
+    end
     if previous and util.find(bluetooth.connected_devices, function(device) return not linked(previous, device.mac) end) then
         arrivals:set(arrivals:get() + 1)
     end
@@ -167,7 +190,7 @@ local function connected_device(item)
     if not item.solo then
         return fold {
             icon = device_icon(item),
-            title = util.bold(item.name),
+            title = util.bold(util.name(item.name)),
             subtitle = live:map(status),
             trailing = disconnect_button(mac, live),
         }
@@ -192,11 +215,11 @@ end
 -- Paired first. Unnamed devices, mostly beacons and phones' random addresses, fold into one row.
 local unnamed_open = disclosure.state("bluetooth_unnamed_open", false)
 
-local rows = computed({ mantle.bluetooth, unnamed_open }, function(bluetooth, show_unnamed)
+local rows = computed({ mantle.bluetooth, unnamed_open, failed_mac }, function(bluetooth, show_unnamed, failed)
     if not bluetooth.enabled then return {} end
     local function device_rows(devices, paired)
         return util.map(devices, function(device)
-            return { device = device, paired = paired, key = "device-" .. device.mac }
+            return { device = device, paired = paired, failed = device.mac == failed, key = "device-" .. device.mac }
         end)
     end
     local discovered = util.sorted_by_name(bluetooth.discovered_devices)
@@ -257,6 +280,10 @@ local function device_row(item)
         props.trailing = action_button("Pair", pair, slot .. "-pair")
         props.on_activate = pair
     end
+    -- True of a cancelled or refused one too, which the engine tells apart from a failure only in its log.
+    if item.failed and not device.busy then
+        props.value, props.value_color = item.paired and "Didn't connect" or "Didn't pair", theme.RED
+    end
     return panel_row(props)
 end
 
@@ -279,6 +306,11 @@ end)
 local named = rows:map(function(out) return out[1] ~= nil and out[1].count == nil end)
 local listed = rows:map(function(out) return #out > 0 end)
 local nearby = computed({ rows, named, discovering }, function(out, choice, looking)
+    local busy = util.find(out, function(item) return item.device ~= nil and item.device.busy ~= nil end)
+    if busy and busy.device.busy ~= "disconnecting" then
+        return (busy.device.busy == "pairing" and "Pairing with " or "Connecting to ")
+            .. util.name(display_name(busy.device)) .. "…"
+    end
     return choice and "Pick a device below" or looking and "Looking for devices"
         or #out > 0 and "No named devices nearby" or "No devices nearby"
 end, "")
@@ -304,8 +336,8 @@ local body = {
             return { hero {
                 icon = #devices > 0 and icons.bt_conn or icons.bt_on,
                 title = #devices > 0 and #devices .. " connected" or "Not connected",
-                detail = #devices > 0 and table.concat(util.map(devices, function(device) return device.name end), ", ")
-                    or nearby,
+                -- The rows below name them.
+                detail = #devices == 0 and nearby or nil,
                 glow = arrived,
                 bottom = #devices == 0 and 0 or nil,
             } }
