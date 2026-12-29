@@ -9,7 +9,7 @@ local glyph = require("components.glyph")
 local media = require("lib.media")
 
 -- This node is anchored unconditionally; hiding it moves the midpoint when the last window closed.
-local NOTHING = { key = "", icon = "applications-system", title = "Desktop" }
+local NOTHING = { key = "desktop", icon = "", title = "Desktop" }
 
 -- A panel taking the keyboard, and giving it back, leaves no window focused for a moment. The last one stays
 -- named meanwhile.
@@ -35,7 +35,7 @@ local caption = computed({ mantle.applications, focused, focused_before, media.s
         local entry = util.app_entry(applications, client.app_id)
         return {
             key = client.app_id,
-            icon = entry and entry.icon or NOTHING.icon,
+            icon = entry and entry.icon or "applications-system",
             title = client.title ~= "" and client.title or entry and entry.name or client.app_id,
         }
     end, NOTHING)
@@ -71,11 +71,8 @@ return rect {
                 exit = { duration = theme.animation_fast_ms, easing = "in_quad", opacity = 0, translate = { y = -theme.spacing.sm } },
             },
             children = {
-                icon {
-                    name = icon_name,
-                    size = theme.icon.lg,
-                    align_v = "center",
-                },
+                key == NOTHING.key and glyph(icons.display, theme.FG, theme.icon.lg, { align_v = "center" })
+                or icon { name = icon_name, size = theme.icon.lg, align_v = "center" },
                 cell(title, theme.FG, theme.font.sm, { bold = true, max_width = theme.title_width, align_v = "center" }),
                 glyph(icons.music_note, theme.DIM, theme.icon.sm, { align_v = "center", visible = paused }),
             },

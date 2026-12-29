@@ -47,7 +47,7 @@ for _, section in pairs(sections) do
     section.opacity = 1
     section.animate = {
         opacity = { duration = theme.motion.resize.duration, from = 0 },
-        exit = { duration = theme.motion.tooltip_close, opacity = 0 },
+        exit = { duration = theme.motion.tooltip_close // 2, opacity = 0 },
     }
 end
 -- In a row, which gives its child the row's own height: a content-sized parent would keep a leaving panel's room

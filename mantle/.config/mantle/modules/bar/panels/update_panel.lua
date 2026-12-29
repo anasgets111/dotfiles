@@ -333,15 +333,18 @@ local function view(name, children)
     return column { id = "updates-" .. name, width = "fill", children = children }
 end
 
--- Shown once there is nothing to update but the developer tools, which are never checked.
+-- "Update everything" takes the developer tools too, which are never checked: their own button is for when nothing else waits.
 local tools_row = panel_row {
     icon = icons.command,
     title = "Developer tools",
-    visible = computed({ service.runnable, has_packages }, function(names, pending)
-        return #names > 0 and not pending
+    visible = service.runnable:map(function(names) return #names > 0 end),
+    value = computed({ service.runnable, has_packages }, function(names, pending)
+        if pending then return tostring(#names) end
+        return ""
     end),
     trailing = action_button(service.runnable:map(function(names) return "Update " .. #names end),
-        function() service.update_tools() end, "updates-tools-only", { disabled = service.busy }),
+        function() service.update_tools() end, "updates-tools-only",
+        { visible = util.choose(has_packages, false, true), disabled = service.busy }),
 }
 
 local idle = view("idle", {

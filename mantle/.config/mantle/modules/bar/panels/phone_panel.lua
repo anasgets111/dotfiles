@@ -132,6 +132,7 @@ local function device_actions(item, live)
     local function add(verb, props)
         props.slot = "phone-" .. verb .. "-" .. id
         props.disabled = busy
+        props.size = "plain"
         tiles[#tiles + 1] = tile(props)
     end
     local function pressed(verb) return util.is(flash, id .. ":" .. verb) end

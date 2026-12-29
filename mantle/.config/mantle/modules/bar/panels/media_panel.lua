@@ -87,11 +87,23 @@ local tracks = selected:map(function(player)
     end)
 end)
 
-local next_title = computed({ tracks, current_track_id }, function(list, id)
+-- The playing track's place in the list, 0 for none.
+local playing_at = computed({ tracks, current_track_id }, function(list, id)
     for index, track in ipairs(list) do
-        if track.id == id then return list[index + 1] and first_nonempty(list[index + 1].title, "Unknown track") or "" end
+        if track.id == id then return index end
     end
-    return ""
+    return 0
+end)
+
+-- On the playing track, with the end of the one before it above.
+queue_open:on_change(function(open)
+    if not open then return end
+    scroll("media_queue"):scroll_to(math.max(0, (playing_at:get() - 1) * theme.control.lg - theme.list_peek))
+end)
+
+local next_title = computed({ tracks, playing_at }, function(list, at)
+    local coming = at > 0 and list[at + 1]
+    return coming and first_nonempty(coming.title, "Unknown track") or ""
 end)
 
 local function with_player(fn)
@@ -306,7 +318,9 @@ local progress = column {
             children = {
                 cell(media.position:map(clock), theme.DIM, theme.font.xs, { width = "fill" }),
                 cell(selected:map(function(player)
-                    return clock(player and player.length or nil)
+                    -- A stream has no length.
+                    local live = player and (player.length or 0) <= 0 and player.play_state ~= "stopped"
+                    return live and "Live" or clock(player and player.length or nil)
                 end), theme.DIM, theme.font.xs),
             },
         },

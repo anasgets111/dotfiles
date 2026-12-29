@@ -25,7 +25,6 @@ return {
     },
     tooltips = { tooltip {
         slot = service.KIND,
-        panel = service.KIND,
         lines = service.look:map(function(look)
             local details = util.filter({ look.detail, look.warning, table.unpack(look.extras) }, function(line)
                 return line ~= ""

@@ -10,14 +10,15 @@ M.WATCHDOG = 10
 -- Pacman, polkit and curl output to plain words, strongest first: a mirror that failed before another
 -- served the file must not outrank the real cause.
 local FAILURE_PHRASES = {
-    { "Authorization cancelled",                 "request dismissed" },
-    { "Authorization refused",                   "not authorized" },
-    { "Another package manager is running",      "unable to lock database" },
-    { "Files conflict with another package",     "conflicting files" },
-    { "Not enough disk space",                   "not enough free disk space",   "no space left" },
-    { "A package failed its signature check",    "invalid or corrupted package", "signature from" },
-    { "Couldn't download. Check the connection", "failed retrieving",            "could not resolve host", "connection refused", "timed out" },
-    { "Authentication failed",                   "authentication" },
+    { "Authorization cancelled",                     "request dismissed" },
+    { "Authorization refused",                       "not authorized" },
+    { "Another package manager is running",          "unable to lock database" },
+    { "Files conflict with another package",         "conflicting files" },
+    { "Not enough disk space",                       "not enough free disk space",   "no space left" },
+    { "A package failed its signature check",        "invalid or corrupted package", "signature from" },
+    { "A mirror is missing a file. Try again later", "error: 404" },
+    { "Couldn't download. Check the connection",     "failed retrieving",            "could not resolve host", "connection refused", "timed out" },
+    { "Authentication failed",                       "authentication" },
 }
 
 -- pkexec exits 126 when its prompt is dismissed and 127 when no agent answers.

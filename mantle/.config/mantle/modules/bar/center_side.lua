@@ -76,7 +76,6 @@ return {
     indicator = center,
     tooltip = tooltip {
         slot = SLOT,
-        panel = media_panel.kind,
         hovered = computed({ hovered, has_track }, function(hot, track) return hot and track end),
         max_width = theme.title_width,
         lines = media_state.selected:map(function(player)

@@ -45,7 +45,6 @@ return {
     },
     tooltips = { tooltip {
         slot = SLOT,
-        panel = screen_recorder_panel.kind,
         lines = recorder.mode:map(function(mode)
             return mode == "recording" and { "Recording", "Click to pause or stop" }
                 or mode == "paused" and { "Recording paused", "Click to go on or stop" }

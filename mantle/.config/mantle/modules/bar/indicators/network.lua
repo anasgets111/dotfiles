@@ -35,5 +35,5 @@ return {
         open = ui_state.panel_showing(network_panel.kind),
         visible = mantle.network:map(function() return true end, false),
     },
-    tooltips = { tooltip { slot = SLOT, panel = network_panel.kind, lines = mantle.network:map(lines_of, {}) } },
+    tooltips = { tooltip { slot = SLOT, lines = mantle.network:map(lines_of, {}) } },
 }

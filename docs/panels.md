@@ -39,7 +39,7 @@ One part per job, all from `components/`. Read the file's header for its options
 - Every button is `modules/bar/button.lua`: a 24 px pill, clickable over the bar's whole height. Pass `open` and the shared plate slides to it; a button never draws its own selected ground. What differs between screens is a function of the output, with the output in its `geometry` name.
 - Left click opens a panel or does the one thing the button is for, right click does the same or opens its settings. A click only a tooltip can teach is named in its second line.
 - Icons say what is, in `FG`: outlined, or filled while on. Peach asks for a look, and `dot` marks something waiting.
-- `tooltip { text, detail }`: a bold line, then dim ones. Give it `panel`, so it stays away while that panel says more. Volume has none; the button widens to its number.
+- `tooltip { text, detail }`: a bold line, then dim ones. None shows while a panel is open, whose header it would cover. Volume has none; the button widens to its number.
 
 ## Motion
 
