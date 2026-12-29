@@ -319,14 +319,13 @@ local function announce_saved(exit_code)
 
     -- `nil` is a signal: killed or crashed, so the file has no index.
     if exit_code ~= 0 then
-        local ending = exit_code and "exited with code " .. exit_code or "stopped unexpectedly"
-        failure:set(string.format("The recorder %s; mantle log has its error", ending))
+        failure:set("The recorder stopped unexpectedly. Try again")
         process.detach("notify-send", {
             "-a", "Screen Recorder",
             "-i", "media-record",
             "-u", "critical",
             "Recording failed",
-            string.format("gpu-screen-recorder %s; see the shell's log", ending),
+            failure:get(),
         })
         return
     end

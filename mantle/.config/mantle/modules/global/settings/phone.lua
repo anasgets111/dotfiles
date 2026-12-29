@@ -369,7 +369,7 @@ return {
                 return device and device.browse_error and
                     "Couldn't open its files. " .. util.sentence(device.browse_error) or ""
             end),
-            { bottom = theme.spacing.md }),
+            { bottom = theme.spacing.lg }),
         column { width = "fill", visible = any, children = {
             row { width = "fill", spacing = theme.spacing.sm, children = {
                 verb("ring", icons.ring, "Ring", "Ringing", 3000, "findmyphone", function(id) android:ring(id) end),

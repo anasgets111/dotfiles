@@ -340,7 +340,7 @@ function M.look(phase, u, run, ctx)
         -- A check in flight is the refresh control's spin, not news about the list.
         look.glyph, look.tone = "updates", "accent"
         look.title = M.plural(#u.packages, "update")
-        look.detail = (ctx.tools or 0) > 0 and ("and " .. M.plural(ctx.tools, "developer tool")) or checked_text
+        look.detail = (ctx.tools or 0) > 0 and ("Plus " .. M.plural(ctx.tools, "developer tool")) or checked_text
         look.download = size > 0 and (M.size(size) .. " to download") or ""
         hero.number, hero.title = tostring(#u.packages), "ready to install"
         if u.check_error then

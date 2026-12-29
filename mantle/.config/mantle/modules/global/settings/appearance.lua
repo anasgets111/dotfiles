@@ -241,10 +241,10 @@ local node = parts.page(PAGE, {
             on_select = function(name) store:set("wallpaper_transition", name) end,
         }
     end), { words = "change effect, wallpaper animation" }),
-    line("Folder", action_button("Open", function()
+    line("Wallpaper folder", action_button("Open", function()
         ui_state.close_modal(settings.KIND)
         process.detach("xdg-open", { wallpaper.FOLDER })
-    end, "settings-wallpaper-folder"), { sub = folder_line, words = "wallpaper folder, background, pictures" }),
+    end, "settings-wallpaper-folder"), { sub = folder_line, words = "background, pictures" }),
 })
 
 return { node = node, live = headline }

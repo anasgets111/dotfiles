@@ -15,7 +15,6 @@ local slider = require("components.slider")
 local callout = require("components.callout")
 local segmented = require("components.segmented")
 local action_button = require("components.action_button")
-local panel_empty_state = require("components.panel_empty_state")
 local parts = require("modules.global.settings.parts")
 
 local PAGE = "screens"
@@ -306,7 +305,6 @@ settings.add(PAGE, "Turn all screens off now", "screen off, blank", {
 return {
     live = headline,
     node = parts.page(PAGE, top, {
-        panel_empty_state("No screens to change", found:map(function(any) return not any end), { icon = icons.display }),
         pictures,
         callout(error_text, { bottom = theme.spacing.xl }),
         column { width = "fill", visible = found, children = {

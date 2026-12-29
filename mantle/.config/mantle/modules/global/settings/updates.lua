@@ -1,5 +1,6 @@
 -- The waiting packages or the running install, and what an update takes in. `lib/updates.lua` does the work.
 local theme = require("config.theme")
+local icons = require("config.icons")
 local dev_tools = require("config.dev_tools")
 local util = require("lib.util")
 local store = require("lib.store")
@@ -84,10 +85,9 @@ local checking = mantle.updates:map(function(updates) return updates.checking en
 local buttons = row {
     spacing = theme.spacing.sm,
     children = {
-        action_button(computed({ checking, phase }, function(on, now)
-                return on and "Checking" or now == "check_failed" and "Try again" or "Check now"
-            end), function() mantle.updates:check() end, "settings-updates-check",
-            { disabled = service.busy, visible = shown_in("pending", "idle", "done", "checking", "check_failed") }),
+        action_button(phase:map(function(now) return now == "check_failed" and "Try again" or "Check now" end),
+            function() mantle.updates:check() end, "settings-updates-check",
+            { glyph = icons.refresh, spinning = checking, disabled = service.busy, visible = shown_in("pending", "idle", "done", "checking", "check_failed") }),
         action_button("Dismiss", service.dismiss, "settings-updates-dismiss", { visible = shown_in("failed", "issues") }),
         action_button("Update everything", service.install, "settings-updates-install",
             { tone = "main", disabled = service.busy, visible = shown_in("pending") }),
@@ -275,8 +275,12 @@ local sources = parts.view(column {
 
 -- ## The page
 -- With nothing waiting there is one tab's worth to show, so no tabs.
-local first_tab = phase:map(function(now)
-    return now == "pending" and "Waiting" or now == "running" and "Progress" or "Result"
+-- A run that ended without a word, such as a cancelled password, left everything still waiting.
+local still_waiting = computed({ phase, log.has_lines }, function(now, printed)
+    return now == "pending" or now == "failed" and not printed
+end)
+local first_tab = computed({ phase, still_waiting }, function(now, unchanged)
+    return unchanged and "Waiting" or now == "running" and "Progress" or "Result"
 end)
 local tab = computed({ settings.tabs, busy, first_tab }, function(tabs, more, first)
     return more and tabs[PAGE] ~= SOURCES and first or SOURCES
@@ -304,8 +308,8 @@ return {
         rect {
             width = "fill",
             height = "fill",
-            children = computed({ tab, phase }, function(name, now)
-                return { name == SOURCES and sources or now == "pending" and waiting or run_view }
+            children = computed({ tab, still_waiting }, function(name, unchanged)
+                return { name == SOURCES and sources or unchanged and waiting or run_view }
             end),
         },
     }, { fill = true }),
