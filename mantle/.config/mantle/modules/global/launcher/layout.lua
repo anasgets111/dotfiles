@@ -56,7 +56,7 @@ function Sheet:place(line, cell)
 end
 
 function Sheet:label(text)
-    local above = #self.lines > 0 and theme.spacing.xl or 0
+    local above = #self.lines > 0 and theme.spacing.lg or 0
     local line = self:line("label:" .. text, above + LABEL)
     line.labels[1] = { text = text, x = REACH, y = above, width = INNER }
 end
@@ -75,7 +75,7 @@ function Sheet:grid(items, columns, look, left, width, height, gap)
 end
 
 function Sheet:tiles(items)
-    self:grid(items, 6, "tile", 0, WIDE / 6, theme.tile_tall, theme.spacing.md)
+    self:grid(items, 6, "tile", 0, WIDE / 6, theme.tile_tall, 0)
 end
 
 function Sheet:pictures(items)
@@ -139,7 +139,7 @@ function Sheet:columns(columns)
         local x, y = (column - 1) * (HALF + GUTTER), 0
         for _, group in ipairs(groups) do
             if #group.items > 0 then
-                y = y + (y > 0 and theme.spacing.xl or 0)
+                y = y + (y > 0 and theme.spacing.lg or 0)
                 -- A heading without a whole row under it waits for the scroll.
                 if y < FOLD and y + LABEL + ROW > FOLD then y = FOLD end
                 labels[#labels + 1] = { text = group.title, x = x + REACH, y = y, width = HALF }

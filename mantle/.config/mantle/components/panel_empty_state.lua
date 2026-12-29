@@ -16,7 +16,8 @@ return function(message, visible, opts)
     elseif mark then
         lines[#lines + 1] = glyph(mark, theme.DIM, theme.icon.xl, { align = "center" })
     end
-    lines[#lines + 1] = cell(message, theme.DIM, theme.font.sm, { align = "center" })
+    lines[#lines + 1] = cell(message, theme.DIM, theme.font.sm,
+        { width = "fill", align = "center", wrap = "word", max_lines = 3 })
     if opts.action then
         opts.action.align_h = "center"
         lines[#lines + 1] = opts.action
