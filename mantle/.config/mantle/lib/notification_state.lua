@@ -170,6 +170,15 @@ M.shown_view = M.view:map(function(view) return view ~= "" and view or "weather"
 M.elsewhere = computed({ ui_state.panel_showing("notifications"), M.shown_view }, function(showing, view)
     return showing and view ~= "messages"
 end)
+-- A bar panel hangs where the popups stand, so they wait. One in the middle or at the left leaves the corner free.
+M.covered = computed({ ui_state.panel_open, ui_state.panel_kind, ui_state.panel_output, mantle.screens },
+    function(open, kind, output, screens)
+        if not open then return false end
+        local box = geometry("panel-section-" .. kind):get()
+        local screen = util.find(screens, function(item) return item.name == output end) or screens and screens[1]
+        return not (screen and screen.width) or box.width > 0 and
+            box.x + box.width + theme.spacing.lg > screen.width - theme.spacing.md - theme.notification_width
+    end, false)
 -- A second click on an open view goes back to the messages, or the idle view without any. Undo stays in reach after
 -- Clear all.
 function M.toggle_view(view)
@@ -296,15 +305,20 @@ M.reply_pending = computed({ M.composing, M.reply_active_id, M.replying, mantle.
 
 -- Whether the pointer is on the popups or the history; the two never overlap.
 M.reading = state("notification_reading", false)
--- Being read or answered: nothing expires and the popups keep their order.
-M.held = computed({ M.reading, M.reply_pending }, function(reading, pending) return reading or pending end, false)
-local waits = computed({ M.held, M.elsewhere }, function(held, elsewhere) return held or elsewhere end)
+-- Being read or answered: nothing expires and the popups keep their order. The gap between two cards takes no pointer,
+-- so crossing it must not let go.
+local GAP_MS = 200
+M.held = computed({ util.linger(M.reading, GAP_MS), M.reply_pending }, function(reading, pending)
+    return reading or pending
+end, false)
+local unseen = computed({ M.elsewhere, M.covered }, function(elsewhere, covered) return elsewhere or covered end)
+local waits = computed({ M.held, unseen }, function(held, hidden) return held or hidden end)
 waits:on_change(function(on)
     mantle.notifications:hold_expiry(on and 300 or 0)
 end)
 -- The hold is capped: each arrival renews it.
 mantle.notifications:on_change(function()
-    if M.elsewhere:get() then mantle.notifications:hold_expiry(300) end
+    if unseen:get() then mantle.notifications:hold_expiry(300) end
 end)
 
 -- Blank is a no-op: `reply` removes the notification either way.

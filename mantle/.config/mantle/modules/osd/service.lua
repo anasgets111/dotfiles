@@ -1,6 +1,6 @@
 -- A card for two seconds on a system change. Push-driven, so a volume key, `wpctl` and the bar
 -- button share it. `level` selects the shape (track versus glyph and words); `modules/osd/popup.lua`
--- only draws. A less important card is dropped while a higher-priority one shows, which is what
+-- only draws. A less important card is dropped for the first second of a higher-priority one, which is what
 -- keeps the charger edge's brightness step from replacing "charger connected".
 local theme = require("config.theme")
 local icons = require("config.icons")
@@ -29,16 +29,20 @@ osd.entry = state("osd_entry", { kind = "", glyph = "", text = "" })
 -- otherwise swallow repeated identical cards (such as "Charging paused").
 local osd_seq = state("osd_seq", 0)
 osd.visible = pulse(osd_seq, 2000)
+-- How long a card outranks a lesser one: what follows from the same event comes within this, a key press after it.
+local RULING_SECONDS = 1
+local shown_at = -RULING_SECONDS
 
 -- `entry` is `{ glyph, text, level?, max?, color? }`; `level` selects the track layout, `max` the track's end past the default 100.
 function osd.show(kind, entry)
-    local current = osd.entry:get()
-    if osd.visible:get() and current.kind ~= kind and (PRIORITY[kind] or 9) > (PRIORITY[current.kind] or 9) then
+    local current, now = osd.entry:get(), mantle.clock:now()
+    if now - shown_at < RULING_SECONDS and current.kind ~= kind and (PRIORITY[kind] or 9) > (PRIORITY[current.kind] or 9) then
         return
     end
     entry.kind = kind
     -- Hidden, the track keeps the level it last drew: a new card starts at its own, not from that one.
     entry.glides = osd.visible:get() and current.kind == kind
+    shown_at = now
     osd.entry:set(entry)
     osd_seq:set(osd_seq:get() + 1)
 end

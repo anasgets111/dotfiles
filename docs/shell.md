@@ -76,6 +76,7 @@ fails at boot: Ctrl+Alt+F3, log in, `sudo systemctl disable greetd`, reboot to a
 | A node rejects unknown fields (`node.expanded = x`) only when its subtree resolves, so `mantle check` misses ones under a closed panel | Export signals from a `lib/` module, never on a node; check `mantle log` after opening the panel |
 | `text_align` `"start"` and `"end"` follow the words, so an Arabic name in a `fill` cell goes to the far end, away from its icon | `util.name(text)`; `panel_row` and `hero` titles have it, text runs do not |
 | A `clip = "box"` as tall as its text cuts the dots under the last Arabic line, which turns ي into ى | Pad the clip and take it back with a negative margin, as `words` in `notification_card.lua` does |
+| A `row` gives a text without a `width` all the room its words ask for, so `wrap` never starts and the parent cuts it | Put it in a `rect` with `width = "fill"`, as an urgent pop-up's words |
 | `visible = false` keeps a frozen subtree | Switch views through `children` |
 | `clip` defaults to `"none"`, except `"box"` on a surface or a `scroll` viewport: elsewhere children, shadows and transforms paint past a box | Set `clip = "box"` where a box must cut: a fill hiding its label copy, a slide-in, an animated width |
 | A `row`'s `align_h` packs its children and also places the row in a stacking parent, so a fixed-width row centres itself | Wrap it in a `rect` (or `width = "fill"`) to centre only the children |

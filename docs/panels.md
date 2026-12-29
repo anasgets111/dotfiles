@@ -65,3 +65,5 @@ One part per job, all from `components/`. Read the file's header for its options
 
 - Every button takes its real size in the layout. Never stack buttons in lines of text and hide the overlap with negative margins; give the button its own column. A negative margin only lines a glyph up with the panel's edge.
 - A popup closes on outside click and opener re-click (a panel open by hover is pinned by its first), and on Escape when it holds the keyboard (a bar panel with nothing to type in leaves it to the window); the wheel changes sliders and volume; keyboard-only works; empty states and long text hold.
+- A target is as large as what it looks like: a card answers up to its edges, and a word that is a button takes a few px round its letters, where a miss would open the row. What takes a button's place must not do the opposite, since a second click lands on it.
+- What shows by itself over windows and has nothing to press is `hittable = false`, as the volume card. The gap between two cards takes no pointer, so what a hover holds outlasts it (`held` in `lib/notification_state.lua`).

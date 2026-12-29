@@ -144,7 +144,7 @@ local MORPH = { commands = theme.motion.resize }
 local at = pointer("weather-curve")
 -- The hour under the pointer, 1 to 24.
 local read = computed({ at, shown }, function(point, now)
-    return point and #now.day == 24 and math.max(1, math.min(24, math.floor(point.x / WIDTH * 24) + 1)) or 0
+    return point and #now.day == 24 and math.max(1, math.min(24, math.floor((point.x - OUT) / WIDTH * 24) + 1)) or 0
 end)
 local reading = read:map(function(index) return index > 0 end)
 
@@ -181,7 +181,6 @@ local chart = rect {
     width = "fill",
     height = HEIGHT,
     margin = { top = theme.spacing.sm },
-    pointer = at,
     children = util.concat({
         rect {
             width = WIDTH + OUT * 2,
@@ -248,6 +247,15 @@ local axis = row {
                 { align = "center" }),
         } }
     end),
+}
+
+-- The hours under the curve and its ends past the content read as part of it, so the pointer does too.
+local graph = column {
+    width = "fill",
+    margin = { left = -OUT, right = -OUT },
+    padding = { left = OUT, right = OUT },
+    pointer = at,
+    children = { chart, axis },
 }
 
 -- The advice, or the hour under the pointer.
@@ -410,7 +418,7 @@ end), { panel_action_icon(icons.refresh, weather.refresh, {
 -- The line under it belongs to it.
 header.margin = { bottom = theme.spacing.xs }
 
-local live = { advice, chart, axis, days, foot }
+local live = { advice, graph, days, foot }
 return {
     ink = ink,
     view = column {

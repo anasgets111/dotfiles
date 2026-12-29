@@ -85,14 +85,15 @@ return panel {
     output = "active",
     layer = "overlay",
     -- Spans the output, so a new entry's width never resizes the surface: Hyprland draws one frame
-    -- of a shrunk content-sized layer at its old centre, leaving a sliver past the card's edge. The
-    -- empty sides claim no input.
+    -- of a shrunk content-sized layer at its old centre, leaving a sliver past the card's edge.
     anchor = { bottom = true, left = true, right = true },
     -- `SLIDE` taller and that much lower, so the rise stays inside the surface that clips it.
     margin = { bottom = theme.spacing.xl - SLIDE },
     height = theme.osd_height + SLIDE,
     visible = util.linger(osd.visible, FALL.duration),
     child = column {
+        -- It lands on what the pointer rests on, such as a video's controls.
+        hittable = false,
         height = theme.osd_height,
         align_h = "center",
         -- Cuts the outgoing layout to the easing edge.

@@ -4,7 +4,6 @@
 local theme = require("config.theme")
 local notifications = require("lib.notifications")
 local notification_state = require("lib.notification_state")
-local navigation = require("lib.ui_state")
 local idle = require("lib.idle")
 local util = require("lib.util")
 local notification_card = require("components.notification_card")
@@ -35,14 +34,14 @@ local before = {}
 -- The newest unseen cards. One signal, so `visible` and the list cannot disagree. A closing panel still
 -- covers the corner.
 local visible_groups = computed(
-    { mantle.notifications, notification_state.popup_seen, util.linger(navigation.panel_open, theme.animation_ms),
+    { mantle.notifications, notification_state.popup_seen, util.linger(notification_state.covered, theme.animation_ms),
         mantle.lock, mantle.applications, notification_state.sharing, held_places,
         util.linger(notification_state.elsewhere, theme.animation_ms) },
-    function(service, seen, panel_open, lock, applications, is_sharing, places, elsewhere)
-        -- A panel shares this corner, and a popup over the lock screen is readable without a
-        -- password. Neither marks the card seen, so it returns unless its countdown expires first.
+    function(service, seen, covered, lock, applications, is_sharing, places, elsewhere)
+        -- A panel can hang over this corner, and a popup over the lock screen is readable without a
+        -- password. Neither marks the card seen, so it returns; its countdown waits under a panel.
         -- An urgent one does not wait for the clock panel's other views.
-        if panel_open and not elsewhere or lock.active then
+        if covered and not elsewhere or lock.active then
             on_screen = {}
             return {}
         end
@@ -110,9 +109,9 @@ local BESIDE = theme.notification_panel_width + theme.spacing.sm + theme.spacing
 -- Follows the panel only while there are cards, so the last ones leave from where they are, and the first of a new
 -- stack enters in its place. Back only once the panel has closed, or they would cross it. A `translate`: the surface keeps its size.
 local beside = false
-local place = computed({ visible_groups, notification_state.elsewhere, navigation.panel_open },
-    function(groups, elsewhere, open)
-        if #groups > 0 and (elsewhere or not open) then beside = elsewhere end
+local place = computed({ visible_groups, notification_state.elsewhere, notification_state.covered },
+    function(groups, elsewhere, covered)
+        if #groups > 0 and (elsewhere or not covered) then beside = elsewhere end
         return { x = beside and -BESIDE or 0 }
     end, { x = 0 })
 -- Two frames late: a new stack has no place to glide from.

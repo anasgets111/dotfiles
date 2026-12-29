@@ -177,7 +177,11 @@ local header = panel_header {
         action_button(waiting:map(function(list) return string.format("Show %d new", #list) end), show_new,
             "notification-show-new", { tone = "selected", visible = waiting:map(function(list) return #list > 0 end) }),
         action_button("Undo", ui.undo, "notification-undo", { visible = ui.can_undo }),
-        action_button("Clear all", clear_all, "notification-clear-all", { visible = util.choose(empty, false, true) }),
+        action_button("Clear all", clear_all, "notification-clear-all", {
+            -- Kept while Undo shows, which would else take its place under a second click.
+            visible = computed({ empty, ui.can_undo }, function(none, undoable) return not none or undoable end),
+            disabled = empty,
+        }),
     },
 }
 -- As tall without its buttons.
