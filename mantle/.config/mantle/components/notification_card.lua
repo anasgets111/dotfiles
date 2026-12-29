@@ -212,8 +212,10 @@ local function message(notification, ui, context)
     local body, images = notifications.notification_body(notification.body, theme.ACCENT)
     local thumbnail = notification.image_path or images[1]
     local answer = in_history and ui.answered:get()[tostring(id)]
-    -- One run of words, cut until the row opens. Each eases its own height, so what is below moves with it.
-    local function words(content, colour, limit, bold)
+    local fold = context.fold
+    -- One run of words, cut until `open`; `drawn` lasts through the fold that closes it. Each eases its own height,
+    -- so what is below moves with it.
+    local function words(content, colour, limit, bold, open, drawn)
         local function text_of(most)
             return cell(content, colour, theme.font.sm, {
                 bold = bold,
@@ -228,8 +230,8 @@ local function message(notification, ui, context)
         -- An urgent popup is never cut: its deadline is the point.
         if critical and not in_history then return text_of() end
         local cut = text_of(limit)
-        cut.visible = util.choose(opened, false, true)
-        cut.opacity = util.choose(shown, 0, 1)
+        cut.visible = util.choose(open, false, true)
+        cut.opacity = util.choose(drawn, 0, 1)
         return rect {
             width = "fill",
             clip = "box",
@@ -237,8 +239,8 @@ local function message(notification, ui, context)
             children = { cut, rect {
                 -- While it closes, the cut copy gives the height to close to, and this one paints past its none.
                 width = "fill",
-                height = opened:map(function(open) return not open and 0 or nil end),
-                visible = shown,
+                height = open:map(function(on) return not on and 0 or nil end),
+                visible = drawn,
                 children = { text_of() },
             } },
         }
@@ -261,7 +263,6 @@ local function message(notification, ui, context)
         { slot = "notification-close-" .. key, size = LINE, icon_size = theme.icon.sm, visible = hovered })
     cross.align_h = "end"
 
-    local fold = context.fold
     -- One chevron opens the row and the group behind it.
     local function toggle_all()
         if not fold then return end
@@ -269,7 +270,8 @@ local function message(notification, ui, context)
         fold.toggle()
     end
 
-    -- What is behind the row, before the time.
+    -- What is behind the row, before the time. It turns only once a fold has closed, so the name never wraps anew
+    -- on the way.
     local behind = {}
     if (in_history or context.follows) and notification.has_reply then
         local hot = hover("notification-answer-" .. key)
@@ -286,23 +288,15 @@ local function message(notification, ui, context)
     end
     if fold then
         local hot = hover("notification-clear-" .. key)
-        local function clear(colour, opts)
-            return cell("Clear " .. fold.count + 1, colour, theme.font.sm, util.with(opts, "bold", true))
-        end
         behind[#behind + 1] = cell("+" .. fold.count, theme.DIM, theme.font.sm,
             { visible = util.choose(fold.shown, false, true) })
-        behind = { rect { children = {
-            -- Holds Clear's room while the group is closed, so opening it never cuts the title shorter.
-            clear(theme.CLEAR, {}),
-            row { align_h = "end", spacing = theme.spacing.sm, children = behind },
-            rect {
-                align_h = "end",
-                hover = hot,
-                visible = fold.shown,
-                on_click = util.on_left(fold.clear),
-                children = { clear(util.choose(hot, theme.FG, theme.DIM), { animate = { foreground = theme.motion.hover } }) },
-            },
-        } } }
+        behind[#behind + 1] = rect {
+            hover = hot,
+            visible = fold.shown,
+            on_click = util.on_left(fold.clear),
+            children = { cell("Clear " .. fold.count + 1, util.choose(hot, theme.FG, theme.DIM), theme.font.sm,
+                { bold = true, animate = { foreground = theme.motion.hover } }) },
+        }
     end
     local foldable = fold ~= nil or computed({ opened, clipped }, function(open, cut) return open or cut or hidden end)
     local chevron = panel_action_icon(util.choose(fold and fold.open or opened, icons.chevron_up, icons.chevron_down),
@@ -313,6 +307,12 @@ local function message(notification, ui, context)
             visible = foldable,
         })
 
+    -- Clear is wider than the count it replaces: an open group shows its first title whole, never cut shorter.
+    local function either(own, group)
+        return group and computed({ own, group }, function(a, b) return a or b end) or own
+    end
+    local title = words(util.name(notification.summary), theme.FG, in_history and 1 or 2, true,
+        either(opened, fold and fold.open), either(shown, fold and fold.shown))
     local content = row {
         width = "fill",
         spacing = theme.spacing.sm,
@@ -324,7 +324,7 @@ local function message(notification, ui, context)
                     rect {
                         width = "fill",
                         padding = { top = INSET, bottom = INSET },
-                        children = { words(util.name(notification.summary), theme.FG, in_history and 1 or 2, true) },
+                        children = { title },
                     },
                     row {
                         margin = { top = INSET },
@@ -345,7 +345,8 @@ local function message(notification, ui, context)
             spacing = theme.spacing.sm,
             children = {
                 -- Two lines are as tall as a picture.
-                #body > 0 and words(body, critical and theme.FG or theme.DIM, in_history and not thumbnail and 1 or 2)
+                #body > 0 and words(body, critical and theme.FG or theme.DIM, in_history and not thumbnail and 1 or 2,
+                    false, opened, shown)
                 or rect { width = "fill" },
                 thumbnail and image {
                     source = thumbnail,
@@ -570,8 +571,10 @@ return function(group, ui, opts)
         children = { card, column {
             width = "fill",
             height = open and util.choose(open, 0, SHEET_PEEK * 2) or 0,
+            -- At no height a sheet still leaves a line under the card.
+            opacity = open and util.choose(open, 0, 1) or 0,
             clip = "box",
-            animate = { height = theme.motion.resize },
+            animate = { height = theme.motion.resize, opacity = theme.motion.resize },
             children = { sheet(SHEET_INSET), sheet(SHEET_INSET * 2) },
         } },
     }
