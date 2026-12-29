@@ -27,7 +27,7 @@ https://github.com/user-attachments/assets/038ee763-d7b6-4df9-9f79-2f131d4f0dcd
 | Panels | Audio mixer, network, Bluetooth, media, calendar, notification history, system info, pacman and dev-tool updates, recording, power |
 | Launcher | Fuzzy app search, arithmetic, currency conversion |
 | Overlays | Notifications, OSD, polkit agent, Bluetooth pairing, lock screen |
-| Idle | Displays off, lock, suspend, with a settings modal. Replaces Hyprlock, Hypridle, Swaylock, and Swayidle |
+| Idle | Displays off, lock, suspend, set in Settings. Replaces Hyprlock, Hypridle, Swaylock, and Swayidle |
 | Wallpaper | Per output, shader transitions (`disc`, `pixelate`, `portal`, `stripes`, `wipe`), picker, Niri overview backdrop |
 | Power | Charger OSD, low-battery notifications, automatic suspend |
 
@@ -85,7 +85,7 @@ Core shortcuts. Full mappings live in [`keybinds.lua`](hypr/.config/hypr/config/
 | --- | --- |
 | `Super+Space` | Launcher |
 | `Super+Shift+W` | Wallpaper picker |
-| `Super+Ctrl+P` | Idle settings |
+| `Super+Ctrl+P` | Settings, on Sleep and power |
 | `Super+L` | Lock (`loginctl lock-session`) |
 | `Print` / `Ctrl+Print` | Screenshot region / output |
 | `Shift+Print` | Start or stop recording |
