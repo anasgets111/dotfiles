@@ -167,8 +167,8 @@ function M.tile(item, place, hands)
         radius = theme.radius.md,
         background = util.choose(hovered, theme.FILL, theme.CLEAR),
         animate = { background = theme.motion.hover },
-        -- One height for every name, so the pictures line up.
-        padding = { top = (place.height - theme.launcher_icon - theme.spacing.sm - theme.spacing.lg) / 2, left = theme.spacing.xs, right = theme.spacing.xs },
+        -- One height for every name, so the pictures line up: midway between one line and two.
+        padding = { top = math.floor((place.height - theme.launcher_icon - theme.spacing.sm - 1.5 * 1.2 * theme.font.sm) / 2), left = theme.spacing.xs, right = theme.spacing.xs },
         spacing = theme.spacing.sm,
         on_click = clicks(item, hands),
         children = {
@@ -180,13 +180,14 @@ end
 
 ---@param hands LauncherHands
 function M.row(item, _, hands)
-    local action = item.action
+    local action, note, control = item.action, note_of(item), control_of(item, hands)
     local node = panel_row {
         title = item.name,
-        note = note_of(item),
+        -- Beside the name only a window's app; what kind of thing it is stands at the right, where nothing else does.
+        note = item.place and note,
         leading = picture_of(item, ROW_ICON, item.app and ROW_ICON or theme.icon.lg),
-        value = action and action.value or item.place,
-        trailing = control_of(item, hands),
+        value = action and action.value or item.place or not control and note or nil,
+        trailing = control,
         slot = "launcher-" .. item.id,
         on_activate = function() end,
     }
@@ -226,42 +227,30 @@ function M.top(item, _, hands)
     }
 end
 
--- "Files, workspace 2" under a window's title.
-local function where_of(item)
-    if not (item.note and item.place) then return item.note or item.place or "" end
-    return item.note .. ", " .. item.place:gsub("^W", "w")
-end
-
 -- A window without its picture.
 ---@param hands LauncherHands
 function M.card(item, _, hands)
     local hovered = hover("launcher-" .. item.id)
-    return rect {
+    local lines = { cell(item.name, theme.FG, theme.font.sm, { width = "fill" }) }
+    if item.where then lines[2] = cell(item.where, theme.DIM, theme.font.sm, { width = "fill" }) end
+    return row {
         hover = hovered,
         width = "fill",
         height = "fill",
-        padding = theme.spacing.sm,
+        align_v = "center",
+        radius = theme.radius.md,
+        -- The plate is its ground while it is selected.
+        background = computed({ hovered, hands.selected }, function(hot, id)
+            return id == item.id and theme.CLEAR or hot and theme.FILL_HOVER or theme.FILL
+        end),
+        animate = { background = theme.motion.plate },
+        padding = { left = theme.spacing.md, right = theme.spacing.md },
+        spacing = theme.spacing.md,
         on_click = clicks(item, hands),
-        children = { row {
-            width = "fill",
-            height = "fill",
-            align_v = "center",
-            radius = theme.radius.md,
-            -- The plate is its ground while it is selected.
-            background = computed({ hovered, hands.selected }, function(hot, id)
-                return id == item.id and theme.CLEAR or hot and theme.FILL_HOVER or theme.FILL
-            end),
-            animate = { background = theme.motion.plate },
-            padding = { left = theme.spacing.md, right = theme.spacing.md },
-            spacing = theme.spacing.md,
-            children = {
-                picture_of(item, theme.control.md, theme.control.md),
-                column { width = "fill", align_v = "center", children = {
-                    cell(item.name, theme.FG, theme.font.sm, { width = "fill" }),
-                    cell(where_of(item), theme.DIM, theme.font.sm, { width = "fill" }),
-                } },
-            },
-        } },
+        children = {
+            picture_of(item, theme.control.md, theme.control.md),
+            column { width = "fill", align_v = "center", children = lines },
+        },
     }
 end
 
@@ -292,7 +281,7 @@ function M.window(item, place, hands)
             rect {
                 width = "fill",
                 padding = { left = theme.icon.sm + theme.spacing.sm },
-                children = { cell(where_of(item), theme.DIM, theme.font.sm, { width = "fill" }) },
+                children = { cell(item.where or "", theme.DIM, theme.font.sm, { width = "fill" }) },
             },
         },
     }
