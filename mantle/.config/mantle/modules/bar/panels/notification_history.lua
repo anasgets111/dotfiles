@@ -93,21 +93,19 @@ local new_pill = rect {
 local TITLE = theme.control.md + theme.spacing.sm
 local ROOM = theme.clock_view_height - TITLE
 local LINE = math.ceil(theme.font.sm * 1.375)
--- A name over its words and a reply, beside the time over a chevron, or a picture. `unfolding` stands for an
+-- A name over its words and a reply, beside the time over Reply or a count, or a picture. `unfolding` stands for an
 -- opened one until it has been drawn whole.
 local function message_height(notification, critical, grouped, unfolding)
     local key = tostring(notification.id)
     local lines = 1 + (#notification.body > 0 and 1 or 0) + (ui.answered:get()[key] and 1 or 0)
-    if grouped or #notification.actions > 0 or notification.has_reply or elided("notification-text-history-" .. key):get() then
-        lines = math.max(2, lines)
-    end
+    if grouped or notification.has_reply then lines = math.max(2, lines) end
     local pictured = notification.image_path or
         util.find(notification.body, function(span) return span.kind == "image" end)
     local height = math.max(theme.notification_app_icon, LINE * lines, pictured and theme.notification_picture or 0)
         + theme.spacing.sm * 2
     if ui.expanded_messages:get()[key] then
         local drawn = geometry("notification-box-history-" .. key):get().height
-        height = drawn > height and math.ceil(drawn) or math.max(height, unfolding)
+        height = math.max(height, ui.unfolded_messages:get()[key] and math.ceil(drawn) or unfolding)
     end
     return height + (critical and theme.spacing.sm or 0)
 end
@@ -124,21 +122,43 @@ end
 -- The list's least and most height, apart only while a message unfolds. Set, not left to the content: that
 -- closes up at once, before the rows do. It ends inside a row while more follow; with anything open it may cut
 -- anywhere.
-local bounds = computed({ groups, ui.expanded_messages, ui.expanded_groups }, function(list, messages, open)
-    local opened = next(open)
-    for _, on in pairs(messages) do opened = opened or on end
-    local function total(unfolding)
-        return opened and math.min(ROOM, util.fit_height(list, math.huge, 0, group_height(unfolding)))
-            or util.fit_height(list, ROOM, 0, group_height(unfolding), theme.list_peek)
-    end
-    return { least = total(0), most = total(ROOM) }
-end)
+local bounds = computed({ groups, ui.expanded_messages, ui.expanded_groups, ui.unfolded_messages },
+    function(list, messages, open)
+        local opened = next(open)
+        for _, on in pairs(messages) do opened = opened or on end
+        local function total(unfolding)
+            return opened and math.min(ROOM, util.fit_height(list, math.huge, 0, group_height(unfolding)))
+                or util.fit_height(list, ROOM, 0, group_height(unfolding), theme.list_peek)
+        end
+        return { least = total(0), most = total(ROOM) }
+    end)
+local moving = ui.moving("notification_row_way", groups, theme.motion.hover + theme.motion.resize.duration + 32)
 -- After a dismissal it waits, like the rows, for the one that fades.
 local after_fade = util.with(theme.motion.resize, "delay", theme.motion.hover)
-local list_motion = util.choose(ui.can_undo, after_fade, theme.motion.resize)
+local list_motion = util.choose(util.is(moving, "up"), after_fade, theme.motion.resize)
 
 local content = geometry(FEED .. "-content")
 local empty = util.is(ui.count, 0)
+-- Made as the last row goes, and fades in once that has faded.
+local caught_up = panel_empty_state("All caught up", true, { icon = icons.check_circle })
+caught_up.opacity = 1
+caught_up.animate = {
+    opacity = { duration = theme.motion.hover, delay = theme.motion.hover, from = 0 },
+    exit = { duration = theme.motion.tooltip_close, opacity = 0 },
+}
+local header = panel_header {
+    title = computed({ ui.count, ui.can_undo, ui.dismissed }, function(count, undoable, gone)
+        return undoable and gone .. " dismissed" or count == 0 and "No notifications"
+            or count == 1 and "1 notification" or count .. " notifications"
+    end),
+    bottom = theme.spacing.sm,
+    trailing = {
+        action_button("Undo", ui.undo, "notification-undo", { visible = ui.can_undo }),
+        action_button("Clear all", clear_all, "notification-clear-all", { visible = util.choose(empty, false, true) }),
+    },
+}
+-- As tall without its buttons.
+header.min_height = theme.control.md
 local messages = column {
     width = "fill",
     -- Same hold as the popup. The regions are separate because the two surfaces never overlap.
@@ -147,16 +167,7 @@ local messages = column {
         ui.reading:set(hovered)
     end,
     children = {
-        panel_header {
-            title = computed({ ui.count, ui.can_undo, ui.dismissed }, function(count, undoable, gone)
-                return undoable and gone .. " dismissed" or count == 1 and "1 notification" or count .. " notifications"
-            end),
-            bottom = theme.spacing.sm,
-            trailing = {
-                action_button("Undo", ui.undo, "notification-undo", { visible = ui.can_undo }),
-                action_button("Clear all", clear_all, "notification-clear-all", { visible = util.choose(empty, false, true) }),
-            },
-        },
+        header,
         rect { width = "fill", children = {
             fade(column {
                 width = "fill",
@@ -170,14 +181,15 @@ local messages = column {
                     width = "fill",
                     geometry = content,
                     items = groups,
-                    each = function(group) return notification_card(group, ui, { scope = "history", feed = FEED }) end,
+                    each = function(group)
+                        return notification_card(group, ui,
+                            { scope = "history", feed = FEED, moving = moving })
+                    end,
                     key = function(group) return group.key end,
                 } },
             }, { name = FEED, content = content:map(function(rect) return rect.height end) }),
             new_pill,
-            rect { width = "fill", height = theme.panel_empty_height, visible = empty, children = {
-                panel_empty_state("All caught up", true, { icon = icons.check_circle }),
-            } },
+            rect { width = "fill", children = empty:map(function(on) return { on and caught_up or nil } end) },
         } },
     },
 }
@@ -260,7 +272,8 @@ for name, view in pairs(views) do
     view.id = "clock-view-" .. name
     view.opacity = 1
     view.animate = {
-        opacity = { duration = theme.motion.resize.duration, from = 0 },
+        -- As the one before it goes, so their words never cross and the room is never bare.
+        opacity = { duration = theme.motion.hover, delay = theme.motion.tooltip_close // 2, from = 0 },
         exit = { duration = theme.motion.tooltip_close, opacity = 0 },
     }
 end
@@ -287,7 +300,10 @@ return {
                 local ease = on and motion or theme.motion.resize
                 return { min_height = ease, max_height = ease }
             end),
-            margin = { top = theme.spacing.md },
+            -- Cut at the foot while it closes up; the weather's curve and days reach past the sides.
+            clip = "box",
+            margin = { top = theme.spacing.md, left = -theme.spacing.lg, right = -theme.spacing.lg },
+            padding = { left = theme.spacing.lg, right = theme.spacing.lg },
             children = ui.shown_view:map(function(name) return { views[name] } end),
         },
         foot,

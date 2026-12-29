@@ -74,7 +74,8 @@ local visible_groups = computed(
             if group.urgency == "critical" then alarms, alarm = alarms + #group.items, group end
         end
         if alarm then alarm.alarms = alarms end
-        local keys, turn = {}, 0
+        -- Those on show make room first.
+        local keys, turn = {}, next(on_screen) and 1 or 0
         for index = 1, count + #arrived do
             local group = all[index]
             keys[group.key] = true
@@ -94,6 +95,8 @@ notification_state.held:on_change(function(held)
         scroll(FEED):scroll_to(0)
     end
 end)
+
+local moving = notification_state.moving("notification_popup_way", visible_groups, theme.notification_slide_ms)
 
 -- A critical arrival waiting past the bottom edge of a tall held stack, where nobody would see it.
 local buried_alarm = computed({ visible_groups, geometry(ALARM), geometry(FEED .. "-view") }, function(groups, box, view)
@@ -199,7 +202,7 @@ return panel {
                 end),
                 each = function(group)
                     return notification_card(group, notification_state,
-                        { feed = FEED, box = group.alarms and ALARM or nil })
+                        { feed = FEED, box = group.alarms and ALARM or nil, moving = moving })
                 end,
                 key = function(group)
                     return group.key

@@ -359,7 +359,7 @@ local function bone(width, height, props)
         height = height,
         radius = theme.radius.sm / 2,
         align_h = "center",
-        background = theme.FILL,
+        background = theme.FILL_HOVER,
         animate = { opacity = { duration = 1800, keyframes = { 1, 0.4, 1 }, loops = "infinite" } },
     }
     for name, value in pairs(props or {}) do node[name] = value end
@@ -382,7 +382,7 @@ local waiting = {
         {
             radius = 0,
             margin = { top = theme.spacing.md + HEIGHT / 2, left = -OUT, right = -OUT },
-            background = { gradient = "linear", stops = { { 0, theme.FILL }, { 1, theme.CLEAR } } }
+            background = { gradient = "linear", stops = { { 0, theme.FILL_HOVER }, { 1, theme.CLEAR } } }
         }),
     bones(SLOTS, theme.control.lg, { { DISC, DISC, DISC / 2 } }),
     rect { width = "fill", height = OUT },

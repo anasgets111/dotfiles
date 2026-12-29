@@ -9,7 +9,7 @@ local glyph = require("components.glyph")
 local weather_ink = require("modules.bar.panels.weather").ink
 
 -- `ink` answers with the accent while the view is open, else with the colour given.
-local function tab(view, name, margin, children)
+local function tab(view, name, children)
     local open = util.is(ui.shown_view, view)
     local hovered = hover("clock-tab-" .. view)
     local function ink(colour)
@@ -17,8 +17,6 @@ local function tab(view, name, margin, children)
     end
     return row {
         height = theme.clock_tab_height,
-        -- The ground reaches past the words, which stay on the panel's edge.
-        margin = margin,
         padding = { left = theme.spacing.md, right = theme.spacing.md },
         spacing = theme.spacing.md,
         radius = theme.radius.md,
@@ -37,9 +35,8 @@ local known = weather.status:map(function(status) return status == "ok" or statu
 
 return row {
     width = "fill",
-    margin = { top = -theme.spacing.sm },
     children = {
-        tab("month", "Calendar", { left = -theme.spacing.md }, function(ink)
+        tab("month", "Calendar", function(ink)
             return {
                 cell(util.label(util.today, function(noon) return tostring(os.date("*t", noon).day) end), ink(theme.FG),
                     theme.font.xxl, { bold = true, align_v = "center" }),
@@ -52,7 +49,7 @@ return row {
             }
         end),
         rect { width = "fill" },
-        tab("weather", "Weather", { right = -theme.spacing.md }, function(ink)
+        tab("weather", "Weather", function(ink)
             local night = computed({ weather.daily, util.minute }, function(daily, minute)
                 return weather.night(daily, minute * 60)
             end)

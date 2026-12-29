@@ -132,14 +132,16 @@ end, { { text = "" } })
 -- ## Graphs
 local CARD = theme.system_graph_height
 local PLOT = math.floor(CARD * 0.32)
+-- Two share the panel's width.
+local BOX = { width = (theme.notification_panel_width - theme.spacing.lg * 2 - theme.spacing.sm) / 2, height = PLOT }
 local AXIS = theme.section_header_height
 local PARTNER = theme.with_opacity(theme.FG, theme.opacity.disabled)
 
--- `values` across the whole of `box`, however few, newest at the right edge, scaled from `low` to `high`. `closed` drops it to
+-- `values` across the whole of the plot, however few, newest at the right edge, scaled from `low` to `high`. `closed` drops it to
 -- the baseline for the fill; the stroke stays open so a zero reads as no line at all.
-local function trace(series, box, closed)
-    local values, width, height = series.values, box.width, box.height
-    if width == 0 or #values < 2 then return {} end
+local function trace(series, closed)
+    local values, width, height = series.values, BOX.width, BOX.height
+    if #values < 2 then return {} end
     local inset, step = theme.border_width * 3, width / (#values - 1)
     local commands = {}
     for index, value in ipairs(values) do
@@ -194,14 +196,13 @@ end
 -- `turn` answers a click, when there is another face to show.
 ---@param face GraphFace
 local function card(slot, face, turn, more)
-    local box = geometry("sysinfo-graph-" .. slot)
     local function commands(source, closed)
-        return computed({ source, box }, function(s, b) return trace(s, b, closed) end)
+        return source:map(function(s) return trace(s, closed) end)
     end
     local colour = util.lift(face.tint, function(tint) return tint or theme.FG end)
     local hovered = hover("sysinfo-card-" .. slot)
     local lines = {
-        path { width = "fill", height = "fill", geometry = box, commands = commands(face.main, true),
+        path { width = "fill", height = "fill", commands = commands(face.main, true),
             fill = util.lift(colour, function(c) return theme.with_opacity(c, theme.opacity.light) end) },
         path { width = "fill", height = "fill", commands = commands(face.main), stroke = colour,
             stroke_width = theme.border_width * 1.5, stroke_join = "round" },
@@ -477,6 +478,10 @@ local rows = computed({ has_gpu, shared_gpu, mantle.sysinfo, memory, disk_volume
 
 local LIST = "sysinfo_rows"
 local ROOM = theme.clock_view_height - theme.control.md - theme.spacing.sm - CARD - theme.spacing.xs
+-- Half a row says there are more.
+local list_height = rows:map(function(names)
+    return #names * ROW <= ROOM and #names * ROW or (ROOM // ROW - 0.5) * ROW
+end)
 return {
     alarm = alarm,
     view = column {
@@ -488,16 +493,13 @@ return {
             fade(list {
                 width = "fill",
                 margin = { top = theme.spacing.xs },
-                -- Half a row says there are more.
-                max_height = rows:map(function(names)
-                    return #names * ROW <= ROOM and ROOM or (ROOM // ROW - 0.5) * ROW
-                end),
+                height = list_height,
                 scroll = disclosure.scroll(LIST),
                 animate = { scroll = theme.scroll_ease },
                 items = rows,
                 key = function(name) return name end,
                 each = function(name) return ROWS[name] and ROWS[name]() or volume_row(name:sub(8)) end,
-            }, { name = LIST, content = rows:map(function(names) return #names * ROW end) }),
+            }, { name = LIST, height = list_height, content = rows:map(function(names) return #names * ROW end) }),
         },
     },
 }

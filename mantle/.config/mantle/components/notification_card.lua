@@ -1,7 +1,7 @@
 -- One application's messages, shared by the popup stack and the clock panel: the newest as a row, the rest
--- behind a fold. A row is an icon, a name over its words, and the time over a chevron or Reply. A popup is one
--- sheet of glass with its buttons in view and its fold under them; in the panel the buttons open with the row, and
--- the fold is the newest row's chevron.
+-- behind a fold. A row is an icon, a name over its words, the time over Reply, and a place for a chevron. A popup is
+-- one sheet of glass with its buttons in view, its reply field behind Reply and its fold under them; in the panel
+-- buttons and field open with the row, and the fold is the newest row's chevron.
 local theme = require("config.theme")
 local icons = require("config.icons")
 local notifications = require("lib.notifications")
@@ -42,6 +42,8 @@ local SHEET_INSET = theme.spacing.md
 local ICON = theme.notification_app_icon
 local INDENT = ICON + theme.spacing.sm
 local LINE = math.ceil(theme.font.sm * 1.375)
+-- Centres a lone line on the icon.
+local LONE = (ICON - LINE) / 2
 
 -- "12 more from" a long name leaves room for its chevron and Clear.
 local NAME_CAP = theme.notification_width * 0.6
@@ -62,7 +64,6 @@ local function slide_in(delay)
         -- travel: the card is solid for the settle, not translucent while it is mostly in view.
         opacity = { duration = theme.animation_ms, easing = "out_quad", delay = delay, from = 0 },
         exit = SLIDE_EXIT,
-        move = MOVE,
     }
 end
 
@@ -107,11 +108,9 @@ local function open_link(href)
     mantle.applications:open_url(href)
 end
 
--- One message's controls: the sender's actions, then the reply.
----@param autofocus boolean The field takes the keys as it appears.
-local function foot(notification, ui, autofocus)
-    local id = notification.id
-    local rows = {}
+-- The sender's actions.
+local function action_rows(notification)
+    local id, rows = notification.id, {}
     -- Sender order, sharing each line evenly; four or more split into even pairs so the last
     -- never stretches alone.
     local actions = notification.actions
@@ -133,38 +132,52 @@ local function foot(notification, ui, autofocus)
             end),
         }
     end
-    if notification.has_reply then
-        local name = "notification-reply-field-" .. tostring(id)
-        local ready = ui.reply_ready_id:map(function(ready_id) return ready_id == id end)
-        rows[#rows + 1] = row {
-            -- Keep the focused field with its message when the rows above change.
-            id = "notification-reply-" .. tostring(id),
-            width = "fill",
-            spacing = theme.spacing.sm,
-            children = {
-                input { slot = name, height = theme.control.md, field = textfield {
-                    autofocus = autofocus,
-                    placeholder = notification.summary ~= "" and "Reply to " .. notification.summary
-                        or notification.reply_placeholder or "Reply",
-                    initial_text = ui.reply_text(id),
-                    on_change = function(text)
-                        ui.set_reply_draft(id, text)
-                    end,
-                    on_submit = function(text)
-                        ui.set_reply_draft(id, text)
-                        ui.send_reply(id)
-                    end,
-                    -- Escape discards the draft and releases the keyboard.
-                    on_cancel = function()
-                        ui.clear_reply(id)
-                    end,
-                } },
-                action_button("Send", function() ui.send_reply(id) end, "notification-send-" .. tostring(id),
-                    { tone = "main", disabled = util.choose(ready, false, true) }),
-            },
-        }
-    end
     return rows
+end
+
+-- The reply field, which takes the keys as it appears, and Send once there is something to send.
+local function reply_row(notification, ui)
+    local id = notification.id
+    local name = "notification-reply-field-" .. tostring(id)
+    local ready = ui.reply_ready_id:map(function(ready_id) return ready_id == id end)
+    local send_box = geometry("notification-send-box-" .. tostring(id))
+    return row {
+        -- Keep the focused field with its message when the rows above change.
+        id = "notification-reply-" .. tostring(id),
+        width = "fill",
+        children = {
+            input { slot = name, height = theme.control.md, field = textfield {
+                autofocus = true,
+                placeholder = notification.summary ~= "" and "Reply to " .. notification.summary
+                    or notification.reply_placeholder or "Reply",
+                initial_text = ui.reply_text(id),
+                on_change = function(text)
+                    ui.set_reply_draft(id, text)
+                end,
+                on_submit = function(text)
+                    ui.set_reply_draft(id, text)
+                    ui.send_reply(id)
+                end,
+                -- Escape discards the draft and releases the keyboard.
+                on_cancel = function()
+                    ui.close_reply(id)
+                end,
+            } },
+            rect {
+                width = ready:map(function(on) return not on and 0 or nil end),
+                clip = "box",
+                animate = computed({ ready, send_box }, function(on, box)
+                    return { width = on and theme.motion.resize or util.with(theme.motion.resize, "from", box.width) }
+                end),
+                children = { row {
+                    geometry = send_box,
+                    padding = { left = theme.spacing.sm },
+                    children = { action_button("Send", function() ui.send_reply(id) end,
+                        "notification-send-" .. tostring(id), { tone = "main" }) },
+                } },
+            },
+        },
+    }
 end
 
 ---@class MessageContext
@@ -185,8 +198,8 @@ local function message(notification, ui, context)
     local clipped = elided("notification-text-" .. key)
     local box = geometry("notification-box-" .. key)
     local opened = ui.expanded_messages:map(function(messages) return messages[tostring(id)] == true end)
-    -- An urgent popup is never cut: its deadline is the point.
-    local whole = critical and not in_history or opened
+    -- With the fold that closes it.
+    local shown = ui.shown_messages:map(function(messages) return messages[tostring(id)] == true end)
     local controls = #notification.actions > 0 or notification.has_reply
 
     local function toggle()
@@ -195,27 +208,42 @@ local function message(notification, ui, context)
     end
 
     local body, images = notifications.notification_body(notification.body, theme.ACCENT)
-    local lines = { cell(notification.summary, theme.FG, theme.font.sm, {
-        bold = true,
-        width = "fill",
-        wrap = "word",
-        -- `0` means "no limit", so expansion needs no second tree.
-        max_lines = util.choose(whole, 0, in_history and 1 or 2),
-        elided = clipped,
-    }) }
-    if #body > 0 then
-        lines[#lines + 1] = cell(body, critical and not in_history and theme.FG or theme.DIM, theme.font.sm, {
+    local answer = in_history and ui.answered:get()[tostring(id)]
+    -- One run of words, cut until the row opens. Each eases its own height, so what is below moves with it.
+    local function words(content, colour, bold)
+        local function text_of(limit)
+            return cell(content, colour, theme.font.sm, {
+                bold = bold,
+                width = "fill",
+                wrap = "word",
+                -- `0` is no limit.
+                max_lines = limit or 0,
+                elided = limit and clipped,
+                on_link = open_link,
+            })
+        end
+        -- An urgent popup is never cut: its deadline is the point.
+        if critical and not in_history then return text_of() end
+        local cut = text_of(in_history and 1 or 2)
+        cut.visible = util.choose(opened, false, true)
+        cut.opacity = util.choose(shown, 0, 1)
+        return rect {
             width = "fill",
-            wrap = "word",
-            max_lines = util.choose(whole, 0, in_history and 1 or 2),
-            elided = clipped,
-            on_link = open_link,
-        })
+            clip = "box",
+            animate = { height = theme.motion.resize },
+            children = { cut, rect {
+                -- While it closes, the cut copy gives the height to close to, and this one paints past its none.
+                width = "fill",
+                height = opened:map(function(open) return not open and 0 or nil end),
+                visible = shown,
+                children = { text_of() },
+            } },
+        }
     end
-    local reply = in_history and ui.answered:get()[tostring(id)]
-    if reply then
-        lines[#lines + 1] = cell("You: " .. reply.answer, theme.DIM, theme.font.sm, { width = "fill" })
-    end
+    local lines = util.concat({
+        words(notification.summary, theme.FG, true),
+        #body > 0 and words(body, critical and theme.FG or theme.DIM) or nil,
+    }, { answer and cell("You: " .. answer.answer, theme.DIM, theme.font.sm, { width = "fill" }) or nil })
 
     local at
     if in_history then
@@ -229,12 +257,10 @@ local function message(notification, ui, context)
     -- The time fades under the cross rather than leaving, so nothing beside it moves.
     local time = cell(at, theme.DIM, theme.font.sm, { align = "end", animate = { opacity = theme.motion.hover } })
     time.opacity = util.choose(hovered, 0, 1)
+    -- As tall as the line it stands in.
     local cross = panel_action_icon(icons.close, context.on_close,
-        { slot = "notification-close-" .. key, size = "xs", icon_size = theme.icon.sm, visible = hovered })
+        { slot = "notification-close-" .. key, size = LINE, icon_size = theme.icon.sm, visible = hovered })
     cross.align_h = "end"
-    -- Its ground reaches past the line, which has room above it and only words below.
-    local past = (theme.control.xs - LINE) / 2
-    cross.margin = { top = -past, right = -past, bottom = -past }
 
     local fold = context.fold
     -- One chevron opens the row and the group behind it.
@@ -247,12 +273,13 @@ local function message(notification, ui, context)
     -- The second line says what is behind the row; the chevron has a place of its own beside both lines, so no
     -- button's ground meets another.
     local under = {}
-    if in_history and notification.has_reply then
+    local replying = ui.replying:map(function(replies) return replies[tostring(id)] == true end)
+    if notification.has_reply then
         local hot = hover("notification-answer-" .. key)
         under[1] = rect {
             hover = hot,
-            visible = util.choose(opened, false, true),
-            on_click = util.on_left(toggle),
+            visible = util.choose(in_history and opened or replying, false, true),
+            on_click = util.on_left(in_history and toggle or function() ui.open_reply(id) end),
             children = { cell("Reply", util.choose(hot, theme.ACCENT, theme.FG), theme.font.sm,
                 { bold = true, animate = { foreground = theme.motion.hover } }) },
         }
@@ -273,12 +300,15 @@ local function message(notification, ui, context)
     local foldable = not fold and computed({ opened, clipped }, function(open, cut)
         return open or cut or in_history and controls
     end) or nil
+    local lone = #lines == 1 and #under == 0
     local chevron = panel_action_icon(util.choose(open_now, icons.chevron_up, icons.chevron_down),
         fold and toggle_all or toggle, {
             slot = "notification-expand-" .. key,
+            size = lone and "xs" or "sm",
             icon_size = theme.icon.sm,
             visible = foldable,
         })
+    chevron.align_h = "center"
 
     local thumbnail = notification.image_path or images[1]
     local children = { row {
@@ -289,11 +319,7 @@ local function message(notification, ui, context)
             column {
                 width = "fill",
                 min_height = ICON,
-                align_v = #lines == 1 and "center" or nil,
-                -- The words and the buttons each ease their own height, so what is below one moves with it: easing
-                -- the whole row would put all of it in place at once and slide only the cut.
-                clip = "box",
-                animate = { height = theme.motion.resize },
+                padding = lone and { top = LONE, bottom = LONE } or nil,
                 children = lines,
             },
         }, util.concat({ thumbnail and image {
@@ -303,41 +329,58 @@ local function message(notification, ui, context)
             width = theme.notification_picture,
             height = theme.notification_picture,
         } or nil }, { column {
-            min_width = in_history and theme.notification_time_width or theme.control.sm,
+            -- The same for each thing the second line may say, so the words never wrap anew.
+            min_width = (#under > 0 or answer) and theme.notification_time_width or theme.control.sm,
+            padding = lone and { top = LONE } or nil,
             children = {
                 rect { width = "fill", children = { time, cross } },
                 #under > 0 and row { align_h = "end", spacing = theme.spacing.sm, children = under } or nil,
             },
         }, rect {
-            -- Kept without a chevron in the panel, so the times stay in one column.
+            -- Kept without a chevron, so the times stay in one column.
             width = theme.control.sm,
-            visible = not in_history and foldable or nil,
-            margin = { top = (2 * LINE - theme.control.sm) / 2, right = -theme.spacing.xs },
+            margin = { top = lone and (ICON - theme.control.xs) / 2 or (2 * LINE - theme.control.sm) / 2,
+                right = -theme.spacing.xs },
             children = { chevron },
         } })),
     } }
     local content = column { width = "fill", children = children }
-    if controls and in_history then
+    if in_history and (controls or answer) then
         local rows
-        local shown = ui.shown_messages:map(function(messages) return messages[tostring(id)] == true end)
         content = reveal(content, column {
             width = "fill",
             spacing = theme.spacing.sm,
             padding = { left = INDENT, top = theme.spacing.sm },
-            -- Made as it opens, so the field takes the keys then.
-            children = shown:map(function(on)
-                if not on then return {} end
-                rows = rows or foot(notification, ui, true)
+            -- Made as it opens, so the field takes the keys then. A sent reply's field stays for the fold that follows.
+            children = computed({ shown, opened }, function(on, open)
+                if not on or answer and open then return {} end
+                rows = rows or util.concat(action_rows(notification),
+                    { (notification.has_reply or answer) and reply_row(notification, ui) or nil })
                 return rows
             end),
         }, opened, { slot = "notification-foot-" .. key, spacing = 0, shown = shown })
     elseif controls then
-        children[2] = column {
-            width = "fill",
-            spacing = theme.spacing.sm,
-            padding = { top = theme.spacing.md },
-            children = foot(notification, ui, false),
-        }
+        if #notification.actions > 0 then
+            children[2] = column {
+                width = "fill",
+                spacing = theme.spacing.sm,
+                padding = { top = theme.spacing.md },
+                children = action_rows(notification),
+            }
+        end
+        if notification.has_reply then
+            local field
+            local kept = ui.shown_replies:map(function(replies) return replies[tostring(id)] == true end)
+            content = reveal(content, column {
+                width = "fill",
+                padding = { top = #notification.actions > 0 and theme.spacing.sm or theme.spacing.md },
+                children = kept:map(function(on)
+                    if not on then return {} end
+                    field = field or { reply_row(notification, ui) }
+                    return field
+                end),
+            }, replying, { slot = "notification-foot-" .. key, spacing = 0, shown = kept })
+        end
     end
     local plate = in_history and critical
     local out = not in_history and 0 or plate and theme.spacing.sm or theme.spacing.md
@@ -358,9 +401,9 @@ local function message(notification, ui, context)
             background = theme.motion.hover,
             exit = FADE,
         },
-        -- With nothing to open, a click shows what the row holds. Inert while it has a draft; only the cross dismisses.
+        -- With nothing to open, a click shows what the row holds. Inert while it is answered; only the cross dismisses.
         on_click = util.on_left(function()
-            if ui.reply_active_id:get() == id then
+            if ui.reply_active_id:get() == id or replying:get() then
                 return
             elseif notification.has_default_action then
                 mantle.notifications:invoke_action(id, "default")
@@ -375,7 +418,8 @@ local function message(notification, ui, context)
 end
 
 -- group comes from notifications.group_notifications; ui is lib.notification_state;
--- opts.feed names the scroll and view of the list it sits in, opts.box the card's own geometry.
+-- opts.feed names the scroll and view of the list it sits in, opts.box the card's own geometry; opts.moving is
+-- `ui.moving` of that list. In a fold the cards below follow it frame by frame, and a `move` would hold them back.
 return function(group, ui, opts)
     local scope = opts.scope or "popup"
     local in_history = scope == "history"
@@ -457,16 +501,18 @@ return function(group, ui, opts)
         })
     end
 
+    local function while_moving(entry, up)
+        local moves = { up = util.with(entry, "move", up), down = util.with(entry, "move", theme.motion.resize) }
+        return opts.moving:map(function(way) return moves[way] or entry end)
+    end
     if in_history then
         return column {
             width = "fill",
             geometry = card_box,
             opacity = 1,
-            animate = {
-                opacity = { duration = theme.animation_ms, from = 0 },
-                exit = FADE,
-                move = CLOSE_UP,
-            },
+            -- Shows once the rows below are out of its way.
+            animate = while_moving({
+                opacity = { duration = theme.animation_ms, delay = STAGGER_MS, from = 0 }, exit = FADE }, CLOSE_UP),
             children = children,
         }
     end
@@ -497,7 +543,7 @@ return function(group, ui, opts)
         width = "fill",
         -- A lower popup passes under the ones above it as they move.
         z = -group.rank,
-        animate = entry,
+        animate = while_moving(entry, MOVE),
         -- Resting pose: an exit eases from what the node holds.
         translate = { x = 0 },
         opacity = 1,

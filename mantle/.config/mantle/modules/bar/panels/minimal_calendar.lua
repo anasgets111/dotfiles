@@ -70,8 +70,6 @@ local function title(now, offset) return os.date("%B %Y", noon_of(now, offset, 1
 
 local function turn(by)
     return function()
-        -- Kept open, or a first message would take the month away.
-        ui.view:set("month")
         ui.month:set(by == 0 and 0 or ui.month:get() + by)
     end
 end

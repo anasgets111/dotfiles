@@ -15,9 +15,15 @@ local text = osd.entry:map(function(entry) return entry.text or "" end)
 local is_level = osd.entry:map(function(entry) return entry.level ~= nil end)
 local fill_color = osd.entry:map(function(entry) return entry.color or theme.FG end)
 
-local function fill(width, color)
+-- Never too short to hold the glyph, and nothing at zero.
+local PAD = theme.spacing.xs + 1
+local LEAST = (PAD * 2 + theme.icon.md) / (theme.osd_width - theme.spacing.md * 3 - theme.osd_value_width)
+local function fill(share, color)
     return rect {
-        width = width,
+        width = osd.entry:map(function(entry)
+            local filled = share(entry.level or 0)
+            return util.percent(filled > 0 and math.max(filled, LEAST) or 0)
+        end),
         height = "fill",
         radius = theme.radius.sm,
         background = color,
@@ -34,14 +40,14 @@ local slab = rect {
     clip = "rounded",
     background = theme.TRACK,
     children = {
-        fill(osd.entry:map(function(entry) return util.percent((entry.level or 0) / 100) end), fill_color),
-        fill(osd.entry:map(function(entry) return util.percent(((entry.level or 0) - 100) / 50) end), theme.PEACH),
+        fill(function(level) return level / 100 end, fill_color),
+        fill(function(level) return (level - 100) / 50 end, theme.PEACH),
         row {
             height = "fill",
-            padding = { left = theme.spacing.xs + 1 },
-            -- On the fill, or on the track once the fill is too short to hold it.
+            padding = { left = PAD },
+            -- On the fill, or on the track at zero.
             children = { glyph(entry_glyph, osd.entry:map(function(entry)
-                return (entry.level or 0) < 8 and theme.FG or
+                return (entry.level or 0) <= 0 and theme.FG or
                     theme.text_contrast(entry.color or theme.FG, theme.BG, theme.FG)
             end), theme.icon.md, FILLED) },
         },

@@ -17,7 +17,7 @@ return function(view, title, controls)
         trailing = util.concat(controls, { rect {
             height = theme.control.md,
             children = {
-                action_button(ui.count:map(tostring), function() ui.view:set("") end, "clock-back-" .. view, {
+                action_button(ui.count:map(tostring), function() ui.view:set("messages") end, "clock-back-" .. view, {
                     glyph = icons.bell_active,
                     visible = ui.count:map(function(count) return count > 0 end),
                 }),

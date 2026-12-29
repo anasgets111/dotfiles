@@ -32,6 +32,7 @@ function M.mark_popups_seen(waiting)
         seen[notifications.notification_key(notification)] = nil
     end
     M.popup_seen:set(seen)
+    M.replying:set({})
 end
 
 local function screencast(privacy, wanted)
@@ -60,9 +61,15 @@ function M.open_history()
         end
     end
     M.mark_popups_seen()
+    if M.view:get() == "" then
+        local listed = util.find(M.history:get(),
+            function(notification) return not notifications.stale(notification, now) end)
+        M.view:set(listed and "messages" or "month")
+    end
 end
 
--- What the clock panel shows: "month", "weather" or "system"; "" is the messages, or the month without any.
+-- What the clock panel shows: "messages", "month", "weather" or "system". "" until it opens, then set once, so
+-- neither a first message nor the last one gone turns the page under the reader.
 M.view = disclosure.state("clock_view", "")
 -- Days from today and months from this one.
 M.weather_day = disclosure.state("clock_weather_day", 0)
@@ -72,15 +79,40 @@ M.month = disclosure.state("clock_month", 0)
 -- By group key: `true` open, "closing" while its members fold away, else absent.
 M.expanded_groups = disclosure.state("notification_expanded_groups", {})
 M.expanded_messages = disclosure.state("notification_expanded_messages", {})
+-- Popups with an open reply field, by id; the panel's opens with its row.
+M.replying = disclosure.state("notification_replying", {})
+-- A fold's length and the frame that settles it.
+local FOLD_MS = theme.motion.resize.duration + 32
+-- Those that were open a fold ago, so an open one among them has its whole height.
+M.unfolded_messages = delay(M.expanded_messages, FOLD_MS):map(function(was) return type(was) == "table" and was or {} end)
 -- With those still folding. Not in the row, which can be rebuilt halfway: a new `delay` forgets.
-M.shown_messages = computed({ M.expanded_messages, delay(M.expanded_messages, theme.motion.resize.duration) },
-    function(now, was)
+local function with_folding(open)
+    return computed({ open, delay(open, theme.motion.resize.duration) }, function(now, was)
         local shown = {}
-        for _, messages in ipairs({ now, was }) do
-            for key, on in pairs(type(messages) == "table" and messages or {}) do shown[key] = shown[key] or on end
+        for _, keys in ipairs({ now, was }) do
+            for key, on in pairs(type(keys) == "table" and keys or {}) do shown[key] = shown[key] or on end
         end
         return shown
     end)
+end
+M.shown_messages = with_folding(M.expanded_messages)
+M.shown_replies = with_folding(M.replying)
+-- Which way the cards of a list go to close up after one has gone or to make room for one, and "" at rest.
+---@param groups Signal<table[]>
+---@return Signal<"up"|"down"|"">
+function M.moving(name, groups, ms)
+    local way = state(name, "up")
+    local listed = groups:map(function(list)
+        local ids = {}
+        for _, group in ipairs(list) do
+            for _, notification in ipairs(group.items) do ids[#ids + 1] = tostring(notification.id) end
+        end
+        return ids
+    end)
+    listed:on_change(function(now, before) way:set(#now > #(before or {}) and "down" or "up") end)
+    return computed({ pulse(listed:map(table.concat), ms), way }, function(on, to) return on and to or "" end, "")
+end
+
 local group_timers = {}
 
 -- One native field buffer; the ID keeps Send on A from sending B's draft.
@@ -126,20 +158,18 @@ M.dismissed = leaving:map(function(going)
     return count
 end)
 
--- `view` with "" resolved, to "messages" or the month. Undo stays in reach after Clear all.
-M.shown_view = computed({ M.view, M.count, M.can_undo }, function(view, count, undoable)
-    return view ~= "" and view or (count > 0 or undoable) and "messages" or "month"
-end)
+M.shown_view = M.view:map(function(view) return view ~= "" and view or "month" end)
 -- The panel is open on another view, so what arrives is not seen: its time to pop up waits, and an urgent one
 -- pops up over it.
 M.elsewhere = computed({ ui_state.panel_showing("notifications"), M.shown_view }, function(showing, view)
     return showing and view ~= "messages"
 end)
--- A second click on an open view goes back.
+-- A second click on an open view goes back to the messages, or the month without any. Undo stays in reach after
+-- Clear all.
 function M.toggle_view(view)
     M.weather_day:set(0)
     M.month:set(0)
-    M.view:set(M.shown_view:get() == view and "" or view)
+    M.view:set(M.shown_view:get() ~= view and view or (M.count:get() > 0 or M.can_undo:get()) and "messages" or "month")
 end
 
 function M.finish_dismiss()
@@ -207,9 +237,10 @@ mantle.notifications:on_change(function(inbox)
     -- An app that quits takes its reply field along, and no callback reports the lost text.
     local drafted = draft:get().id
     if not util.find(inbox and inbox.feed, function(item) return item.id == drafted and item.has_reply end) then
-        M.clear_reply(drafted)
+        M.close_reply(drafted)
     end
     prune(M.expanded_messages, ids)
+    prune(M.replying, ids)
     prune(M.popup_seen, keys)
     for _, reply in pairs(M.answered:get()) do keys[notifications.notification_key(reply)] = true end
     prune(leaving, keys)
@@ -228,20 +259,26 @@ function M.set_reply_draft(id, text)
     mantle.notifications:hold_expiry(300)
 end
 
-function M.clear_reply(id)
+function M.open_reply(id)
+    M.replying:set(util.with(M.replying:get(), tostring(id), true))
+end
+
+-- Drops the draft along with the field.
+function M.close_reply(id)
     if draft:get().id == id then
         draft:set({ id = 0, text = "" })
     end
+    if M.replying:get()[tostring(id)] then M.replying:set(util.with(M.replying:get(), tostring(id), nil)) end
 end
 
--- A draft being typed in the panel or on a popup keeps the keyboard and holds the lists after the
+-- A draft being typed in the panel, or an open field on a popup, keeps the keyboard and holds the lists after the
 -- pointer leaves. An expired popup takes its field along, so it holds nothing.
-M.reply_pending = computed({ M.composing, M.reply_active_id, mantle.notifications, ui_state.panel_open },
-    function(composing, id, inbox, panel_open)
-        return composing and id ~= 0
-            and util.find(inbox.feed, function(notification)
-                return notification.id == id and (panel_open or not notification.expired)
-            end) ~= nil
+M.reply_pending = computed({ M.composing, M.reply_active_id, M.replying, mantle.notifications, ui_state.panel_open },
+    function(composing, id, replying, inbox, panel_open)
+        return util.find(inbox.feed, function(notification)
+            return (composing and notification.id == id or replying[tostring(notification.id)])
+                and (panel_open or not notification.expired)
+        end) ~= nil
     end, false)
 
 -- Whether the pointer is on the popups or the history; the two never overlap.
@@ -273,18 +310,17 @@ function M.send_reply(id)
         scroll("notification_feed"):scroll_to(0)
     end
     mantle.notifications:reply(id, text)
-    M.clear_reply(id)
+    M.close_reply(id)
 end
-
--- A fold's length and the frame that settles it.
-local FOLD_MS = theme.motion.resize.duration + 32
 
 ---@param settled? fun() Runs once the group has finished moving.
 function M.toggle_group(key, settled)
     if group_timers[key] then
         group_timers[key]:cancel()
     end
-    local groups = M.expanded_groups:get()
+    local groups, drafted = M.expanded_groups:get(), tostring(draft:get().id)
+    -- An empty field left behind the fold would hold the popups.
+    if groups[key] == true then M.replying:set({ [drafted] = M.replying:get()[drafted] }) end
     M.expanded_groups:set(util.with(groups, key, groups[key] == true and "closing" or true))
     group_timers[key] = timer(FOLD_MS, function()
         group_timers[key] = nil
