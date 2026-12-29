@@ -69,7 +69,9 @@ local volume = media.streams:map(function(streams)
     return stream and { level = stream.volume, muted = stream.muted } or false
 end)
 
+-- What a drag holds, by the slider's name.
 local volume_held = state("media_volume", -1)
+local seek_held = state("media_seek", -1)
 
 local queue_open = disclosure.state("media_queue_open", false)
 
@@ -141,7 +143,7 @@ end)
 
 local playing = selected:map(function(player) return player ~= false and player.play_state == "playing" end)
 
--- An empty `image.source` draws nothing, so the note shows until a cover lands.
+local cover_load = image_status("media-cover")
 local cover = rect {
     width = "fill",
     height = COVER,
@@ -149,12 +151,21 @@ local cover = rect {
     background = theme.FILL,
     clip = "rounded",
     children = {
-        glyph(icons.media, theme.DIM, theme.icon.xxl, { align = "center", align_v = "center" }),
+        -- Gone once a cover lands: the panel fades in, and the note would show through the picture.
+        glyph(icons.media, theme.DIM, theme.icon.xxl, {
+            align = "center",
+            align_v = "center",
+            visible = cover_load:map(function(load) return load.state ~= "ready" end),
+        }),
         image {
+            id = "media-cover",
             source = cover_art.path,
+            status = cover_load,
             fit = "cover",
             -- An inline decode would stall the frame that opens the card.
             async = true,
+            -- The next cover replaces this one, with no blank square between.
+            retain = true,
             width = "fill",
             height = "fill",
         },
@@ -206,9 +217,9 @@ raise.align_v = "start"
 raise.margin = { right = -theme.spacing.xs }
 
 -- An empty title is normal between tracks, not a failure.
-local title = cell(computed({ selected, selected_name }, function(player, name)
+local title = cell(util.name(computed({ selected, selected_name }, function(player, name)
     return first_nonempty(player and player.title, name, "Unknown track")
-end, ""), theme.FG, theme.font.lg, { bold = true, width = "fill", wrap = "word", max_lines = 2 })
+end, "")), theme.FG, theme.font.lg, { bold = true, width = "fill", wrap = "word", max_lines = 2 })
 
 -- The player's name stands in for an artist only where neither the title nor the chooser says it.
 local credit = computed({ selected, several, selected_name }, function(player, many, name)
@@ -227,7 +238,8 @@ local app_icon = icon {
     size = theme.icon.sm,
     align_v = "center",
 }
-local artist = cell(credit, theme.DIM, theme.font.sm, { width = "fill", align_v = "center", visible = credited })
+local artist = cell(util.name(credit), theme.DIM, theme.font.sm,
+    { width = "fill", align_v = "center", visible = credited })
 
 -- The chooser stands here, not on the title's line, to leave the title its room.
 local credit_line = row {
@@ -316,7 +328,9 @@ local progress = column {
         row {
             width = "fill",
             children = {
-                cell(media.position:map(clock), theme.DIM, theme.font.xs, { width = "fill" }),
+                cell(computed({ media.position, seek_held, selected }, function(position, held, player)
+                    return clock(held >= 0 and player and player.length and held * player.length or position)
+                end), theme.DIM, theme.font.xs, { width = "fill" }),
                 cell(selected:map(function(player)
                     -- A stream has no length.
                     local live = player and (player.length or 0) <= 0 and player.play_state ~= "stopped"
@@ -392,7 +406,7 @@ local up_next = panel_row {
     height = theme.control.md,
     top = theme.spacing.sm,
     expanded = queue_open,
-    visible = tracks:map(function(list) return #list > 0 end),
+    visible = tracks:map(function(list) return #list > 1 end),
     details = section_list(tracks, "media_queue", function(track)
         local track_id = track.id
         return panel_row {
@@ -408,6 +422,23 @@ local up_next = panel_row {
 }
 
 local muted = volume:map(function(level) return level and level.muted end)
+local mute = icon_button(util.choose(muted, icons.vol_muted, icons.vol_high), function()
+    local on = not muted:get()
+    for _, stream in ipairs(media.streams:get()) do
+        mantle.audio:set_app_muted(stream.id, on)
+    end
+end, {
+    slot = "media-mute",
+    accessible_name = util.choose(muted, "Unmute player", "Mute player"),
+    size = theme.control.sm,
+    radius = theme.radius.sm,
+    filled = true,
+    background = theme.CLEAR,
+    background_hover = theme.FILL_HOVER,
+    foreground = util.choose(muted, theme.RED, theme.FG),
+})
+-- The glyph, not its ground, sits on the panel's edge.
+mute.margin = { left = -theme.spacing.xs }
 local level = row {
     width = "fill",
     height = theme.control.lg,
@@ -416,21 +447,7 @@ local level = row {
     align_v = "center",
     visible = volume:map(function(found) return found ~= false end),
     children = {
-        icon_button(util.choose(muted, icons.vol_muted, icons.vol_high), function()
-            local on = not muted:get()
-            for _, stream in ipairs(media.streams:get()) do
-                mantle.audio:set_app_muted(stream.id, on)
-            end
-        end, {
-            slot = "media-mute",
-            accessible_name = util.choose(muted, "Unmute player", "Mute player"),
-            size = theme.control.sm,
-            radius = theme.radius.sm,
-            filled = true,
-            background = theme.CLEAR,
-            background_hover = theme.FILL_HOVER,
-            foreground = util.choose(muted, theme.RED, theme.FG),
-        }),
+        mute,
         -- Only where nothing above has said it.
         cell(selected_name, theme.FG, theme.font.sm, {
             align_v = "center",

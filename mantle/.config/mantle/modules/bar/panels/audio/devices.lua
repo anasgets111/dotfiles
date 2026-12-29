@@ -206,7 +206,7 @@ local output_buttons = list {
                     slot = "audio-output-" .. output_key(item),
                     size = "slim",
                     icon = item.icon,
-                    label = item.title,
+                    label = util.name(item.title),
                     selected = item.active,
                     on_activate = function()
                         if not item.active then choose(OUTPUT, item) end
@@ -321,9 +321,9 @@ local output_hero = hero {
         return not muted and value and value > 100 and theme.PEACH or theme.FG
     end),
     -- The lit button names it where there is a choice.
-    detail = computed({ mantle.audio, choosable(outputs) }, function(audio, choice)
+    detail = util.name(computed({ mantle.audio, choosable(outputs) }, function(audio, choice)
         return not choice and audio_lib.device_name(active(audio, OUTPUT)) or ""
-    end, ""),
+    end, "")),
     bottom = theme.spacing.md,
 }
 
@@ -409,12 +409,13 @@ local function other_row(item)
     }
 end
 
+local others_open = disclosure.state("audio_others_open", false)
 local other_devices = panel_row {
     slot = "audio-others",
     title = "Other devices",
     value = others:map(function(items) return tostring(#items) end),
     top = theme.spacing.md,
-    expanded = disclosure.state("audio_others_open", false),
+    expanded = others_open,
     details = section_list(others, "audio_others", other_row),
     visible = others:map(function(items) return #items > 0 end),
 }
@@ -443,5 +444,9 @@ return {
     none = computed({ outputs, inputs }, function(out, into) return #out == 0 and #into == 0 end, true),
     output = output,
     input = input,
-    others = other_devices
+    others = other_devices,
+    -- What the open fold takes from the list of apps.
+    others_height = computed({ others_open, others }, function(open, items)
+        return open and math.min(#items * rows.HEIGHT, theme.panel_list_height) or 0
+    end, 0),
 }
