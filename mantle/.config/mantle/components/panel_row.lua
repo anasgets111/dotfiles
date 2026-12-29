@@ -14,6 +14,7 @@ local reveal = require("components.reveal")
 ---@field title string|TextRun[]|Bound
 ---@field note? string|Bound Dim words right after the name, which must then be plain text.
 ---@field subtitle? string|TextRun[]|Bound A small line under the name; the row grows to 48 px. Runs let a summary tint its parts, such as a hot CPU readout.
+---@field subtitle_font? string Such as `theme.mono_font` for a command.
 ---@field icon? string|Bound A glyph drawn as text and recoloured with the row.
 ---@field leading? Node A composed leading slot in place of `icon`, such as an app's own icon.
 ---@field value? string|Bound Dim words at the right edge.
@@ -64,7 +65,8 @@ return function(opts)
     })
     local lines = { name }
     if opts.subtitle then
-        lines[2] = cell(opts.subtitle, theme.DIM, opts.subtitle_size or theme.font.xs, { width = "fill" })
+        lines[2] = cell(opts.subtitle, theme.DIM, opts.subtitle_size or theme.font.xs,
+            { width = "fill", font = opts.subtitle_font })
     end
 
     local children = {}
