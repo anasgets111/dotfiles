@@ -120,7 +120,7 @@ local desktop = rect {
         source = wallpaper.focused_path,
         fit = wallpaper.focused_fit,
         async = true,
-        transition = { duration = wallpaper.PREVIEW_MS },
+        transition = wallpaper.transition,
         width = "fill",
         height = "fill",
         margin = { top = -theme.bar_height },

@@ -41,6 +41,6 @@ local in_overview = mantle.workspaces:map(function(workspaces)
 end, false)
 
 return {
-    desktop = wallpaper_panel("wallpaper", wallpaper.transition()),
+    desktop = wallpaper_panel("wallpaper", wallpaper.transition),
     overview = wallpaper_panel("overview_wallpaper", nil, in_overview, theme.blur.overview),
 }

@@ -55,27 +55,29 @@ end)
 -- The picture tried on the desktop, or `""`. Only `path_of` reads it: the colours and the login screen follow
 -- what is stored.
 wallpaper.preview = state("wallpaper_preview", "")
--- Trying a picture and taking it back are quick; only keeping one plays the chosen effect.
-wallpaper.PREVIEW_MS = theme.motion.open.duration
-local trying = pulse(wallpaper.preview, wallpaper.PREVIEW_MS)
+-- Browsing plays the chosen effect too, since keeping a picture changes nothing on the desktop; only shorter, so
+-- the next picture need not wait. A plain fade, with nothing to watch, is as quick as any opening.
+local TRY_MS = 700
+local TRY_FADE_MS = theme.motion.open.duration
+local trying = pulse(wallpaper.preview, TRY_MS)
 
----The `transition` table for the wallpaper `image`. It depends on the stored wallpapers too, so
----every change draws fresh parameters; a run under way keeps the spec the engine copied.
-function wallpaper.transition()
-    return computed({ wallpaper.effect, trying, store.wallpapers }, function(effect, quick)
-        if quick then
-            return { duration = wallpaper.PREVIEW_MS }
+---The `transition` table for every `image` of the wallpaper: one signal, so the picker's copy of the desktop runs
+---in step with the desktop. It depends on the pictures too, so every change draws fresh parameters; a run under
+---way keeps the spec the engine copied.
+wallpaper.transition = computed({ wallpaper.effect, trying, wallpaper.preview, store.wallpapers },
+    function(effect, quick)
+        if effect == NO_SHADER then
+            return { duration = quick and TRY_FADE_MS or 1500, easing = "in_out_sine" }
         end
-        -- Not `in_out_cubic`: 99.6% done at t=0.9, so its last 150ms stalls.
-        local spec = { duration = 1500, easing = "in_out_sine" }
-        if effect ~= NO_SHADER then
-            local params = RANDOM_PARAMS[effect]
-            spec.shader = wallpaper.SHADER_FOLDER .. "/" .. SHADER_PREFIX .. effect .. ".frag"
-            spec.params = params and params() or nil
-        end
-        return spec
+        local params = RANDOM_PARAMS[effect]
+        return {
+            -- Not `in_out_cubic`: 99.6% done at t=0.9, so its last 150ms stalls.
+            duration = quick and TRY_MS or 1500,
+            easing = "in_out_sine",
+            shader = wallpaper.SHADER_FOLDER .. "/" .. SHADER_PREFIX .. effect .. ".frag",
+            params = params and params() or nil,
+        }
     end)
-end
 
 -- The screen a pick goes to, or every one; no connector is called "all". An unplugged choice reads as all but is
 -- kept, so a replugged screen gets it back.
