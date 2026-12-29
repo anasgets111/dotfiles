@@ -115,7 +115,10 @@ local verdict = computed({ mantle.sysinfo, alarm, util.minute, boot }, function(
     end
     local hot = peak(sysinfo.temp_cores)
     if heat_tint(hot) then say(string.format("CPU peak %d°", hot), heat_tint(hot)) end
-    if load_tint(sysinfo.cpu_percent) then say(string.format("CPU %d%%", sysinfo.cpu_percent), load_tint(sysinfo.cpu_percent)) end
+    if load_tint(sysinfo.cpu_percent) then
+        say(string.format("CPU %d%%", sysinfo.cpu_percent),
+            load_tint(sysinfo.cpu_percent))
+    end
     local quiet = #runs == 0
     if not tint then say("all calm") end
     if info.started > 0 then
@@ -128,7 +131,7 @@ end, { { text = "" } })
 
 -- ## Graphs
 local CARD = theme.system_graph_height
-local PLOT = math.floor(CARD * 0.35)
+local PLOT = math.floor(CARD * 0.32)
 local AXIS = theme.section_header_height
 local PARTNER = theme.with_opacity(theme.FG, theme.opacity.disabled)
 

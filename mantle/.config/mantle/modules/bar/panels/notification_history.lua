@@ -1,5 +1,6 @@
--- The clock's panel: today and the weather at the top, then one room of one height for the messages, the
--- month, the weather or the system, and Do Not Disturb and System under it.
+-- The clock's panel: today and the weather at the top, then a room for the messages, the month, the weather or
+-- the system, and Do Not Disturb and System under it. The messages take what they need of the height the other
+-- three share.
 local theme = require("config.theme")
 local util = require("lib.util")
 local disclosure = require("lib.disclosure")
@@ -89,26 +90,52 @@ local new_pill = rect {
         "notification-show-new", { size = "small", glyph = icons.chevron_up }) },
 }
 
-local ROOM = theme.clock_view_height - theme.control.md - theme.spacing.sm
+local TITLE = theme.control.md + theme.spacing.sm
+local ROOM = theme.clock_view_height - TITLE
 local LINE = math.ceil(theme.font.sm * 1.375)
--- A name over a line of words, a reply under them, an urgent one's gap and a group's fold.
-local function group_height(group)
-    local lead = group.items[1]
-    local lines = 1 + (#lead.body > 0 and 1 or 0) + (ui.answered:get()[tostring(lead.id)] and 1 or 0)
-    return math.max(theme.notification_app_icon, LINE * lines) + theme.spacing.sm * 2
-        + (group.urgency == "critical" and theme.spacing.sm or 0)
-        + (#group.items > 1 and theme.control.sm + theme.spacing.xs or 0)
-end
--- Ends inside a row while more follow; with anything open the list takes the whole room and may cut anywhere.
-local list_height = computed({ groups, ui.expanded_messages, ui.expanded_groups }, function(list, messages, open)
-    if next(open) then return ROOM end
-    for _, on in pairs(messages) do
-        if on then return ROOM end
+-- A name over its words and a reply, beside the time over a chevron, or a picture. `unfolding` stands for an
+-- opened one until it has been drawn whole.
+local function message_height(notification, critical, grouped, unfolding)
+    local key = tostring(notification.id)
+    local lines = 1 + (#notification.body > 0 and 1 or 0) + (ui.answered:get()[key] and 1 or 0)
+    if grouped or #notification.actions > 0 or notification.has_reply or elided("notification-text-history-" .. key):get() then
+        lines = math.max(2, lines)
     end
-    -- All of it: the limit stays put, so only the rows move as some leave.
-    if util.fit_height(list, math.huge, 0, group_height) <= ROOM then return ROOM end
-    return util.fit_height(list, ROOM, 0, group_height, theme.list_peek)
+    local pictured = notification.image_path or
+        util.find(notification.body, function(span) return span.kind == "image" end)
+    local height = math.max(theme.notification_app_icon, LINE * lines, pictured and theme.notification_picture or 0)
+        + theme.spacing.sm * 2
+    if ui.expanded_messages:get()[key] then
+        local drawn = geometry("notification-box-history-" .. key):get().height
+        height = drawn > height and math.ceil(drawn) or math.max(height, unfolding)
+    end
+    return height + (critical and theme.spacing.sm or 0)
+end
+local function group_height(unfolding)
+    return function(group)
+        local height, count = 0, #group.items
+        for index = 1, ui.expanded_groups:get()[group.key] == true and count or 1 do
+            height = height +
+                message_height(group.items[index], group.urgency == "critical", index == 1 and count > 1, unfolding)
+        end
+        return height
+    end
+end
+-- The list's least and most height, apart only while a message unfolds. Set, not left to the content: that
+-- closes up at once, before the rows do. It ends inside a row while more follow; with anything open it may cut
+-- anywhere.
+local bounds = computed({ groups, ui.expanded_messages, ui.expanded_groups }, function(list, messages, open)
+    local opened = next(open)
+    for _, on in pairs(messages) do opened = opened or on end
+    local function total(unfolding)
+        return opened and math.min(ROOM, util.fit_height(list, math.huge, 0, group_height(unfolding)))
+            or util.fit_height(list, ROOM, 0, group_height(unfolding), theme.list_peek)
+    end
+    return { least = total(0), most = total(ROOM) }
 end)
+-- After a dismissal it waits, like the rows, for the one that fades.
+local after_fade = util.with(theme.motion.resize, "delay", theme.motion.hover)
+local list_motion = util.choose(ui.can_undo, after_fade, theme.motion.resize)
 
 local content = geometry(FEED .. "-content")
 local empty = util.is(ui.count, 0)
@@ -133,9 +160,12 @@ local messages = column {
         rect { width = "fill", children = {
             fade(column {
                 width = "fill",
-                max_height = list_height,
+                min_height = bounds:map(function(room) return room.least end),
+                max_height = bounds:map(function(room) return room.most end),
                 scroll = disclosure.scroll(FEED),
-                animate = { scroll = theme.scroll_ease, max_height = theme.motion.resize },
+                animate = list_motion:map(function(motion)
+                    return { scroll = theme.scroll_ease, min_height = motion, max_height = motion }
+                end),
                 children = { list {
                     width = "fill",
                     geometry = content,
@@ -145,7 +175,7 @@ local messages = column {
                 } },
             }, { name = FEED, content = content:map(function(rect) return rect.height end) }),
             new_pill,
-            rect { width = "fill", height = ROOM, visible = empty, children = {
+            rect { width = "fill", height = theme.panel_empty_height, visible = empty, children = {
                 panel_empty_state("All caught up", true, { icon = icons.check_circle }),
             } },
         } },
@@ -235,6 +265,13 @@ for name, view in pairs(views) do
     }
 end
 
+local listing = util.is(ui.shown_view, "messages")
+local function room_height(bound)
+    return computed({ listing, bounds }, function(on, list)
+        return on and TITLE + math.max(theme.panel_empty_height, list[bound]) or theme.clock_view_height
+    end)
+end
+
 return {
     kind = KIND,
     width = theme.notification_panel_width,
@@ -244,7 +281,12 @@ return {
         clock_masthead,
         rect {
             width = "fill",
-            height = theme.clock_view_height,
+            min_height = room_height("least"),
+            max_height = room_height("most"),
+            animate = computed({ listing, list_motion }, function(on, motion)
+                local ease = on and motion or theme.motion.resize
+                return { min_height = ease, max_height = ease }
+            end),
             margin = { top = theme.spacing.md },
             children = ui.shown_view:map(function(name) return { views[name] } end),
         },
