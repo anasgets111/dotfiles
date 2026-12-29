@@ -4,6 +4,7 @@ local icons = require("config.icons")
 local util = require("lib.util")
 local settings = require("lib.settings")
 local ui_state = require("lib.ui_state")
+local cell = require("components.cell")
 local tile = require("components.tile")
 local input = require("components.input")
 local toggle = require("components.toggle")
@@ -176,15 +177,40 @@ end)
 local has_others = others:map(function(list) return #list > 0 end)
 
 -- ## Commands
+-- The command whose own words show, and the one before it while it folds.
+local open_command = state("settings_command_open", "")
+local open_before = delay(open_command, theme.motion.resize.duration)
+
+-- One at the page's end unfolds below the cut, so the page follows it.
+open_command:on_change(function(id)
+    if id == "" then return end
+    timer(theme.motion.resize.duration + 50, function()
+        local line, page = geometry("settings-command-" .. id .. "-details"):get(), geometry("settings_phone-view"):get()
+        local hidden = line.y + line.height + theme.spacing.xl - page.y - page.height
+        if hidden > 0 then
+            local offset = scroll("settings_phone")
+            offset:scroll_to(offset:get() + hidden)
+        end
+    end)
+end)
+
 local function command_row(command)
     local slot = "settings-command-" .. command.id
+    local line = cell(command.command, theme.DIM, theme.font.xs, {
+        width = "fill", font = theme.mono_font, wrap = "word", max_lines = 6,
+    })
+    -- Under the name.
+    line.margin = { left = theme.icon.lg + theme.spacing.xs + theme.spacing.sm, bottom = theme.spacing.sm }
     return panel_row {
         slot = slot,
         icon = icons.command,
         title = command.name,
-        subtitle = command.command,
-        subtitle_font = theme.mono_font,
-        on_activate = function() end,
+        expanded = util.is(open_command, command.id),
+        shown = computed({ open_command, open_before }, function(now, before)
+            return now == command.id or before == command.id
+        end),
+        on_activate = function() open_command:set(open_command:get() == command.id and "" or command.id) end,
+        details = line,
         aside = action_button(nil, function() android:remove_command(command.id) end, slot .. "-remove",
             { size = "small", tone = "text", glyph = icons.trash, confirm = "Delete?" }),
     }
@@ -203,7 +229,10 @@ local function clear()
     name_draft:set("")
     line_draft:set("")
 end
-ui_state.on_modal_close(settings.KIND, clear)
+ui_state.on_modal_close(settings.KIND, function()
+    clear()
+    open_command:set("")
+end)
 
 local function add()
     if incomplete:get() then return false end
@@ -305,7 +334,7 @@ return {
                 plugin_line("Receive files from phone", "share", "share")),
         } },
         column { width = "fill", visible = has_others, children = {
-            parts.section(util.choose(any, "Other devices", "Nearby"), { first = util.choose(any, false, true) }),
+            parts.section("Nearby", { first = util.choose(any, false, true) }),
             list { width = "fill", items = others, each = other_row, key = function(device) return device.id end },
         } },
         parts.lit("Phone commands", column { width = "fill", radius = theme.radius.md, visible = available, children = {

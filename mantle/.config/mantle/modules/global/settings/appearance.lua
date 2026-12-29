@@ -211,23 +211,22 @@ local node = parts.page(PAGE, {
         words = "wallpaper, fill, stretch",
         note = fit:map(function(value) return value == "" and "differs by screen" or "" end),
     }),
-    parts.pair(
-        line("Transition", parts.choice("settings-transition", wallpaper.effect:map(util.humanize), function()
-            return {
-                options = wallpaper.effects:get(),
-                format = util.humanize,
-                value = wallpaper.effect:get(),
-                on_select = function(name) store:set("wallpaper_transition", name) end,
-            }
-        end), { words = "wallpaper animation" }),
-        line("Show on", parts.choice("settings-show-on", wallpaper.monitor:map(screen_words), function()
-            return {
-                options = util.concat({ wallpaper.ALL }, wallpaper.outputs()),
-                format = screen_words,
-                value = wallpaper.monitor:get(),
-                on_select = wallpaper.set_monitor,
-            }
-        end), { words = "wallpaper, monitor, display" })),
+    line("Change effect", parts.choice("settings-transition", wallpaper.effect:map(util.humanize), function()
+        return {
+            options = wallpaper.effects:get(),
+            format = util.humanize,
+            value = wallpaper.effect:get(),
+            on_select = function(name) store:set("wallpaper_transition", name) end,
+        }
+    end), { words = "transition, wallpaper animation" }),
+    line("Show on", parts.choice("settings-show-on", wallpaper.monitor:map(screen_words), function()
+        return {
+            options = util.concat({ wallpaper.ALL }, wallpaper.outputs()),
+            format = screen_words,
+            value = wallpaper.monitor:get(),
+            on_select = wallpaper.set_monitor,
+        }
+    end), { words = "wallpaper, monitor, display" }),
     line("Folder", action_button("Open", function()
         ui_state.close_modal(settings.KIND)
         process.detach("xdg-open", { wallpaper.FOLDER })

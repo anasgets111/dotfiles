@@ -29,7 +29,7 @@ local window_tile = require("components.window_tile")
 
 local ROW_ICON = theme.icon.lg + theme.spacing.xs
 
-local KINDS = { action = "Action", panel = "Panel", page = "Settings page" }
+local KINDS = { action = "Action", panel = "Panel", page = "Settings" }
 
 ---The dim words beside a name.
 local function note_of(item)
@@ -68,10 +68,14 @@ local function control_of(item, hands)
         return nil
     elseif action.on then
         return toggle(action.on, function(on)
-            action.toggle()
-            hands.say(action.name .. (on and " is on" or " is off"))
+            if action.toggle then
+                action.toggle()
+                hands.say(action.name .. (on and " is on" or " is off"))
+            else
+                hands.run(item)
+            end
             hands.typing()
-        end, "launcher-toggle-" .. action.id)
+        end, "launcher-toggle-" .. action.id, { words = action.state })
     elseif action.swatch then
         return rect { width = theme.icon.sm, height = theme.icon.sm, radius = theme.icon.sm / 2, align_v = "center", background = action.swatch }
     end
@@ -181,7 +185,7 @@ function M.row(item, _, hands)
         title = item.name,
         note = note_of(item),
         leading = picture_of(item, ROW_ICON, item.app and ROW_ICON or theme.icon.lg),
-        value = action and action.value,
+        value = action and action.value or item.place,
         trailing = control_of(item, hands),
         slot = "launcher-" .. item.id,
         on_activate = function() end,
@@ -217,10 +221,46 @@ function M.top(item, _, hands)
             children = {
                 picture_of(item, theme.launcher_icon, item.app and theme.launcher_icon or theme.icon.xxl),
                 column { width = "fill", align_v = "center", children = lines },
-                action and action.value and cell(action.value, theme.DIM, theme.font.sm, { align_v = "center" })
+                (action and action.value or item.place) and cell(action and action.value or item.place, theme.DIM, theme.font.sm, { align_v = "center" })
                 or control_of(item, hands),
             },
         }, true),
+    }
+end
+
+-- "Files, workspace 2" under a window's title.
+local function where_of(item)
+    if not (item.note and item.place) then return item.note or item.place or "" end
+    return item.note .. ", " .. item.place:gsub("^W", "w")
+end
+
+-- A window without its picture.
+---@param hands LauncherHands
+function M.card(item, _, hands)
+    local hovered = hover("launcher-" .. item.id)
+    return rect {
+        hover = hovered,
+        width = "fill",
+        height = "fill",
+        padding = theme.spacing.sm,
+        on_click = clicks(item, hands),
+        children = { row {
+            width = "fill",
+            height = "fill",
+            align_v = "center",
+            radius = theme.radius.md,
+            background = util.choose(hovered, theme.FILL_HOVER, theme.FILL),
+            animate = { background = theme.motion.hover },
+            padding = { left = theme.spacing.md, right = theme.spacing.md },
+            spacing = theme.spacing.md,
+            children = {
+                picture_of(item, theme.control.md, theme.control.md),
+                column { width = "fill", align_v = "center", children = {
+                    cell(item.name, theme.FG, theme.font.sm, { width = "fill" }),
+                    cell(where_of(item), theme.DIM, theme.font.sm, { width = "fill" }),
+                } },
+            },
+        } },
     }
 end
 
@@ -251,7 +291,7 @@ function M.window(item, place, hands)
             rect {
                 width = "fill",
                 padding = { left = theme.icon.sm + theme.spacing.sm },
-                children = { cell(item.note, theme.DIM, theme.font.sm, { width = "fill" }) },
+                children = { cell(where_of(item), theme.DIM, theme.font.sm, { width = "fill" }) },
             },
         },
     }
@@ -283,6 +323,8 @@ function M.picture(item, _, hands)
             radius = theme.radius.sm,
             clip = "rounded",
             background = theme.FILL,
+            -- A dark picture ends somewhere.
+            ring = { width = theme.border_width, offset = -theme.border_width, color = theme.with_opacity("#ffffff", 0.08) },
             children = {
                 image { source = item.path, fit = "cover", async = true, width = "fill", height = "fill" },
                 rect {

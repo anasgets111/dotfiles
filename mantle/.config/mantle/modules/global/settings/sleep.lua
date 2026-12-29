@@ -72,29 +72,34 @@ local function times_of(settings, drag, profile)
     return drag.profile == profile and util.with(times, drag.key, drag.sec) or times
 end
 
--- `{ [key] = { x, label, sec } }` in px: the marker's centre and its words'.
+-- `{ [key] = { x, sec, words } }`: the centre of a marker and of its words, in px. Close ones move apart until
+-- their words fit side by side.
 local function layout(times)
-    local marks, labels, out = {}, {}, {}
+    local marks, out = {}, {}
     for rank, key in ipairs(ORDER) do
-        local x = SIZE / 2 + place_of(times[key]) * SPAN
         local words = idle.words(times[key])
         -- ponytail: text has no width before it is drawn; the 11 px face averages about half its size.
         local longest = math.max(#MARKS[key].name, #words)
-        marks[rank] = { key = key, rank = rank, x = x, width = SIZE + theme.spacing.xs }
-        labels[rank] = { key = key, rank = rank, x = x, width = longest * theme.font.xs * 0.55 + theme.spacing.sm }
-        out[key] = { sec = times[key], words = words, width = labels[rank].width }
+        marks[rank] = {
+            key = key,
+            rank = rank,
+            x = SIZE / 2 + place_of(times[key]) * SPAN,
+            width = math.max(SIZE + theme.spacing.xs, longest * theme.font.xs * 0.5 + theme.spacing.sm),
+        }
+        out[key] = { sec = times[key], words = words }
     end
-    spread(marks, -theme.spacing.xs, TRACK_WIDTH + theme.spacing.xs)
-    for _, mark in ipairs(marks) do
-        out[mark.key].x = mark.x
-        labels[mark.rank].x = mark.x
-    end
-    spread(labels, -theme.spacing.xs, TRACK_WIDTH + theme.spacing.xs)
-    for _, label in ipairs(labels) do out[label.key].label = label.x end
+    spread(marks, -theme.spacing.sm, TRACK_WIDTH + theme.spacing.sm)
+    for _, mark in ipairs(marks) do out[mark.key].x = mark.x end
     return out
 end
 
-local active = computed({ idle.enabled, idle.manual }, function(on, manual) return on and not manual end)
+-- Why the timelines do nothing, or "".
+local paused = computed({ idle.enabled, idle.manual }, function(on, manual)
+    return manual and "Paused while Always keep awake is on" or
+        not on and "Not used while Lock and sleep when I'm away is off" or ""
+end)
+local active = paused:map(function(why) return why == "" end)
+local faded = util.choose(active, 1, 0.4)
 
 local function marker(profile, key, places, current)
     local mark = MARKS[key]
@@ -121,8 +126,9 @@ local function marker(profile, key, places, current)
             end),
             ring = { width = theme.border_width_medium, color = theme.BG, offset = 0 },
             z = util.choose(grabbed, 1, 0),
+            opacity = faded,
             cursor = util.choose(grabbed, "grabbing", "grab"),
-            animate = { margin = { duration = theme.motion.hover, easing = "out_cubic" }, background = theme.motion.hover },
+            animate = { margin = { duration = theme.motion.hover, easing = "out_cubic" }, background = theme.motion.hover, opacity = theme.motion.hover },
             accessible_name = here:map(function(at) return mark.name .. ", " .. at.words end),
             on_key = function(event)
                 if menu.key(event.name) then return true end
@@ -169,7 +175,7 @@ local function marker(profile, key, places, current)
         column {
             id = key .. "-label",
             margin = here:map(function(at)
-                return { top = SIZE + theme.border_width_medium, left = at.label - theme.tile_tall / 2 }
+                return { top = SIZE + theme.border_width_medium, left = at.x - theme.tile_tall / 2 }
             end),
             width = theme.tile_tall,
             hittable = false,
@@ -239,12 +245,14 @@ local function lane(profile, name)
         margin = { top = (SIZE - theme.meter_height) / 2, left = SIZE / 2, right = SIZE / 2 },
         radius = theme.meter_height / 2,
         background = theme.WELL,
+        opacity = faded,
+        animate = { opacity = theme.motion.hover },
     } }
     for _, key in ipairs(ORDER) do children = util.concat(children, marker(profile, key, places, current)) end
     return column {
         width = "fill",
-        padding = { left = INSET, right = INSET, top = theme.spacing.sm + theme.spacing.xs, bottom = theme.spacing.sm + theme.spacing.xs },
-        spacing = theme.spacing.xs,
+        padding = { left = INSET, right = INSET, top = theme.spacing.sm + theme.spacing.xs, bottom = theme.spacing.xs },
+        spacing = theme.spacing.md,
         radius = theme.radius.md,
         background = util.choose(current, theme.ACCENT_LIGHT, theme.FILL),
         visible = profile == "ac" or has_battery,
@@ -267,8 +275,6 @@ local function lane(profile, name)
                 width = "fill",
                 height = SIZE + 3 * theme.section_header_height * 0.75 // 1,
                 geometry = geometry("settings-lane-" .. profile),
-                opacity = util.choose(active, 1, 0.4),
-                animate = { opacity = theme.motion.hover },
                 hittable = active,
                 children = children,
             },
@@ -376,7 +382,11 @@ local lanes = column {
     width = "fill",
     margin = { top = theme.spacing.md, bottom = theme.spacing.md },
     spacing = theme.spacing.sm,
-    children = { lane("ac", "Plugged in"), lane("battery", "On battery") },
+    children = {
+        cell(paused, util.choose(idle.manual, theme.PEACH, theme.DIM), theme.font.sm, { width = "fill", visible = util.choose(active, false, true) }),
+        lane("ac", "Plugged in"),
+        lane("battery", "On battery"),
+    },
 }
 -- One entry for the switch inside the lanes.
 settings.add(PAGE, "Power mode", "performance, quiet, balanced")
