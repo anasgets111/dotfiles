@@ -127,6 +127,9 @@ local desktop = rect {
     } },
 }
 
+-- Still behind the glass while it goes. Made here: a delay made with the glass would not know it had been there.
+local pictured = util.linger(clear, theme.motion.open.duration // 2 + FADE)
+
 local dimmed = computed({ any_modal, bare }, function(open, sharp) return open and not sharp end)
 local dim = rect {
     width = "fill",
@@ -165,11 +168,8 @@ local function glass(instance)
             clip = "rounded",
             background = theme.GLASS,
             compositor_blur = true,
-            -- The compositor sees behind this surface, not the picture on it, which outlasts its page.
-            effect = util.linger(clear, theme.motion.open.duration // 2 + FADE):map(function(on)
-                return on and
-                    { backdrop = { blur = theme.blur.card } } or {}
-            end),
+            -- The compositor sees behind this surface, not the picture on it.
+            effect = pictured:map(function(on) return on and { backdrop = { blur = theme.blur.card } } or {} end),
             border_width = theme.border_width,
             border_color = theme.GLASS_EDGE,
             shadows = { {
