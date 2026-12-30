@@ -10,6 +10,11 @@ local screen_recorder_panel = require("modules.bar.panels.screen_recorder_panel"
 
 local SLOT = "screen_recorder"
 local open = ui_state.panel_toggler(screen_recorder_panel.kind)
+-- As wide as its widest digits: a button that changes size as the second ticks loses the click it was under.
+local time_width = recorder.elapsed_text:map(function(text)
+    local _, colons = text:gsub(":", "")
+    return math.ceil(theme.font.sm * (0.66 * (#text - colons) + 0.32 * colons))
+end)
 -- Odd or even as the ring round it, or it blurs on half pixels.
 local DOT = theme.spacing.xs + (theme.spacing.lg - theme.spacing.xs) % 2
 local function press(rect)
@@ -50,7 +55,7 @@ return {
                 } },
             } } },
             cell(recorder.elapsed_text, theme.FG, theme.font.sm, {
-                bold = true, align = "end", align_v = "center", visible = recorder.recording,
+                bold = true, align = "center", align_v = "center", visible = recorder.recording, width = time_width,
             }),
         },
         on = { left = press, right = open, middle = function() recorder.start() end },

@@ -15,7 +15,7 @@ local DISPLAY = { opsz = 32 }
 ---@param content string|TextRun[]|Bound
 ---@param color? Color|Bound
 ---@param size? integer
----@param opts? { bold?: boolean|Bound, width?: integer|"fill", max_width?: integer, align?: "start"|"center"|"end", align_v?: "start"|"center"|"end", visible?: boolean|Bound, wrap?: "none"|"word"|Bound, max_lines?: integer|Bound, elided?: Bound, on_link?: fun(href: string), font?: string|Bound, line_height?: number, font_variations?: table<string, number>|Bound, animate?: TextAnimations|Bound }
+---@param opts? { bold?: boolean|Bound, width?: integer|"fill"|Bound, max_width?: integer, align?: "start"|"center"|"end", align_v?: "start"|"center"|"end", visible?: boolean|Bound, wrap?: "none"|"word"|Bound, max_lines?: integer|Bound, elided?: Bound, on_link?: fun(href: string), font?: string|Bound, line_height?: number, font_variations?: table<string, number>|Bound, animate?: TextAnimations|Bound }
 return function(content, color, size, opts)
     opts = opts or {}
     size = size or theme.font.sm
