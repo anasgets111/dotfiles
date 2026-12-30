@@ -14,6 +14,7 @@ local theme = require("config.theme")
 ---@field signal Signal|Capability<any> The capability or state the value is read from.
 ---@field read fun(payload: any): number? The value, `0` to `max`, off one payload; `nil` ignores drag and wheel.
 ---@field on_commit fun(value: number) Called once per drag, on release, and once per wheel step.
+---@field live? boolean Also calls `on_commit` during a drag, at each whole value, which is where the drag lands then.
 ---@field max? number The full track's value. Default `1`.
 ---@field steps? number How many positions the track has across `0` to `max`. A drag lands on the nearest one and a wheel notch moves one. Default `20 * max`, 5% steps; `0` is continuous.
 ---@field split_at? number The value a full track stands for. Default `max`. Past it a second fill in `over_color` grows over the first from the left; a drag gets there past the right end, so no click does.
@@ -77,7 +78,7 @@ return function(opts)
     local max = opts.max or 1
     local steps = opts.steps or (20 * max)
     -- Continuous: half a displayed percent.
-    local tolerance = (steps > 0 and 0.5 / steps or 0.005) * max
+    local tolerance = opts.live and 0.5 or (steps > 0 and 0.5 / steps or 0.005) * max
     local checks = checks_of(opts.signal)
 
     local entry = per_name[opts.name]
@@ -240,10 +241,12 @@ return function(opts)
                 release()
                 return
             end
-            local value = quantize(pointer.x / rect.width * full, steps, max)
+            local value = quantize(pointer.x / rect.width * full, opts.live and max or steps, max)
             if phase ~= "end" then
+                local moved = pending:get() ~= value
                 dragging:set(true)
                 pending:set(value)
+                if opts.live and moved then opts.on_commit(value) end
                 return
             end
             dragging:set(false)

@@ -4,7 +4,6 @@
 local theme = require("config.theme")
 local icons = require("config.icons")
 local util = require("lib.util")
-local idle = require("lib.idle")
 local settings = require("lib.settings")
 local ui_state = require("lib.ui_state")
 local wallpaper = require("lib.wallpaper")
@@ -232,6 +231,8 @@ local brightness = row {
             signal = mantle.brightness,
             read = function(state) return state.percent end,
             max = 100,
+            steps = 20,
+            live = true,
             on_commit = function(value) mantle.brightness:set(math.max(1, math.floor(value + 0.5))) end,
             height = theme.control.sm,
             on_click = function() util.clicked() end,
@@ -249,11 +250,6 @@ local brightness = row {
             { bold = true, width = theme.control.lg, align = "end", align_v = "center" }),
     },
 }
-
-local off_after = computed({ idle.settings, idle.active_profile, idle.manual }, function(all, profile, manual)
-    local sec = all[profile].dpms
-    return (manual or not all.enabled or sec <= 0) and "Never" or "After " .. idle.words(sec)
-end)
 
 local function blank()
     ui_state.close_modal(settings.KIND)
@@ -279,17 +275,6 @@ local found = screens:map(function(list) return #list > 0 end)
 local headline = screens:map(function(list)
     return #list > 1 and #list .. " screens" or list[1] and list[1].name or "No screens"
 end)
-
-local chevron = glyph(icons.chevron_right, theme.DIM, theme.icon.sm, { align_v = "center" })
--- The glyph's own blank side, as in `panel_row`.
-chevron.margin = { right = -theme.spacing.xs }
-local after_row = line("When the screens turn off", row { spacing = theme.spacing.xs, align_v = "center", children = {
-    cell(off_after, theme.DIM, theme.font.sm, { align_v = "center" }),
-    chevron,
-} }, { words = "timeout" })
-after_row.hover = hover("settings-screens-off-after")
-after_row.on_click = util.on_left(function() settings.open("sleep") end)
-after_row.background = util.choose(after_row.hover, theme.FILL, theme.CLEAR)
 
 local top = {
     title = headline,
@@ -345,8 +330,6 @@ return {
                     }
                 end), { words = "hz, hertz, display", inline = single }), enabled),
             line("Brightness", brightness, { words = "backlight, dim", sub = "One level plugged in, one on battery", visible = has_backlight, inline = has_laptop }),
-            parts.section("All screens", { visible = several }),
-            after_row,
         } },
     }),
 }
