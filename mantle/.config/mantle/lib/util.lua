@@ -122,13 +122,28 @@ function util.bold(label)
 end
 
 -- A name that stands beside its icon in any script: the mark starts the line at the left, where a right-to-left one
--- would go to the far end, and the isolate keeps the name's own order.
+-- would go to the far end, and the isolate keeps the name's own order. `mirrored` starts it at the right.
 ---@param label string|TextRun[]|Bound Runs stay as they are.
-function util.name(label)
+---@param mirrored? boolean
+function util.name(label, mirrored)
     return util.lift(label, function(shown)
-        return type(shown) == "string" and shown:find("[\x80-\xFF]") and "\u{200E}\u{2068}" .. shown .. "\u{2069}" or
-            shown
+        return type(shown) == "string" and (mirrored or shown:find("[\x80-\xFF]"))
+            and (mirrored and "\u{200F}" or "\u{200E}") .. "\u{2068}" .. shown .. "\u{2069}" or shown
     end)
+end
+
+-- Whether the first letter of `text` is of a right-to-left script; `nil` without a letter.
+---@param text string
+---@return boolean?
+function util.right_to_left(text)
+    for _, code in utf8.codes(text, true) do
+        if code >= 0x590 and code <= 0x8FF or code >= 0xFB1D and code <= 0xFDFF or code >= 0xFE70 and code <= 0xFEFC then
+            return true
+        elseif code < 0x80 and string.char(code):find("%a") or code >= 0xC0 and code < 0x2000
+            or code >= 0x3040 and code < 0xD800 then
+            return false
+        end
+    end
 end
 
 --- Copy both lists without the stack limit of `table.unpack`, reached by long install logs.

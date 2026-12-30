@@ -36,8 +36,8 @@ local before = {}
 local visible_groups = computed(
     { mantle.notifications, notification_state.popup_seen, util.linger(notification_state.covered, theme.animation_ms),
         mantle.lock, mantle.applications, notification_state.sharing, held_places,
-        util.linger(notification_state.elsewhere, theme.animation_ms) },
-    function(service, seen, covered, lock, applications, is_sharing, places, elsewhere)
+        util.linger(notification_state.elsewhere, theme.animation_ms), notification_state.incoming },
+    function(service, seen, covered, lock, applications, is_sharing, places, elsewhere, incoming)
         -- A panel can hang over this corner, and a popup over the lock screen is readable without a
         -- password. Neither marks the card seen, so it returns; its countdown waits under a panel.
         -- An urgent one does not wait for the clock panel's other views.
@@ -49,7 +49,7 @@ local visible_groups = computed(
         -- A screen capture is DND for its length.
         local dnd = service.dnd or is_sharing or elsewhere
         local unseen = {}
-        for _, notification in ipairs(service.feed) do
+        for _, notification in ipairs(incoming) do
             local quiet = dnd and notification.urgency ~= "critical"
             if not notification.expired and not quiet
                 and not seen[notifications.notification_key(notification)] then

@@ -3,6 +3,7 @@
 -- A popup is one sheet of glass and shows its buttons as a last band, where the reply field takes the place of Reply.
 -- Below its first message Reply is a word beside the time. The panel's first row shows two lines and small buttons;
 -- the others show one line and open for the rest.
+-- The engine lays out left to right only, so a message written from the right turns its own rows round: `mirrored`.
 local theme = require("config.theme")
 local icons = require("config.icons")
 local notifications = require("lib.notifications")
@@ -109,6 +110,17 @@ local function app_icon(group, critical)
     } or nil } }
 end
 
+-- What stands from left to right, or from right to left.
+local function across(mirrored, children)
+    if not mirrored then return children end
+    local turned = {}
+    for index = #children, 1, -1 do turned[#turned + 1] = children[index] end
+    return turned
+end
+-- A distance kept from the side the words start on, or from the other.
+local function at_start(mirrored, size) return { [mirrored and "right" or "left"] = size } end
+local function at_end(mirrored, size) return at_start(not mirrored, size) end
+
 local function open_link(href)
     mantle.applications:open_url(href)
 end
@@ -116,7 +128,7 @@ end
 -- The sender's actions, after `first`. `small` ones are as wide as their words.
 ---@param first? Node
 ---@param small? boolean
-local function action_rows(notification, first, small)
+local function action_rows(notification, mirrored, first, small)
     local id, rows = notification.id, {}
     local buttons = util.concat({ first }, util.map(notification.actions, function(action)
         return action_button(action.label, function()
@@ -135,17 +147,18 @@ local function action_rows(notification, first, small)
     -- never stretches alone.
     for _, line in ipairs(util.chunk(buttons, #buttons > 3 and 2 or 3)) do
         rows[#rows + 1] = row {
-            width = not small and "fill" or nil,
+            width = (mirrored or not small) and "fill" or nil,
+            align_h = mirrored and "end" or nil,
             spacing = theme.spacing.sm,
             homogeneous = not small,
-            children = line,
+            children = across(mirrored, line),
         }
     end
     return rows
 end
 
 -- The reply field, which takes the keys as it appears, and Send once there is something to send.
-local function reply_row(notification, ui)
+local function reply_row(notification, ui, mirrored)
     local id = notification.id
     local name = "notification-reply-field-" .. tostring(id)
     local ready = ui.reply_ready_id:map(function(ready_id) return ready_id == id end)
@@ -154,7 +167,7 @@ local function reply_row(notification, ui)
         -- Keep the focused field with its message when the rows above change.
         id = "notification-reply-" .. tostring(id),
         width = "fill",
-        children = {
+        children = across(mirrored, {
             input { slot = name, height = theme.control.md, field = textfield {
                 autofocus = true,
                 placeholder = notification.summary ~= "" and "Reply to " .. notification.summary
@@ -180,21 +193,41 @@ local function reply_row(notification, ui)
                 end),
                 children = { row {
                     geometry = send_box,
-                    padding = { left = theme.spacing.sm },
+                    padding = at_start(mirrored, theme.spacing.sm),
                     children = { action_button("Send", function() ui.send_reply(id) end,
                         "notification-send-" .. tostring(id), { tone = "main" }) },
                 } },
             },
-        },
+        }),
+    }
+end
+
+-- What you answered after `label`, in the message's direction.
+local function answered(label, notification, mirrored, opts)
+    return cell(util.name(label, mirrored) .. " " .. util.name(notification.answer, mirrored), theme.DIM, theme.font.sm,
+        util.with(opts, "width", "fill"))
+end
+
+-- What a popup shows for a moment where the reply was typed, as tall as its field.
+local function sent_row(notification, mirrored)
+    return row {
+        width = "fill",
+        height = theme.control.md,
+        margin = { top = theme.spacing.md },
+        spacing = theme.spacing.sm,
+        children = across(mirrored, {
+            glyph(icons.check, theme.GREEN, theme.icon.md, { width = ICON, align = "center", align_v = "center" }),
+            answered("Sent:", notification, mirrored, { align_v = "center" }),
+        }),
     }
 end
 
 -- A popup's last band: its buttons, where the reply field takes the place of Reply.
 ---@param follows boolean
 ---@param replying Signal<boolean>
-local function popup_buttons(notification, ui, follows, replying)
+local function popup_buttons(notification, ui, mirrored, follows, replying)
     local id = notification.id
-    local rows = action_rows(notification, notification.has_reply and not follows and action_button("Reply",
+    local rows = action_rows(notification, mirrored, notification.has_reply and not follows and action_button("Reply",
             function() ui.open_reply(id) end, "notification-answer-popup-" .. tostring(id),
             { width = "fill", max_lines = 2 }) or
         nil)
@@ -207,7 +240,7 @@ local function popup_buttons(notification, ui, follows, replying)
             animate = { height = theme.motion.resize },
             children = replying:map(function(on)
                 if on and not field then
-                    field = { reply_row(notification, ui) }
+                    field = { reply_row(notification, ui, mirrored) }
                     -- Where there was no button, the field brings its own room.
                     field[1].margin = bare and { top = theme.spacing.md } or nil
                 end
@@ -223,14 +256,14 @@ local function popup_buttons(notification, ui, follows, replying)
     }
 end
 
--- As wide as its words, so short Arabic stays by its icon and a paragraph of it reads from the right.
+-- As wide as its words, so what is of the other direction than its message stays by the icon too.
 -- One run of words, cut to `limit` lines until `open`, or never without a `limit`; `drawn` lasts through the fold that
 -- closes it. Each eases its own height, so what is below moves with it.
 ---@param clipped Signal<boolean> Told whether the cut took anything.
-local function words(content, colour, limit, bold, open, drawn, clipped)
+local function words(content, mirrored, colour, limit, bold, open, drawn, clipped)
     local function text_of(most)
         local one_line = bold and most == 1
-        return cell(one_line and util.name(content) or content, colour, theme.font.sm, {
+        local run = cell(one_line and util.name(content, mirrored) or content, colour, theme.font.sm, {
             bold = bold,
             -- Without wrapping only a set width is cut.
             width = one_line and "fill" or nil,
@@ -241,6 +274,8 @@ local function words(content, colour, limit, bold, open, drawn, clipped)
             elided = most and clipped,
             on_link = open_link,
         })
+        run.align_h = mirrored and "end" or nil
+        return run
     end
     if not limit then return rect { width = "fill", children = { text_of() } } end
     local cut = text_of(limit)
@@ -318,6 +353,9 @@ local function message(notification, ui, context)
     -- Senders delete theirs early.
     local picture_size = picture:map(function(load) return load.state == "failed" and 0 or theme.notification_picture end)
     local answer = in_history and notification.answer and notification
+    -- By its words, or by its title when they have no letter.
+    local mirrored = util.right_to_left(table.concat(util.map(body, function(run) return run.text end)))
+    if mirrored == nil then mirrored = util.right_to_left(notification.summary) or false end
     local fold = context.fold
     local at
     if in_history then
@@ -329,14 +367,15 @@ local function message(notification, ui, context)
         end, "now")
     end
     -- The time fades under the cross rather than leaving, so nothing beside it moves.
-    local time = cell(at, theme.DIM, theme.font.sm, { align = "end", animate = { opacity = theme.motion.hover } })
+    local time = cell(at, theme.DIM, theme.font.sm,
+        { align = mirrored and "start" or "end", animate = { opacity = theme.motion.hover } })
     time.opacity = util.choose(hovered, 0, 1)
     time.margin = { top = INSET }
     -- As tall as the icon, and out to the chevron, so its glyph stays where the time ends.
     local cross = panel_action_icon(icons.close, context.on_close,
         { slot = "notification-close-" .. key, size = ICON, icon_size = theme.icon.sm, visible = hovered })
-    cross.align_h = "end"
-    cross.margin = { right = (theme.icon.sm - ICON) // 2 }
+    cross.align_h = mirrored and "start" or "end"
+    cross.margin = at_end(mirrored, (theme.icon.sm - ICON) // 2)
 
     -- One chevron opens the row and the group behind it.
     local function toggle_all()
@@ -383,12 +422,12 @@ local function message(notification, ui, context)
     local function either(own, group)
         return group and computed({ own, group }, function(a, b) return a or b end) or own
     end
-    local title = words(notification.summary, theme.FG, limit, true,
+    local title = words(notification.summary, mirrored, theme.FG, limit, true,
         either(opened, fold and fold.open), either(shown, fold and fold.shown), clipped)
     local lines = { row {
         width = "fill",
         spacing = theme.spacing.sm,
-        children = {
+        children = across(mirrored, {
             rect {
                 width = "fill",
                 padding = { top = INSET, bottom = INSET },
@@ -396,24 +435,24 @@ local function message(notification, ui, context)
             },
             row {
                 spacing = theme.spacing.sm,
-                children = util.concat(behind, { rect { children = { time, cross } } }),
+                children = across(mirrored, util.concat(behind, { rect { children = { time, cross } } })),
             },
             rect {
                 -- Kept without a chevron in the panel, so the times stay in one column.
                 width = theme.control.xs,
                 visible = in_history or foldable,
-                margin = { top = (ICON - theme.control.xs) / 2, right = -theme.spacing.xs },
+                margin = util.with(at_end(mirrored, -theme.spacing.xs), "top", (ICON - theme.control.xs) / 2),
                 children = { chevron },
             },
-        },
+        }),
     } }
     if #body > 0 or thumbnail then
         lines[2] = row {
             width = "fill",
             spacing = theme.spacing.sm,
-            children = {
+            children = across(mirrored, {
                 -- Two lines are as tall as a picture.
-                #body > 0 and words(body, critical and theme.FG or theme.DIM,
+                #body > 0 and words(body, mirrored, critical and theme.FG or theme.DIM,
                     in_history and not thumbnail and util.choose(first, 2, 1) or limit and 2, false, opened, shown, clipped)
                 or rect { width = "fill" },
                 thumbnail and image {
@@ -424,7 +463,7 @@ local function message(notification, ui, context)
                     width = picture_size,
                     height = picture_size,
                 } or nil,
-            },
+            }),
         }
     end
     -- Whether the words need their second line, for the list that adds up its rows.
@@ -435,21 +474,22 @@ local function message(notification, ui, context)
         }
     end
     if answer then
-        lines[#lines + 1] = cell("You: " .. answer.answer, theme.DIM, theme.font.sm, { width = "fill" })
+        lines[#lines + 1] = answered("You:", answer, mirrored)
     end
     local content = row {
         width = "fill",
         spacing = theme.spacing.sm,
-        children = { context.icon, column { width = "fill", children = lines } },
+        children = across(mirrored, { context.icon, column { width = "fill", children = lines } }),
     }
     if in_history and controls then
         local any = #notification.actions > 0
         local reply = notification.has_reply and first and action_button("Reply", toggle, "notification-reply-" .. key,
             { size = "small", visible = computed({ first, opened }, function(leads, open) return leads and not open end) })
         content = reveal(content, column {
+            width = "fill",
             spacing = theme.spacing.xs,
-            padding = { left = INDENT, top = theme.spacing.sm },
-            children = action_rows(notification, reply or nil, true),
+            padding = util.with(at_start(mirrored, INDENT), "top", theme.spacing.sm),
+            children = action_rows(notification, mirrored, reply or nil, true),
         }, computed({ first, opened }, function(leads, open)
             if any then return leads or open end
             return leads and not open
@@ -465,16 +505,19 @@ local function message(notification, ui, context)
         content = reveal(content, column {
             width = "fill",
             spacing = theme.spacing.sm,
-            padding = { left = INDENT, top = theme.spacing.sm },
+            padding = util.with(at_start(mirrored, INDENT), "top", theme.spacing.sm),
             -- Made as it opens, so the field takes the keys then. A sent reply's field stays for the fold that follows.
             children = computed({ shown, opened }, function(on, open)
                 if not on or answer and open then return {} end
-                rows = rows or { reply_row(notification, ui) }
+                rows = rows or { reply_row(notification, ui, mirrored) }
                 return rows
             end),
         }, opened, { slot = "notification-foot-" .. key, spacing = 0, shown = shown })
     elseif not in_history and controls then
-        content = column { width = "fill", children = { content, popup_buttons(notification, ui, context.follows, replying) } }
+        content = column { width = "fill", children = { content,
+            popup_buttons(notification, ui, mirrored, context.follows, replying) } }
+    elseif not in_history and notification.answer then
+        content = column { width = "fill", children = { content, sent_row(notification, mirrored) } }
     end
     local plate = in_history and critical
     local out = plate and theme.spacing.sm or theme.spacing.md

@@ -136,10 +136,16 @@ local leave_timer
 -- Answered here since the panel opened, by id, with their `answer`: the sender's copy ends with the reply.
 M.answered = disclosure.state("notification_answered", {})
 
--- What the panel lists and the bell counts.
-M.history = computed({ mantle.notifications, leaving, M.answered }, function(payload, going, replies)
+-- And from a popup, which shows it for a moment.
+local SENT_MS = 1200
+local sent = state("notification_sent", {})
+-- A reload took the timers along.
+if next(sent:get()) then sent:set({}) end
+
+-- `list` with those of `replies` in their messages' places.
+local function with_replies(list, replies)
     local out, here = {}, {}
-    for _, notification in ipairs(notifications.history(payload)) do
+    for _, notification in ipairs(list) do
         local reply = replies[tostring(notification.id)]
         here[notification.id] = true
         out[#out + 1] = reply and reply.timestamp == notification.timestamp and reply or notification
@@ -151,7 +157,17 @@ M.history = computed({ mantle.notifications, leaving, M.answered }, function(pay
             table.insert(out, at, reply)
         end
     end
-    return util.filter(out, function(notification) return not going[notifications.notification_key(notification)] end)
+    return out
+end
+
+-- What the popups choose from.
+M.incoming = computed({ mantle.notifications, sent }, function(payload, replies)
+    return with_replies(payload.feed, replies)
+end, {})
+-- What the panel lists and the bell counts.
+M.history = computed({ mantle.notifications, leaving, M.answered }, function(payload, going, replies)
+    return util.filter(with_replies(notifications.history(payload), replies),
+        function(notification) return not going[notifications.notification_key(notification)] end)
 end, {})
 M.count = M.history:map(function(list) return #list end)
 M.dismissed = leaving:map(function(going)
@@ -326,15 +342,19 @@ function M.send_reply(id)
     if id == 0 or M.reply_ready_id:get() ~= id then
         return
     end
-    local text = draft:get().text
-    local sent = ui_state.panel_is("notifications")
-        and util.find(mantle.notifications:get().feed, function(notification) return notification.id == id end)
-    if sent then
-        local copy = util.with(util.with(sent, "answer", util.trim(text)), "actions", {})
+    local text, key = draft:get().text, tostring(id)
+    local message = util.find(mantle.notifications:get().feed, function(notification) return notification.id == id end)
+    if message then
+        local copy = util.with(util.with(message, "answer", util.trim(text)), "actions", {})
         copy.has_reply, copy.has_default_action = false, false
-        M.answered:set(util.with(M.answered:get(), tostring(id), copy))
-        M.expanded_messages:set(util.with(M.expanded_messages:get(), tostring(id), nil))
-        scroll("notification_feed"):scroll_to(0)
+        if ui_state.panel_is("notifications") then
+            M.answered:set(util.with(M.answered:get(), key, copy))
+            M.expanded_messages:set(util.with(M.expanded_messages:get(), key, nil))
+            scroll("notification_feed"):scroll_to(0)
+        else
+            sent:set(util.with(sent:get(), key, copy))
+            timer(SENT_MS, function() sent:set(util.with(sent:get(), key, nil)) end)
+        end
     end
     mantle.notifications:reply(id, text)
     M.close_reply(id)
