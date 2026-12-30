@@ -16,6 +16,7 @@ local turn = state("menu_turn", 0)
 
 ---@class MenuOption
 ---@field label string
+---@field icon? string A glyph before the label.
 ---@field detail? string Dim words at the right edge.
 ---@field active? boolean
 ---@field run fun()
@@ -63,11 +64,14 @@ local function option_row(option, index)
             M.close()
             if not option.active then option.run() end
         end),
-        -- Joined, since a gap in the middle of the list is refused.
-        children = util.concat({
+        children = util.filter({
+            option.icon and glyph(option.icon, ink, theme.icon.lg, { align_v = "center" }) or false,
             cell(option.label, ink, theme.font.sm, { width = "fill", align_v = "center" }),
-            option.detail and cell(option.detail, theme.DIM, theme.font.xs, { align_v = "center" }) or nil,
-        }, { option.active and glyph(icons.check, ink, theme.icon.sm, { align_v = "center" }) or nil }),
+            -- "Built-in" beside "Built-in mic" says nothing.
+            option.detail and not option.label:find(option.detail, 1, true)
+            and cell(option.detail, theme.DIM, theme.font.xs, { align_v = "center" }) or false,
+            option.active and glyph(icons.check, ink, theme.icon.sm, { align_v = "center" }) or false,
+        }, function(child) return child end),
     }
 end
 

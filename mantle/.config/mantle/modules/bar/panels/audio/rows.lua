@@ -180,7 +180,15 @@ function rows.level_row(opts)
                             if button ~= "left" or not opts.choices then return end
                             local choices = opts.choices()
                             if #choices.options > 1 then
-                                menu.toggle(rect, { id = opts.key, title = choices.title, options = choices.options })
+                                -- As wide as the panel's rows and under the level, which stays in sight.
+                                local reach = NAME + theme.spacing.sm
+                                menu.toggle({
+                                    x = rect.x - reach,
+                                    y = rect.y,
+                                    width = rect.width + reach,
+                                    height = rect.height +
+                                        TRACK,
+                                }, { id = opts.key, title = choices.title, options = choices.options })
                             end
                         end,
                         children = {
