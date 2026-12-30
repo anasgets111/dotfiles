@@ -12,7 +12,7 @@ local idle = require("lib.idle")
 local SLOT = "idle"
 local color = util.choose(idle.manual, theme.ACCENT, theme.FG)
 -- Over the cup's corner and past it, so the button keeps its width and nothing beside it moves.
-local BADGE = theme.icon.sm - 2
+local BADGE = theme.icon.sm - 6
 local face = rect {
     width = theme.icon.md,
     height = "fill",
@@ -35,7 +35,7 @@ local face = rect {
                     height = BADGE,
                     radius = BADGE / 2,
                     background = theme.PEACH,
-                    children = { glyph(first.glyph or icons.display, theme.CRUST, BADGE - 3,
+                    children = { glyph(first.glyph or icons.windows, theme.CRUST, BADGE - 3,
                         { align = "center", align_h = "center", align_v = "center", font_variations = theme.symbol_axes.filled }) },
                 } }
             end),

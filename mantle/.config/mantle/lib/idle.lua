@@ -270,7 +270,9 @@ end, false)
 --- @return AppSummary? app
 function idle.holder_name(inhibitor, applications)
     local who = inhibitor.who:match("[^/]*$")
-    local app = util.app_entry(applications, who)
+    -- "T3 Code" is the app's name, not its id.
+    local app = util.app_entry(applications, who) or who ~= "" and util.find(applications and applications.entries or {},
+        function(entry) return entry.name:lower() == who:lower() end) or nil
     who = app and app.name or who
     return who ~= "" and who
         or inhibitor.why ~= "" and inhibitor.why
