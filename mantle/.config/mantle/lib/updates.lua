@@ -99,6 +99,9 @@ local function finished(current)
     local outcome, updates = model.outcome(current), mantle.updates:get()
     local look = look_of(outcome, updates, current, 0, {}, false, {})
     local restart = outcome == "done" and updates and updates.reboot_required
+    if updates and updates.install_finished_at then
+        store:set("updates_announced", updates.install_finished_at)
+    end
     toast(outcome == "failed" and "critical" or "normal", restart and "Updated, restart to finish" or look.hero.title,
         look.hero.detail, restart and { "restart", "later" } or { "show" })
 end
@@ -328,10 +331,11 @@ mantle.updates:on_change(function(updates, previous)
         store:set("updates_packages", updates.packages)
     end
     local current = run:get()
-    -- An install this evaluation did not start: one running, or one that ended while no shell ran, so
-    -- after the last check.
+    -- An install this evaluation did not start: one running, or one that ended while no shell ran: after the
+    -- last check and not announced. A check time also means the store has loaded.
     local ended, checked = updates.install_finished_at, updates.last_successful_check
     local missed = current.started_at == nil and ended and checked and ended > checked
+        and ended ~= store.updates_announced:get()
     if missed or updates.installing and (current.started_at == nil or current.finished_at) then
         advance(model.start("system", {}, updates.install_started_at or ended or os.time(), updates))
     end

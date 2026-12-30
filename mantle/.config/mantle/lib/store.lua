@@ -44,6 +44,8 @@ return persistent_table {
         updates_checked_at = 0,
         updates_packages = {},
         updates_notified = "",
+        -- `install_finished_at` of the last install whose result was shown.
+        updates_announced = 0,
         -- Keyed by `config/dev_tools.lua` name. Absent means on; only an explicit `false` holds one back.
         updates_dev_tools = {},
         updates_aur = true,

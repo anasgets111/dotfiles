@@ -130,7 +130,10 @@ function M.on_push(run, u, now)
     if run.stage ~= "packages" or u == nil then
         return nil
     elseif u.installing then
-        return not run.saw_installing and copy(run, { saw_installing = true }) or nil
+        -- An install adopted at start comes before the saved list does.
+        local expected = run.expected > 0 and run.expected or #u.packages
+        return (not run.saw_installing or expected ~= run.expected)
+            and copy(run, { saw_installing = true, expected = expected }) or nil
     end
     local ended = run.saw_installing or (u.install_finished_at or 0) >= run.started_at
         or u.install_error ~= run.prev_error
