@@ -111,8 +111,7 @@ local ready = {
         slot = "recorder-audio",
         options = audio.values,
         value = recorder.setting("audio"),
-        labels = audio.labels,
-        hug = true,
+        labels = { off = "No sound", desktop = "Desktop", mic = "With mic" },
         width = "fill",
         on_select = function(value) recorder.set_setting("audio", value) end,
     },
@@ -196,12 +195,16 @@ local function view(name, children)
 end
 local VIEWS = { idle = view("ready", ready), starting = view("starting", starting), recording = view("live", live) }
 VIEWS.paused = VIEWS.recording
+-- Every button here closes the panel and changes the mode at once: what slides away stays what was pressed.
+local shown = util.hold(computed({ mode, ui_state.panel_showing(KIND) }, function(now, showing)
+    return showing and now or ""
+end), "idle")
 
 return {
     kind = KIND,
     spacing = 0,
     body = {
         panel_header { title = "Record", bottom = theme.spacing.lg },
-        rect { width = "fill", children = mode:map(function(now) return { VIEWS[now] } end) },
+        rect { width = "fill", children = shown:map(function(now) return { VIEWS[now] } end) },
     },
 }
