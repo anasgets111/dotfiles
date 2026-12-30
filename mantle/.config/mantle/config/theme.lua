@@ -413,18 +413,18 @@ theme.clock_tab_height         = s(107, 88)
 -- Its narrow side, and a reading's name.
 theme.clock_side_width         = s(200, 164)
 theme.clock_name_width         = s(86, 72)
-theme.clock_view_height        = s(347, 272)
+theme.clock_view_height        = s(347, 296)
 -- The messages take up to this once there are many: the first whole, six more and part of the next.
 theme.clock_feed_height        = s(470, 368)
 -- The curve, a day's button and the wider column of "Today".
 theme.weather_curve_height     = s(90, 70)
-theme.weather_day_height       = s(99, 78)
+theme.weather_day_height       = s(99, 87)
 theme.weather_today_width      = s(56, 46)
 -- A graph's card at its least, then a row's name, what is left and its percentage.
 theme.system_graph_height      = s(90, 72)
 theme.system_name_width        = s(75, 60)
 theme.system_left_width        = s(105, 84)
-theme.system_percent_width     = s(40, 32)
+theme.system_percent_width     = s(40, 37)
 
 -- As wide as its longest entry, between these.
 theme.tray_menu_min_width      = s(150, 120)

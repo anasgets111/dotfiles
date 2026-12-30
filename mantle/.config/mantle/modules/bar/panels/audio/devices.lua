@@ -311,7 +311,7 @@ local balance = row {
         cell(computed({ mantle.audio, balance_held }, function(audio, held)
             local value = math.floor(((held >= 0 and held - 1 or balance_of(audio)) or 0) * 100 + 0.5)
             return value == 0 and "Centre" or string.format("%s %d", value < 0 and "L" or "R", math.abs(value))
-        end, "Centre"), theme.DIM, theme.font.sm, { width = theme.control.lg + theme.spacing.xs, align = "end", align_v = "center" }),
+        end, "Centre"), theme.DIM, theme.font.sm, { width = theme.control.lg + theme.spacing.md, align = "end", align_v = "center" }),
     },
 }
 
