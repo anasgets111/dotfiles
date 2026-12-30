@@ -420,8 +420,8 @@ return {
             line("Awake while recording or on a call", flag("privacy_auto_inhibit"),
                 { words = "camera, microphone, call" }),
             -- A video's hold is the engine's to honour: no threshold here fires during one.
-            line("Screen on while an app blocks sleep", flag("sleep_holds_keep_awake"),
-                { words = "inhibit, awake when an app asks" })),
+            line("Screen on when an app asks", flag("sleep_holds_keep_awake"),
+                { words = "inhibit, awake while an app blocks sleep" })),
         parts.section("Battery", { visible = has_limit }),
         line("Charge limit", limit_switch, {
             words = "battery",

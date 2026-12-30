@@ -47,10 +47,11 @@ local function first_nonempty(...)
     return ""
 end
 
--- The app's name as Sound has it, before the player's own.
+-- The app's name as Sound has it, before the player's own. "mpv Media Player" is mpv: the chooser is narrow.
 local function player_name(player, applications)
     local app = util.app_entry(applications, player.desktop_entry)
-    return first_nonempty(app and app.name, player.identity, player.desktop_entry, player.id:match("^[^.]+"))
+    local name = first_nonempty(app and app.name, player.identity, player.desktop_entry, player.id:match("^[^.]+"))
+    return (name:gsub("%s+[Mm]edia [Pp]layer$", ""))
 end
 
 local selected_name = computed({ selected, mantle.applications }, function(player, applications)
