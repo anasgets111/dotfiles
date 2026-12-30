@@ -62,6 +62,10 @@ mantle.outputs:on_change(function(now)
     if new then asked:set(new.name) end
 end)
 
+-- A reload keeps the capability's value and pushes nothing.
+local here = mantle.outputs:get()
+if here and next(known:get()) == nil then known:set(names_of(here.outputs)) end
+
 local M = {}
 
 M.shown = asked:map(function(name) return name ~= "" end)
