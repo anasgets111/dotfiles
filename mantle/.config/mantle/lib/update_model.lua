@@ -134,6 +134,8 @@ function M.on_push(run, u, now)
     end
     local ended = run.saw_installing or (u.install_finished_at or 0) >= run.started_at
         or u.install_error ~= run.prev_error
+    -- An install that ended before this shell started ended then, not now.
+    now = ended and u.install_finished_at or now
     if not ended and now - run.started_at < M.WATCHDOG then
         return nil
     elseif ended and u.install_error == nil and u.install_exit_code == 0 then
