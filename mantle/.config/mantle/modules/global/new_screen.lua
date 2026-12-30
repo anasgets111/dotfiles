@@ -65,7 +65,7 @@ mantle.outputs:on_change(function(now)
         -- Refused while the new mode is still on its way; each second of the countdown tries again.
         if now.pending then mantle.outputs:keep() else safe:set(false) end
     end
-    if asked:get() ~= "" and not names[asked:get()] then asked:set("") end
+    if asked:get() ~= "" and (#now.outputs < 2 or not names[asked:get()]) then asked:set("") end
     -- The first push, and screens that only woke, are not news.
     local lock = mantle.lock:get()
     if next(before) == nil or #now.outputs < 2 or idle.blanked:get() or waking:get() or lock and lock.active then return end
@@ -119,7 +119,7 @@ local function choose(key)
     local held = view:get()
     asked:set("")
     local outputs = mantle.outputs:get()
-    if key == held.now or not outputs then return end
+    if key == held.now or not outputs or #held.others == 0 then return end
     -- `keep` saves everything pending, so a change still being asked about is left to its question.
     safe:set(key ~= "new" and not outputs.pending)
     wanted, sent = { [held.id] = key ~= "old" }, nil
