@@ -6,7 +6,6 @@ local theme = require("config.theme")
 local icons = require("config.icons")
 local audio_lib = require("lib.audio")
 local idle = require("lib.idle")
-local util = require("lib.util")
 
 local osd = {}
 
@@ -83,9 +82,10 @@ mantle.audio:on_change(function(audio, previous)
 end)
 
 -- Its slider in Settings says it already, and a drag would keep the card up. The last push comes after the release.
-local dragged = util.linger(state("settings_brightness_dragging", false), 1000)
+local dragging = state("settings_brightness_dragging", false)
+local released = pulse(dragging, 1000)
 mantle.brightness:on_change(function(brightness, previous)
-    if previous and not dragged:get() and brightness.percent ~= previous.percent then
+    if previous and not (dragging:get() or released:get()) and brightness.percent ~= previous.percent then
         percent_level("brightness", icons.brightness, brightness.percent)
     end
 end)

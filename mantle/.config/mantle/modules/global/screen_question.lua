@@ -9,7 +9,10 @@ local action_button = require("components.action_button")
 local SECONDS = 15
 local HEIGHT = theme.control.lg + 2 * theme.spacing.sm
 
-local pending = mantle.outputs:map(function(state) return state.pending ~= nil end, false)
+-- Not for a safe answer to `new_screen`, which keeps itself.
+local pending = computed({ mantle.outputs, state("new_screen_safe", false) }, function(outputs, safe)
+    return outputs.pending ~= nil and not safe
+end, false)
 local left = util.hold(mantle.outputs:map(function(state)
     return state.pending and state.pending.seconds_left or nil
 end), SECONDS)

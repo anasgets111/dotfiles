@@ -19,11 +19,16 @@ local asked = state("new_screen", "")
 local known = state("new_screen_known", {})
 -- What to turn on and off, one step per push: the last lit screen refuses to go before the next is lit.
 local wanted = nil
--- Kept without asking: a screen that already worked stays lit.
-local safe = false
+-- The screen the last step went to. Each goes once: sent again before it shows, the engine holds back `keep`.
+local sent = nil
+-- Kept without asking: a screen that already worked stays lit. `screen_question` stays quiet meanwhile.
+local safe = state("new_screen_safe", false)
+-- A reload drops `wanted` and the timer that ends this.
+safe:set(false)
 local hovered = hover("new-screen")
--- Some monitors leave while the screens are off and come back with them.
-local waking = util.linger(idle.blanked, 10000)
+-- Some monitors leave while the screens are off and come back with them. Not `linger`, which skips a dark
+-- spell shorter than its own time.
+local waking = pulse(idle.blanked, 10000)
 
 local function names_of(outputs)
     local names = {}
@@ -37,7 +42,10 @@ local function step(outputs)
             return wanted[output.name] == on and output.enabled ~= on
         end)
         if late then
-            mantle.outputs:set(late.name, { enabled = on })
+            if late.name ~= sent then
+                sent = late.name
+                mantle.outputs:set(late.name, { enabled = on })
+            end
             return
         end
     end
@@ -48,16 +56,19 @@ mantle.outputs:on_change(function(now)
     local before = known:get()
     local names = names_of(now.outputs)
     known:set(names)
-    if now.error then wanted, safe = nil, false end
+    if wanted and now.error then
+        wanted = nil
+        safe:set(false)
+    end
     if wanted then step(now.outputs) end
-    if safe and not wanted and now.pending then
-        safe = false
-        mantle.outputs:keep()
+    if safe:get() and not wanted then
+        -- Refused while the new mode is still on its way; each second of the countdown tries again.
+        if now.pending then mantle.outputs:keep() else safe:set(false) end
     end
     if asked:get() ~= "" and not names[asked:get()] then asked:set("") end
     -- The first push, and screens that only woke, are not news.
     local lock = mantle.lock:get()
-    if next(before) == nil or #now.outputs < 2 or waking:get() or lock and lock.active then return end
+    if next(before) == nil or #now.outputs < 2 or idle.blanked:get() or waking:get() or lock and lock.active then return end
     local new = util.find(now.outputs, function(output) return not before[output.name] end)
     if new then asked:set(new.name) end
 end)
@@ -92,6 +103,7 @@ local view = util.hold(computed({ mantle.outputs, asked }, function(state, name)
         id = name,
         name = settings.screen_name(name, new.description),
         others = util.map(others, function(output) return output.name end),
+        lit = #lit > 0,
         laptop = laptop,
         now = not new.enabled and "old" or #lit == 0 and "new" or "both",
         choices = {
@@ -102,16 +114,28 @@ local view = util.hold(computed({ mantle.outputs, asked }, function(state, name)
     }
 end), EMPTY)
 
+local giving_up
 local function choose(key)
     local held = view:get()
     asked:set("")
-    if key == held.now then return end
-    safe = key ~= "new"
-    wanted = { [held.id] = key ~= "old" }
-    for _, name in ipairs(held.others) do wanted[name] = key ~= "new" end
-    step(mantle.outputs:get().outputs)
-    -- A screen pulled out meanwhile must not leave the next change kept unasked.
-    timer(5000, function() wanted, safe = nil, false end)
+    local outputs = mantle.outputs:get()
+    if key == held.now or not outputs then return end
+    -- `keep` saves everything pending, so a change still being asked about is left to its question.
+    safe:set(key ~= "new" and not outputs.pending)
+    wanted, sent = { [held.id] = key ~= "old" }, nil
+    if key == "new" then
+        for _, name in ipairs(held.others) do wanted[name] = false end
+    elseif not held.lit then
+        -- One is enough: the rest are off because you turned them off.
+        wanted[held.others[1]] = true
+    end
+    step(outputs.outputs)
+    -- A screen pulled out meanwhile must not leave the next change kept unasked. Longer than the engine's own 5 s.
+    if giving_up then giving_up:cancel() end
+    giving_up = timer(8000, function()
+        wanted = nil
+        safe:set(false)
+    end)
 end
 
 -- The two screens side by side: a lit one is filled, one that goes dark is an outline.
