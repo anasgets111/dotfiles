@@ -111,7 +111,10 @@ local desktop = rect {
     height = "fill",
     clip = "box",
     opacity = util.choose(bare, 1, 0),
-    animate = { opacity = fades(bare) },
+    -- To a page that blurs the desktop, it goes once the blur is on behind it, or the windows would show sharp between.
+    animate = { opacity = computed({ fades(bare), bare, windowed }, function(fade, sharp, up)
+        return up and not sharp and util.with(fade, "delay", theme.motion.open.duration // 2) or fade
+    end) },
     children = { image {
         id = "modal_desktop",
         source = wallpaper.focused_path,
@@ -162,8 +165,11 @@ local function glass(instance)
             clip = "rounded",
             background = theme.GLASS,
             compositor_blur = true,
-            -- The compositor sees behind this surface, not the picture on it.
-            effect = clear:map(function(on) return on and { backdrop = { blur = theme.blur.card } } or {} end),
+            -- The compositor sees behind this surface, not the picture on it, which outlasts its page.
+            effect = util.linger(clear, theme.motion.open.duration // 2 + FADE):map(function(on)
+                return on and
+                    { backdrop = { blur = theme.blur.card } } or {}
+            end),
             border_width = theme.border_width,
             border_color = theme.GLASS_EDGE,
             shadows = { {
