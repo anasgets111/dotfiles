@@ -193,7 +193,9 @@ function M.plate(output)
         id = "plate",
         width = place:map(function(rect_) return rect_.width end),
         height = place:map(function(rect_) return rect_.height end),
-        translate = place:map(function(rect_) return { x = rect_.x, y = rect_.y } end),
+        -- In the bar's middle, as every button is: a y from `place` would trail behind when the bar changes height.
+        align_v = "center",
+        translate = place:map(function(rect_) return { x = rect_.x } end),
         radius = theme.bar_button_height / 2,
         background = open_slot:map(ground),
         opacity = 1,
