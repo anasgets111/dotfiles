@@ -310,7 +310,7 @@ return {
         mode,
         column {
             width = "fill",
-            margin = { top = theme.spacing.sm },
+            margin = { top = theme.spacing.xs },
             children = {
                 reveal(asusd_limit, full_once, full_once_offered,
                     { slot = "battery-full-once", spacing = 0, visible = asusd.available }),
@@ -324,7 +324,7 @@ return {
             icon = icons.settings,
             title = "Sleep and power settings",
             chevron = true,
-            top = theme.spacing.md,
+            top = theme.spacing.xs,
             on_activate = function() settings.toggle("sleep") end,
         },
     },

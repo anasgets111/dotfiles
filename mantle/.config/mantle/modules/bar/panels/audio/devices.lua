@@ -116,6 +116,7 @@ local function input_options(choices)
     return util.map(choices, function(item)
         return {
             label = item.title,
+            icon = item.icon,
             detail = item.detail,
             active = item.active,
             run = function() choose(INPUT, item) end,
@@ -364,7 +365,7 @@ local input = column {
     width = "fill",
     -- A headset that could become a microphone is a choice before there is any.
     visible = inputs:map(function(items) return #items > 0 end),
-    children = { section_header("Microphone", { top = theme.spacing.xl }), rect {
+    children = { section_header("Microphone", { top = theme.spacing.lg }), rect {
         width = "fill",
         children = computed({ inputs, mantle.audio }, function(items, audio)
             return { active(audio, INPUT) and input_row or mic_picker(items) }
@@ -414,7 +415,7 @@ local other_devices = panel_row {
     slot = "audio-others",
     title = "Other devices",
     value = others:map(function(items) return tostring(#items) end),
-    top = theme.spacing.md,
+    top = theme.spacing.xs,
     expanded = others_open,
     details = section_list(others, "audio_others", other_row),
     visible = others:map(function(items) return #items > 0 end),

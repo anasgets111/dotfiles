@@ -224,11 +224,12 @@ local wired_hero = {
             return network_lib.no_internet(network) and "No internet" or speed_text(network.ethernet_speed)
         end),
         action = action_button("Disconnect", function() mantle.network:set_ethernet_enabled(false) end, "network-wired-disconnect"),
+        bottom = 0,
     },
     details_row(wired_open, wired_details, mantle.network:map(function(network) return network.ethernet_ip or "" end),
         "network-wired-details"),
     section_header("Wi-Fi networks", {
-        top = theme.spacing.md,
+        top = theme.spacing.sm,
         trailing = toggle(wifi_on, function(on) mantle.network:set_wifi_enabled(on) end, "network-wifi-power"),
     }),
     cell("Turn on to see networks", theme.DIM, theme.font.sm, { visible = util.choose(wifi_on, false, true) }),
@@ -259,9 +260,10 @@ local wifi_hero = {
         end),
         action = action_button("Disconnect", disconnect_wifi, "network-disconnect"),
         glow = arrived,
+        bottom = 0,
     },
     details_row(wifi_open, wifi_details, ip, WIFI_FOLD),
-    section_header("Networks", { top = theme.spacing.xl }),
+    section_header("Networks", { top = theme.spacing.sm }),
 }
 
 local scanning = device:map(function(target) return target ~= nil and target.scanning == true end)

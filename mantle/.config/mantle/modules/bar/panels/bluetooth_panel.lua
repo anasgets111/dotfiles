@@ -217,6 +217,7 @@ local function connected_device(item)
                 detail = live:map(status),
                 action = disconnect_button(mac, live),
                 glow = arrived,
+                bottom = 0,
             },
             fold { title = "Details", value = codec_name },
         },
@@ -357,7 +358,8 @@ local body = {
                 -- The rows below name them.
                 detail = #devices == 0 and nearby or nil,
                 glow = arrived,
-                bottom = #devices == 0 and 0 or nil,
+                -- With the label's own room, as far as the rows of a connected one stand.
+                bottom = #devices == 0 and theme.spacing.lg or nil,
             } }
         end),
     },
@@ -375,7 +377,7 @@ local body = {
                 width = "fill",
                 visible = listed,
                 children = {
-                    section_header("Devices", { top = theme.spacing.xl }),
+                    section_header("Devices", { top = theme.spacing.sm }),
                     section_list(rows, LIST, device_row, { max_height = list_height }),
                 },
             },
@@ -384,7 +386,7 @@ local body = {
                 icon = icons.bt_visible,
                 title = "Visible to others",
                 subtitle = visible_words,
-                top = theme.spacing.md,
+                top = theme.spacing.xs,
                 trailing = toggle(visible, function(on) mantle.bluetooth:set_discoverable(on) end, "bluetooth-visible"),
             },
         },

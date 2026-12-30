@@ -16,7 +16,7 @@ return {
         panel_empty_state("No sound devices found", devices.none, { icon = icons.vol_none }),
         devices.output,
         devices.input,
-        column { width = "fill", margin = { top = theme.spacing.xl }, visible = mixer.visible, children = { mixer } },
+        column { width = "fill", margin = { top = theme.spacing.lg }, visible = mixer.visible, children = { mixer } },
         devices.others,
     },
 }

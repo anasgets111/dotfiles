@@ -137,7 +137,7 @@ return section_list(mixer_rows, "audio_mixer", mixer_row, {
     visible = mixer_rows:map(function(items) return #items > 0 end),
     max_height = computed({ mixer_rows, devices.others_height }, function(items, taken)
         return util.fit_height(items, math.max(LEAST, theme.panel_list_height - taken), 0, function(item)
-            return item.height or theme.section_header_height + (item.follows and theme.spacing.xl or 0)
+            return item.height or theme.section_header_height + (item.follows and theme.spacing.lg or 0)
         end, theme.list_peek)
     end, 0),
 })

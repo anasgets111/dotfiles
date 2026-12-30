@@ -239,7 +239,7 @@ local function settings_link(slot)
     return panel_row {
         icon = icons.settings,
         title = "Update settings",
-        top = theme.spacing.md,
+        top = theme.spacing.sm,
         slot = slot,
         chevron = true,
         on_activate = function() settings.open("updates", nil, "Sources") end,

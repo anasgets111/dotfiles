@@ -14,7 +14,7 @@ local section_header = require("components.section_header")
 ---@return Node
 return function(source, name, each, opts)
     opts = opts or {}
-    local function top(header) return header.follows and theme.spacing.xl or 0 end
+    local function top(header) return header.follows and theme.spacing.lg or 0 end
     local function height_of(item)
         return item.height or item.kind == "header" and theme.section_header_height + top(item)
             or opts.row_height or theme.control.lg
