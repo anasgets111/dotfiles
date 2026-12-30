@@ -48,7 +48,8 @@ mantle/.config/mantle/
 
 `login/` is a greetd login screen drawn like the lock screen. It is not a stow package: `just login`
 copies it to `/etc/greetd`, owned by root, and turns it on, so an edit here or to a shared component shows only after
-running it again. Nothing under it reloads the main shell.
+running it again. Raise `login/version.lua` with a change worth a password on every machine: a shell that finds a lower
+number installed then offers the copy in a card (`modules/global/login_update.lua`). Nothing under it reloads the main shell.
 
 | Part | Role |
 | --- | --- |
@@ -56,7 +57,7 @@ running it again. Nothing under it reloads the main shell.
 | `config`, `components`, `lib`, `shaders` | Links to the desktop shell's. The greeter's account has no home of yours: nothing it draws may read `$HOME` or `lib/store.lua` |
 | `system/start` | Starts the first compositor installed, niri then Hyprland |
 | `system/niri.kdl`, `system/hyprland.lua` | The login's own compositor configs; the desktop's are not read |
-| `setup.sh` | Installs all of it and enables greetd, with the engine build it is given beside the pacman one |
+| `setup.sh` | Run by `just login` through sudo and by the card through pkexec. Installs all of it and enables greetd, with the engine build it is given beside the pacman one |
 
 Log in to "Hyprland (uwsm-managed)": it hands the whole login environment to user services, while plain
 Hyprland passes on a short fixed list. Variables that apps need go in `~/.profile`, since greetd runs no fish.

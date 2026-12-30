@@ -32,6 +32,7 @@ local panel_host = require("modules.shell.panel_host")
 local modal_host = require("modules.global.modal_host")
 local screen_question = require("modules.global.screen_question")
 local new_screen = require("modules.global.new_screen")
+local login_update = require("modules.global.login_update")
 local lock_screen = require("modules.global.lock")
 local polkit_dialog = require("modules.global.polkit")
 local bluetooth_pairing = require("modules.global.bluetooth_pairing")
@@ -53,6 +54,7 @@ local surfaces = {
     modal_host,
     screen_question.surface,
     new_screen.surface,
+    login_update,
     lock_screen,
     polkit_dialog,
     bluetooth_pairing,
