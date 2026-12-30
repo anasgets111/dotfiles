@@ -74,9 +74,13 @@ local function read(fn, before)
 end
 local enabled = read(function(output) return output.enabled end, false)
 
+-- An answer to `new_screen` still landing would save this change along with it, unasked.
+local new_screen_safe = state("new_screen_safe", false)
 local function change(patch)
     local item = screen:get()
-    if item then mantle.outputs:set(item.id, patch) end
+    if not item then return end
+    new_screen_safe:set(false)
+    mantle.outputs:set(item.id, patch)
 end
 
 -- ## Pictures
