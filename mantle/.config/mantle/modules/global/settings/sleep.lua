@@ -305,37 +305,27 @@ local function plan_words(plan, with_sleep)
     return table.concat(words, ", ")
 end
 
--- This shell's own reasons, as they read after "by".
-local HOLDERS = {
-    camera = "the camera",
-    microphone = "the microphone",
-    ["screen capture"] = "screen sharing",
-    ["screen recording"] = "a recording"
-}
-
 local function capital(text) return (text:gsub("^%l", string.upper)) end
 
 -- `{ title, detail, live }`.
 local words = computed(
-    { idle.settings, idle.schedule, idle.arming, idle.manual, idle.reasons, idle.inhibited, idle.stale },
-    function(settings, plan, arming, manual, reasons, held, stale)
+    { idle.settings, idle.schedule, idle.arming, idle.manual, idle.holders, idle.held, idle.stale },
+    function(settings, plan, arming, manual, holders, held, stale)
+        local who = held and idle.who(holders)
         if manual then
-            return { "Always awake", settings.enabled and "The times below wait until you turn this off" or
-            "Until you turn this off", "Always awake" }
+            return { "Kept awake by you", who and "Until you turn this off. " .. capital(who) .. " also asked for it"
+            or settings.enabled and "The times below wait until you turn this off" or "Until you turn this off",
+                "Kept awake by you" }
         elseif held or stale then
-            local more = #reasons - 1
-            local title = reasons[1] and
-                "Kept awake by " ..
-                (HOLDERS[reasons[1]] or reasons[1]) .. (more > 0 and string.format(" and %d more", more) or "")
-                or held and "Kept awake by an app" or "Kept awake"
             local after = plan_words(plan, true)
-            local detail = not settings.enabled and "Without it: never sleeps by itself"
-                or "Without it: " .. (after ~= "" and after or "stays on")
-            if not reasons[1] then
-                detail = held and "It did not say which one it is" or
-                    "An app asked for it. Checking again when you stop typing"
-            end
-            return { title, detail, "Kept awake" }
+            return {
+                who and "Kept awake by " .. who or "Kept awake",
+                #holders == 0 and (held and "It did not say which one it is"
+                    or "An app asked for it. Checking again when you stop typing")
+                or not settings.enabled and "Without it: never sleeps by itself"
+                or "Without it: " .. (after ~= "" and after or "stays on"),
+                "Kept awake",
+            }
         elseif not settings.enabled then
             return { "Never sleeps by itself", "Locking and screen off are off too, so the times below are not used",
                 "Never sleeps" }

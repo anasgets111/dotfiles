@@ -13,6 +13,7 @@
 --
 -- ponytail: the threshold reports idle one second after the last input, which `idle_since` subtracts
 -- back out; `ext-idle-notifier-v1` has no "how long idle" call to do better.
+local icons = require("config.icons")
 local util = require("lib.util")
 local store = require("lib.store")
 local recorder = require("lib.screen_recording")
@@ -159,7 +160,7 @@ function idle.toggle_manual()
     return on
 end
 
---- Whether a logind inhibitor is out in our name. Not derived from [`idle.reasons`]: the calls are
+--- Whether a logind inhibitor is out in our name. Not derived from [`idle.holders`]: the calls are
 --- counted, and a wrong count leaks one.
 local holding = state("idle_holding", false)
 
@@ -214,7 +215,7 @@ end, {})
 --- Reasons *this config* takes a logind hold for.
 ---
 --- Foreign holders (idle or sleep) are absent on purpose: holding because someone else holds is a
---- second block for one reason that nothing releases. [`idle.reasons`] adds them back. Playback is
+--- second block for one reason that nothing releases. [`idle.holders`] adds them back. Playback is
 --- not read here. A player that wants the screen up says so itself, and the engine honours it.
 local own_reasons = computed({ capturing, idle.settings, idle.manual, recorder.recording },
     function(captures, settings, manual, recording)
@@ -265,31 +266,40 @@ end, false)
 --- ("Playing video") is the only label; Electron apps send their executable path.
 --- @param inhibitor { who: string, why: string }
 --- @param applications ApplicationsState?
---- @return string
+--- @return string name
+--- @return AppSummary? app
 function idle.holder_name(inhibitor, applications)
     local who = inhibitor.who:match("[^/]*$")
     local app = util.app_entry(applications, who)
     who = app and app.name or who
     return who ~= "" and who
         or inhibitor.why ~= "" and inhibitor.why
-        or "another application"
+        or "another application", app
 end
 
---- Everything currently named as holding the session awake, ours and foreign.
-idle.reasons = computed({ own_reasons, idle.settings, mantle.idle, mantle.applications },
+local OWN_GLYPHS = { camera = icons.webcam, microphone = icons.mic }
+
+--- Everything but you that is named as holding the session awake, ours and foreign.
+--- @type Signal<{ name: string, icon?: string, glyph?: string }[]>
+idle.holders = computed({ own_reasons, idle.settings, mantle.idle, mantle.applications },
     function(own, settings, foreign, applications)
-        local reasons = util.concat(own)
+        local holders = {}
+        for _, reason in ipairs(own) do
+            if reason ~= "manual" then
+                holders[#holders + 1] = { name = reason, glyph = OWN_GLYPHS[reason] or icons.display }
+            end
+        end
         local seen = {}
         local unnamed = false
         local function add_foreign(list)
             for _, inhibitor in ipairs(list) do
-                local label = idle.holder_name(inhibitor, applications)
+                local label, app = idle.holder_name(inhibitor, applications)
                 -- The engine's own words for a window's hold, which names no app.
                 if label:find("^the compositor") then
                     unnamed = true
                 elseif not seen[label] then
                     seen[label] = true
-                    reasons[#reasons + 1] = label
+                    holders[#holders + 1] = { name = label, icon = app and app.icon }
                 end
             end
         end
@@ -297,15 +307,35 @@ idle.reasons = computed({ own_reasons, idle.settings, mantle.idle, mantle.applic
         if settings.sleep_holds_keep_awake then
             add_foreign(foreign.sleep_inhibitors)
         end
-        if unnamed then reasons[#reasons + 1] = "an open window" end
-        return reasons
+        if unnamed then holders[#holders + 1] = { name = "an open window" } end
+        return holders
     end, {})
 
---- Anything holding the session awake, unnamed holders included: `inhibited` and `sleep_inhibited`
+--- Whether anything but you holds it, unnamed holders included: `inhibited` and `sleep_inhibited`
 --- are the authoritative `BlockInhibited` gates, so an unreadable `who` still stops the countdown.
-idle.inhibited = computed({ idle.reasons, idle.sleep_held, mantle.idle }, function(reasons, sleep_held, foreign)
-    return #reasons > 0 or foreign.inhibited or sleep_held
+idle.held = computed({ idle.holders, idle.sleep_held, mantle.idle }, function(holders, sleep_held, foreign)
+    return #holders > 0 or foreign.inhibited or sleep_held
 end, false)
+
+-- This shell's own reasons, as a sentence says them.
+local WORDS = {
+    camera = "the camera",
+    microphone = "the microphone",
+    ["screen capture"] = "screen sharing",
+    ["screen recording"] = "a recording",
+}
+
+--- "Firefox", "Firefox and Zoom" or "Firefox and 2 more".
+function idle.who(holders)
+    local first, second = holders[1], holders[2]
+    if not first then return "an app" end
+    local name = WORDS[first.name] or first.name
+    return not second and name or #holders == 2 and name .. " and " .. (WORDS[second.name] or second.name)
+        or string.format("%s and %d more", name, #holders - 1)
+end
+
+--- You, or anything else.
+idle.inhibited = computed({ idle.manual, idle.held }, function(manual, held) return manual or held end, false)
 
 --- Runnable stages by time. `at` is seconds since the last input, `delay` what is left of it once the stage arms.
 --- @param settings table the result of [`idle.read`]
