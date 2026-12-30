@@ -15,12 +15,13 @@ One part per job, all from `components/`. Read the file's header for its options
 | A short fact or a key | `chip` |
 | A verb | `action_button`: `main` for the one thing the panel is for, `danger` for ending something or what cannot be undone, plain for the rest, `size = "small"` inside a row |
 | An action that cannot be undone | `action_button { confirm = "Forget?" }`: the first click asks in its place |
-| A level | `slider`; the track is its whole range. A volume fills the track at 100, so everyday levels read true, and goes on to 150 as a red fill over it (`split_at`), in the volume card too; a drag gets there past the right end. `line` keeps a tall drag target round a thin track, `thumb` is a dot for a level with a neutral middle |
+| A level | `slider`; the track is its whole range. A volume fills the track at 100, so everyday levels read true, and goes on to 150 as a red fill over it (`split_at`), in the volume card too; a drag gets there past the right end. `live` sends the value during the drag, where the person has to see it to choose. `line` keeps a tall drag target round a thin track, `thumb` is a dot for a level with a neutral middle |
 | More rows than fit | `section_list`: whole rows, 28 px of the next one, a fade only on the edge that hides more |
 | What the updater printed | `update_log`: `header` over a well from `wells(scroll name)`, in the Updates panel and page |
 | Typing | `input`: the ring is focus, red and one line under it say what is wrong. The words stay in the field, except a password, which Lua never sees and Enter empties |
 | What a dialog asks | `dialog_title`: 28 px while it fits a line, else 16 |
 | Something about to happen | `countdown`, with a way to do it now and a way out |
+| Something that came up by itself and wants an answer | `top_card`: at the top, over every window, without the keyboard. Leaving it alone is an answer too; `leaving` draws the time left. Two never show at once |
 | Nothing to show | `panel_empty_state`: what is missing, and the button that fixes it |
 
 ## Rules
@@ -42,7 +43,7 @@ One part per job, all from `components/`. Read the file's header for its options
 - A box centred in another needs a size odd or even as its own, or its edges blur on half pixels: give its token `in_bar`, or `match` with the other size, in `config/theme.lua`. Sizes round differently on each screen, so draw a 1200 and a 1440 px high one.
 - A panel opened from anywhere but its button goes through `ui_state.open_from_bar(kind)`, which hangs it from that button on the screen in use.
 - Left click opens a panel or does the one thing the button is for, right click does the same or opens its settings. A middle click does something of its own or nothing. A click only a tooltip can teach is named in its second line. A button that only tells does not light. Where the bar is empty, a click closes the open panel.
-- Icons say what is, in `FG`: outlined, or filled while on. Peach asks for a look, and `dot` marks something waiting.
+- Icons say what is, in `FG`: outlined, or filled while on. In the accent it is on by your own hand, and what an app holds has that app's icon at the corner, over the glyph so the button keeps its width. Peach asks for a look, and `dot` marks something waiting.
 - While there is a player, playing or not, the whole middle also opens Media once the pointer rests on it (`ui_state.peek_panel`): it goes when the pointer leaves both, never takes the keyboard or a click beside it, and a click on the middle pins it. No other button opens on hover.
 - `tooltip { text, detail }`: a bold line, then dim ones. None shows while a panel is open, whose header it would cover. None shows on the button whose click just closed something (`ui_state.on_bar_click`), until the pointer comes back to it. Volume has none; the button widens to its number once the pointer rests, so its neighbours never move under a passing one.
 
