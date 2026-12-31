@@ -382,6 +382,18 @@ actions.add {
     toggle = function() mantle.network:set_wifi_enabled(not wifi_on:get()) end,
     run = function() ui.open_from_bar(KIND) end,
 }
+-- The same panel on a computer without Wi-Fi.
+actions.add {
+    id = "network",
+    name = "Network",
+    icon = icons.ethernet,
+    group = "",
+    at = 9,
+    kind = "panel",
+    words = "internet, ethernet, dns, ip address, vpn",
+    visible = mantle.network:map(function(network) return not network.wifi_present end, false),
+    run = function() ui.open_from_bar(KIND) end,
+}
 
 local function set_power(on)
     local network = mantle.network:get()

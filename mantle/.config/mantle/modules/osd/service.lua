@@ -14,9 +14,9 @@ local osd = {}
 -- cannot swallow caps lock. Unlisted kinds are least important.
 local PRIORITY = {
     battery = 0,
+    -- Above Bluetooth and the headphones, which go with it.
+    airplane = 0,
     audio_device = 1,
-    -- Above Bluetooth, which goes with it.
-    airplane = 1,
     microphone = 2,
     networking = 2,
     bluetooth = 2,
