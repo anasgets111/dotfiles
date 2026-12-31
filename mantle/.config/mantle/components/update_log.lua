@@ -38,8 +38,6 @@ end
 ---@param top? integer The room above.
 function M.header(slot, top)
     local copy = M.copy(slot)
-    -- Its blank side hangs past the edge.
-    copy.margin = { right = -(theme.control.sm - theme.icon.md) // 2 }
     local header = section_header("Output", { top = top, trailing = copy })
     -- The copy button comes with the first line; its room is there before.
     header.min_height = theme.control.sm + theme.spacing.xs

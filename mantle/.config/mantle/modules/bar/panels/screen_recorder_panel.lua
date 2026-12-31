@@ -135,6 +135,7 @@ local ready = {
         icon = icons.settings,
         value = recorder.summary,
         top = theme.spacing.xs,
+        foot = true,
         chevron = true,
         slot = "recorder-settings",
         on_activate = function() settings.open("recording") end,

@@ -171,7 +171,7 @@ end
 local sidebar = column {
     width = theme.settings_sidebar_width,
     height = "fill",
-    padding = { top = theme.spacing.lg, bottom = theme.spacing.lg, left = theme.spacing.md, right = theme.spacing.md },
+    padding = theme.spacing.md,
     background = theme.SHADE,
     children = {
         search,
@@ -204,6 +204,7 @@ local function kind_of(entry)
         or not entry.row and "Settings page" or settings.PAGES[entry.page].name
 end
 
+local RESULTS_TOP = theme.spacing.xl - theme.spacing.md
 local BEST_HEIGHT = theme.window_top - theme.spacing.xl - theme.spacing.md
 
 local function result(item)
@@ -263,7 +264,7 @@ end
 
 local results_list = fade(list {
     width = "fill",
-    max_height = theme.window_height - 2 * theme.spacing.xl,
+    max_height = theme.window_height - 2 * RESULTS_TOP,
     scroll = results_scroll,
     animate = { scroll = theme.scroll_ease },
     items = results:map(function(found)
@@ -284,7 +285,8 @@ local results_view = column {
     id = "results",
     width = "fill",
     height = "fill",
-    padding = theme.spacing.xl,
+    -- The best result's plate reaches past the text, so it stands as far from the top as from the sides.
+    padding = { left = theme.spacing.xl, right = theme.spacing.xl, top = RESULTS_TOP, bottom = RESULTS_TOP },
     children = {
         panel_empty_state("No setting has that name",
             results:map(function(found) return found[1] ~= nil and found[1].nothing == true end), { icon = icons.search }),

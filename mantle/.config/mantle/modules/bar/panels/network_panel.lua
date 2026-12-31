@@ -318,14 +318,17 @@ local failed = computed({ mantle.network, join.asked }, function(network, asked)
         end) == nil
 end, false)
 
+-- Two lines in their callout, clear of the switch above and of the ground a row paints below.
+local ERROR_HEIGHT = 2 * (theme.line_height(theme.font.sm) + theme.spacing.sm) + theme.spacing.xs + theme.spacing.sm
+
 -- The list gives up what an open fold or the error takes, so the panel keeps its height and the next row still peeks.
 local list_height = computed({ wired, joined, wifi_rows, wired_rows, join.hidden_open, hidden_height, failed },
     function(cable, ap, wifi_taken, wired_taken, typing, typed_height, error_shown)
-        local taken = (cable and wired_taken or 0) + (ap and wifi_taken or 0) + (error_shown and 1 or 0)
+        local taken = (cable and wired_taken or 0) + (ap and wifi_taken or 0)
         -- Without a link there is no Details row, and a Wi-Fi link under a wired one adds its own.
         taken = taken + (cable and ap and 1 or not cable and not ap and -1 or 0)
         return math.max(theme.control.lg + theme.list_peek, theme.panel_list_height - taken * theme.control.lg
-            - (typing and typed_height or 0))
+            - (typing and typed_height or 0) - (error_shown and ERROR_HEIGHT or 0))
     end, theme.panel_list_height)
 
 local offset, view = disclosure.scroll(LIST), geometry(LIST .. "-view")
@@ -414,6 +417,14 @@ local function set_power(on)
     end
 end
 
+-- Airplane mode is the last line where there is one, else the cable not in use, else the hidden network's.
+local cable_off = mantle.network:map(function(network)
+    return network.networking_enabled and network.ethernet_present and not network.ethernet_enabled
+end, false)
+local hidden_last = computed({ airplane.available, cable_off, join.hidden_open }, function(flight, cable, open)
+    return not (flight or cable or open)
+end)
+
 local body = {
     panel_header {
         title = "Network",
@@ -443,7 +454,8 @@ local body = {
     -- It unfolds as the list gives up its row, so nothing below moves. The cross clears the error in the engine.
     reveal(rect { height = 0 }, column {
         width = "fill",
-        min_height = theme.control.lg,
+        min_height = ERROR_HEIGHT,
+        padding = { top = theme.spacing.xs, bottom = theme.spacing.sm },
         children = { callout(util.label(mantle.network, function(network)
             local error = network.connect_error
             return error and string.format("Couldn't join %s. %s", error.ssid, util.sentence(error.message)) or ""
@@ -460,7 +472,7 @@ local body = {
             return radio and not listed and (cable or ap ~= nil)
         end)),
     -- The list skips networks broadcasting no SSID, so this row stands in for them and asks for the name.
-    hidden(device, asked_in_fold, hidden_height, wifi_on),
+    hidden(device, asked_in_fold, hidden_height, wifi_on, hidden_last),
     panel_empty_state(
         computed({ mantle.network, airplane.on }, function(network, flying)
             return flying and "Airplane mode is on"
@@ -478,9 +490,8 @@ local body = {
         title = "Ethernet",
         value = "Not connected",
         hint = "Connect",
-        visible = mantle.network:map(function(network)
-            return network.networking_enabled and network.ethernet_present and not network.ethernet_enabled
-        end, false),
+        visible = cable_off,
+        foot = util.choose(airplane.available, false, true),
         on_activate = function() mantle.network:set_ethernet_enabled(true) end,
     },
     panel_row {
@@ -489,6 +500,7 @@ local body = {
         title = "Airplane mode",
         subtitle = util.choose(airplane.held, "Turned on by a switch on your computer", "Turns off Wi-Fi and Bluetooth"),
         top = theme.spacing.xs,
+        foot = true,
         trailing = toggle(airplane.on, airplane.set, "network-airplane-switch"),
         visible = airplane.available,
     },

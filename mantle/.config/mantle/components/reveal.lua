@@ -5,7 +5,7 @@ local util = require("lib.util")
 ---@param heading Node
 ---@param details Node
 ---@param expanded Signal<boolean>
----@param opts { slot: string, spacing?: integer, visible?: boolean|Bound, shown?: Signal<boolean> }
+---@param opts { slot: string, spacing?: integer, visible?: boolean|Bound, shown?: Signal<boolean>, foot?: boolean|Bound } `foot` as `panel_row`'s.
 return function(heading, details, expanded, opts)
     local bounds = geometry(opts.slot .. "-details")
     details.geometry = bounds
@@ -15,8 +15,9 @@ return function(heading, details, expanded, opts)
     return column {
         width = "fill",
         spacing = spacing > 0 and util.choose(expanded, spacing, 0) or 0,
+        margin = util.lift(opts.foot or false, function(foot) return { bottom = foot and -theme.spacing.md or 0 } end),
         visible = opts.visible,
-        animate = { spacing = theme.motion.resize },
+        animate = { spacing = theme.motion.resize, margin = theme.motion.resize },
         children = { heading, rect {
             -- Not a measured rect: those wait for every other running size to settle.
             height = expanded:map(function(open) return not open and 0 or nil end),

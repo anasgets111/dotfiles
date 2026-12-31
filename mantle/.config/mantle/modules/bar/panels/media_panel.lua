@@ -391,6 +391,7 @@ local up_next = panel_row {
     height = theme.control.md,
     top = theme.spacing.sm,
     expanded = queue_open,
+    foot = volume:map(function(found) return found == false end),
     visible = tracks:map(function(list) return #list > 1 end),
     details = section_list(tracks, "media_queue", function(track)
         local track_id = track.id
@@ -427,7 +428,8 @@ mute.margin = { left = -theme.spacing.xs }
 local level = row {
     width = "fill",
     height = theme.control.lg,
-    margin = { top = theme.spacing.xs },
+    -- The panel's last line, whose own air is part of the room under it.
+    margin = { top = theme.spacing.xs, bottom = -theme.spacing.md },
     spacing = theme.spacing.sm,
     align_v = "center",
     visible = volume:map(function(found) return found ~= false end),

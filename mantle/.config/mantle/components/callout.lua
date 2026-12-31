@@ -20,6 +20,16 @@ return function(content, opts)
     if visible == nil then
         visible = util.lift(content, function(text) return (text or "") ~= "" end)
     end
+    local cross = opts.on_dismiss and
+        panel_action_icon(icons.close, opts.on_dismiss, { slot = opts.slot, tint = theme.RED })
+    -- Its ground stands as near the top and bottom as the side.
+    if cross then
+        cross.margin = {
+            top = theme.spacing.xs - theme.spacing.sm,
+            bottom = theme.spacing.xs -
+                theme.spacing.sm
+        }
+    end
     return row {
         width = "fill",
         -- As tall as the cross makes it, with or without one.
@@ -27,14 +37,14 @@ return function(content, opts)
         margin = { bottom = opts.bottom or 0 },
         align_v = "center",
         spacing = theme.spacing.sm,
-        padding = { left = theme.spacing.md, right = theme.spacing.sm, top = theme.spacing.xs, bottom = theme.spacing.xs },
+        padding = { left = theme.spacing.md, right = opts.on_dismiss and theme.spacing.xs or theme.spacing.md, top = theme.spacing.sm, bottom = theme.spacing.sm },
         radius = theme.radius.md,
         background = ground,
         visible = visible,
         children = {
             glyph(icons.warning, ink, theme.icon.sm, { align_v = "center" }),
             cell(content, ink, theme.font.sm, { width = "fill", align_v = "center", wrap = "word", max_lines = 2 }),
-            opts.on_dismiss and panel_action_icon(icons.close, opts.on_dismiss, { slot = opts.slot, tint = theme.RED }),
+            cross,
         },
     }
 end

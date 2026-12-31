@@ -182,10 +182,11 @@ return function(opts)
                             caps,
                         },
                     },
-                    -- Both lines stay reserved, so an error or Caps Lock never moves the input.
+                    -- One line stays reserved, so an error never moves the input; a rare second one takes the card's padding.
                     rect {
                         width = "fill",
                         height = theme.control.lg,
+                        margin = { bottom = theme.control.xs - theme.control.lg },
                         padding = { left = theme.icon.md + theme.spacing.sm },
                         children = { message },
                     },

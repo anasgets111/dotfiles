@@ -29,7 +29,7 @@ local FRAME = theme.spacing.sm
 local LABEL = theme.section_header_height
 local ROW = theme.control.lg
 -- Where the full window cuts a sheet that starts with its first line.
-local FOLD = theme.window_height - theme.modal_header - theme.modal_footer - theme.spacing.lg
+local FOLD = theme.window_height - theme.modal_header - theme.modal_footer - theme.spacing.md
 local WINDOW_LINE = theme.line_height(theme.font.sm)
 
 -- Apps and pictures to a line.
@@ -41,7 +41,7 @@ local Sheet = {}
 Sheet.__index = Sheet
 
 function M.sheet()
-    return setmetatable({ lines = {}, cells = {}, height = theme.spacing.lg }, Sheet)
+    return setmetatable({ lines = {}, cells = {}, height = theme.spacing.md }, Sheet)
 end
 
 ---@return LauncherLine

@@ -126,7 +126,7 @@ end
 
 local title = cell(content:map(function(card) return card.title end), theme.FG, theme.font.sm, { bold = true })
 -- Over what the tiles hold, which sits inside them.
-title.margin = { left = theme.spacing.sm }
+title.margin = { left = theme.spacing.sm, top = theme.spacing.xs }
 
 local card = panel_card({
     title,

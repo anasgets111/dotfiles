@@ -286,7 +286,7 @@ end
 
 local command_form = row {
     width = "fill",
-    margin = { top = theme.spacing.md },
+    margin = commands:map(function(list) return { top = #list > 0 and theme.spacing.md or 0 } end),
     spacing = theme.spacing.sm,
     children = {
         draft_field(name_field, name_draft, line_field, "settings-command-name", "Name on the phone", theme.settings_sidebar_width * 0.85 // 1),

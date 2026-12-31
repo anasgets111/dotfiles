@@ -50,7 +50,9 @@ local busy = computed({ mantle.updates, run }, is_busy, true)
 
 -- Pacman's output unless the run was tools only, then the tools'.
 local log_lines = computed({ mantle.updates, run, tools.log }, function(updates, current, lines)
-    return current.kind ~= "tools" and util.concat(updates.install_log or {}, lines) or lines
+    local all = current.kind ~= "tools" and util.concat(updates.install_log or {}, lines) or lines
+    -- An AUR helper colours its lines for a terminal.
+    return util.map(all, model.strip_ansi)
 end, {})
 
 local function dismiss_toasts(summary)

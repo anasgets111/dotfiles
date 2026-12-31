@@ -16,7 +16,8 @@ local name_field = focus_target("network-hidden-name")
 ---@param asking Signal<boolean> The password field belongs here.
 ---@param height Signal<number> What the fold takes, the same as the list above gives up.
 ---@param visible Bound
-return function(device, asking, height, visible)
+---@param foot Bound
+return function(device, asking, height, visible, foot)
     local function submit()
         local name, target = util.trim(join.hidden_draft:get()), device:get()
         if name == "" or not target then
@@ -49,6 +50,7 @@ return function(device, asking, height, visible)
         icon = icons.plus,
         title = "Join a hidden network",
         visible = visible,
+        foot = foot,
         expanded = join.hidden_open,
         details = column {
             width = "fill",

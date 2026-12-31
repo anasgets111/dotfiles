@@ -135,18 +135,13 @@ local package_list = column {
 }
 
 -- ## Output
--- An icon at the panel's edge: its blank side hangs past it.
-local function at_edge(icon)
-    icon.margin = { right = -(theme.control.sm - theme.icon.md) // 2 }
-    return icon
-end
-
 local function output(slot, height)
     return column {
         width = "fill",
         -- A run that ended without a word has none to come.
         visible = height ~= nil or log.has_lines,
-        children = { log.header(slot, theme.spacing.xl), log_well(height) },
+        -- What stands over a finished run's brings room of its own.
+        children = { log.header(slot, height and theme.spacing.xl or theme.spacing.md), log_well(height) },
     }
 end
 
@@ -239,7 +234,8 @@ local function settings_link(slot)
     return panel_row {
         icon = icons.settings,
         title = "Update settings",
-        top = theme.spacing.sm,
+        top = theme.spacing.xs,
+        foot = true,
         slot = slot,
         chevron = true,
         on_activate = function() settings.open("updates", nil, "Sources") end,
@@ -274,9 +270,9 @@ local tools_row = panel_row {
 }
 
 local idle = view("idle", {
-    header({ at_edge(panel_action_icon(icons.refresh, check, {
+    header({ panel_action_icon(icons.refresh, check, {
         slot = "updates-refresh", spinning = checking, disabled = service.busy,
-    })) }),
+    }) }),
     lead(),
     callout(warning, {
         tone = "neutral",

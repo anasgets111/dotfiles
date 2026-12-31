@@ -842,7 +842,7 @@ local results = list {
 local area = fade(results,
     { name = "launcher_results", content = sheet:map(function(now) return now.height end), height = view_height })
 -- The sheet's own places start at the ground's edge and hold the room above and below.
-results.padding = { top = theme.spacing.lg, bottom = theme.spacing.md }
+results.padding = { top = theme.spacing.md, bottom = theme.spacing.md }
 area.height, area.clip, area.margin = "fill", "box", nil
 -- A tab and a search in it each have their own plate, which starts where it belongs, and their own list: one list
 -- guesses the lines it has not built from the height of the lines it held before, and leaves a hole.

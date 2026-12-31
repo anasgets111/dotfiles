@@ -423,6 +423,7 @@ local other_devices = panel_row {
     title = "Other devices",
     value = others:map(function(items) return tostring(#items) end),
     top = theme.spacing.xs,
+    foot = true,
     expanded = others_open,
     details = section_list(others, "audio_others", other_row),
     visible = others:map(function(items) return #items > 0 end),
@@ -452,6 +453,8 @@ return {
     none = computed({ outputs, inputs }, function(out, into) return #out == 0 and #into == 0 end, true),
     output = output,
     input = input,
+    -- A microphone is in use, so its level stands in place of the picker.
+    recording = mantle.audio:map(function(audio) return active(audio, INPUT) ~= nil end, false),
     others = other_devices,
     -- What the open fold takes from the list of apps.
     others_height = computed({ others_open, others }, function(open, items)

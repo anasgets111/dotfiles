@@ -304,7 +304,7 @@ local function device_row(item)
         props.aside = forget()
         props.on_activate = try("connect")
     else
-        props.trailing = action_button("Pair", pair, slot .. "-pair")
+        props.trailing = action_button("Pair", pair, slot .. "-pair", { size = "small" })
         props.on_activate = pair
     end
     -- True of a cancelled or refused one too, which the engine tells apart from a failure only in its log.
@@ -395,6 +395,7 @@ local body = {
                 title = "Visible to others",
                 subtitle = visible_words,
                 top = theme.spacing.xs,
+                foot = true,
                 trailing = toggle(visible, function(on) mantle.bluetooth:set_discoverable(on) end, "bluetooth-visible"),
             },
         },

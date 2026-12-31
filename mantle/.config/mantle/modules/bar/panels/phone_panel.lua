@@ -424,7 +424,7 @@ local function device_row(item)
         controls = { action_button("Cancel", function() android:unpair(id) end, "phone-cancel-" .. id) }
     else
         pair = function() android:pair(id) end
-        controls = { action_button("Pair", pair, "phone-pair-" .. id) }
+        controls = { action_button("Pair", pair, "phone-pair-" .. id, { size = "small" }) }
     end
     return panel_row {
         icon = device_icon(item.device),
@@ -462,6 +462,7 @@ local body = {
         icon = icons.settings,
         title = "Phone settings",
         top = theme.spacing.xs,
+        foot = true,
         chevron = true,
         visible = available,
         on_activate = function() settings.open("phone") end,

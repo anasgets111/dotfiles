@@ -88,6 +88,8 @@ table.insert(last.children, 1, rect {
         end),
     }, glyph(icons.play, theme.FG, theme.icon.lg, { align = "center", align_v = "center", font_variations = theme.symbol_axes.filled }) },
 })
+-- Room round the picture, as in the panel; the line beside it is as tall.
+last.height = theme.recording_thumb.height + theme.spacing.lg
 last.visible = newest:map(function(path) return path ~= "" end)
 last.hover = hover("settings-last-recording")
 last.background = util.choose(last.hover, theme.FILL, theme.CLEAR)
@@ -97,6 +99,11 @@ last.on_drag_out = function()
     ui_state.close_modal(settings.KIND)
     return { files = { newest:get() } }
 end
+
+local folder = parts.line(PAGE, "Recordings folder",
+    action_button("Open", leave(recorder.open_directory), "settings-recordings-open"),
+    { sub = folder_words, words = "videos" })
+folder.height = last.height
 
 -- ## The state in words
 local headline = mode:map(function(now)
@@ -196,9 +203,7 @@ return {
             { labels = { off = "None", desktop = "Desktop", mic = "With mic" } }),
         parts.section("Files"),
         parts.pair(
-            parts.line(PAGE, "Recordings folder",
-                action_button("Open", leave(recorder.open_directory), "settings-recordings-open"),
-                { sub = folder_words, words = "videos" }),
+            folder,
             last),
     }),
 }

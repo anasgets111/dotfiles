@@ -11,6 +11,15 @@ local mixer = require("modules.bar.panels.audio.mixer")
 
 local KIND = "audio"
 
+-- The last line's own air is part of the room under it, as `panel_row`'s `foot`.
+local mixer_margin = devices.others.visible:map(function(more)
+    return { top = theme.spacing.lg, bottom = more and 0 or -theme.spacing.md }
+end)
+devices.input.margin = computed({ devices.others.visible, mixer.visible, devices.recording },
+    function(more, playing, live)
+        return { bottom = live and not more and not playing and -theme.spacing.md or 0 }
+    end)
+
 actions.add {
     id = "sound",
     name = "Sound",
@@ -31,7 +40,7 @@ return {
         panel_empty_state("No sound devices found", devices.none, { icon = icons.vol_none }),
         devices.output,
         devices.input,
-        column { width = "fill", margin = { top = theme.spacing.lg }, visible = mixer.visible, children = { mixer } },
+        column { width = "fill", margin = mixer_margin, visible = mixer.visible, children = { mixer } },
         devices.others,
     },
 }

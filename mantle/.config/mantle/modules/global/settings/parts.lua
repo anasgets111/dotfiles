@@ -127,9 +127,10 @@ M.CONTROL = (theme.modal_width - theme.settings_sidebar_width - 2 * theme.spacin
 function M.choice(slot, label, menu_of)
     local hovered = hover(slot)
     return row {
-        height = theme.control.md,
+        -- As tall as a switch, so the line it lights keeps room round it.
+        height = theme.control.sm,
         padding = { left = theme.spacing.md, right = theme.spacing.sm },
-        radius = theme.radius.md,
+        radius = theme.radius.sm,
         spacing = theme.spacing.sm,
         align_v = "center",
         hover = hovered,

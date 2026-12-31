@@ -362,6 +362,7 @@ return {
             title = "Sleep and power settings",
             chevron = true,
             top = theme.spacing.xs,
+            foot = true,
             on_activate = function() settings.toggle("sleep") end,
         },
     },

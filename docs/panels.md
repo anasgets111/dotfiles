@@ -31,6 +31,8 @@ One part per job, all from `components/`. Read the file's header for its options
 - A sheet over windows (a bar panel, the launcher, Settings) has a 1 px `GLASS_EDGE` inside its outline and a soft shadow.
 - A panel hangs from the bar as one piece with it, so both have the same glass: never tint one.
 - Text and icons sit on the panel's edge. A row's ground reaches `spacing.md` past it, so a card around rows needs that much padding.
+- A ground stands as far from the top or bottom edge as from the sides. A row that ends a bar panel takes `foot = true`; a level that ends one takes the same `-spacing.md` below. A panel that ends in a button, a field or a well needs neither.
+- Judge spacing under the pointer: a row that lights shows the room round what it holds. A control in a 39 px row that lights is no taller than a switch (`size = "small"`, `parts.choice`), and an icon button stays inside the panel's edge, so its ground has the same room on both sides.
 - Peach means look here, red means wrong or ending, accent means chosen. A battery is green while it charges, yellow when low, red when nearly empty. Everything else is `FG` or `DIM`.
 - Height between two groups reads as about 28 px whatever stands at its ends. A row brings about 12 px of its own air, so the `top` differs: `spacing.xl` for a label under a button, tiles or a bar, `lg` for a label under a level, `sm` for a label under a row, `xs` for a row that starts a group. A row about the hero, such as Details, sits right under it (`bottom = 0`).
 - A panel keeps its height while it is used: an open fold takes its room from the list, in whole rows, give or take the peek.

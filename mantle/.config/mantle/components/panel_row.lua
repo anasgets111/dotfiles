@@ -30,6 +30,7 @@ local VALUE_WIDTH = math.floor(theme.panel_width * 0.6)
 ---@field opacity? number|Bound
 ---@field height? integer
 ---@field top? integer The room above.
+---@field foot? boolean|Bound The last line of a bar panel: its ground then stops as near the bottom edge as the sides.
 ---@field title_size? integer Default `theme.font.sm`.
 ---@field slot? string Names the row's hover.
 ---@field visible? boolean|Bound
@@ -120,7 +121,15 @@ return function(opts)
         hover = hovered,
         width = "fill",
         height = opts.height or opts.subtitle and theme.control.xl or theme.control.lg,
-        margin = { left = -theme.spacing.md, right = -theme.spacing.md, top = opts.top or 0 },
+        margin = util.lift(not opts.details and opts.foot or false, function(foot)
+            return {
+                left = -theme.spacing.md,
+                right = -theme.spacing.md,
+                top = opts.top or 0,
+                bottom = foot and
+                    -theme.spacing.md or 0,
+            }
+        end),
         padding = { left = theme.spacing.md, right = theme.spacing.md },
         spacing = theme.spacing.sm,
         align_v = "center",
@@ -140,5 +149,6 @@ return function(opts)
         spacing = 0,
         visible = opts.visible,
         shown = opts.shown,
+        foot = opts.foot,
     })
 end
