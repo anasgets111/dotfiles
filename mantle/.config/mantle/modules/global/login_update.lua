@@ -79,9 +79,10 @@ local WORDS = {
 
 -- After the cards that stand in the same place and do not wait.
 local asking = mantle.outputs:map(function(outputs) return outputs.pending ~= nil end, false)
-local shown = computed({ phase, new_screen.shown, asking }, function(name, plugged, changed)
-    return name ~= "" and not plugged and not changed
-end, false)
+local shown = computed({ phase, new_screen.shown, asking, state("screen_change_failed", false) },
+    function(name, plugged, changed, failed)
+        return name ~= "" and not plugged and not changed and not failed
+    end, false)
 -- Held, so the card keeps its words while it fades.
 local held = util.hold(phase:map(function(name) return name ~= "" and name or nil end), "ask")
 

@@ -262,18 +262,8 @@ local function blank()
     timer(700, function() mantle.outputs:power_all(false) end)
 end
 
--- Mantle's words for a person.
-local function problem(text)
-    if text:find("last lit screen", 1, true) then
-        return "This is the only screen that is on, so it stays on."
-    elseif text:find("has no mode", 1, true) then
-        return "This screen cannot show that size."
-    elseif text:find("have not changed yet", 1, true) then
-        return "The screen is still changing. Try again in a moment."
-    end
-    return util.sentence(text)
-end
-local error_text = mantle.outputs:map(function(state) return state.error and problem(state.error) or "" end, "")
+local error_text = mantle.outputs:map(
+    function(state) return state.error and settings.screen_problem(state.error) or "" end, "")
 
 local found = screens:map(function(list) return #list > 0 end)
 local headline = screens:map(function(list)

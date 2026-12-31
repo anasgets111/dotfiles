@@ -119,6 +119,21 @@ function M.screen_name(connector, description)
     return screen and screen.model ~= "" and screen.model or description ~= "" and description or connector
 end
 
+-- Mantle's words about a screen change, for a person.
+---@param text string
+function M.screen_problem(text)
+    if text:find("is the last lit screen", 1, true) then
+        return "This is the only screen that is on, so it stays on."
+    elseif text:find("has no mode", 1, true) then
+        return "This screen cannot show that size."
+    elseif text:find("have not changed yet", 1, true) then
+        return "The screen is still changing. Try again in a moment."
+    elseif text:find(": asked for", 1, true) then
+        return "The screen did not take the change, so it went back."
+    end
+    return util.sentence(text)
+end
+
 -- How well `entry` answers `query`, or 0: its whole name, the start of it, a word people also use, the start of
 -- any word, then every typed word somewhere.
 local function fold(text)

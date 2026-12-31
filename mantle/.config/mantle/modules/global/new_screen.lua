@@ -17,14 +17,15 @@ local SECONDS = 15
 local asked = state("new_screen", "")
 -- The names already connected. A reload keeps them, so it asks nothing.
 local known = state("new_screen_known", {})
--- What to turn on and off, one step per push: the last lit screen refuses to go before the next is lit.
-local wanted = nil
--- The screen the last step went to. Each goes once: sent again before it shows, the engine holds back `keep`.
-local sent = nil
+-- The answer still landing, `{ wanted, sent, at }`, or `false`. `state`, since a screen that lights or goes dark
+-- reloads the shell. `wanted` is what to turn on and off by name, one step per push: the last lit screen refuses to go
+-- before the next is lit. `sent` is the screen the last step went to, at `at`: sent again before it shows, the engine
+-- holds back `keep`.
+---@type StateSignal<{ wanted: table<string, boolean>|false, sent?: string, at: integer }|false>
+local answer = state("new_screen_answer", false)
 -- Kept without asking: a screen that already worked stays lit. `screen_question` stays quiet meanwhile.
 local safe = state("new_screen_safe", false)
--- A reload drops `wanted` and the timer that ends this.
-safe:set(false)
+local failed = state("screen_change_failed", false)
 local hovered = hover("new-screen")
 -- Some monitors leave while the screens are off and come back with them. Not `linger`, which skips a dark
 -- spell shorter than its own time.
@@ -36,35 +37,56 @@ local function names_of(outputs)
     return names
 end
 
-local function step(outputs)
+-- Longer than the engine's own 5 s. A screen pulled out must not leave the next change kept unasked.
+local GIVE_UP = 8
+---@type TimerHandle?
+local giving_up = nil
+local function stop()
+    if giving_up then giving_up:cancel() end
+    giving_up = nil
+    answer:set(false)
+    safe:set(false)
+end
+local function hold(wanted, sent)
+    answer:set({ wanted = wanted, sent = sent, at = os.time() })
+    if giving_up then giving_up:cancel() end
+    giving_up = timer(GIVE_UP * 1000, stop)
+end
+
+-- Takes the answer one step on.
+local function step(now)
+    local held = answer:get()
+    if not held then return end
+    -- By the clock too, for one a reload or a sleep left behind.
+    local age = os.time() - held.at
+    if age < 0 or age > GIVE_UP then return stop() end
+    if held.wanted and now.error then
+        failed:set(true)
+        return stop()
+    end
     for _, on in ipairs({ true, false }) do
-        local late = wanted and util.find(outputs, function(output)
-            return wanted[output.name] == on and output.enabled ~= on
+        local late = held.wanted and util.find(now.outputs, function(output)
+            return held.wanted[output.name] == on and output.enabled ~= on
         end)
         if late then
-            if late.name ~= sent then
-                sent = late.name
+            if late.name ~= held.sent then
+                hold(held.wanted, late.name)
                 mantle.outputs:set(late.name, { enabled = on })
             end
             return
         end
     end
-    wanted = nil
+    if not (safe:get() and now.pending) then return stop() end
+    -- Refused while the new mode is still on its way; each second of the countdown tries again.
+    if held.wanted then answer:set(util.with(held, "wanted", false)) end
+    mantle.outputs:keep()
 end
 
 mantle.outputs:on_change(function(now)
     local before = known:get()
     local names = names_of(now.outputs)
     known:set(names)
-    if wanted and now.error then
-        wanted = nil
-        safe:set(false)
-    end
-    if wanted then step(now.outputs) end
-    if safe:get() and not wanted then
-        -- Refused while the new mode is still on its way; each second of the countdown tries again.
-        if now.pending then mantle.outputs:keep() else safe:set(false) end
-    end
+    step(now)
     if asked:get() ~= "" and (#now.outputs < 2 or not names[asked:get()]) then asked:set("") end
     -- The first push, and screens that only woke, are not news.
     local lock = mantle.lock:get()
@@ -76,6 +98,35 @@ end)
 -- A reload keeps the capability's value and pushes nothing.
 local here = mantle.outputs:get()
 if here and next(known:get()) == nil then known:set(names_of(here.outputs)) end
+if answer:get() and here then
+    giving_up = timer(GIVE_UP * 1000, stop)
+    step(here)
+end
+
+-- Mantle turns a screen kept off dark again beside any other, so a laptop kept off for one monitor would go dark next
+-- to the next. Alone again, its "off" is forgotten. Not while the screens are off or just woke: the monitor may only
+-- have left with them.
+local alone = computed({ mantle.outputs, idle.blanked, waking }, function(now, blanked, woke)
+    local only = now.outputs[1]
+    return #now.outputs == 1 and only.enabled and only.saved and only.saved.enabled == false and not blanked and not woke
+        and settings.screen_name(only.name, "") == "Laptop screen" and only.name or ""
+end, "")
+---@type TimerHandle?
+local forgetting = nil
+local function forget_off()
+    if forgetting then forgetting:cancel() end
+    -- The engine keeps nothing until its own relighting has settled, which takes 5 s.
+    forgetting = alone:get() ~= "" and timer(6000, function()
+        local name, now = alone:get(), mantle.outputs:get()
+        if name == "" or not now or now.pending then return end
+        safe:set(true)
+        hold(false)
+        mantle.outputs:set(name, { enabled = true })
+        mantle.outputs:keep()
+    end) or nil
+end
+alone:on_change(forget_off)
+forget_off()
 
 local M = {}
 
@@ -114,7 +165,6 @@ local view = util.hold(computed({ mantle.outputs, asked }, function(state, name)
     }
 end), EMPTY)
 
-local giving_up
 local function choose(key)
     local held = view:get()
     asked:set("")
@@ -122,20 +172,16 @@ local function choose(key)
     if key == held.now or not outputs or #held.others == 0 then return end
     -- `keep` saves everything pending, so a change still being asked about is left to its question.
     safe:set(key ~= "new" and not outputs.pending)
-    wanted, sent = { [held.id] = key ~= "old" }, nil
+    local wanted = { [held.id] = key ~= "old" }
     if key == "new" then
         for _, name in ipairs(held.others) do wanted[name] = false end
     elseif not held.lit then
         -- One is enough: the rest are off because you turned them off.
         wanted[held.others[1]] = true
     end
-    step(outputs.outputs)
-    -- A screen pulled out meanwhile must not leave the next change kept unasked. Longer than the engine's own 5 s.
-    if giving_up then giving_up:cancel() end
-    giving_up = timer(8000, function()
-        wanted = nil
-        safe:set(false)
-    end)
+    hold(wanted)
+    -- An older change's error is not this one's.
+    step(util.with(outputs, "error", nil))
 end
 
 -- The two screens side by side: a lit one is filled, one that goes dark is an outline.
