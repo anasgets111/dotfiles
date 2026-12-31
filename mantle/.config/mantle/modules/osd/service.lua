@@ -14,6 +14,7 @@ local osd = {}
 local PRIORITY = {
     battery = 0,
     audio_device = 1,
+    microphone = 2,
     networking = 2,
     bluetooth = 2,
     dnd = 2,
@@ -79,6 +80,14 @@ mantle.audio:on_change(function(audio, previous)
             text = audio_lib.device_name(sink),
         })
     end
+    local source, previous_source = audio_lib.active_device(audio.sources), audio_lib.active_device(previous.sources)
+    if source and previous_source and source.id == previous_source.id and source.muted ~= previous_source.muted then
+        osd.show("microphone", {
+            glyph = source.muted and icons.mic_muted or icons.mic,
+            text = source.muted and "Microphone muted" or "Microphone on",
+            color = source.muted and theme.DIM or nil,
+        })
+    end
 end)
 
 -- Its slider in Settings says it already, and a drag would keep the card up. The last push comes after the release.
@@ -97,7 +106,8 @@ mantle.network:on_change(function(network, previous)
 end)
 
 mantle.bluetooth:on_change(function(bluetooth, previous)
-    if previous and bluetooth.enabled ~= previous.enabled then
+    -- An adapter that drops out, as after sleep, reads as off too.
+    if previous and bluetooth.available and previous.available and bluetooth.enabled ~= previous.enabled then
         toggle("bluetooth", bluetooth.enabled, "Bluetooth", icons.bt_on, icons.bt_off)
     end
 end)

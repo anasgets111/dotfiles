@@ -4,6 +4,7 @@ local theme = require("config.theme")
 local icons = require("config.icons")
 local util = require("lib.util")
 local audio_lib = require("lib.audio")
+local idle = require("lib.idle")
 local button = require("modules.bar.button")
 local tooltip = require("components.tooltip")
 
@@ -22,6 +23,15 @@ local function alert(slot, name, glyph, visible, on)
 end
 local function used(field)
     return mantle.privacy:map(function(privacy) return #privacy[field] > 0 end, false)
+end
+
+-- Who uses it, a line each.
+local function apps(field)
+    return computed({ mantle.privacy, mantle.applications }, function(privacy, applications)
+        return table.concat(util.map(privacy[field], function(user)
+            return (idle.holder_name({ who = user.app_name, why = "" }, applications))
+        end), "\n")
+    end, "")
 end
 
 local function toggle_mic()
@@ -46,12 +56,14 @@ return {
         return row { height = "fill", children = button.line(alerts, output, reach.left, reach.right) }
     end,
     tooltips = {
-        tooltip { slot = "privacy_camera", text = "Camera in use" },
+        tooltip { slot = "privacy_camera", text = "Camera in use", detail = apps("camera_users") },
         tooltip {
             slot = "privacy_microphone",
             text = util.choose(mic_muted, "Microphone muted", "Microphone in use"),
-            detail = util.choose(mic_muted, "Click to unmute", "Click to mute"),
+            detail = computed({ apps("microphone_users"), mic_muted }, function(names, muted)
+                return (names ~= "" and names .. "\n" or "") .. (muted and "Click to unmute" or "Click to mute")
+            end),
         },
-        tooltip { slot = "privacy_screenshare", text = "Screen sharing in progress" },
+        tooltip { slot = "privacy_screenshare", text = "Screen sharing in progress", detail = apps("screencast_users") },
     },
 }
