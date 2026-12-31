@@ -67,6 +67,11 @@ mantle.network:on_change(function(network, previous)
     if previous == nil then
         return
     end
+    local error = network.connect_error
+    if error and previous.connect_error == nil and not ui.panel_is(KIND) then
+        process.detach("notify-send", { "-a", "Wi-Fi", "-i", "network-wireless", "--",
+            "Couldn't join " .. error.ssid, join.reason(error.message) })
+    end
     if previous.connecting_ssid ~= nil and network.connecting_ssid == nil and network.connect_error == nil then
         -- An aborted join also clears `connecting_ssid` with no error, so success is the joining radio
         -- now holding that network, not the spinner stopping.
@@ -300,9 +305,14 @@ local hidden_height = computed({ asked_in_fold, join.failed_once }, function(ask
     return theme.control.lg * 2 + theme.spacing.sm + (asking and failed and theme.control.lg // 2 or 0)
 end)
 
--- A join failed. A password field says its own.
+-- A join failed, until NetworkManager gets onto that network by itself. A password field says its own.
 local failed = computed({ mantle.network, join.asked }, function(network, asked)
-    return asked == "" and network.connect_error ~= nil and network.connecting_ssid == nil
+    local error = network.connect_error
+    return asked == "" and error ~= nil and network.connecting_ssid == nil
+        and util.find(network.wifi_devices, function(target)
+            local ap = network_lib.active_access_point(target)
+            return ap ~= nil and ap.ssid == error.ssid and not network_lib.wifi_joining(target)
+        end) == nil
 end, false)
 
 -- The list gives up what an open fold or the error takes, so the panel keeps its height and the next row still peeks.
@@ -406,7 +416,7 @@ local body = {
         min_height = theme.control.lg,
         children = { callout(util.label(mantle.network, function(network)
             local error = network.connect_error
-            return error and string.format("Couldn't join %s. %s", error.ssid, util.sentence(error.message)) or ""
+            return error and string.format("Couldn't join %s. %s", error.ssid, join.reason(error.message)) or ""
         end), { visible = true, on_dismiss = join.clear, slot = "network-error-dismiss" }) },
     }, failed, { slot = "network-error", spacing = 0 }),
     section_list(rows, LIST, access_point_row, {

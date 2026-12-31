@@ -1,7 +1,15 @@
 -- A join that needs words from the user: a password for a listed network, or a hidden network's name and
 -- then its password. Passwords stay native.
 local disclosure = require("lib.disclosure")
+local util = require("lib.util")
 local M = {}
+
+--- Why a join failed. NetworkManager turns down a password of the wrong length with a raw D-Bus error.
+---@param message string
+function M.reason(message)
+    return message:find("wireless-security.psk", 1, true) and "A Wi-Fi password has 8 to 63 characters."
+        or util.sentence(message)
+end
 
 M.hidden_open = disclosure.state("network_hidden_open", false)
 -- The live text, and the name once it is submitted.

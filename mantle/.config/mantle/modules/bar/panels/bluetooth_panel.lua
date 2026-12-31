@@ -6,6 +6,7 @@ local icons = require("config.icons")
 local util = require("lib.util")
 local battery_lib = require("lib.battery")
 local audio_lib = require("lib.audio")
+local bluetooth_lib = require("lib.bluetooth")
 local disclosure = require("lib.disclosure")
 local ui_state = require("lib.ui_state")
 local cell = require("components.cell")
@@ -114,6 +115,12 @@ mantle.bluetooth:on_change(function(bluetooth, previous)
     local failed = previous and bluetooth.enabled and failed_device(bluetooth, previous)
     if failed then
         failed_mac:set(failed.mac)
+        -- The open panel says it in the device's row.
+        if util.find(bluetooth.paired_devices, function(device) return device.mac == failed.mac end)
+            and not ui_state.panel_is(KIND) then
+            process.detach("notify-send", { "-a", "Bluetooth", "-i", "bluetooth", "--",
+                "Couldn't connect " .. display_name(failed), "Check that it is on, nearby and not in use elsewhere." })
+        end
     elseif linked(bluetooth, failed_mac:get()) then
         failed_mac:set("")
     end
@@ -342,7 +349,7 @@ local body = {
             panel_action_icon(icons.refresh, function() mantle.bluetooth:start_discovery() end,
                 { slot = "bluetooth-scan", spinning = discovering, visible = powered }),
             -- No adapter means no switch to flip.
-            toggle(powered, function(on) mantle.bluetooth:set_enabled(on) end, "bluetooth-power", {
+            toggle(powered, bluetooth_lib.set_enabled, "bluetooth-power", {
                 visible = mantle.bluetooth:map(function(bluetooth) return bluetooth.available end, false),
             }),
         },

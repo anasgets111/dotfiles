@@ -11,6 +11,7 @@ local idle = require("lib.idle")
 local asusd = require("lib.asusd")
 local updates = require("lib.updates")
 local recorder = require("lib.screen_recording")
+local bluetooth = require("lib.bluetooth")
 local notification_state = require("lib.notification_state")
 local wallpaper = require("lib.wallpaper")
 local colour_choice = require("lib.colour_choice")
@@ -199,7 +200,7 @@ local list = {
         on = mantle.bluetooth:map(function(state) return state.enabled end, false),
         toggle = function()
             local state = mantle.bluetooth:get()
-            if state then mantle.bluetooth:set_enabled(not state.enabled) end
+            if state then bluetooth.set_enabled(not state.enabled) end
         end,
         run = function() ui_state.open_from_bar("bluetooth") end,
     },
