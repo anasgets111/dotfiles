@@ -68,13 +68,13 @@ local phase = computed({ have, wanted, tried, later, run },
 local WORDS = {
     ask = {
         title = "The login screen has an update",
-        detail = "Takes your password and a restart",
+        detail = "It applies at your next login",
         verb = "Update",
         run = start,
     },
     running = { title = "Updating the login screen", detail = "It goes on by itself once your password is in" },
     failed = { title = "The login screen did not change", detail = "The one you have still works", verb = "Try again", run = start },
-    done = { title = "The login screen is updated", detail = "It shows after the next restart", verb = "OK" },
+    done = { title = "The login screen is updated", detail = "It applies at your next login", verb = "OK" },
 }
 
 -- After the cards that stand in the same place and do not wait.
