@@ -200,7 +200,7 @@ local sidebar = column {
 }
 
 local function kind_of(entry)
-    return entry.needs and entry.needs() or entry.does or entry.panel and "Opens its panel"
+    return entry.needs and entry.needs() or entry.does
         or not entry.row and "Settings page" or settings.PAGES[entry.page].name
 end
 

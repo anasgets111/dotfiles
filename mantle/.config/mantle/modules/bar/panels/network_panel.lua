@@ -3,6 +3,7 @@
 local theme = require("config.theme")
 local icons = require("config.icons")
 local util = require("lib.util")
+local actions = require("lib.actions")
 local network_lib = require("lib.network")
 local network_dns = require("lib.network_dns")
 local disclosure = require("lib.disclosure")
@@ -366,6 +367,21 @@ end)
 local power = computed({ mantle.network, wired, wifi_on }, function(network, cable, radio)
     return radio or network.networking_enabled and (cable or not network.wifi_present)
 end, false)
+
+actions.add {
+    id = "wifi",
+    name = "Wi-Fi",
+    icon = icons.wifi[4],
+    group = "Switches",
+    at = 1,
+    kind = "panel",
+    words = "network, wireless, internet, ethernet, dns, ip address, wifi password, wi-fi password, password, vpn",
+    visible = mantle.network:map(function(network) return network.wifi_present end, false),
+    on = wifi_on,
+    toggle = function() mantle.network:set_wifi_enabled(not wifi_on:get()) end,
+    run = function() ui.open_from_bar(KIND) end,
+}
+
 local function set_power(on)
     local network = mantle.network:get()
     if not network then return end

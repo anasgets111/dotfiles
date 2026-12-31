@@ -4,6 +4,8 @@
 local store = require("lib.store")
 local wallpaper = require("lib.wallpaper")
 local util = require("lib.util")
+local icons = require("config.icons")
+local actions = require("lib.actions")
 local presets = require("config.colour_presets")
 local write_apps = require("lib.app_colours")
 
@@ -148,5 +150,19 @@ function colour_choice.set_accent(seed)
         store:set("colour_accents", util.with(store.colour_accents:get(), path, seed))
     end
 end
+
+actions.add {
+    id = "accent",
+    name = "Change accent",
+    icon = icons.palette,
+    group = "Look",
+    at = 2,
+    words = "accent colour, theme accent",
+    swatch = colour_choice.seed:map(function(seed) return seed ~= "" and seed or "#00000000" end),
+    run = function()
+        colour_choice.set_accent(util.following(colour_choice.candidates:get(), colour_choice.seed:get()))
+        return "Accent changed"
+    end,
+}
 
 return colour_choice

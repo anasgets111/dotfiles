@@ -16,6 +16,8 @@ local section_list = require("components.section_list")
 local icon_button = require("components.icon_button")
 local disclosure = require("lib.disclosure")
 local media = require("lib.media")
+local actions = require("lib.actions")
+local ui_state = require("lib.ui_state")
 local cover_art = require("lib.cover_art")
 
 local KIND = "media"
@@ -489,6 +491,18 @@ local body = {
             panel_empty_state("Nothing playing", true, { icon = icons.media, bottom = theme.spacing.lg }),
         },
     },
+}
+
+actions.add {
+    id = "music",
+    name = "Music",
+    icon = icons.music_note,
+    group = "",
+    at = 4,
+    kind = "panel",
+    words = "media, song, play, pause",
+    visible = has_player,
+    run = function() ui_state.open_from_bar(KIND) end,
 }
 
 return {

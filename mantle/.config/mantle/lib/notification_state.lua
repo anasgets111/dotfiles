@@ -9,6 +9,8 @@ local disclosure = require("lib.disclosure")
 local ui_state = require("lib.ui_state")
 local weather = require("lib.weather")
 local theme = require("config.theme")
+local icons = require("config.icons")
+local actions = require("lib.actions")
 
 -- The Supervisor is silent until a tier is set.
 local SOUNDS = "/usr/share/sounds/freedesktop/stereo/"
@@ -25,6 +27,36 @@ end)
 mantle.notifications:on_change(function(now, before)
     if before and now.dnd ~= before.dnd then store:set("notifications_dnd", now.dnd) end
 end)
+
+-- Do Not Disturb is one choice over two settings: DND itself and the rule that mutes popups while the screen is shared.
+M.DND = { off = "Off", sharing = "While sharing", on = "On" }
+M.dnd = computed({ mantle.notifications, store.notifications_dnd_while_sharing }, function(payload, sharing)
+    return payload.dnd and "on" or sharing and "sharing" or "off"
+end, "sharing")
+---@param mode "off"|"sharing"|"on"
+function M.set_dnd(mode)
+    mantle.notifications:set_dnd(mode == "on")
+    -- "On" keeps the sharing rule for when it is turned off again.
+    if mode ~= "on" then store:set("notifications_dnd_while_sharing", mode == "sharing") end
+end
+
+local NEXT_DND = { off = "sharing", sharing = "on", on = "off" }
+actions.add {
+    id = "dnd",
+    name = "Do Not Disturb",
+    icon = icons.bell_off,
+    group = "Switches",
+    at = 4,
+    words = "dnd, quiet, silence",
+    on = util.is(M.dnd, "on"),
+    state = M.dnd:map(function(mode) return M.DND[mode] end),
+    verb = function() return "Change to " .. M.DND[NEXT_DND[M.dnd:get()]] end,
+    run = function()
+        local mode = NEXT_DND[M.dnd:get()]
+        M.set_dnd(mode)
+        return "Do Not Disturb: " .. M.DND[mode]
+    end,
+}
 
 -- What the history held when the shell last stopped, or `false` until it is read.
 ---@type StateSignal<table[]|false>
@@ -420,5 +452,21 @@ function M.toggle_message(id, settled)
     M.expanded_messages:set(util.with(messages, key, not messages[key]))
     if settled and not messages[key] then timer(FOLD_MS, settled) end
 end
+
+actions.add {
+    id = "clear-notifications",
+    name = "Clear notifications",
+    icon = icons.bell_active,
+    group = "System",
+    at = 4,
+    words = "dismiss",
+    value = M.count:map(function(count) return count > 0 and tostring(count) or "None" end),
+    run = function()
+        local listed = M.history:get()
+        if #listed == 0 then return "No notifications to clear" end
+        M.dismiss(listed)
+        return "Notifications cleared", { notifications = true }
+    end,
+}
 
 return M

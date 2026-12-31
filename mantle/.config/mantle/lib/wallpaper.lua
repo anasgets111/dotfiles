@@ -5,6 +5,8 @@
 local store = require("lib.store")
 local util = require("lib.util")
 local theme = require("config.theme")
+local icons = require("config.icons")
+local actions = require("lib.actions")
 
 local wallpaper = {}
 
@@ -236,5 +238,19 @@ end
 -- `gif` animates (ADR-0233); one too long for the engine's frame budget draws as a still.
 mantle.folders:watch(wallpaper.FOLDER, { "jpg", "jpeg", "png", "webp", "gif" })
 mantle.folders:watch(wallpaper.SHADER_FOLDER, { "frag" })
+
+actions.add {
+    id = "random-wallpaper",
+    name = "Random wallpaper",
+    icon = icons.shuffle,
+    group = "Look",
+    at = 1,
+    words = "shuffle, background, picture",
+    run = function()
+        local before = store.wallpapers:get()
+        wallpaper.randomize_all()
+        return "A new wallpaper is on your desktop", { wallpapers = before }
+    end,
+}
 
 return wallpaper

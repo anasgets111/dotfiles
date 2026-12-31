@@ -1,4 +1,6 @@
 local theme = require("config.theme")
+local icons = require("config.icons")
+local actions = require("lib.actions")
 local cell = require("components.cell")
 local button = require("modules.bar.button")
 local tooltip = require("components.tooltip")
@@ -19,6 +21,23 @@ local function next_layout()
     mantle.keyboard:switch_layout((keyboard.active_layout_index + 1) % keyboard.layout_count)
 end
 
+-- One configured layout has nothing to switch to.
+local several = mantle.keyboard:map(function(keyboard) return keyboard.layout_count >= 2 end, false)
+actions.add {
+    id = "layout",
+    name = "Change keyboard layout",
+    icon = icons.keyboard,
+    group = "System",
+    at = 3,
+    words = "language, arabic, english, keyboard",
+    visible = several,
+    value = mantle.keyboard:map(function(keyboard) return keyboard.active_layout end, ""),
+    run = function()
+        next_layout()
+        return "Keyboard layout changed"
+    end,
+}
+
 local caps = mantle.keyboard:map(function(keyboard) return keyboard.caps_lock end, false)
 
 return {
@@ -28,8 +47,7 @@ return {
         content = { cell(mantle.keyboard:map(layout_short, "?"), theme.FG, theme.font.sm, { align_v = "center" }) },
         dot = caps,
         on = { left = next_layout, right = next_layout },
-        -- One configured layout has nothing to switch to.
-        visible = mantle.keyboard:map(function(keyboard) return keyboard.layout_count >= 2 end, false),
+        visible = several,
     },
     tooltips = { tooltip {
         slot = SLOT,

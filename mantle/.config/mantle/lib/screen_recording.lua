@@ -5,6 +5,8 @@
 local store = require("lib.store")
 local util = require("lib.util")
 local settings = require("lib.settings")
+local actions = require("lib.actions")
+local icons = require("config.icons")
 
 local RECORDER = "screen-recorder"
 -- Used until `xdg-user-dir` answers, or without it.
@@ -290,6 +292,40 @@ end
 -- `mantle call rec.toggle`: the same decision the indicator makes. The returned word names the
 -- press, not the recording, which is all a terminal caller can be told synchronously.
 action("rec.toggle", toggle)
+
+local idle = recording:map(function(up) return not up end)
+actions.add {
+    id = "record-region",
+    name = "Record a region",
+    capture = { "region", "ring" },
+    group = "Screen",
+    at = 4,
+    words = "screen recorder, capture",
+    visible = idle,
+    after_close = true,
+    run = function() start("selection") end,
+}
+actions.add {
+    id = "record-screen",
+    name = "Record the screen",
+    capture = { "screen", "ring" },
+    group = "Screen",
+    at = 5,
+    words = "screen recorder, capture",
+    visible = idle,
+    after_close = true,
+    run = function() start() end,
+}
+actions.add {
+    id = "stop-recording",
+    name = "Stop and save recording",
+    icon = icons.stop,
+    group = "Screen",
+    at = 6,
+    words = "stop recording, record, recording, finish",
+    visible = recording,
+    run = stop,
+}
 
 -- `SIGUSR2` either way; which edge it was is this config's bookkeeping.
 local function toggle_pause()

@@ -7,6 +7,7 @@ local ui = require("lib.ui_state")
 local disclosure = require("lib.disclosure")
 local theme = require("config.theme")
 local icons = require("config.icons")
+local actions = require("lib.actions")
 local tools = require("lib.dev_tools")
 local model = require("lib.update_model")
 
@@ -369,6 +370,25 @@ mantle.updates:on_change(function(updates, previous)
         announce(updates)
     end
 end)
+
+actions.add {
+    id = "updates",
+    name = "Check for updates",
+    icon = icons.updates,
+    group = "System",
+    at = 1,
+    words = "update, updates, upgrade",
+    visible = mantle.updates:map(function(updates) return updates.package_manager ~= nil end, false),
+    value = computed({ phase, mantle.updates }, function(now, updates)
+        return now == "running" and "Updating" or updates.checking and "Checking"
+            or updates.check_error and "Couldn't check" or #updates.packages > 0 and #updates.packages .. " waiting"
+            or updates.last_successful_check and "Up to date" or "Not checked yet"
+    end, ""),
+    run = function()
+        if phase:get() ~= "running" then mantle.updates:check() end
+        open()
+    end,
+}
 
 tools.probe()
 scan_pacnew()

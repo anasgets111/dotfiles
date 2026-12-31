@@ -35,7 +35,7 @@ local function turn(_, notches, _, scroll)
     mantle.audio:set_muted(output.id, false)
 end
 
-local muted = mantle.audio:map(function(audio) return sink(audio).muted == true end, false)
+local muted = audio_lib.muted("sinks")
 local open = ui_state.panel_toggler(audio_panel.kind)
 local REST_MS = 250
 local resting = computed({ hover(SLOT), delay(hover(SLOT), REST_MS) },
@@ -66,10 +66,7 @@ return {
         on = {
             left = open,
             right = open,
-            middle = function()
-                local output = sink(mantle.audio:get())
-                if output.id then mantle.audio:toggle_mute(output.id) end
-            end,
+            middle = function() audio_lib.toggle_mute("sinks") end,
         },
         open = ui_state.panel_showing(audio_panel.kind),
     },

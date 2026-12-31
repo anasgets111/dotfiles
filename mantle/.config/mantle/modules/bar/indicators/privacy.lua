@@ -34,10 +34,7 @@ local function apps(field)
     end, "")
 end
 
-local function toggle_mic()
-    local source = audio_lib.active_device((mantle.audio:get() or {}).sources)
-    if source then mantle.audio:toggle_mute(source.id) end
-end
+local function toggle_mic() audio_lib.toggle_mute("sources") end
 
 local alerts = {
     alert("privacy_camera", "Camera in use", icons.camera, used("camera_users")),

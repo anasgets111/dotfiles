@@ -13,9 +13,10 @@ local util = require("lib.util")
 local wallpaper = require("lib.wallpaper")
 local ui_state = require("lib.ui_state")
 
-local launcher = require("modules.global.launcher")
 local settings = require("modules.global.settings")
 local rescue_details = require("modules.global.rescue_details")
+-- Last: it collects the actions the other modules add as they load.
+local launcher = require("modules.global.launcher")
 
 -- What the smallest screen leaves: a change on the Screens page can shrink one under the tokens.
 local room = mantle.screens:map(function(screens)

@@ -3,19 +3,51 @@
 local util = require("lib.util")
 local icons = require("config.icons")
 local ui_state = require("lib.ui_state")
+local actions = require("lib.actions")
 local asusd = require("lib.asusd")
 
 local M = {}
 
 M.KIND = "settings"
-
+-- `words` are other names of a page. `holds` are things on it, which the launcher finds the page by and the search of
+-- Settings finds the rows by.
 M.PAGES = {
-    { id = "appearance", name = "Appearance",      icon = icons.wallpaper,  words = "theme settings, look, style" },
-    { id = "screens",    name = "Screens",         icon = icons.display,    words = "display, monitor, second screen, external screen" },
-    { id = "sleep",      name = "Sleep and power", icon = icons.awake,      words = "power, idle, lock, timeout, screen timeout, timer" },
-    { id = "updates",    name = "Updates",         icon = icons.updates,    words = "upgrade, packages" },
-    { id = "recording",  name = "Recording",       icon = icons.record_dot, words = "record, capture, video" },
-    { id = "phone",      name = "Phone",           icon = icons.phone_link, words = "kde connect, android" },
+    {
+        id = "appearance",
+        name = "Appearance",
+        icon = icons.wallpaper,
+        words = "theme settings, look, style",
+        holds =
+        "colours, theme, dark mode, light mode, accent, contrast, transition, picture fit, catppuccin, gruvbox, tokyo night, dracula",
+    },
+    {
+        id = "screens",
+        name = "Screens",
+        icon = icons.display,
+        words = "display, monitor, second screen, external screen",
+        holds = "resolution, refresh rate, scale",
+    },
+    {
+        id = "sleep",
+        name = "Sleep and power",
+        icon = icons.awake,
+        words = "power, idle, lock, sleep, timeout, screen timeout, timer, sleep timer",
+    },
+    {
+        id = "updates",
+        name = "Updates",
+        icon = icons.updates,
+        words = "update, upgrade, packages",
+        holds = "aur, developer tools",
+    },
+    {
+        id = "recording",
+        name = "Recording",
+        icon = icons.record_dot,
+        words = "record, capture, video",
+        holds = "quality, frame rate",
+    },
+    { id = "phone", name = "Phone", icon = icons.phone_link, words = "kde connect, android" },
 }
 for index, page in ipairs(M.PAGES) do
     M.PAGES[page.id], page.index = page, index
@@ -35,20 +67,11 @@ M.battery_name = computed({ mantle.battery, mantle.power, asusd.state }, functio
     return #battery.peripherals == 0 and "" or #modes > 0 and "Power mode and devices" or "Devices"
 end, "Battery")
 
--- What search looks through: `{ page, name, words, tab?, needs?, run?, does? }`, or `{ panel, name, icon, words }`,
--- whose name may be a signal, "" while there is nothing to open. A page's own entry has no `row`.
+-- What search looks through, beside the panels in `lib/actions.lua`: `{ page, name, words, tab?, needs?, run?, does? }`.
+-- A page's own entry has no `row`.
 M.entries = {}
 for _, page in ipairs(M.PAGES) do
     M.entries[#M.entries + 1] = { page = page.id, name = page.name, icon = page.icon, words = page.words }
-end
-for _, panel in ipairs({
-    { "audio",         "Sound",                      icons.vol_high,          "volume, speaker, headphones, output, microphone" },
-    { "network",       "Wi-Fi",                      icons.wifi[4],           "network, internet, ethernet, dns, wifi password" },
-    { "bluetooth",     "Bluetooth",                  icons.bt_on,             "headphones, pair, wireless" },
-    { "battery",       M.battery_name,               icons.battery_levels[5], "battery, charge, health, mouse, headset" },
-    { "notifications", "Notifications and calendar", icons.bell,              "do not disturb, weather, date" },
-}) do
-    M.entries[#M.entries + 1] = { panel = panel[1], name = panel[2], icon = panel[3], words = panel[4] }
 end
 
 --- `needs` says what must change before the row shows. `run` is what a result does in place of opening the page, once
@@ -103,6 +126,24 @@ function M.showing(page)
     return computed({ ui_state.active_modal, M.page }, function(kind, current)
         return kind == M.KIND and current == page
     end)
+end
+
+for index, page in ipairs(M.PAGES) do
+    actions.add {
+        id = "settings-" .. page.id,
+        name = page.name,
+        icon = page.icon,
+        words = page.words .. (page.holds and ", " .. page.holds or ""),
+        group = "Settings",
+        at = index,
+        kind = "page",
+        verb = "Open " .. page.name .. " settings",
+        -- What was typed may name one setting of the page, which then lights up.
+        run = function(query)
+            local entry = util.find(M.find(query), function(found) return found.page == page.id end)
+            M.open(page.id, entry and entry.row and entry.name or nil, entry and entry.tab)
+        end,
+    }
 end
 
 -- `mantle call settings.toggle sleep`
@@ -162,12 +203,24 @@ function M.find(text)
         return {}
     end
     local found = {}
-    for index, entry in ipairs(M.entries) do
-        if type(entry.name) == "userdata" then entry = util.with(entry, "name", entry.name:get()) end
-        local points = entry.name ~= "" and score(entry, query) or 0
+    local panels = util.map(util.filter(actions.list, function(action)
+        return action.kind == "panel" and (action.visible == nil or action.visible:get() == true)
+    end), function(panel)
+        return {
+            name = panel.name,
+            icon = panel.icon,
+            words = panel.words,
+            does = "Opens its panel",
+            run = function() panel.run(text) end,
+        }
+    end)
+    for index, entry in ipairs(util.concat(panels, M.entries)) do
+        -- Between equals, a page goes first, then a panel, then a row.
+        local rank = entry.row and 3 or entry.page and 1 or 2
+        local points = score(entry, query)
         if entry.needs and entry.needs() then points = points / 10 end
         if points > 0 then
-            found[#found + 1] = { entry = entry, points = points, index = index }
+            found[#found + 1] = { entry = entry, points = points, index = rank * 1000 + index }
         end
     end
     table.sort(found, function(left, right)
@@ -181,8 +234,6 @@ end
 function M.go(entry)
     if entry.run and not (entry.needs and entry.needs()) then
         entry.run()
-    elseif entry.panel then
-        ui_state.open_from_bar(entry.panel)
     else
         M.open(entry.page, entry.row and entry.name or nil, entry.tab)
     end

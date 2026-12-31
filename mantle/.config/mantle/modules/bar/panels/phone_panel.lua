@@ -8,6 +8,7 @@ local battery_lib = require("lib.battery")
 local disclosure = require("lib.disclosure")
 local ui_state = require("lib.ui_state")
 local settings = require("lib.settings")
+local actions = require("lib.actions")
 local panel_header = require("components.panel_header")
 local hero = require("components.hero")
 local tile = require("components.tile")
@@ -202,6 +203,63 @@ local items = phones:map(function(devices)
         }
     end)
 end)
+
+-- The phone the bar shows, for a verb its settings may have switched off.
+local function with_phone(plugin, words, run)
+    return function()
+        local phone = util.sorted_by_name(util.filter((android:get() or {}).devices, function(device)
+            return device.paired and device.reachable
+        end))[1]
+        if not phone then
+            return "No phone is linked"
+        elseif not enabled(phone, plugin) then
+            return "That is switched off in the phone's settings"
+        end
+        run(phone.id)
+        return words and string.format(words, phone.name)
+    end
+end
+actions.add {
+    id = "ring",
+    name = "Ring my phone",
+    icon = icons.ring,
+    group = "Phone",
+    at = 1,
+    words = "find my phone, lost phone",
+    visible = available,
+    run = with_phone("findmyphone", "%s is ringing", function(id) android:ring(id) end),
+}
+actions.add {
+    id = "send-clipboard",
+    name = "Send clipboard",
+    icon = icons.clipboard_send,
+    group = "Phone",
+    at = 2,
+    words = "phone, copy",
+    visible = available,
+    run = with_phone("clipboard", "Sent to %s", function(id) android:share_clipboard(id) end),
+}
+actions.add {
+    id = "browse-files",
+    name = "Browse files",
+    icon = icons.folder_open,
+    group = "Phone",
+    at = 3,
+    words = "phone files",
+    visible = available,
+    run = with_phone("sftp", nil, function(id) android:browse(id) end),
+}
+actions.add {
+    id = "phone",
+    name = "Phone",
+    icon = icons.phone_link,
+    group = "",
+    at = 5,
+    kind = "panel",
+    words = "kde connect",
+    visible = available,
+    run = function() ui_state.open_from_bar(KIND) end,
+}
 
 -- The daemon does not say which phone a file goes to.
 local progress = android:map(function(state) return state.transfer_progress or -1 end, -1)

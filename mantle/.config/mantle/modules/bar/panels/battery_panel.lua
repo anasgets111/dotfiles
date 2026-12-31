@@ -8,6 +8,7 @@ local battery_lib = require("lib.battery")
 local asusd = require("lib.asusd")
 local ui_state = require("lib.ui_state")
 local settings = require("lib.settings")
+local actions = require("lib.actions")
 local cell = require("components.cell")
 local hero = require("components.hero")
 local toggle = require("components.toggle")
@@ -120,9 +121,38 @@ local charge = column {
 }
 
 -- ## Power mode
+-- asusd's profiles on an ASUS laptop, else power-profiles-daemon's.
 local profiles = computed({ asusd.state, mantle.power }, function(asus, power)
     return asus and asus.profiles or power.profiles or {}
 end, {})
+local profile = computed({ asusd.state, mantle.power }, function(asus, power)
+    return asus and asus.profile or power.active_profile
+end)
+local function set_profile(name)
+    if asusd.state:get() then
+        asusd.set_profile(name, on_battery:get())
+    else
+        mantle.power:set_profile(name)
+    end
+end
+
+local function next_profile() return util.following(profiles:get(), profile:get()) end
+actions.add {
+    id = "power-mode",
+    name = "Power mode",
+    icon = icons.tune,
+    group = "System",
+    at = 2,
+    words = "performance, quiet, balanced, power saver",
+    visible = profiles:map(function(names) return #names > 1 end),
+    value = profile:map(function(name) return name and util.humanize(name) or "" end),
+    verb = function() return "Change to " .. util.humanize(next_profile() or "") end,
+    run = function()
+        local name = next_profile()
+        set_profile(name)
+        return "Power mode: " .. util.humanize(name)
+    end,
+}
 
 local mode = column {
     width = "fill",
@@ -132,17 +162,9 @@ local mode = column {
         segmented {
             slot = "battery-profile",
             options = profiles,
-            value = computed({ asusd.state, mantle.power }, function(asus, power)
-                return asus and asus.profile or power.active_profile
-            end),
+            value = profile,
             format = util.humanize,
-            on_select = function(name)
-                if asusd.state:get() then
-                    asusd.set_profile(name, on_battery:get())
-                else
-                    mantle.power:set_profile(name)
-                end
-            end,
+            on_select = set_profile,
         },
         -- asusd keeps one profile per power source and restores it on a plug or unplug.
         rect {
@@ -284,6 +306,21 @@ local devices = column {
         },
     },
 }
+
+-- One for each thing the panel can be called, since a search is prepared with its names.
+for at, name in ipairs({ "Battery", "Power mode and devices", "Devices" }) do
+    actions.add {
+        id = "battery-" .. at,
+        name = name,
+        icon = icons.battery_levels[5],
+        group = "",
+        at = 2,
+        kind = "panel",
+        words = "battery, charge, battery health, mouse, headset",
+        visible = util.is(settings.battery_name, name),
+        run = function() ui_state.open_from_bar(KIND) end,
+    }
+end
 
 -- The last battery went, and its button with it.
 settings.battery_name:on_change(function(name)

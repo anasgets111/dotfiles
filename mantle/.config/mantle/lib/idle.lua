@@ -17,6 +17,7 @@ local icons = require("config.icons")
 local util = require("lib.util")
 local store = require("lib.store")
 local recorder = require("lib.screen_recording")
+local actions = require("lib.actions")
 
 local idle = {}
 
@@ -159,6 +160,18 @@ function idle.toggle_manual()
     idle.write({ always_awake = on })
     return on
 end
+
+actions.add {
+    id = "awake",
+    name = "Always keep awake",
+    icon = icons.awake,
+    group = "Switches",
+    at = 5,
+    words = "keep awake, stay awake, caffeine",
+    on = idle.manual,
+    verb = function() return idle.manual:get() and "Turn off" or "Turn on" end,
+    run = function() return idle.toggle_manual() and "Always awake" or "This PC can sleep again" end,
+}
 
 --- Whether a logind inhibitor is out in our name. Not derived from [`idle.holders`]: the calls are
 --- counted, and a wrong count leaks one.

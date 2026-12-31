@@ -1,4 +1,6 @@
 -- Ending or pausing the session, for the Power panel, the launcher and the updater.
+local icons = require("config.icons")
+local actions = require("lib.actions")
 local compositor = require("lib.compositor")
 local idle = require("lib.idle")
 local updates = require("lib.updates")
@@ -92,5 +94,24 @@ power.blocked_by_update = computed({ updates.phase, updates.progress }, function
     if phase ~= "running" then return false end
     return progress.count ~= "" and "Updating, " .. progress.count or "Updating now"
 end, false)
+
+actions.add { id = "lock", name = "Lock", icon = icons.lock, group = "Power", at = 1, words = "lock screen", run = power.lock }
+actions.add {
+    id = "sleep", name = "Sleep", icon = icons.idle, group = "Power", at = 2, words = "suspend, sleep",
+    careful = true, power = "sleep",
+}
+actions.add {
+    id = "log-out", name = "Log out", icon = icons.logout, group = "Power", at = 3,
+    words = "log out, logout, sign out", careful = true, danger = "Logging out", power = "log_out",
+}
+actions.add {
+    id = "restart", name = "Restart", icon = icons.restart, group = "Power", at = 4, words = "restart, reboot",
+    careful = true, danger = "Restarting", power = "restart",
+}
+actions.add {
+    id = "power-off", name = "Power off", icon = icons.power, group = "Power", at = 5,
+    words = "power off, poweroff, shut down, shutdown, turn off, off",
+    careful = true, danger = "Powering off", power = "power_off",
+}
 
 return power

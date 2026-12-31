@@ -7,6 +7,7 @@ local util = require("lib.util")
 local settings = require("lib.settings")
 local ui_state = require("lib.ui_state")
 local wallpaper = require("lib.wallpaper")
+local actions = require("lib.actions")
 local cell = require("components.cell")
 local glyph = require("components.glyph")
 local toggle = require("components.toggle")
@@ -284,6 +285,20 @@ settings.add(PAGE, "Turn all screens off now", "screen off, blank", {
     does = "They stay dark until you press a key or move the mouse",
     needs = function() return not found:get() and "No screens to turn off" or nil end,
 })
+
+actions.add {
+    id = "brightness",
+    name = "Brightness",
+    icon = icons.brightness,
+    group = "Screen",
+    at = 7,
+    words = "dim, brighter, backlight",
+    -- A machine without a backlight never pushes one.
+    visible = mantle.brightness:map(function() return true end, false),
+    value = mantle.brightness:map(function(state) return state.percent .. "%" end, ""),
+    verb = "Change brightness",
+    run = function() settings.open(PAGE, "Brightness") end,
+}
 
 return {
     live = headline,

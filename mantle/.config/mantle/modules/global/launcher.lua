@@ -3,7 +3,8 @@
 --
 -- Each tab is a sheet from `launcher/layout.lua`, drawn by `launcher/draw.lua`; the plate, the arrow keys and the
 -- scrolling read its places. `selected_id` holds the last key or click; `selected` keeps it while it shows and
--- falls back to the first. Actions come from `lib/actions.lua`, sums, currency and the web from `launcher/`.
+-- falls back to the first. Each feature adds its own actions to `lib/actions.lua`; sums, currency and the web come from
+-- `launcher/`.
 local theme = require("config.theme")
 local icons = require("config.icons")
 local util = require("lib.util")
@@ -143,6 +144,7 @@ end, "")
 local pictured = mantle.workspaces:map(function(workspaces) return window_tile.pictured(workspaces) end, false)
 -- Prepared once; the lists below only pick from them.
 local action_items = {}
+local available_actions = actions.collect()
 for index, action in ipairs(actions.list) do
     local page = action.kind == "page"
     local words = search.words(action.words)
@@ -324,7 +326,7 @@ function FILL.wallpapers(sheet, text, found)
 end
 
 local sheet = computed(
-    { tab, trimmed, app_index, recent_apps, windows, actions.available, wallpaper.folder, store.currency_rates,
+    { tab, trimmed, app_index, recent_apps, windows, available_actions, wallpaper.folder, store.currency_rates,
         store.currency_updated_at, util.today, pictured },
     function(current, text, index, recent, open, available, folder, rates, updated_at, today, live)
         local out = layout.sheet()

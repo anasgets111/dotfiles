@@ -67,6 +67,14 @@ function util.on_left(fn)
     end
 end
 
+--- The one after `now`, round to the first.
+function util.following(items, now)
+    for index, item in ipairs(items) do
+        if item == now then return items[index % #items + 1] end
+    end
+    return items[1]
+end
+
 -- `fn` of each item, in order; `fn` must not return nil.
 function util.map(items, fn)
     local out = {}

@@ -2,6 +2,7 @@
 -- Profiles are read from `profile.name`, which PipeWire leaves untranslated, not `description`.
 local icons = require("config.icons")
 local util = require("lib.util")
+local actions = require("lib.actions")
 
 local audio = {}
 
@@ -349,6 +350,43 @@ function audio.creators(state, direction)
         end
     end
     return out
+end
+
+--- Mutes or unmutes the one in use.
+---@param side "sinks"|"sources"
+function audio.toggle_mute(side)
+    local device = audio.active_device((mantle.audio:get() or {})[side])
+    if device then mantle.audio:toggle_mute(device.id) end
+end
+
+--- Whether the one in use is muted.
+---@param side "sinks"|"sources"
+function audio.muted(side)
+    return mantle.audio:map(function(state)
+        local device = audio.active_device(state[side])
+        return device ~= nil and device.muted
+    end, false)
+end
+
+for at, one in ipairs({
+    { id = "mute",     side = "sinks",   thing = "sound",      words = "mute, unmute, silent", icon = icons.vol_muted },
+    { id = "mute-mic", side = "sources", thing = "microphone", words = "mute, unmute",         icon = icons.mic_muted },
+}) do
+    local muted, name = audio.muted(one.side), util.humanize(one.thing)
+    actions.add {
+        id = one.id,
+        name = "Mute " .. one.thing,
+        icon = one.icon,
+        group = "Switches",
+        at = 5 + at,
+        words = one.words,
+        on = muted,
+        verb = function() return (muted:get() and "Unmute " or "Mute ") .. one.thing end,
+        run = function()
+            audio.toggle_mute(one.side)
+            return name .. (muted:get() and " on" or " muted")
+        end,
+    }
 end
 
 return audio

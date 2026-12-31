@@ -17,6 +17,7 @@ local calendar = require("modules.bar.panels.minimal_calendar")
 local weather = require("modules.bar.panels.weather")
 local clock_dnd = require("modules.bar.panels.clock_dnd")
 local system_info = require("modules.bar.panels.system_info")
+local actions = require("lib.actions")
 local ui_state = require("lib.ui_state")
 
 local KIND = "notifications"
@@ -247,6 +248,33 @@ local function room_height(bound)
     return computed({ listing, bounds }, function(on, list)
         return on and TITLE + math.max(LEAST, list[bound]) or theme.clock_view_height
     end)
+end
+
+-- Its other views are set after the open, which folds everything.
+local function open_at(view)
+    return function(query)
+        ui_state.open_from_bar(KIND)
+        if view == "messages" then return end
+        ui.view:set(view)
+        ui.weather_day:set(view == "weather" and query:lower():find("tomorrow", 1, true) and 1 or 0)
+    end
+end
+for _, view in ipairs({
+    { at = 3, id = "messages", name = "Notifications", icon = icons.bell_active,   words = "alerts, do not disturb" },
+    { at = 6, id = "weather",  name = "Weather",       icon = icons.weather_cloud, words = "forecast, tomorrow, rain, temperature, sun, wind" },
+    { at = 7, id = "system",   name = "System",        icon = icons.cpu,           words = "cpu, processor, memory, ram, disk, temperature, processes" },
+    { at = 8, id = "month",    name = "Calendar",      icon = icons.calendar,      words = "clock, date, month, day" },
+}) do
+    actions.add {
+        id = "clock-" .. view.id,
+        name = view.name,
+        icon = view.icon,
+        group = "",
+        at = view.at,
+        kind = "panel",
+        words = view.words,
+        run = open_at(view.id),
+    }
 end
 
 return {

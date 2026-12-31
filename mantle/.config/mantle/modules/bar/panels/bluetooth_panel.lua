@@ -7,6 +7,7 @@ local util = require("lib.util")
 local battery_lib = require("lib.battery")
 local audio_lib = require("lib.audio")
 local bluetooth_lib = require("lib.bluetooth")
+local actions = require("lib.actions")
 local disclosure = require("lib.disclosure")
 local ui_state = require("lib.ui_state")
 local cell = require("components.cell")
@@ -405,6 +406,20 @@ local body = {
         util.choose(powered, false, true),
         { icon = icons.bt_off }
     ),
+}
+
+actions.add {
+    id = "bluetooth",
+    name = "Bluetooth",
+    icon = icons.bt_on,
+    group = "Switches",
+    at = 2,
+    kind = "panel",
+    words = "pair, wireless headphones, earbuds",
+    visible = mantle.bluetooth:map(function(bluetooth) return bluetooth.available end, false),
+    on = powered,
+    toggle = function() bluetooth_lib.set_enabled(not powered:get()) end,
+    run = function() ui_state.open_from_bar(KIND) end,
 }
 
 return { kind = KIND, spacing = 0, body = body }
