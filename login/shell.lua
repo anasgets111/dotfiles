@@ -226,6 +226,11 @@ local function content(output)
     })
 end
 
+-- Read here: the engine starts it at its first read. Any input lights the screens again.
+mantle.outputs:get()
+mantle.idle:register_threshold(300, function() mantle.outputs:power_all(false) end,
+    function() mantle.outputs:power_all(true) end)
+
 return {
     panel {
         id = "login",
