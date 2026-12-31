@@ -1,3 +1,5 @@
+local icons = require("config.icons")
+local airplane = require("lib.airplane")
 local network_lib = require("lib.network")
 local button = require("modules.bar.button")
 local tooltip = require("components.tooltip")
@@ -7,7 +9,10 @@ local network_panel = require("modules.bar.panels.network_panel")
 local SLOT = "network"
 local open = ui_state.panel_toggler(network_panel.kind)
 
-local function lines_of(network)
+local function lines_of(network, flying)
+    if flying then
+        return { "Airplane mode is on", network.ssid == "Ethernet" and "Ethernet still works" or nil }
+    end
     local ap = network_lib.active_access_point(network_lib.primary_wifi(network))
     local joining = network_lib.joining_text(network.wifi_devices)
     if network.ssid == "Ethernet" then
@@ -31,10 +36,12 @@ return {
     indicator = button.new {
         slot = SLOT,
         name = "Network",
-        glyph = mantle.network:map(network_lib.glyph, network_lib.glyph()),
+        glyph = computed({ mantle.network, airplane.on }, function(network, flying)
+            return flying and icons.airplane or network_lib.glyph(network)
+        end, network_lib.glyph()),
         on = { left = open, right = open },
         open = ui_state.panel_showing(network_panel.kind),
         visible = mantle.network:map(function() return true end, false),
     },
-    tooltips = { tooltip { slot = SLOT, lines = mantle.network:map(lines_of, {}) } },
+    tooltips = { tooltip { slot = SLOT, lines = computed({ mantle.network, airplane.on }, lines_of, {}) } },
 }

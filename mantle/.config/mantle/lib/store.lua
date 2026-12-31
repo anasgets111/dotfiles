@@ -63,6 +63,8 @@ return persistent_table {
         brightness_battery = 50,
         -- The source they were last switched for, `"plugged"` or `"battery"`.
         brightness_source = "",
+        -- The radios that were off already when airplane mode came on (`lib/airplane.lua`).
+        airplane_kept_off = {},
         -- The bar's media visualizer: `"wave"` or `"bars"`, chosen in the media panel or Settings.
         media_visualizer = "wave",
     },

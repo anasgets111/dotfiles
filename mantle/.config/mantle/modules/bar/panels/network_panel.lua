@@ -4,6 +4,7 @@ local theme = require("config.theme")
 local icons = require("config.icons")
 local util = require("lib.util")
 local actions = require("lib.actions")
+local airplane = require("lib.airplane")
 local network_lib = require("lib.network")
 local network_dns = require("lib.network_dns")
 local disclosure = require("lib.disclosure")
@@ -449,9 +450,10 @@ local body = {
     -- The list skips networks broadcasting no SSID, so this row stands in for them and asks for the name.
     hidden(device, asked_in_fold, hidden_height, wifi_on),
     panel_empty_state(
-        mantle.network:map(function(network)
-            return network.networking_enabled and not network.wifi_present and "No Wi-Fi adapter found" or
-                "Turn on to see networks"
+        computed({ mantle.network, airplane.on }, function(network, flying)
+            return flying and "Airplane mode is on"
+                or network.networking_enabled and not network.wifi_present and "No Wi-Fi adapter found"
+                or "Turn on to see networks"
         end, "NetworkManager is not responding"),
         -- A wired desktop with no Wi-Fi has nothing to report.
         computed({ wired, wifi_on }, function(cable, radio) return not cable and not radio end, true),
@@ -468,6 +470,15 @@ local body = {
             return network.networking_enabled and network.ethernet_present and not network.ethernet_enabled
         end, false),
         on_activate = function() mantle.network:set_ethernet_enabled(true) end,
+    },
+    panel_row {
+        slot = "network-airplane",
+        icon = icons.airplane,
+        title = "Airplane mode",
+        subtitle = util.choose(airplane.held, "Turned on by a switch on your computer", "Turns off Wi-Fi and Bluetooth"),
+        top = theme.spacing.xs,
+        trailing = toggle(airplane.on, airplane.set, "network-airplane-switch"),
+        visible = airplane.available,
     },
 }
 

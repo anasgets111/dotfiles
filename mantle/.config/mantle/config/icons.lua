@@ -69,6 +69,7 @@ icons.screenshare      = "\u{E0E2}" -- screen_share
 -- `wifi` runs 1..4, weakest to strongest. `lan_off` is networking switched off as a whole.
 icons.wifi             = { "\u{EBE4}", "\u{EBD6}", "\u{EBE1}", "\u{E1D8}" }
 icons.wifi_off         = "\u{E1DA}"
+icons.airplane         = "\u{E53D}" -- airplanemode_active
 icons.wifi_none        = "\u{F0B0}"
 icons.ethernet         = "\u{EB2F}" -- lan
 icons.lan              = icons.ethernet

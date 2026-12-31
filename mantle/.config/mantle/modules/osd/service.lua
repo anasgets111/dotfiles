@@ -4,6 +4,7 @@
 -- keeps the charger edge's brightness step from replacing "charger connected".
 local theme = require("config.theme")
 local icons = require("config.icons")
+local airplane = require("lib.airplane")
 local audio_lib = require("lib.audio")
 local idle = require("lib.idle")
 
@@ -14,6 +15,8 @@ local osd = {}
 local PRIORITY = {
     battery = 0,
     audio_device = 1,
+    -- Above Bluetooth, which goes with it.
+    airplane = 1,
     microphone = 2,
     networking = 2,
     bluetooth = 2,
@@ -102,6 +105,12 @@ end)
 mantle.network:on_change(function(network, previous)
     if previous and network.networking_enabled ~= previous.networking_enabled then
         toggle("networking", network.networking_enabled, "Networking", icons.lan, icons.lan_off)
+    end
+end)
+
+mantle.radio:on_change(function(radio, previous)
+    if previous and airplane.is_on(radio) ~= airplane.is_on(previous) then
+        toggle("airplane", airplane.is_on(radio), "Airplane mode", icons.airplane)
     end
 end)
 
