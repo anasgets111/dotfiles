@@ -19,7 +19,7 @@ local wrong = computed({ join.failed_once, joining }, function(failed, trying) r
 local words = computed({ mantle.network, joining }, function(network, trying)
     local error = network.connect_error
     if trying then return "Trying again" end
-    return error and error.message ~= "wrong password" and join.reason(error.message) or "Wrong password. Try again."
+    return error and error.message ~= "wrong password" and util.sentence(error.message) or "Wrong password. Try again."
 end, "")
 
 local FIELD = theme.control.lg

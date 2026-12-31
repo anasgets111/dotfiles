@@ -72,7 +72,7 @@ mantle.network:on_change(function(network, previous)
     local error = network.connect_error
     if error and previous.connect_error == nil and not ui.panel_is(KIND) then
         process.detach("notify-send", { "-a", "Wi-Fi", "-i", "network-wireless", "--",
-            "Couldn't join " .. error.ssid, join.reason(error.message) })
+            "Couldn't join " .. error.ssid, util.sentence(error.message) })
     end
     if previous.connecting_ssid ~= nil and network.connecting_ssid == nil and network.connect_error == nil then
         -- An aborted join also clears `connecting_ssid` with no error, so success is the joining radio
@@ -446,7 +446,7 @@ local body = {
         min_height = theme.control.lg,
         children = { callout(util.label(mantle.network, function(network)
             local error = network.connect_error
-            return error and string.format("Couldn't join %s. %s", error.ssid, join.reason(error.message)) or ""
+            return error and string.format("Couldn't join %s. %s", error.ssid, util.sentence(error.message)) or ""
         end), { visible = true, on_dismiss = join.clear, slot = "network-error-dismiss" }) },
     }, failed, { slot = "network-error", spacing = 0 }),
     section_list(rows, LIST, access_point_row, {
