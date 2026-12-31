@@ -48,8 +48,9 @@ mantle/.config/mantle/
 
 `login/` is a greetd login screen drawn like the lock screen. It is not a stow package: `just login`
 copies it to `/etc/greetd`, owned by root, and turns it on, so an edit here or to a shared component shows only after
-running it again. Raise `login/version.lua` with a change worth a password on every machine: a shell that finds a lower
-number installed then offers the copy in a card (`modules/global/login_update.lua`). Nothing under it reloads the main shell.
+running it again. The shell compares the two with `login/hash.sh` at each reload and offers the copy in a card
+(`modules/global/login_update.lua`) when what the screen loads differs. `config/theme.lua`, `config/icons.lua` and
+`lib/util.lua` are left out, since they change most days: run `just login` when one of them changes the screen. Nothing under it reloads the main shell.
 
 | Part | Role |
 | --- | --- |

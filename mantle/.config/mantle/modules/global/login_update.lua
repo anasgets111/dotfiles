@@ -8,21 +8,22 @@ local spinner = require("components.spinner")
 local action_button = require("components.action_button")
 local new_screen = require("modules.global.new_screen")
 
--- The number in the checkout this folder is a link into, then the installed one: 0 for a copy from before the
--- numbers. Silent where this login screen is not the one in use.
-local NUMBERS = [[
+-- `login/hash.sh` of the checkout this folder is a link into, then of the installed one. Silent where this login screen
+-- is not the one in use.
+local HASHES = [[
 [ "$(readlink -f /etc/systemd/system/display-manager.service)" = /usr/lib/systemd/system/greetd.service ] || exit
 grep -qs /etc/greetd/start /etc/greetd/config.toml && [ -e /etc/greetd/mantle/components/lock_scene.lua ] || exit
-cat "$(readlink -f "$1")/../../../login/version.lua"
-cat /etc/greetd/mantle/version.lua 2>/dev/null || echo return 0
+login=$(readlink -f "$(readlink -f "$1")/../../../login")
+"$login/hash.sh" "$login" "$login/system" "$login/system/pam"
+"$login/hash.sh" /etc/greetd/mantle /etc/greetd /etc/pam.d/greetd
 ]]
 
 local UPDATE = [[exec pkexec "$(readlink -f "$(readlink -f "$1")/../../../login/setup.sh")" "$(command -v mantle)"]]
 
 -- `NONE` until read, and on a machine that should not be asked. `READING` is from the press until the result is in.
-local NONE, READING = -1, -2
+local NONE, READING = "", "reading"
 local wanted, have = state("login_update_wanted", NONE), state("login_update_have", NONE)
--- The card put away for this login, and the number last tried.
+-- The card put away for this login, and the hash last tried.
 local later, tried = state("login_update_later", ""), state("login_update_tried", NONE)
 -- Outlives a reload, which a colour change alone brings.
 local runner = session_process { name = "login-update" }
@@ -31,11 +32,10 @@ local run = mantle.processes:map(function(processes)
 end, { running = false })
 
 local function read()
-    process.capture("sh", { "-c", NUMBERS, "sh", mantle.config_dir }, function(out)
-        local numbers = {}
-        for number in (out or ""):gmatch("return (%d+)") do numbers[#numbers + 1] = tonumber(number) end
-        wanted:set(numbers[1] or NONE)
-        have:set(numbers[2] or NONE)
+    process.capture("sh", { "-c", HASHES, "sh", mantle.config_dir }, function(out)
+        local newest, installed = (out or ""):match("^(%x+)\n(%x+)")
+        wanted:set(newest or NONE)
+        have:set(installed or NONE)
     end)
 end
 run:on_change(function(now, before)
@@ -59,8 +59,8 @@ local CANCELLED = 126
 local phase = computed({ have, wanted, tried, later, run },
     function(has, newest, last, put_off, now)
         if now.running or has == READING then return "running" end
-        if has < 0 then return "" end
-        local name = has < newest and (last == newest and now.exit_code ~= CANCELLED and "failed" or "ask")
+        if has == NONE then return "" end
+        local name = has ~= newest and (last == newest and now.exit_code ~= CANCELLED and "failed" or "ask")
             or last == newest and "done" or ""
         return put_off == name .. newest and "" or name
     end, "")
