@@ -57,6 +57,8 @@ return persistent_table {
         -- The screen's level on each power source, as it was left there; these are the first ones.
         brightness_plugged = 100,
         brightness_battery = 50,
+        -- The source they were last switched for, `"plugged"` or `"battery"`.
+        brightness_source = "",
         -- The bar's media visualizer: `"wave"` or `"bars"`, chosen in the media panel or Settings.
         media_visualizer = "wave",
     },

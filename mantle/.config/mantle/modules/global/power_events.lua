@@ -62,6 +62,22 @@ if suspend_pending:get() then
     suspend_soon(false)
 end
 
+-- Each source keeps the level it was left at. The source last seen is on disk, so a start on the other one counts.
+local function switch_brightness()
+    local power, battery, brightness = mantle.power:get(), mantle.battery:get(), mantle.brightness:get()
+    if mantle.storage:get() == nil or not (power and power.on_battery ~= nil and battery and battery.present and brightness) then
+        return
+    end
+    local now, before = power.on_battery and "battery" or "plugged", store.brightness_source:get()
+    if now == before then return end
+    store:set("brightness_source", now)
+    if before == "" then return end
+    store:set("brightness_" .. before, math.max(1, brightness.percent))
+    mantle.brightness:set(store["brightness_" .. now]:get())
+end
+-- Late enough at a start for the store and the brightness to be in.
+timer(3000, switch_brightness)
+
 -- Mains state is `mantle.power` (UPower manager `OnBattery`), not the battery capability.
 mantle.power:on_change(function(power, previous)
     if previous == nil or previous.on_battery == nil or power.on_battery == nil
@@ -85,12 +101,7 @@ mantle.power:on_change(function(power, previous)
         glyph = power.on_battery and icons.battery_levels[2] or icons.battery_ac,
         text = power.on_battery and "Charger disconnected" or "Charger connected",
     })
-    -- Each source keeps the level it was left at.
-    local brightness = mantle.brightness:get()
-    if brightness then
-        store:set(previous.on_battery and "brightness_battery" or "brightness_plugged", math.max(1, brightness.percent))
-        mantle.brightness:set(store[power.on_battery and "brightness_battery" or "brightness_plugged"]:get())
-    end
+    switch_brightness()
 end)
 
 mantle.battery:on_change(function(battery, previous)
@@ -121,6 +132,11 @@ mantle.battery:on_change(function(battery, previous)
             or string.format("Suspends at %d%%", thresholds.suspend), true)
     end
     if crossed(thresholds.suspend) then
+        suspend_soon(false)
+    elseif battery_lib.at_most(battery, thresholds.suspend) and battery.percent < previous.percent
+        and not suspend_pending:get() then
+        -- Woken after that sleep and still unplugged.
+        notify("Battery critical", string.format("%d%% left. Suspends in a minute", battery.percent), true)
         suspend_soon(false)
     end
 end)
