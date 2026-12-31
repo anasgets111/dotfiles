@@ -82,6 +82,48 @@ function notifications.stale(notification, now)
     return notification.urgency ~= "critical" and (notification.timestamp or 0) < now - HISTORY_SECONDS
 end
 
+-- These say what holds only while the shell runs, and it sends them again.
+local OWN = { Battery = true, ["System Updates"] = true }
+-- As many as the next start gets back.
+local KEPT = 50
+
+-- What a start can show again of `list`, newest first: display fields only, since the restart disconnects the sender
+-- and deletes its picture. `was` is the `notification_key` it had.
+function notifications.records(list)
+    local out = {}
+    for _, notification in ipairs(list) do
+        if #out == KEPT then break end
+        if not OWN[notification.app_name] then
+            out[#out + 1] = {
+                was = notification.id < 0 and notification.was or notifications.notification_key(notification),
+                timestamp = notification.timestamp,
+                app_name = notification.app_name,
+                desktop_entry = notification.desktop_entry,
+                app_icon = notification.app_icon,
+                summary = notification.summary,
+                body = util.filter(notification.body, function(span) return span.kind == "text" end),
+                urgency = notification.urgency,
+            }
+        end
+    end
+    return out
+end
+
+-- `records` as notifications, less what is too old or still in `feed`. The server counts ids from 1 again at each
+-- start, so theirs are below 0; the server never gets one.
+function notifications.restored(records, feed, now)
+    local live, out = {}, {}
+    for _, notification in ipairs(feed) do live[notifications.notification_key(notification)] = true end
+    for index, record in ipairs(records) do
+        if not live[record.was] and not notifications.stale(record, now) then
+            local copy = util.with(util.with(record, "id", -index), "actions", {})
+            copy.has_reply, copy.has_default_action, copy.expired, copy.transient = false, false, true, false
+            out[#out + 1] = copy
+        end
+    end
+    return out
+end
+
 -- The card a notification joins: `desktop_entry` (stable, and looks up the installed name and icon),
 -- else `app_name`. Critical ones keep their own card, so later chatter cannot bury an alarm.
 function notifications.group_key(notification)

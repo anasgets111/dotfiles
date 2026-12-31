@@ -52,6 +52,10 @@ return persistent_table {
         screen_recorder = { audio = "desktop", quality = "high", fps = 60, container = "mp4" },
         -- Popups and sounds pause while an app captures the screen, so a chat never lands in a stream.
         notifications_dnd_while_sharing = true,
+        -- Your own Do Not Disturb, never the sharing rule's quiet.
+        notifications_dnd = false,
+        -- What the history held, for the next start (`lib/notification_state.lua`).
+        notifications_kept = {},
         -- Two profiles keyed by mains state. `lib/idle.lua` holds every default.
         idle = {},
         -- The screen's level on each power source, as it was left there; these are the first ones.

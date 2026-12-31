@@ -18,6 +18,22 @@ mantle.notifications:set_sound("critical", SOUNDS .. "bell.oga")
 -- Discord plays its own message sound; ours on top doubles it.
 mantle.notifications:set_app_muted("vesktop", true)
 
+-- The engine forgets Do Not Disturb with the shell.
+mantle.storage:on_change(function(_, previous)
+    if previous == nil and store.notifications_dnd:get() then mantle.notifications:set_dnd(true) end
+end)
+mantle.notifications:on_change(function(now, before)
+    if before and now.dnd ~= before.dnd then store:set("notifications_dnd", now.dnd) end
+end)
+
+-- What the history held when the shell last stopped, or `false` until it is read.
+---@type StateSignal<table[]|false>
+local restored = state("notification_restored", false)
+local function drop_restored(gone)
+    local old = restored:get()
+    if old and #old > 0 then restored:set(util.filter(old, function(notification) return not gone(notification) end)) end
+end
+
 -- Key by id + timestamp so replaced content pops again. Dismiss also removes history.
 M.popup_seen = state("notification_popup_seen", {})
 
@@ -67,6 +83,7 @@ function M.open_history()
             mantle.notifications:dismiss(notification.id)
         end
     end
+    drop_restored(function(notification) return notifications.stale(notification, now) end)
     M.mark_popups_seen()
     if M.view:get() == "" then
         local listed = util.find(M.history:get(),
@@ -165,8 +182,8 @@ M.incoming = computed({ mantle.notifications, sent }, function(payload, replies)
     return with_replies(payload.feed, replies)
 end, {})
 -- What the panel lists and the bell counts.
-M.history = computed({ mantle.notifications, leaving, M.answered }, function(payload, going, replies)
-    return util.filter(with_replies(notifications.history(payload), replies),
+M.history = computed({ mantle.notifications, leaving, M.answered, restored }, function(payload, going, replies, old)
+    return util.filter(with_replies(util.concat(notifications.history(payload), old or {}), replies),
         function(notification) return not going[notifications.notification_key(notification)] end)
 end, {})
 M.count = M.history:map(function(list) return #list end)
@@ -219,9 +236,9 @@ function M.finish_dismiss()
         if not going[notifications.notification_key(reply)] then replies[id] = reply end
     end
     M.answered:set(replies)
-    notifications.dismiss(util.filter((mantle.notifications:get() or {}).feed, function(notification)
-        return going[notifications.notification_key(notification)]
-    end))
+    local function gone(notification) return going[notifications.notification_key(notification)] end
+    notifications.dismiss(util.filter((mantle.notifications:get() or {}).feed, gone))
+    drop_restored(gone)
 end
 
 local function arm_dismiss()
@@ -264,7 +281,7 @@ end
 
 mantle.notifications:on_change(function(inbox)
     local ids, keys, groups = {}, {}, {}
-    for _, notification in ipairs((inbox and inbox.feed) or {}) do
+    for _, notification in ipairs(util.concat(inbox and inbox.feed, restored:get() or {})) do
         ids[tostring(notification.id)] = true
         keys[notifications.notification_key(notification)] = true
         local group = notifications.group_key(notification)
@@ -284,6 +301,25 @@ mantle.notifications:on_change(function(inbox)
     prune(leaving, keys)
     prune(M.expanded_groups, groups)
 end)
+
+-- Keeps the history on disk for the next start. Not before it has been read: that would empty it.
+local saved
+local function save()
+    local inbox = mantle.notifications:get()
+    if mantle.storage:get() == nil or inbox == nil then return end
+    if not restored:get() then
+        restored:set(notifications.restored(store.notifications_kept:get(), inbox.feed, os.time()))
+    end
+    local records = notifications.records(util.concat(notifications.history(inbox), restored:get() or {}))
+    local keys = table.concat(util.map(records, function(record) return record.was end), " ")
+    if keys ~= saved then
+        saved = keys
+        store:set("notifications_kept", records)
+    end
+end
+mantle.notifications:on_change(save)
+mantle.storage:on_change(function(_, previous) if previous == nil then save() end end)
+restored:on_change(save)
 
 -- Typed since the panel last opened or closed. A draft kept from before that holds nothing.
 M.composing = state("notification_composing", false)
