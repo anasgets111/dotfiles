@@ -96,12 +96,13 @@ local function before(left, right)
     return left.sort_name < right.sort_name
 end
 
-local rows = computed({ mantle.network, device }, function(network, target)
+local rows = computed({ mantle.network, device, join.asked }, function(network, target, asked)
     local connecting = network.connecting_ssid
     local joining = target and network_lib.wifi_joining(target)
-    -- The joined network is above the list. A hidden one is scanned under an empty name.
+    -- The joined network is above the list. A hidden one is scanned under an empty name. One whose password is being
+    -- tried counts as active too, and stays: the field sits under its row.
     local out = util.map(util.filter(target and target.available_networks, function(ap)
-        return not ap.active and ap.ssid ~= ""
+        return (not ap.active or ap.ssid == asked) and ap.ssid ~= ""
     end), function(ap)
         return {
             ap = ap,
