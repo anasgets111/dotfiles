@@ -93,7 +93,7 @@ local keybinds = {
 
     -- Media and hardware
     { "XF86AudioRaiseVolume", hl.dsp.exec_cmd(
-        "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+ && wpctl set-mute @DEFAULT_AUDIO_SINK@ 0"),
+        "wpctl set-volume -l 1.5 @DEFAULT_AUDIO_SINK@ 5%+ && wpctl set-mute @DEFAULT_AUDIO_SINK@ 0"),
         { locked = true, repeating = true } },
     { "XF86AudioLowerVolume", hl.dsp.exec_cmd(
         "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- && wpctl set-mute @DEFAULT_AUDIO_SINK@ 0"),

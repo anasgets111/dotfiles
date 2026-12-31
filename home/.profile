@@ -1,6 +1,8 @@
 #!/usr/bin/env sh
 
 export EDITOR=nvim
+# Mantle opens terminal apps (btop, Neovim) with this.
+export TERMINAL=xdg-terminal-exec
 FULL_NAME="$(getent passwd "$USER" | cut -d: -f5 | cut -d, -f1)"
 export FULL_NAME
 
