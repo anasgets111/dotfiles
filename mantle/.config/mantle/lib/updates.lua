@@ -109,7 +109,19 @@ end
 -- The engine drops a check asked for during another, whose list may predate the install.
 local recheck = false
 
-local function advance(new)
+local advance
+
+-- Once a second while the tools run.
+local function follow_tools()
+    local current = run:get()
+    if current.stage ~= "tools" then return end
+    tools.read(current.plan, current.started_at, function(report)
+        if report then advance(model.tools_progress(run:get(), report, os.time())) end
+        if not (report and report.done) then timer(1000, follow_tools) end
+    end)
+end
+
+function advance(new)
     if new == nil then
         return
     end
@@ -122,10 +134,10 @@ local function advance(new)
     end
     if new.finished_at and not old.finished_at then
         finished(new)
-    elseif new.stage == "tools" and (new.started_at ~= old.started_at or new.tool ~= old.tool) then
-        tools.run(new.plan[new.tool], function(code, reason)
-            advance(model.tool_exit(run:get(), new.started_at, new.tool, code, reason, os.time()))
-        end)
+    elseif new.stage == "tools" and old.stage ~= "tools" then
+        tools.start(new.plan, new.started_at)
+        -- By then the engine has said that it runs.
+        timer(1000, follow_tools)
     end
 end
 
@@ -361,6 +373,8 @@ end)
 tools.probe()
 scan_pacnew()
 reconcile()
+-- A run goes on through a reload.
+follow_tools()
 
 return {
     KIND = KIND,

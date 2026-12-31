@@ -83,18 +83,14 @@ function M.failure_reason(u)
         or "The update " .. (u.install_exit_code == nil and "was stopped before it finished" or "stopped with an error")
 end
 
--- A failed tool's reason from its own output, read back to its `▶` marker.
-function M.tool_reason(code, command, log)
+-- A failed tool's reason from the lines it printed itself.
+function M.tool_reason(code, command, own)
     if code == 126 or code == 127 then
-        return command[1] .. (code == 127 and " is not installed" or " couldn't be run")
+        return command .. (code == 127 and " is not installed" or " couldn't be run")
     end
-    local own, error_line, last = {}, nil, nil
-    for index = #log, 1, -1 do
-        local line = log[index]:match("^%s*(.-)%s*$")
-        if line:find("^▶ ") then
-            break
-        end
-        own[#own + 1] = line
+    local error_line, last
+    for index = #own, 1, -1 do
+        local line = M.strip_ansi(own[index]):match("^%s*(.-)%s*$")
         error_line = error_line or (line:lower():find("error", 1, true) and line)
         last = last or (line ~= "" and line)
     end
@@ -153,21 +149,14 @@ function M.on_push(run, u, now)
     return finish(run, { reason = reason }, now)
 end
 
--- `token` and `index` name the tool that exited, so a stale callback changes nothing. A `nil` code is a
--- signal or a reload's kill: the run ends there, counting only the tools it reached.
-function M.tool_exit(run, token, index, code, reason, now)
-    if run.stage ~= "tools" or run.started_at ~= token or run.tool ~= index then
+-- `report` is `{ tool, failures, done }` from the tools' log. One stopped early counts only the tools it reached.
+function M.tools_progress(run, report, now)
+    if run.stage ~= "tools" then
         return nil
+    elseif report.done then
+        return finish(run, { failures = report.failures, plan = { table.unpack(run.plan, 1, report.tool) } }, now)
     end
-    local failures = run.failures or {}
-    if code ~= 0 then
-        failures = { table.unpack(failures) }
-        failures[#failures + 1] = { name = run.plan[index], reason = reason or "Stopped before it finished" }
-    end
-    if code ~= nil and index < #run.plan then
-        return copy(run, { failures = failures, tool = index + 1 })
-    end
-    return finish(run, { failures = failures, plan = { table.unpack(run.plan, 1, index) } }, now)
+    return report.tool ~= run.tool and copy(run, { tool = report.tool }) or nil
 end
 
 function M.outcome(run)
@@ -177,15 +166,19 @@ end
 -- Newer truth replaces an unread result. A failed one clears only on a clean check after its own
 -- recheck, so a check racing the failure does not read it.
 function M.check_ended(run, u)
-    if not run.finished_at or run.read then
-        return nil
-    end
     local outcome = M.outcome(run)
+    -- A failed check brings no new list, so after an install the old one stays out of sight.
+    local rechecked = u.check_error == nil or outcome == "failed"
+    if not run.finished_at or run.read then
+        -- Read before its recheck came, or still at the tools.
+        return rechecked and not run.rechecked and (run.finished_at or run.stage == "tools")
+            and copy(run, { rechecked = true }) or nil
+    end
     if (outcome == "done" and #u.packages > 0)
         or (outcome == "failed" and run.rechecked and u.check_error == nil and #u.packages == 0) then
         return copy(run, { rechecked = true, read = true })
     end
-    return not run.rechecked and copy(run, { rechecked = true }) or nil
+    return rechecked and not run.rechecked and copy(run, { rechecked = true }) or nil
 end
 
 function M.read(run)
@@ -201,6 +194,9 @@ function M.phase(u, run)
     local unread = run.finished_at and not run.read
     if unread and M.outcome(run) ~= "done" then
         return M.outcome(run)
+    elseif run.finished_at and run.kind == "system" and not run.reason and not run.rechecked then
+        -- The list is still the one from before the install.
+        return "done"
     elseif #u.packages > 0 then
         return "pending"
     elseif unread then

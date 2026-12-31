@@ -38,7 +38,7 @@ mantle/.config/mantle/
 | Transient UI | Bar panels share the always-shown `bar` surface, so `reset_on_close` never fires there: declare a disclosure with `disclosure.state` from `lib/disclosure.lua`, which resets on every panel open. A modal resets its state in `ui_state.on_modal_close`, or on open where the fade-out would show it (the launcher), and lists its scrolls in `reset_on_close` |
 | Actions to search for | `lib/actions.lua`: a name, the words people look for it by, its state and what it runs. The launcher draws them, and under Everything also the settings `lib/settings.lua` `find` names that no action does; its `open(page, row)` is the one way to a settings page. A setting that is an action gives `settings.add` a `run`, which its search result calls, and `does`, which says what will happen; a search that finds nothing goes to `ui_state.open_launcher(kind, text)` |
 | Persistence | One `persistent_table` in `lib/store.lua` (`~/.local/state/mantle/state.json`). Add keys to its `defaults` |
-| Processes | `process.run` dies with the generation, `process.detach` outlives the shell, `session_process` survives reloads |
+| Processes | `process.run` dies with the generation, `process.detach` outlives the shell, `session_process` survives reloads but captures no output: have it write a log and read that (`lib/dev_tools.lua`) |
 | Compositor | Per-compositor commands go in `lib/compositor.lua`; behavior reads `mantle.workspaces:get().compositor` |
 | Theme | `config/theme.lua` tokens and `config/icons.lua` glyphs. Never hardcode colours, sizes or spacing |
 | Type | Inter first in `fonts`, then Noto Sans Arabic, then the Nerd Font for the glyphs they lack, whose own stretched Arabic would win before it. The colour emoji stand anywhere: the engine picks them by what the text asks for, so a one-colour icon that is an emoji needs U+FE0E. Only the first family loads its bold by itself, so the Arabic one is listed in `files` too. `theme.mono_font` only for command output. `cell { bold = true }` is weight 600; a text run's `bold` is always 700 |
@@ -84,7 +84,7 @@ fails at boot: Ctrl+Alt+F3, log in, `sudo systemctl disable greetd`, reboot to a
 | A `row`'s `align_h` packs its children and also places the row in a stacking parent, so a fixed-width row centres itself | Wrap it in a `rect` (or `width = "fill"`) to centre only the children |
 | Named state resets when its scalar seed changes; a table seed's new keys stay `nil` in the kept value | Keep the seed stable; read an added key as maybe `nil` |
 | A `state` table with sparse integer keys (notification ids) works in Lua but is missing from `mantle set` | Key it by `tostring(id)` |
-| `process.run` reports a command missing from `PATH` as `on_exit(nil)`, the same as a reload's kill | Run it through `env --`, which exits 127 and says why (`lib/dev_tools.lua`) |
+| `process.run` reports a command missing from `PATH` as `on_exit(nil)`, the same as a reload's kill | Run it through `env --`, which exits 127 and says why |
 | `timer`, `action` and `on_change` last one evaluation | Expect them to re-register on every reload |
 | `geometry` readers resolve again only once every running size on the surface settles, and a node's rect is empty while it is not drawn | Animate a natural size by leaving it unset; copy a rect into a local if it is needed after the node goes |
 | A size left unset eases to a new natural value, but has none to start from when it is then set | Give that `animate` entry a `from` |
