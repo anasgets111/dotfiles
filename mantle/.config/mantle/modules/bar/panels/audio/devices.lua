@@ -280,6 +280,13 @@ local function balance_of(audio)
 end
 
 local balance_held = state("audio_pending_balance", -1)
+-- In percent, left below 0.
+local balance_off = computed({ mantle.audio, balance_held }, function(audio, held)
+    return math.floor(((held >= 0 and held - 1 or balance_of(audio)) or 0) * 100 + 0.5)
+end, 0)
+local function off_centre(colour)
+    return balance_off:map(function(value) return value ~= 0 and theme.PEACH or colour end)
+end
 local balance = row {
     width = "fill",
     height = theme.control.sm,
@@ -296,6 +303,7 @@ local balance = row {
             height = theme.control.sm,
             line = theme.meter_height,
             thumb = true,
+            color = off_centre(theme.FG),
             signal = mantle.audio,
             read = function(audio)
                 local value = balance_of(audio)
@@ -309,10 +317,9 @@ local balance = row {
             end,
             max = 2,
         },
-        cell(computed({ mantle.audio, balance_held }, function(audio, held)
-            local value = math.floor(((held >= 0 and held - 1 or balance_of(audio)) or 0) * 100 + 0.5)
+        cell(balance_off:map(function(value)
             return value == 0 and "Centre" or string.format("%s %d", value < 0 and "L" or "R", math.abs(value))
-        end, "Centre"), theme.DIM, theme.font.sm, { width = theme.control.lg + theme.spacing.md, align = "end", align_v = "center" }),
+        end), off_centre(theme.DIM), theme.font.sm, { width = theme.control.lg + theme.spacing.md, align = "end", align_v = "center" }),
     },
 }
 
