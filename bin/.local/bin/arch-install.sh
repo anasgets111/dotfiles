@@ -868,7 +868,7 @@ SCRIPT
     fi
     "$DOTS_DIR/bin/.local/bin/setup-reboot-required" || log_warning "Failed to install reboot-required hook; continuing."
     # Last, so it sees every service the steps above enabled for all users.
-    SUDO_USER=$USERNAME "$DOTS_DIR/login/setup.sh" /usr/bin/mantle ||
+    SUDO_USER=$USERNAME "$DOTS_DIR/login/setup.sh" ||
         log_warning "Failed to set up the login screen; log in on the text console and run 'just login' in $DOTS_DIR."
     [[ -x "/home/$USERNAME/.local/share/cargo/bin/kdeconnect-service" ]] ||
         log_warning "Phone link and per-window keyboard layout are not installed; follow step 4 of the README's Installation."

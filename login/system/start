@@ -2,7 +2,7 @@
 # greetd runs this as the greeter account. The login screen needs a compositor: the first one installed
 # of those below. Each config ends its compositor with Mantle.
 # To add one, give it a config that runs `$MANTLE_LOGIN` and then quits, and a line here.
-MANTLE_LOGIN="/usr/local/lib/mantle-greeter/mantle -c /etc/greetd/mantle"
+MANTLE_LOGIN="/usr/lib/mantle/mantle -c /etc/greetd/mantle"
 # Data the desktop shell keeps current (`lib/login_theme.lua`); `synced.lua` checks it.
 MANTLE_LOGIN_THEME=$(head -c 4096 /var/lib/mantle-login/theme.json 2>/dev/null)
 export MANTLE_LOGIN MANTLE_LOGIN_THEME

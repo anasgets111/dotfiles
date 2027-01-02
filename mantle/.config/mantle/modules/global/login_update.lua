@@ -18,7 +18,7 @@ login=$(readlink -f "$(readlink -f "$1")/../../../login")
 "$login/hash.sh" /etc/greetd/mantle /etc/greetd /etc/pam.d/greetd
 ]]
 
-local UPDATE = [[exec pkexec "$(readlink -f "$(readlink -f "$1")/../../../login/setup.sh")" "$(command -v mantle)"]]
+local UPDATE = [[exec pkexec "$(readlink -f "$(readlink -f "$1")/../../../login/setup.sh")"]]
 
 -- `NONE` until read, and on a machine that should not be asked. `READING` is from the press until the result is in.
 local NONE, READING = "", "reading"

@@ -56,9 +56,9 @@ running it again. The shell compares the two with `login/hash.sh` at each reload
 | --- | --- |
 | `shell.lua`, `synced.lua` | The screen, and the picture and colours `lib/login_theme.lua` copies to `/var/lib/mantle-login` |
 | `config`, `components`, `lib`, `shaders` | Links to the desktop shell's. The greeter's account has no home of yours: nothing it draws may read `$HOME` or `lib/store.lua` |
-| `system/start` | Starts the first compositor installed, niri then Hyprland |
+| `system/start` | Starts the first compositor installed, niri then Hyprland, and in it the engine pacman installs, which can be older than your own build: what the screen loads must work on both. Keep `mantle-bin` installed, and after a breaking engine update run `just login` before a restart |
 | `system/niri.kdl`, `system/hyprland.lua` | The login's own compositor configs; the desktop's are not read |
-| `setup.sh` | Run by `just login` through sudo and by the card through pkexec. Installs all of it and enables greetd, with the engine build it is given beside the pacman one |
+| `setup.sh` | Run by `just login` through sudo and by the card through pkexec. Installs all of it and enables greetd |
 
 Log in to "Hyprland (uwsm-managed)": it hands the whole login environment to user services, while plain
 Hyprland passes on a short fixed list. Variables that apps need go in `~/.profile`, since greetd runs no fish.

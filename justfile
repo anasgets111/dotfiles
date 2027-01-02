@@ -50,4 +50,4 @@ mantle:
 
 [doc('Install or update the login screen and use it from the next boot (asks for sudo).')]
 login:
-    sudo login/setup.sh "$(command -v mantle)"
+    sudo login/setup.sh

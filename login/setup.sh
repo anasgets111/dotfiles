@@ -1,19 +1,18 @@
 #!/usr/bin/env bash
 # Installs the login screen as root-owned copies: whoever can edit it can run commands as anyone who logs in.
-#   setup.sh MANTLE   copy everything and log in through it from the next boot. Run again after an edit, as
-#                     the desktop's card does through pkexec
+#   setup.sh   copy everything and log in through it from the next boot. Run again after an edit, as the
+#              desktop's card does through pkexec
+# The engine is the one pacman installs, never a build in someone's home, for the same reason.
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
 [ "$(id -u)" = 0 ] || { echo "run it as root" >&2; exit 1; }
-engine=/usr/local/lib/mantle-greeter
+engine=/usr/lib/mantle/mantle
 etc=/etc/greetd
 owner=${SUDO_USER:-$(id -nu "${PKEXEC_UID:?run it through sudo, as the person whose theme it follows}")}
-built=$(dirname "$(readlink -f "${1:?the path of the mantle binary to install}")")
-grep -q 'not starting as a greeter' "$built/mantle" || { echo "$built/mantle has no login screen support" >&2; exit 1; }
+[ -x "$engine" ] || { echo "install mantle-bin first: the login screen runs on it" >&2; exit 1; }
 command -v niri Hyprland >/dev/null || { echo "install niri or hyprland first: the login screen runs in one" >&2; exit 1; }
 # Asked first: installing takes a lock, which a running update holds.
 pacman -Q greetd >/dev/null 2>&1 || pacman -S --noconfirm greetd
-install -Dm755 -t "$engine.new" "$built/mantle" "$built/mantle-renderer"
 install -d -m755 /var/lib/greeter
 install -d -o greeter -g greeter /var/lib/greeter/state
 [ "$(getent passwd greeter | cut -d: -f6)" = /var/lib/greeter ] || usermod -d /var/lib/greeter greeter
@@ -33,10 +32,7 @@ mkdir "$new"
 cp -RL "$here"/{shell.lua,synced.lua,wallpaper.svg,config,components,lib,shaders} "$new"
 echo 'return require("synced").colours' > "$new/config/wallpaper_colours.lua"
 chmod -R u=rwX,go=rX "$new"
-runuser -u greeter -- env -i HOME=/var/lib/greeter PATH=/usr/bin GREETD_SOCK=none "$engine.new/mantle" check -c "$new"
-install -d -m755 "$engine"
-mv -f "$engine.new"/* "$engine"
-rmdir "$engine.new"
+runuser -u greeter -- env -i HOME=/var/lib/greeter PATH=/usr/bin GREETD_SOCK=none "$engine" check -c "$new"
 rm -rf "$etc/mantle"
 mv "$new" "$etc/mantle"
 install -m644 -t "$etc" "$here"/system/{niri.kdl,hyprland.lua,config.toml}
