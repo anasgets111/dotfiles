@@ -71,6 +71,8 @@ weather.code = store.weather_code
 weather.temperature = store.weather_temperature
 weather.daily = store.weather_daily
 weather.hourly = store.weather_hourly
+-- Hour by hour like `hourly`, but it ends some days earlier. An old one is only used for the hours it names.
+weather.air = store.weather_air
 weather.updated_at = store.weather_updated_at
 weather.location = store.weather_location
 
@@ -164,12 +166,29 @@ local function http_get(url, apply)
     end)
 end
 
+-- After the forecast, which shows without it: a failure waits for the next hour.
+local function fetch_air(latitude, longitude)
+    util.fetch_json(string.format(
+        "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=%s&longitude=%s"
+        .. "&timezone=auto&forecast_days=7&past_days=1&hourly=european_aqi,dust",
+        latitude, longitude), function(data, code)
+        if data and type(data.hourly) == "table" then
+            store:set("weather_air", data.hourly)
+        elseif code == nil then
+            return gave_up(nil)
+        else
+            log.warn(("weather: no air quality (curl exited %s)"):format(code))
+        end
+        in_flight:set(false)
+    end)
+end
+
 local function fetch_weather(latitude, longitude)
     http_get(string.format(
         "https://api.open-meteo.com/v1/forecast?latitude=%s&longitude=%s&current_weather=true"
         .. "&timezone=auto&forecast_days=10&past_days=1"
         .. "&daily=temperature_2m_max,temperature_2m_min,weathercode,sunrise,sunset"
-        .. "&hourly=temperature_2m,apparent_temperature,precipitation_probability,weathercode,windspeed_10m",
+        .. "&hourly=temperature_2m,apparent_temperature,precipitation_probability,weathercode,wind_gusts_10m,uv_index",
         latitude, longitude), function(data)
         local current = data.current_weather
         assert(type(current) == "table" and type(data.hourly) == "table", "no current_weather or hourly")
@@ -178,11 +197,11 @@ local function fetch_weather(latitude, longitude)
         store:set("weather_daily", data.daily)
         store:set("weather_hourly", data.hourly)
         store:set("weather_updated_at", os.time())
-        in_flight:set(false)
         weather.failed:set(false)
         retries:set(0)
         next_attempt:set(0)
         log.debug("weather:", current.temperature, "C, code", current.weathercode)
+        fetch_air(latitude, longitude)
     end)
 end
 

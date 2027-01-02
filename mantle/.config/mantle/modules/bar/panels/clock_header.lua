@@ -10,7 +10,8 @@ local panel_header = require("components.panel_header")
 ---@param view string Names the row's hover slot.
 ---@param title string|Bound
 ---@param controls? Node[]
-return function(view, title, controls)
+---@param rest? Node Stands where the way back does while no message waits.
+return function(view, title, controls, rest)
     return panel_header {
         title = title,
         bottom = theme.spacing.sm,
@@ -21,10 +22,11 @@ return function(view, title, controls)
                     glyph = icons.bell_active,
                     visible = ui.count:map(function(count) return count > 0 end),
                 }),
-                cell("All caught up", theme.DIM, theme.font.sm, {
+                rect {
                     align_v = "center",
                     visible = util.is(ui.count, 0),
-                }),
+                    children = { rest or cell("All caught up", theme.DIM, theme.font.sm) },
+                },
             },
         } }),
     }
