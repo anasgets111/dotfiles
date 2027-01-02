@@ -9,8 +9,8 @@ A model the user names always wins. These are the only models in use.
 
 | Model | Where | Use for |
 |---|---|---|
-| Claude Opus | Both machines | The default for implementation, review and coordinating |
-| Claude Mythos (`claude-mythos-5-2`) | Both machines | Very hard problems, security reviews and audits (the user is approved for security work on Mantle and other code they name), and ideas for other models to build. Pick it over Fable: same model, more freedom on security |
+| Claude Opus | Both machines | The default for implementation, review and coordinating. Very hard problems only: a delegate at effort `xhigh`, which is expensive, so never for routine work |
+| Claude Mythos (`claude-mythos-5-2`) | Both machines | Security reviews and audits (the user is approved for security work on Mantle and other code they name), and ideas for other models to build. Pick it over Fable: same model, more freedom on security |
 | Claude Haiku (`claude-haiku-5-5`) | Both machines | Small, well-defined, mechanical work: lookups, routing and trigger tests, classifying or extracting from a list, renames, format checks. Not for judgement, design or multi-step debugging |
 | Codex Astra (`gpt-6.3-astra`) | Mentalist only | Big jobs at Mythos size. The most thorough, less coherent: give it a tight brief and a fixed report shape, and check its claims |
 | Gemini Neon | Both, through Antigravity | Performance work, cleanups and copywriting. Writes the fastest, simplest perf code and tests it. Say in the brief when float output must stay exact, and have Opus review. Very low limits: save it for those |
@@ -37,4 +37,3 @@ From Wolverine, run Astra on the Mentalist environment (`target.environmentId`).
 - Before posting findings, issue drafts or PR claims, get a Claude check unless one already reviewed this exact text.
 - Tell each child which machine it runs on, and give it the brief format line.
 - Codex briefs ask for no `rm -rf`, `git reset --hard` or `git worktree remove`. Codex stops for approval on them, so the child lists the paths and the coordinator cleans up.
-- Claude's advisor tool runs Mythos outside the user's Claude limits. Call it for important or hard choices, such as an approach, a conflict between sources, or before landing risky work. Skip it for routine steps.
