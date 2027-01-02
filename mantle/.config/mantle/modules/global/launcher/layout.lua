@@ -5,7 +5,7 @@ local util = require("lib.util")
 
 ---@class LauncherCell
 ---@field item table
----@field look "tile"|"row"|"top"|"window"|"card"|"picture"
+---@field look "tile"|"row"|"top"|"window"|"picture"
 ---@field x number From the left of the scrolling area, which reaches `theme.spacing.md` past the text.
 ---@field y number From the top of everything that scrolls.
 ---@field width number
@@ -109,33 +109,29 @@ function Sheet:pictures(items)
         math.floor(gap + 0.5), gap)
 end
 
--- With pictures, fewer than five windows on the tab get two to a line, so a few do not leave the window empty.
+-- Fewer than five windows on the tab get two to a line, so a few do not leave the window empty.
 -- A group that fits whole beside those before it shares their line.
 ---@param groups { title?: string, items: table[] }[] One to a workspace.
-function Sheet:windows(groups, pictured)
+function Sheet:windows(groups)
     local count, noted = 0, false
     for _, group in ipairs(groups) do
         count = count + #group.items
         noted = noted or util.find(group.items, function(item) return item.where end) ~= nil
     end
-    local columns = pictured and count >= 5 and 3 or 2
-    local look, left, width, height, gap, aside = "card", REACH, (INNER - 2 * FRAME) / 2, theme.settings_nav_height,
-        2 * FRAME, 2 * FRAME
-    if pictured then
-        look, left, width, gap, aside = "window", REACH - FRAME, (INNER + 2 * FRAME) / columns, theme.spacing.md, 0
-        height = math.floor((width - 2 * FRAME) / 1.6 + 0.5) + (noted and 2 or 1) * WINDOW_LINE + 3 * FRAME
-    end
+    local columns = count >= 5 and 3 or 2
+    local width = (INNER + 2 * FRAME) / columns
+    local height = math.floor((width - 2 * FRAME) / 1.6 + 0.5) + (noted and 2 or 1) * WINDOW_LINE + 3 * FRAME
     local index = 1
     while groups[index] do
         local titles, items = {}, {}
         repeat
             local group = groups[index]
-            titles[#titles + 1] = { text = group.title, x = REACH + #items * (width + aside) }
+            titles[#titles + 1] = { text = group.title, x = REACH + #items * width }
             items = util.concat(items, group.items)
             index = index + 1
         until not groups[index] or #items + #groups[index].items > columns
         if titles[1].text then self:labels(titles) end
-        self:grid(items, columns, look, left, width, height, gap, aside)
+        self:grid(items, columns, "window", REACH - FRAME, width, height, theme.spacing.md)
     end
 end
 

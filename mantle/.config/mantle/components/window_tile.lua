@@ -17,13 +17,6 @@ function M.height(width)
     return picture_height(width) + LABEL_HEIGHT + theme.spacing.xs + 2 * PADDING
 end
 
---- Whether the compositor gives pictures of windows; the engine does not say.
--- ponytail: niri does from the release after 26.04, and has no version here to tell by. Drop this with that one.
----@param workspaces WorkspacesState
-function M.pictured(workspaces)
-    return workspaces.compositor ~= "niri"
-end
-
 ---@param window WindowEntry
 ---@param height integer
 function M.picture(window, height)
@@ -34,14 +27,6 @@ function M.picture(window, height)
         clip = "rounded",
         background = theme.FILL,
         children = {
-            -- The icon stands in; elsewhere it would show through a translucent window.
-            icon {
-                name = util.app_icon(window, "application-x-executable"),
-                size = theme.launcher_icon,
-                align_h = "center",
-                align_v = "center",
-                visible = mantle.workspaces:map(function(workspaces) return not M.pictured(workspaces) end, false),
-            },
             capture { window = window.id, live = 15, fit = "contain", width = "fill", height = "fill" },
         },
     }

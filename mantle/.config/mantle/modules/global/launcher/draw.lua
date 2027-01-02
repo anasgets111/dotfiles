@@ -219,33 +219,6 @@ function M.top(item, _, hands)
     }
 end
 
--- A window without its picture.
----@param hands LauncherHands
-function M.card(item, _, hands)
-    local hovered = hover("launcher-" .. item.id)
-    local lines = { cell(util.name(item.name), theme.FG, theme.font.sm, { width = "fill" }) }
-    if item.where then lines[2] = cell(util.name(item.where), theme.DIM, theme.font.sm, { width = "fill" }) end
-    return row {
-        hover = hovered,
-        width = "fill",
-        height = "fill",
-        align_v = "center",
-        radius = theme.radius.md,
-        -- The plate is its ground while it is selected.
-        background = computed({ hovered, hands.selected }, function(hot, id)
-            return id == item.id and theme.CLEAR or hot and theme.FILL_HOVER or theme.FILL
-        end),
-        animate = { background = theme.motion.plate },
-        padding = { left = theme.spacing.md, right = theme.spacing.md },
-        spacing = theme.spacing.md,
-        on_click = clicks(item, hands),
-        children = {
-            picture_of(item, theme.control.md, theme.control.md),
-            column { width = "fill", align_v = "center", children = lines },
-        },
-    }
-end
-
 ---@param hands LauncherHands
 function M.window(item, place, hands)
     local hovered = hover("launcher-" .. item.id)

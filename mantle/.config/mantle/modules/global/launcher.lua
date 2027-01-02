@@ -21,7 +21,6 @@ local fade = require("components.fade")
 local glyph = require("components.glyph")
 local spinner = require("components.spinner")
 local segmented = require("components.segmented")
-local window_tile = require("components.window_tile")
 local section_header = require("components.section_header")
 local action_button = require("components.action_button")
 local panel_empty_state = require("components.panel_empty_state")
@@ -113,8 +112,7 @@ end, "")
 -- The window in use first, then the one before it, and so on.
 local windows = computed({ mantle.windows, mantle.applications, places }, function(open, applications, names)
     local recent = { table.unpack(open.windows) }
-    -- Mantle 0.21 has no `focus_order`.
-    table.sort(recent, function(left, right) return (left.focus_order or 0) < (right.focus_order or 0) end)
+    table.sort(recent, function(left, right) return left.focus_order < right.focus_order end)
     return util.map(recent, function(window)
         local app = util.app_entry(applications, window.app_id)
         local app_name = app and app.name or window.app_id
@@ -141,7 +139,6 @@ local previous = computed({ windows, here }, function(open, workspace)
     local back = open[1] and (open[1].place ~= workspace and open[1] or open[2])
     return back and back.id or ""
 end, "")
-local pictured = mantle.workspaces:map(function(workspaces) return window_tile.pictured(workspaces) end, false)
 -- Prepared once; the lists below only pick from them.
 local action_items = {}
 local available_actions = actions.collect()
@@ -296,7 +293,7 @@ end
 
 function FILL.windows(sheet, text, found)
     if text ~= "" then
-        return sheet:windows({ { items = (search.rank(found.windows, text)) } }, found.pictured)
+        return sheet:windows({ { items = (search.rank(found.windows, text)) } })
     end
     -- One group to a workspace, the one used last first.
     local groups, by_title = {}, {}
@@ -308,7 +305,7 @@ function FILL.windows(sheet, text, found)
         end
         table.insert(by_title[title].items, util.with(item, "where", item.note))
     end
-    sheet:windows(groups, found.pictured)
+    sheet:windows(groups)
 end
 
 function FILL.actions(sheet, text, found)
@@ -327,8 +324,8 @@ end
 
 local sheet = computed(
     { tab, trimmed, app_index, recent_apps, windows, available_actions, wallpaper.folder, store.currency_rates,
-        store.currency_updated_at, util.today, pictured },
-    function(current, text, index, recent, open, available, folder, rates, updated_at, today, live)
+        store.currency_updated_at, util.today },
+    function(current, text, index, recent, open, available, folder, rates, updated_at, today)
         local out = layout.sheet()
         FILL[current](out, text, {
             apps = index,
@@ -339,7 +336,6 @@ local sheet = computed(
             rates = rates,
             updated_at = updated_at,
             today = today,
-            pictured = live,
         })
         return out:done()
     end, layout.sheet())
