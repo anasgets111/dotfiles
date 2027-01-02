@@ -420,10 +420,7 @@ theme.clock_feed_height        = s(470, 368)
 theme.weather_curve_height     = s(103, 80)
 theme.weather_day_height       = s(99, 87)
 theme.weather_today_width      = s(56, 46)
--- A graph's card at its least, then a row's name, what is left and its percentage.
-theme.system_graph_height      = s(90, 72)
-theme.system_name_width        = s(75, 60)
-theme.system_left_width        = s(105, 84)
+-- A reading's percentage.
 theme.system_percent_width     = s(40, 37)
 
 -- As wide as its longest entry, between these.

@@ -11,3 +11,4 @@
 | A sender that quits takes its action and Reply buttons along, so a pop-up from `notify-send` or `gdbus call` shows none | Send from a script that stays on the bus |
 | `wtype` types into whatever has the keyboard, and Escape there stops a T3 run | Go to an empty workspace first, and read the field's state back before typing |
 | A real or virtual pointer can move between the aim and the click, and one click on Log out ends the session | Never click near the power buttons on the live session. Test them in a copy of the config with those actions stubbed, inside a nested niri: `dbus-run-session -- niri -c <minimal.kdl> -- <start script>`, driven with `mantle input --pid` |
+| `gpu-screen-recorder` scrambles the picture on the desktop's NVIDIA card, by region and by whole screen | Judge looks from `grim` stills; its frames are only good for timing a motion |

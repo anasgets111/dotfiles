@@ -142,6 +142,7 @@ icons.weather_storm    = "\u{EBDB}" -- thunderstorm
 icons.weather_wind     = "\u{EFD8}" -- air
 icons.weather_dust     = "\u{E3EA}" -- grain
 icons.bad_air          = "\u{F218}" -- masks
+icons.hot              = "\u{EF55}" -- local_fire_department
 
 -- Screen recorder: the bar's idle circle, paused, and the two captures the panel can start.
 icons.record_start     = "\u{E061}" -- fiber_manual_record

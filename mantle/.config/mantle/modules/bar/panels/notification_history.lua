@@ -262,7 +262,7 @@ end
 for _, view in ipairs({
     { at = 3, id = "messages", name = "Notifications", icon = icons.bell_active,   words = "alerts, do not disturb" },
     { at = 6, id = "weather",  name = "Weather",       icon = icons.weather_cloud, words = "forecast, tomorrow, rain, temperature, sun, wind" },
-    { at = 7, id = "system",   name = "System",        icon = icons.cpu,           words = "cpu, processor, memory, ram, disk, temperature, processes" },
+    { at = 7, id = "system",   name = "System",        icon = icons.cpu,           words = "cpu, processor, graphics, memory, ram, disk, drives, network, download, upload, temperature, apps" },
     { at = 8, id = "month",    name = "Calendar",      icon = icons.calendar,      words = "clock, date, month, day" },
 }) do
     actions.add {
