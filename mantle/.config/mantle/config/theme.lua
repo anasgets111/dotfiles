@@ -467,8 +467,6 @@ theme.osd_value_width          = s(47, 38)
 theme.dialog_width             = s(450, 360)
 -- A dialog that is not a modal sits this far below the top edge, clear of the bar.
 theme.dialog_top_margin        = s(96, 64)
--- One calendar day cell, square.
-theme.calendar_day             = s(30, 24)
 
 -- The lock screen's clock, set on the wallpaper as the one large thing on it.
 theme.lock_clock               = s(160, 96)

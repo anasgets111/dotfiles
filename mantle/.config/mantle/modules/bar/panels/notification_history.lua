@@ -232,7 +232,7 @@ local messages = column {
 }
 
 -- ## Panel
-local views = { messages = messages, month = calendar.view, weather = weather.view, system = system_info.view }
+local views = { messages = messages, month = calendar, weather = weather.view, system = system_info.view }
 for name, view in pairs(views) do
     view.id = "clock-view-" .. name
     view.opacity = 1

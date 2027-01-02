@@ -66,42 +66,60 @@ end)
 
 local function snows(code) return weather.info(code).glyph == "weather_snow" end
 
-local shown = computed({ weather.hourly, weather.daily, weather.air, hour, ui.weather_day, week, flags },
-    function(hourly, daily, air, now, offset, all, flagged)
-        local line = forecast.hours(hourly, daily, air, now, offset)
-        local day = { table.unpack(line, forecast.OVERRUN + 1, #line - forecast.OVERRUN) }
-        if #day == 0 then
+local function outlook(offset)
+    return computed({ weather.hourly, weather.daily, weather.air, hour, offset, week, flags },
+        function(hourly, daily, air, now, offset, all, flagged)
+            local line = forecast.hours(hourly, daily, air, now, offset)
+            local day = { table.unpack(line, forecast.OVERRUN + 1, #line - forecast.OVERRUN) }
+            if #day == 0 then
+                return {
+                    now = now,
+                    offset = offset,
+                    line = {},
+                    day = {},
+                    risks = {},
+                    headline = "No forecast for this day",
+                    advice = ""
+                }
+            end
+            local risks = forecast.risks(day)
+            local worst = forecast.worst(risks, day)
+            local next_wet
+            for index = #all.days, 2, -1 do
+                if all.days[index].code > 50 then next_wet = { offset = index - 1, code = all.days[index].code } end
+            end
+            local clothes = forecast.clothes(day, offset)
             return {
                 now = now,
                 offset = offset,
-                line = {},
-                day = {},
-                risks = {},
-                headline = "No forecast for this day",
-                advice = ""
+                line = line,
+                day = day,
+                low = all.low,
+                high = all.high,
+                risks = util.filter(risks, function(risk) return risk.kind ~= "wet" end),
+                worst = worst and RISKS[worst.kind] and worst or nil,
+                headline = forecast.headline(day, now, offset, snows, next_wet),
+                -- A long first half leaves no room; the day's own icon says it too.
+                advice = offset == 0 and #clothes <= 24 and clothes .. forecast.ahead(flagged, now) or clothes,
             }
-        end
-        local risks = forecast.risks(day)
-        local worst = forecast.worst(risks, day)
-        local next_wet
-        for index = #all.days, 2, -1 do
-            if all.days[index].code > 50 then next_wet = { offset = index - 1, code = all.days[index].code } end
-        end
-        local clothes = forecast.clothes(day, offset)
-        return {
-            now = now,
-            offset = offset,
-            line = line,
-            day = day,
-            low = all.low,
-            high = all.high,
-            risks = util.filter(risks, function(risk) return risk.kind ~= "wet" end),
-            worst = worst and RISKS[worst.kind] and worst or nil,
-            headline = forecast.headline(day, now, offset, snows, next_wet),
-            -- A long first half leaves no room; the day's own icon says it too.
-            advice = offset == 0 and #clothes <= 24 and clothes .. forecast.ahead(flagged, now) or clothes,
-        }
-    end)
+        end)
+end
+local shown = outlook(ui.weather_day)
+local today = outlook(state("weather_today", 0))
+
+---@param risk ForecastRisk|false|nil
+local function title(now, risk)
+    return risk and forecast.warning(RISKS[risk.kind].name, risk, now.day, now.now, now.offset) or now.headline
+end
+
+-- What the bar's icon warns of: dust, wind or bad air that is here or starts within three hours. Fog has the
+-- weather's own icon once it comes.
+local AHEAD = 3
+local soon = computed({ weather.status, today }, function(status, now)
+    return (status == "ok" or status == "old") and util.find(now.risks, function(risk)
+        return risk.kind ~= "fog" and risk.from <= 1 + AHEAD
+    end) or false
+end, false)
 
 -- ## The curve
 local OUT = theme.spacing.lg
@@ -512,7 +530,7 @@ local read_at = cell(computed({ weather.status, weather.fetching, weather.update
     end, ""), util.choose(old, theme.PEACH, theme.DIM), theme.font.sm)
 local header = clock_header("weather", computed({ weather.status, shown, named }, function(status, now, risk)
     return status == "loading" and "Getting the weather" or status == "none" and "No weather yet"
-        or risk and forecast.warning(RISKS[risk.kind].name, risk, now.day, now.now, now.offset) or now.headline
+        or title(now, risk)
 end), { panel_action_icon(icons.refresh, weather.refresh, {
     slot = "weather-refresh",
     spinning = weather.fetching,
@@ -534,6 +552,11 @@ header.margin = { bottom = theme.spacing.xs }
 local live = { advice, graph, values, days }
 return {
     ink = ink,
+    -- For the bar: `{ glyph, ink }` or false, and the line that says what it means, else the day's.
+    warning = soon:map(function(risk) return risk and RISKS[risk.kind] end),
+    summary = computed({ weather.status, today, soon }, function(status, now, risk)
+        return (status == "ok" or status == "old") and title(now, risk or now.worst) or "No weather yet"
+    end, "No weather yet"),
     view = column {
         width = "fill",
         children = {

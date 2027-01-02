@@ -8,7 +8,7 @@ local glyph = require("components.glyph")
 local swap = require("components.swap")
 local tooltip = require("components.tooltip")
 local button = require("modules.bar.button")
-local calendar = require("modules.bar.panels.minimal_calendar")
+local forecast = require("modules.bar.panels.weather")
 local weather = require("lib.weather")
 local ui_state = require("lib.ui_state")
 local notification_state = require("lib.notification_state")
@@ -27,8 +27,10 @@ local weather_now = row {
     spacing = theme.spacing.xs,
     visible = weather.code:map(function(code) return code >= 0 end),
     children = {
-        glyph(computed({ weather.code, weather.night }, weather.glyph), weather.code:map(function(code)
-            return TINT[weather.info(code).glyph] or theme.DIM
+        glyph(computed({ forecast.warning, weather.code, weather.night }, function(warning, code, night)
+            return warning and warning.glyph or weather.glyph(code, night)
+        end), computed({ forecast.warning, weather.code }, function(warning, code)
+            return warning and warning.ink or TINT[weather.info(code).glyph] or theme.DIM
         end), theme.icon.md, { align_v = "center", font_variations = theme.symbol_axes.filled }),
         words(weather.temperature:map(function(celsius) return string.format("%d°", celsius) end)),
     },
@@ -90,27 +92,5 @@ return {
         },
         open = ui_state.panel_showing(notification_history.kind),
     },
-    tooltips = { tooltip {
-        slot = SLOT,
-        width = calendar.width + theme.spacing.md * 2,
-        children = {
-            cell(util.label(util.today, function(noon) return (os.date("%A %d %B", noon):gsub(" 0", " ")) end), theme.FG,
-                theme.font.sm, { width = "fill", bold = true }),
-            -- Short, so all but a long city fits one line.
-            cell(computed({ weather.code, weather.location, weather.updated_at, mantle.clock },
-                function(code, where, at, system)
-                    local place = (where.place_name or ""):match("^[^,]*")
-                    return code < 0 and "" or weather.info(code).desc .. (place ~= "" and " in " .. place or "")
-                        .. (at > 0 and ", " .. util.ago(at, system.time) or "")
-                end, ""), theme.DIM, theme.font.xs, {
-                width = "fill", wrap = "word", max_lines = 2, visible = weather.code:map(function(code) return code >= 0 end),
-            }),
-            column {
-                width = "fill",
-                padding = { top = theme.spacing.sm, bottom = theme.spacing.sm },
-                children = { calendar.node },
-            },
-            cell("Middle-click for Do Not Disturb", theme.DIM, theme.font.xs, { width = "fill" }),
-        },
-    } },
+    tooltips = { tooltip { slot = SLOT, text = forecast.summary, detail = "Middle-click for Do Not Disturb" } },
 }

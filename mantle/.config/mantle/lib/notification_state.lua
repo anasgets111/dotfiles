@@ -101,7 +101,7 @@ function M.hide_popup(notification)
     M.popup_seen:set(util.with(M.popup_seen:get(), notifications.notification_key(notification), true))
 end
 
--- What the clock panel shows with nothing to read: the bar's tooltip has the month, so the hours ahead.
+-- What the clock panel shows with nothing to read.
 local function idle_view()
     local status = weather.status:get()
     return (status == "ok" or status == "old") and "weather" or "system"

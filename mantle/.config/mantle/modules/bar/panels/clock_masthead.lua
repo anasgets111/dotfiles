@@ -40,6 +40,8 @@ local sky = tab("weather", "Weather", { height = HALF }, function(ink)
         cell(computed({ known, weather.temperature }, function(on, celsius)
             return on and string.format("%d°", celsius) or "Weather"
         end), ink(theme.FG), util.choose(known, theme.font.md, theme.font.sm), { bold = true, align_v = "center" }),
+        cell(weather.location:map(function(where) return (where.place_name or ""):match("^[^,]*") end), ink(theme.DIM),
+            theme.font.xs, { visible = known, max_width = theme.clock_side_width // 4, align_v = "center" }),
         cell(computed({ weather.status, weather.range }, function(status, range)
             return status == "loading" and "Updating" or status == "none" and "Unavailable" or range
         end), ink(theme.DIM), theme.font.sm, { width = "fill", align = "end", align_v = "center" }),
