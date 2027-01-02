@@ -129,7 +129,7 @@ weather.status = computed({ weather.failed, weather.daily, weather.hourly, util.
     end)
 
 -- `state`, not locals: a save keeps the backoff. A reload kills a live fetch, and its `exit_cb(nil)`
--- clears `in_flight` before the new evaluation runs. `0` means nothing is scheduled yet.
+-- clears `in_flight` once the new top level has run. `0` means nothing is scheduled yet.
 local in_flight = state("weather_fetching", false)
 weather.fetching = in_flight
 local retries = state("weather_retries", 0)

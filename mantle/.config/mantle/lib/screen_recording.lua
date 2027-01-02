@@ -241,6 +241,8 @@ local function start(target)
         return
     end
 
+    -- One a reload armed for the selection it ended would fail this one.
+    if start_check then start_check:cancel() end
     attempt:set("starting")
     selecting = process.capture("slurp", { "-o", "-f", "%o %wx%h+%x+%y" }, function(region, code)
         selecting = nil

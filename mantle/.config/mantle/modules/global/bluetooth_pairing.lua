@@ -92,6 +92,7 @@ local field = input {
             if asked ~= nil and is_entry(asked) then
                 return { capability = "bluetooth", action = "pair", name = asked.id .. "/" .. asked.mac }
             end
+            return nil
         end),
         on_cancel = answer(false),
     },

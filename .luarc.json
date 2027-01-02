@@ -1,6 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/LuaLS/vscode-lua/master/setting/schema.json",
   "format.enable": true,
+  "runtime.version": "Lua 5.5",
   "runtime.builtin": {
     "os": "disable",
     "debug": "disable"

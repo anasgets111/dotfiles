@@ -5,7 +5,7 @@
 | Command | Use |
 | --- | --- |
 | `just` | Gate before done: `lua` (parse + format), `types` (LuaLS on the root `.luarc.json`), `mantle`. `just fmt` formats |
-| `mantle check -c mantle/.config/mantle` | Run after every edit (`just mantle`). Evaluates the config with no Wayland and no subprocesses, then lays it out four times: every capability `nil`, one sample push each (one-entry lists, booleans `true`), the same with booleans `false` and each enum's last variant, and the first push with empty lists. Writes no state |
+| `mantle check -c mantle/.config/mantle` | Run after every edit (`just mantle`). Evaluates the config with no Wayland and no subprocesses, then lays it out five times: every capability `nil`, one sample push each (one-entry lists, booleans `true`), the same with booleans `false` and each enum's last variant, the first push with empty lists, and the first push with every optional field absent. Writes no state |
 | `mantle log [-f]` | Running shell output. Debug from Lua with `log.debug(...)`, `log.info(...)`, `log.warn(...)`: stamped with time and level, unlike a bare `print()` |
 | `luac -p file.lua` | Syntax check (Lua 5.5) |
 | `hyprctl repl '<lua>'` | Evaluate `hl.*` in the running Hyprland without a reload |

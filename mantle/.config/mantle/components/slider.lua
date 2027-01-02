@@ -161,7 +161,7 @@ return function(opts)
     local fill_opacity = opts.fill_visible and util.choose(opts.fill_visible, 1, 0)
     local fill_animate = fill_opacity and { opacity = { duration = theme.animation_ms, easing = "out_cubic" } }
 
-    -- `%d` raises on a float in Lua 5.4.
+    -- `%d` raises on a float in Lua 5.5.
     local function percent(value)
         return string.format("%d%%", math.floor(math.min(1, value / full) * 100 + 0.5))
     end

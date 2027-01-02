@@ -261,8 +261,8 @@ local function sync_inhibit(reasons)
     end
 end
 own_reasons:on_change(sync_inhibit)
--- Registering fires nothing, and a reload drops queued changes while a failed one leaves no handler:
--- without this call such a change would leave the hold wrong.
+-- Registering fires nothing, and a reload drops queued changes: without this call such a change would leave the
+-- hold wrong.
 sync_inhibit(own_reasons:get())
 
 --- The compositor's last hold has not been confirmed since input resumed.

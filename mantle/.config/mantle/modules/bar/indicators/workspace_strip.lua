@@ -120,7 +120,7 @@ local function drag_handler(workspace, focus)
                     return
                 end
                 dragging_from:set(workspace.id)
-                drag_icon:set(util.app_icon(workspace):get())
+                drag_icon:set(util.app_icon(workspace):get() or "")
                 drag_glyph:set(glyph_of(workspace))
             end
             drag_pos:set({ x = x - SIZE / 2, y = y - SIZE / 2 })
