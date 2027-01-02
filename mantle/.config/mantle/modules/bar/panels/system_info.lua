@@ -488,10 +488,17 @@ local gpu = {
     details = computed({ hour, mantle.sysinfo, readings.graphics_holder, gpu_name, store.clock_24h },
         function(now, sysinfo, holder, name, full)
             local used = gpu_of(sysinfo, "mem_used")
+            local sum, count = 0, 0
+            for _, moment in ipairs(now.moments) do
+                if moment.gpu then sum, count = sum + moment.gpu, count + 1 end
+            end
+            local mean = count > 0 and sum / count
             return {
                 used and { amount(used), "Memory in use" } or { name, "Card" },
                 peak_of(now, "gpu", percent, full, "Peak"),
-                peak_of(now, "gpu_temp", degrees, full, "Hottest"),
+                -- Graphics inside the processor have no heat of their own.
+                highest(now, "gpu_temp") and peak_of(now, "gpu_temp", degrees, full, "Hottest")
+                or { mean and percent(mean) or "--", "Average this hour" },
                 holder.name ~= "" and { holder.name, "Holds " .. amount(holder.amount) }
                 or used and { name, "Card" } or nil,
             }

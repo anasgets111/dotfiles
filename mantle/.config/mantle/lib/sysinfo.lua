@@ -206,11 +206,12 @@ end
 -- ## The hour
 -- Heat and graphics over the running half minute, looked at each second.
 local heat, graphics
+-- When polling of the graphics began. What is there before its first answer is the last reading, however old.
+local polled_from
 local function watch(sysinfo)
     if not sysinfo then return end
     heat = math.max(heat or 0, table.unpack(sysinfo.temp_cores or {}))
-    -- Without polling this is the last reading, however old.
-    local gpu = (showing:get() or on_mains:get()) and sysinfo.gpu
+    local gpu = polled_from and mantle.clock:now() - polled_from >= 2 and sysinfo.gpu
     if gpu then
         graphics = graphics or { sum = 0, count = 0, temp = 0 }
         graphics.sum, graphics.count = graphics.sum + (gpu.util_percent or 0), graphics.count + 1
@@ -302,6 +303,7 @@ end)
 local function sync_polling()
     local on = showing:get()
     local function every(seconds) return on and seconds or 0 end
+    polled_from = (on or on_mains:get()) and (polled_from or mantle.clock:now()) or nil
     mantle.sysinfo:configure({
         cpu_interval = every(1),
         temp_interval = on and 1 or 10,
