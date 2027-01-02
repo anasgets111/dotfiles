@@ -1,5 +1,5 @@
 -- One button holds the bell, the weather and the clock. Seconds are omitted: a per-second clock re-resolves
--- for a digit nobody reads. Twelve-hour is fixed, because a config has no locale to ask.
+-- for a digit nobody reads.
 local theme = require("config.theme")
 local util = require("lib.util")
 local icons = require("config.icons")
@@ -10,6 +10,7 @@ local tooltip = require("components.tooltip")
 local button = require("modules.bar.button")
 local forecast = require("modules.bar.panels.weather")
 local weather = require("lib.weather")
+local store = require("lib.store")
 local ui_state = require("lib.ui_state")
 local notification_state = require("lib.notification_state")
 local notification_history = require("modules.bar.panels.notification_history")
@@ -61,14 +62,15 @@ local bell = row {
     },
 }
 
-local date_and_time = words(util.label(util.minute, function(minute)
+local date_and_time = words(computed({ util.minute, store.clock_24h }, function(minute, full)
     local at = minute * 60
+    local hours, half = util.time(at, full):match("^(%S+)(.*)$")
     return {
         { text = os.date("%a %d %b ", at):gsub(" 0", " ") },
-        { text = (os.date("%I:%M", at):gsub("^0", "")),   bold = true },
-        { text = os.date(" %p", at) },
+        { text = hours,                                   bold = true },
+        { text = half },
     }
-end))
+end, "--"))
 
 local open = ui_state.panel_toggler(notification_history.kind)
 

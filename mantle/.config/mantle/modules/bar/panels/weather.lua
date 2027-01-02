@@ -5,6 +5,7 @@ local theme = require("config.theme")
 local icons = require("config.icons")
 local util = require("lib.util")
 local weather = require("lib.weather")
+local store = require("lib.store")
 local forecast = require("lib.forecast")
 local ui = require("lib.notification_state")
 local cell = require("components.cell")
@@ -67,14 +68,15 @@ end)
 local function snows(code) return weather.info(code).glyph == "weather_snow" end
 
 local function outlook(offset)
-    return computed({ weather.hourly, weather.daily, weather.air, hour, offset, week, flags },
-        function(hourly, daily, air, now, offset, all, flagged)
+    return computed({ weather.hourly, weather.daily, weather.air, hour, offset, week, flags, store.clock_24h },
+        function(hourly, daily, air, now, offset, all, flagged, full)
             local line = forecast.hours(hourly, daily, air, now, offset)
             local day = { table.unpack(line, forecast.OVERRUN + 1, #line - forecast.OVERRUN) }
             if #day == 0 then
                 return {
                     now = now,
                     offset = offset,
+                    full = full,
                     line = {},
                     day = {},
                     risks = {},
@@ -88,17 +90,18 @@ local function outlook(offset)
             for index = #all.days, 2, -1 do
                 if all.days[index].code > 50 then next_wet = { offset = index - 1, code = all.days[index].code } end
             end
-            local clothes = forecast.clothes(day, offset)
+            local clothes = forecast.clothes(day, offset, full)
             return {
                 now = now,
                 offset = offset,
+                full = full,
                 line = line,
                 day = day,
                 low = all.low,
                 high = all.high,
                 risks = util.filter(risks, function(risk) return risk.kind ~= "wet" end),
                 worst = worst and RISKS[worst.kind] and worst or nil,
-                headline = forecast.headline(day, now, offset, snows, next_wet),
+                headline = forecast.headline(day, now, offset, snows, next_wet, full),
                 -- A long first half leaves no room; the day's own icon says it too.
                 advice = offset == 0 and #clothes <= 24 and clothes .. forecast.ahead(flagged, now) or clothes,
             }
@@ -109,7 +112,8 @@ local today = outlook(state("weather_today", 0))
 
 ---@param risk ForecastRisk|false|nil
 local function title(now, risk)
-    return risk and forecast.warning(RISKS[risk.kind].name, risk, now.day, now.now, now.offset) or now.headline
+    return risk and forecast.warning(RISKS[risk.kind].name, risk, now.day, now.now, now.offset, now.full) or now
+        .headline
 end
 
 -- What the bar's icon warns of: dust, wind or bad air that is here or starts within three hours. Fog has the
@@ -346,7 +350,9 @@ local axis = row {
                 item:map(function(now) return now and ink(now.code) or theme.DIM end), theme.icon.lg,
                 { align = "center", font_variations = theme.symbol_axes.filled }),
             -- Clear under the pill, not hidden: the axis takes its height from this line.
-            cell(item:map(function(now) return now and forecast.clock(now.hour) or "" end),
+            cell(computed({ item, store.clock_24h }, function(now, full)
+                    return now and forecast.clock(now.hour, full) or ""
+                end),
                 util.choose(clear_of(index, 2), theme.DIM, theme.with_opacity(theme.DIM, 0)), theme.font.xs,
                 { align = "center" }),
         } }
@@ -364,7 +370,7 @@ local pill = rect {
         return { x = math.max(-theme.spacing.sm, math.min(WIDTH - PILL + theme.spacing.sm, x_of(index - 1) - PILL / 2)), y = 0 }
     end),
     children = { cell(computed({ shown, read }, function(now, index)
-        return now.day[index] and forecast.clock(now.day[index].hour) or ""
+        return now.day[index] and forecast.clock(now.day[index].hour, now.full) or ""
     end), theme.FG, theme.font.xs, { bold = true, width = "fill", align = "center" }) },
 }
 
@@ -383,9 +389,10 @@ local advice = row {
     spacing = theme.spacing.sm,
     children = {
         cell(shown:map(function(now) return now.advice end), theme.FG, theme.font.sm, { width = "fill" }),
-        cell(computed({ weather.daily, week, ui.weather_day, old }, function(daily, all, offset, stale)
+        cell(computed({ weather.daily, week, ui.weather_day, old, store.clock_24h }, function(daily, all, offset, stale,
+                                                                                              full)
             local day = all.days[offset + 1]
-            return stale and "Couldn't update" or day and weather.daylight(daily, day.index) or ""
+            return stale and "Couldn't update" or day and weather.daylight(daily, day.index, full) or ""
         end), util.choose(old, theme.PEACH, theme.DIM), theme.font.sm),
     },
 }
@@ -393,7 +400,7 @@ local advice = row {
 -- ## The five values
 -- Each keeps its place, so a pointer on the curve only changes the words.
 local facts = computed({ shown, read }, function(now, index)
-    return #now.day > 0 and forecast.facts(now.day, now.offset, index) or {}
+    return #now.day > 0 and forecast.facts(now.day, now.offset, index, now.full) or {}
 end)
 local SHARES = { 74, 80, 92, 74, 78 }
 local values = row {
@@ -421,26 +428,37 @@ local function day_box(offset, count)
     return offset == 0 and { x = 0, width = TODAY } or { x = TODAY + (offset - 1) * rest, width = rest }
 end
 
+-- Between two grounds side by side. The whole box takes the click.
+local BETWEEN = theme.spacing.xs
 local function day_button(day, offset, count)
     local hovered = hover("weather-day-" .. offset)
     local chosen = util.is(ui.weather_day, offset)
-    return column {
+    return rect {
         width = day_box(offset, count).width,
         height = theme.weather_day_height,
-        padding = { top = theme.spacing.sm },
-        radius = theme.radius.md,
         hover = hovered,
-        background = computed({ hovered, chosen }, function(hot, on) return hot and not on and theme.FILL or theme.CLEAR end),
-        animate = { background = theme.motion.hover },
         on_click = util.on_left(function() ui.weather_day:set(offset) end),
         children = {
-            cell(day.name, util.choose(chosen, theme.ACCENT, theme.FG), theme.font.sm, { align = "center" }),
-            rect { width = "fill", height = theme.section_header_height + theme.spacing.md, children = {
-                glyph(day.flag and day.flag.glyph or weather.glyph(day.code), day.flag and day.flag.ink or ink(day.code),
-                    theme.icon.lg, { align = "center", align_v = "center", font_variations = theme.symbol_axes.filled }),
+            rect {
+                width = "fill",
+                height = "fill",
+                margin = { left = BETWEEN / 2, right = BETWEEN / 2 },
+                radius = theme.radius.md,
+                background = computed({ hovered, chosen }, function(hot, on)
+                    return hot and not on and theme.FILL or
+                        theme.CLEAR
+                end),
+                animate = { background = theme.motion.hover },
+            },
+            column { width = "fill", padding = { top = theme.spacing.sm }, children = {
+                cell(day.name, util.choose(chosen, theme.ACCENT, theme.FG), theme.font.sm, { align = "center" }),
+                rect { width = "fill", height = theme.section_header_height + theme.spacing.md, children = {
+                    glyph(day.flag and day.flag.glyph or weather.glyph(day.code), day.flag and day.flag.ink or ink(day.code),
+                        theme.icon.lg, { align = "center", align_v = "center", font_variations = theme.symbol_axes.filled }),
+                } },
+                cell(degrees(day.high), theme.FG, theme.font.sm, { bold = true, align = "center" }),
+                cell(degrees(day.low), theme.DIM, theme.font.sm, { align = "center" }),
             } },
-            cell(degrees(day.high), theme.FG, theme.font.sm, { bold = true, align = "center" }),
-            cell(degrees(day.low), theme.DIM, theme.font.sm, { align = "center" }),
         },
     }
 end
@@ -463,11 +481,11 @@ local days = rect {
     on_wheel_x = turn,
     children = {
         rect {
-            width = plate_box:map(function(box) return box.width end),
+            width = plate_box:map(function(box) return box.width - BETWEEN end),
             height = "fill",
             radius = theme.radius.md,
             background = theme.ACCENT_LIGHT,
-            translate = plate_box:map(function(box) return { x = box.x, y = 0 } end),
+            translate = plate_box:map(function(box) return { x = box.x + BETWEEN / 2, y = 0 } end),
             animate = { translate = theme.motion.plate, width = theme.motion.plate },
         },
         row { children = week:map(function(all)

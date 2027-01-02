@@ -6,6 +6,7 @@ local cell        = require("components.cell")
 local lock_scene  = require("components.lock_scene")
 local identity    = require("lib.identity")
 local weather     = require("lib.weather")
+local store       = require("lib.store")
 
 -- Keep the lock until the card's exit finishes, plus scheduling slack.
 local LEAVE_SLACK = 60
@@ -28,6 +29,7 @@ end
 local function content(output)
     return lock_scene.scene({
         up = up,
+        clock_24h = store.clock_24h,
         wallpaper = wallpaper.path_of(output),
         fit = wallpaper.fit_of(output),
         -- Thaw halfway on exit to avoid a sharp flash under the fading card.

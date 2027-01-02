@@ -54,7 +54,7 @@ running it again. The shell compares the two with `login/hash.sh` at each reload
 
 | Part | Role |
 | --- | --- |
-| `shell.lua`, `synced.lua` | The screen, and the picture and colours `lib/login_theme.lua` copies to `/var/lib/mantle-login` |
+| `shell.lua`, `synced.lua` | The screen, and the picture, colours and clock format `lib/login_theme.lua` copies to `/var/lib/mantle-login` |
 | `config`, `components`, `lib`, `shaders` | Links to the desktop shell's. The greeter's account has no home of yours: nothing it draws may read `$HOME` or `lib/store.lua` |
 | `system/start` | Starts the first compositor installed, niri then Hyprland, and in it the engine pacman installs, which can be older than your own build: what the screen loads must work on both. Keep `mantle-bin` installed, and after a breaking engine update run `just login` before a restart |
 | `system/niri.kdl`, `system/hyprland.lua` | The login's own compositor configs; the desktop's are not read |

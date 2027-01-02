@@ -20,4 +20,5 @@ return {
     },
     wallpaper = picture and "/var/lib/mantle-login/" .. picture or mantle.config_dir .. "/wallpaper.svg",
     fit = text(found.fit, "^contain$") or text(found.fit, "^stretch$") or "cover",
+    clock_24h = found.clock_24h == true,
 }

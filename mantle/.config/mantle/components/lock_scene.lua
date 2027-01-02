@@ -45,18 +45,17 @@ local function status_item(icon_glyph, label, visible)
     }
 end
 
--- Bold hours and regular minutes, without a leading zero.
-local function clock_runs(time)
+-- Bold hours and regular minutes; only 24-hour time has a leading zero.
+local function clock_runs(time, full)
     local now = os.date("*t", time)
-    local hour = now.hour % 12
     return {
-        { text = tostring(hour == 0 and 12 or hour), bold = true },
+        { text = full and string.format("%02d", now.hour) or tostring((now.hour - 1) % 12 + 1), bold = true },
         { text = string.format(":%02d", now.min) },
     }
 end
-local clock = mantle.clock:map(function(system) return clock_runs(system.time) end, clock_runs())
 
 ---@class LockSceneOpts
+---@field clock_24h Signal<boolean>
 ---@field up boolean|Signal<boolean> Shown; false plays the exit.
 ---@field wallpaper string|Bound
 ---@field fit string|Bound
@@ -68,6 +67,9 @@ local clock = mantle.clock:map(function(system) return clock_runs(system.time) e
 ---@param opts LockSceneOpts
 local function scene(opts)
     local up = opts.up
+    local clock = computed({ mantle.clock, opts.clock_24h }, function(system, full)
+        return clock_runs(system.time, full)
+    end, clock_runs(nil, opts.clock_24h:get()))
     local time = column(entering(up, {
         align_h = "center",
         spacing = theme.spacing.xs,

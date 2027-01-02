@@ -7,6 +7,7 @@
 local theme = require("config.theme")
 local icons = require("config.icons")
 local notifications = require("lib.notifications")
+local store = require("lib.store")
 local ui_state = require("lib.ui_state")
 local updates = require("lib.updates")
 local util = require("lib.util")
@@ -359,7 +360,7 @@ local function message(notification, ui, context)
     local fold = context.fold
     local at
     if in_history then
-        at = notifications.absolute_time(notification.timestamp)
+        at = store.clock_24h:map(function(full) return notifications.absolute_time(notification.timestamp, full) end)
     else
         at = mantle.clock:map(function(system)
             local age = util.age(notification.timestamp or system.time, system.time)

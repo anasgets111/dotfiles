@@ -375,9 +375,9 @@ function util.percent(fraction)
     return string.format("%.2f%%", math.max(0, math.min(1, fraction)) * 100)
 end
 
--- "1:33 PM".
-function util.time(at)
-    return (os.date("%I:%M %p", at):gsub("^0", ""))
+-- "1:33 PM", or "13:33" with `full`, the store's `clock_24h`.
+function util.time(at, full)
+    return full and tostring(os.date("%H:%M", at)) or (os.date("%I:%M %p", at):gsub("^0", ""))
 end
 
 -- A command's non-empty output lines, whatever its exit; no call when a signal ended it or it could not start.

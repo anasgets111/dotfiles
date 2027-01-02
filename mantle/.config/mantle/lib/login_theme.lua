@@ -1,7 +1,8 @@
--- Keeps the login screen on the first screen's wallpaper and this shell's colours. It gets data, never
+-- Keeps the login screen on the first screen's wallpaper and this shell's colours and clock. It gets data, never
 -- code. Root creates the folder where that login screen is set up; without it nothing is copied, and a new
 -- one is filled at the next reload.
 local wallpaper = require("lib.wallpaper")
+local store = require("lib.store")
 
 local FOLDER = "/var/lib/mantle-login"
 -- The picture lands before the file that names it, and each through a rename, so a login never reads half.
@@ -23,7 +24,7 @@ local function sync()
         return
     end
     local name = "wallpaper." .. (now.path:match("%.(%w+)$") or "png"):lower()
-    local text = json.encode({ colours = colours, wallpaper = name, fit = now.fit })
+    local text = json.encode({ colours = colours, wallpaper = name, fit = now.fit, clock_24h = store.clock_24h:get() })
     if last == now.path .. text then
         return
     end
@@ -35,4 +36,5 @@ end
 
 wallpaper.first:on_change(sync)
 mantle.storage:on_change(sync)
+store.clock_24h:on_change(sync)
 sync()

@@ -113,9 +113,9 @@ weather.night = computed({ weather.daily, util.minute }, function(daily, minute)
 end, false)
 
 ---"6:50 AM to 5:04 PM", or "" without times, as in a polar winter.
-function weather.daylight(daily, index)
+function weather.daylight(daily, index, full)
     local rise, set = epoch((daily.sunrise or {})[index]), epoch((daily.sunset or {})[index])
-    return rise and set and util.time(rise) .. " to " .. util.time(set) or ""
+    return rise and set and util.time(rise, full) .. " to " .. util.time(set, full) or ""
 end
 
 -- Not cached: a stale failure would read back as "Weather Unavailable" over a forecast on screen.

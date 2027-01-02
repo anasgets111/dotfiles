@@ -18,7 +18,7 @@ M.PAGES = {
         icon = icons.wallpaper,
         words = "theme settings, look, style",
         holds =
-        "colours, theme, dark mode, light mode, accent, contrast, transition, picture fit, catppuccin, gruvbox, tokyo night, dracula",
+        "colours, theme, clock, time format, dark mode, light mode, accent, contrast, transition, picture fit, catppuccin, gruvbox, tokyo night, dracula",
     },
     {
         id = "screens",

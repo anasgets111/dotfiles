@@ -66,6 +66,8 @@ return persistent_table {
         brightness_source = "",
         -- The radios that were off already when airplane mode came on (`lib/airplane.lua`).
         airplane_kept_off = {},
+        -- 24-hour times everywhere, the login screen included (`lib/login_theme.lua`).
+        clock_24h = false,
         -- The bar's media visualizer: `"wave"` or `"bars"`, chosen in the media panel or Settings.
         media_visualizer = "wave",
     },

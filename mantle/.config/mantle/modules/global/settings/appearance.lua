@@ -215,6 +215,18 @@ local node = parts.page(PAGE, {
         from_wallpaper, { slot = "settings-wallpaper-colours", spacing = 0 }),
     line("Music in the bar", stored("media_visualizer", { "wave", "bars" }, { wave = "Wave", bars = "Bars" }),
         { words = "visualizer, music animation, wave" }),
+    line("Clock", segmented {
+        slot = "settings-clock",
+        options = { false, true },
+        labels = { [false] = "12-hour", [true] = "24-hour" },
+        value = store.clock_24h,
+        on_select = function(full)
+            store:set("clock_24h", full)
+            -- Files and the GTK file windows read this one.
+            process.detach("gsettings", { "set", "org.gnome.desktop.interface", "clock-format", full and "24h" or "12h" })
+        end,
+        width = parts.CONTROL,
+    }, { words = "time format, 24 hour, 12 hour, am pm, military time" }),
     parts.section("Wallpaper"),
     line("Show on", parts.choice("settings-show-on", wallpaper.monitor:map(screen_words), function()
         return {

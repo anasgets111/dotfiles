@@ -210,11 +210,11 @@ function notifications.group_held(feed, applications, places)
     return groups, fresh
 end
 
--- History arrival: "2:32 PM" today, else "Wed 2:32 PM".
-function notifications.absolute_time(timestamp)
+-- History arrival: "2:32 PM" today, else "Wed 2:32 PM"; `full` as in `util.time`.
+function notifications.absolute_time(timestamp, full)
     local at = timestamp or 0
     local today = os.date("%x", at) == os.date("%x")
-    return (today and "" or os.date("%a ", at)) .. util.time(at)
+    return (today and "" or os.date("%a ", at)) .. util.time(at, full)
 end
 
 return notifications

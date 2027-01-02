@@ -44,6 +44,7 @@ process.capture("getent", { "passwd" }, function(out)
     end
 end)
 
+local clock_24h = state("clock_24h", synced.clock_24h)
 local host = state("host", "")
 process.capture("uname", { "-n" }, function(out) host:set(util.trim(out)) end)
 
@@ -207,6 +208,7 @@ end
 
 local function content(output)
     return lock_scene.scene({
+        clock_24h = clock_24h,
         up = true,
         wallpaper = synced.wallpaper,
         fit = synced.fit,

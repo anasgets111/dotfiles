@@ -86,24 +86,27 @@ function forecast.hours(hourly, daily, air, now, offset)
     return out
 end
 
----"3 PM", as an axis says it.
+-- Times are "3 PM", or "15:00" with `full`, the store's `clock_24h`.
 ---@param hour integer
+---@param full boolean
 ---@return string
-function forecast.clock(hour)
-    return string.format("%d %s", (hour - 1) % 12 + 1, hour % 24 < 12 and "AM" or "PM")
+function forecast.clock(hour, full)
+    hour = hour % 24
+    return full and string.format("%02d:00", hour)
+        or string.format("%d %s", (hour - 1) % 12 + 1, hour < 12 and "AM" or "PM")
 end
 
 -- In a sentence.
-local function word(hour)
+local function word(hour, full)
     hour = hour % 24
-    return hour == 12 and "noon" or hour == 0 and "midnight" or forecast.clock(hour)
+    return not full and (hour == 12 and "noon" or hour == 0 and "midnight") or forecast.clock(hour, full)
 end
 
-local function span(from, to)
-    if from % 12 ~= 0 and to % 12 ~= 0 and (from % 24 < 12) == (to % 24 < 12) then
-        return string.format("%d to %s", (from - 1) % 12 + 1, forecast.clock(to))
+local function span(from, to, full)
+    if not full and from % 12 ~= 0 and to % 12 ~= 0 and (from % 24 < 12) == (to % 24 < 12) then
+        return string.format("%d to %s", (from - 1) % 12 + 1, forecast.clock(to, full))
     end
-    return word(from) .. " to " .. word(to)
+    return word(from, full) .. " to " .. word(to, full)
 end
 
 local function awake(hour) return hour >= 7 and hour < 23 end
@@ -123,7 +126,7 @@ end
 ---@param snows fun(code: integer): boolean
 ---@param next_wet { offset: integer, code: integer }|nil The next day after today with rain or snow.
 ---@return string
-function forecast.headline(day, now, offset, snows, next_wet)
+function forecast.headline(day, now, offset, snows, next_wet, full)
     -- Spells of rain as first and last hour; one dry hour does not end one.
     local spells, likeliest, snow = {}, day[1], false
     for index, hour in ipairs(day) do
@@ -139,10 +142,10 @@ function forecast.headline(day, now, offset, snows, next_wet)
     local function tomorrow(hour) return offset == 0 and hour.hour < day[1].hour end
     local times = util.map(spells, function(spell)
         local from, to = day[spell[1]].hour, day[spell[2]].hour + 1
-        if spell[1] == 1 then return "until " .. word(to) end
+        if spell[1] == 1 then return "until " .. word(to, full) end
         local late = tomorrow(day[spell[1]])
-        if spell[2] == #day then return (late and "tomorrow " or "") .. "from " .. word(from) end
-        return (late and "tomorrow, " or "") .. span(from, to)
+        if spell[2] == #day then return (late and "tomorrow " or "") .. "from " .. word(from, full) end
+        return (late and "tomorrow, " or "") .. span(from, to, full)
     end)
     local text
     if spells[1] and spells[1][2] - spells[1][1] >= 21 then
@@ -223,12 +226,12 @@ end
 ---@param name string
 ---@param risk ForecastRisk
 ---@return string
-function forecast.warning(name, risk, day, now, offset)
+function forecast.warning(name, risk, day, now, offset, full)
     local from, to = day[risk.from].hour, day[risk.to].hour + 1
     local text = name:lower() .. " " .. (risk.from == 1 and risk.to == #day and "all day"
-        or offset == 0 and risk.from == 1 and "until " .. word(to)
+        or offset == 0 and risk.from == 1 and "until " .. word(to, full)
         or (offset == 0 and from < day[1].hour and "tomorrow, " or "")
-        .. (risk.from == risk.to and "around " .. word(from) or span(from, to)))
+        .. (risk.from == risk.to and "around " .. word(from, full) or span(from, to, full)))
     return offset > 0 and short_day(now, offset) .. text or util.humanize(text)
 end
 
@@ -270,7 +273,7 @@ end
 ---The five values under the curve: of hour `index`, or with 0 the waking hours' worst and when.
 ---@param day ForecastHour[]
 ---@return { value: string, label: string, high?: boolean }[]
-function forecast.facts(day, offset, index)
+function forecast.facts(day, offset, index, full)
     local one = day[index]
     local hours = util.filter(day, function(hour) return awake(hour.hour) end)
     local function round(value) return math.floor(value + 0.5) end
@@ -282,7 +285,7 @@ function forecast.facts(day, offset, index)
         local value = top[name]
         return {
             value = say(value),
-            label = (one or round(value or 0) == 0) and label or label .. " at " .. forecast.clock(top.hour),
+            label = (one or round(value or 0) == 0) and label or label .. " at " .. forecast.clock(top.hour, full),
             high = value ~= nil and round(value) >= least,
         }
     end
@@ -304,7 +307,7 @@ end
 ---What to wear. A day ahead counts from 7 AM.
 ---@param day ForecastHour[]
 ---@return string
-function forecast.clothes(day, offset)
+function forecast.clothes(day, offset, full)
     local hours = util.filter(day, function(hour) return offset == 0 or hour.hour > 6 end)
     local cold = util.filter(hours, function(hour) return hour.feels < JACKET end)
     local coat = util.find(cold, function(hour) return hour.feels < COAT end)
@@ -325,9 +328,9 @@ function forecast.clothes(day, offset)
         end
     end
     if hours[1].feels >= JACKET then
-        return name .. " after " .. word(chill.hour)
+        return name .. " after " .. word(chill.hour, full)
     end
-    return name .. " until " .. word(warm.hour) .. (chill and " and after " .. word(chill.hour) or "")
+    return name .. " until " .. word(warm.hour, full) .. (chill and " and after " .. word(chill.hour, full) or "")
 end
 
 return forecast
